@@ -63,6 +63,19 @@ def _catmull(points, n):
     return np.stack([np.interp(s, arc, Q[:, c]) for c in range(3)], axis=1)
 
 
+def _ring_picks(path, tau, taper, count, keep):
+    """`count` ring indices along a clump, dense where it bends and where it narrows to the point, sparse on
+    straight runs; the ends and `keep` are always among them."""
+    step = np.linalg.norm(np.diff(path, axis=0), axis=1)
+    tan = _unit(np.diff(path, axis=0))
+    bend = np.arccos(np.clip((tan[1:] * tan[:-1]).sum(1), -1.0, 1.0))
+    bend = 0.5 * (np.concatenate([[0.0], bend]) + np.concatenate([bend, [0.0]]))
+    weight = step / max(step.sum(), 1e-9) * (1.0 + 1.0 * (tau[1:] > 1.0 - taper)) + bend / max(bend.sum(), 1e-9)
+    total = np.concatenate([[0.0], np.cumsum(weight)])
+    idx = np.searchsorted(total, np.linspace(0.0, total[-1], count))
+    return np.unique(np.clip(np.concatenate([idx, [0, keep, len(path) - 1]]), 0, len(path) - 1))
+
+
 class Sculpt(HR.Hair):
     """atelier.hair.Hair whose locks are sculpted clumps."""
 
@@ -136,28 +149,32 @@ class Sculpt(HR.Hair):
         tau = lk.arc / L
         tl = info["taper"]
         tip = np.clip((1.0 - tau) / tl, 0.0, 1.0) ** 0.78
-        swell = 0.55 + 0.45 * _sm(0.0, 0.30, tau) if not info["sub"] else 0.55 + 0.45 * _sm(0.0, 0.35, tau)
+        # a split tip grows out of the inside of its clump, so it shows only where it has parted from it
+        swell = _sm(0.0, 0.55, tau) if info["sub"] else 0.55 + 0.45 * _sm(0.0, 0.30, tau)
         w = np.maximum(lk.width * swell * tip, 0.0006)
         th = lk.thick * (0.35 + 0.65 * _sm(0.0, 0.22, tau)) * (0.12 + 0.88 * tip)
         tan = _unit(np.gradient(lk.p, axis=0))
         side = _unit(np.cross(tan, lk.n))
         nrm = _unit(np.cross(side, tan))
-        x = np.array([-1.0, -0.82, -0.58, -0.40, -0.22, 0.0, 0.20, 0.34, 0.46, 0.62, 0.84, 1.0])
+        x = np.array([-1.0, -0.74, -0.42, -0.22, 0.04, 0.34, 0.48, 0.66, 0.86, 1.0])
         # outer face: a broad rounded back with one crisp ridge and a groove beside it
         bulge = (1.0 - x * x) ** 0.6
         bulge = bulge + 0.16 * np.exp(-((x + 0.22) / 0.13) ** 2) - 0.30 * np.exp(-((x - 0.34) / 0.10) ** 2)
-        under_x = np.array([0.66, 0.33, 0.0, -0.33, -0.66])
+        under_x = np.array([0.55, 0.0, -0.55])
         us = np.concatenate([x, under_x])
         off = np.concatenate([bulge, -0.30 * (1.0 - under_x ** 2)])
         rings = lk.p[:, None] + side[:, None] * (us[None, :, None] * w[:, None, None] * 0.5) + \
             nrm[:, None] * (off[None, :, None] * th[:, None, None])
         N = len(us)
+        pick = _ring_picks(lk.p, tau, tl, 12 if info["sub"] else 26, lk.free_from - 1)
+        rings, tau, tip, arc = rings[pick], tau[pick], tip[pick], lk.arc[pick]
+        K = len(pick)
         p = M.loft("lock", mat, rings, closed=True, cap1=True, us=np.concatenate([(us[:len(x)] + 1) * 0.4,
                    0.80 + 0.19 * (1 - (under_x + 1) * 0.5), [0.99]]), vs=1.0 - tau)
         C = N + 1
         p.outline = np.concatenate([np.repeat((0.18 + 0.50 * tip) * info["line"] * _sm(0.02, 0.20, tau), C),
                                     np.full(len(p.v) - K * C, 0.2)])
-        p._tau = np.concatenate([np.repeat(lk.arc, C), np.full(len(p.v) - K * C, lk.arc[-1])])
+        p._tau = np.concatenate([np.repeat(arc, C), np.full(len(p.v) - K * C, arc[-1])])
         p._grid = (K, C)
         p._lock = lk
         return p
