@@ -1,0 +1,232 @@
+// A tiny stand-in for the part of the engine that UDAAvatarComponent and UDAAvatarAnimInstance use: enough to compile
+// both files unmodified and to play takes through them (Tools/tests/playback/playback.cpp). Not a replacement for a
+// real build: signatures are the engine's as far as these files use them, behaviour is reduced to transforms and poses.
+#pragma once
+#include "ue_mock.h"
+#include <cstdarg>
+#include <cstdio>
+#include <initializer_list>
+#include <memory>
+
+typedef int8_t int8; typedef uint32_t uint32;
+#define PI (3.1415926535897932f)
+#define DUELACADEMYISLAND_API
+#define UCLASS(...)
+#define USTRUCT(...)
+#define UENUM(...)
+#define UPROPERTY(...)
+#define UFUNCTION(...)
+#define UMETA(...)
+#define UE_LOG(...) UeLog(__VA_ARGS__)
+#define SCENE_QUERY_STAT(x) FName(#x)
+enum ELog { LogTemp, Log, Warning };
+template <class... A> void UeLog(ELog, ELog, const char*, A...) {}
+struct FMathExtra : FMath {
+  static bool IsFinite(float x) { return std::isfinite(x); }
+  static float Fmod(float a, float b) { return std::fmod(a, b); }
+  static float Atan(float x) { return std::atan(x); }
+  static float FInterpTo(float c, float t, float dt, float s) { if (s <= 0) return t; float d = t - c; return d * d < 1e-8f ? t : c + d * Clamp(dt * s, 0.f, 1.f); }
+  static float FInterpConstantTo(float c, float t, float dt, float s) { return c + Clamp(t - c, -s * dt, s * dt); }
+  static float FindDeltaAngleDegrees(float a, float b) { float d = std::fmod(b - a, 360.f); return d > 180 ? d - 360 : (d < -180 ? d + 360 : d); }
+  static std::mt19937& G() { static std::mt19937 g(7); return g; }
+  static float FRand() { return std::uniform_real_distribution<float>(0, 1)(G()); }
+  static float FRandRange(float a, float b) { return a + (b - a) * FRand(); }
+};
+#define FMath FMathExtra
+
+// ---- names, strings, containers
+struct UObject; struct UClass {};
+template <class T> struct TObjectPtr {
+  T* P = nullptr;
+  TObjectPtr() {}
+  TObjectPtr(T* p) : P(p) {}
+  T* Get() const { return P; }
+  T* operator->() const { return P; }
+  T& operator*() const { return *P; }
+  operator T*() const { return P; }
+};
+template <class K, class V> struct TMap {
+  std::vector<TPair<K, V>> D;
+  V* Find(const K& k) { for (auto& p : D) if (p.Key == k) return &p.Value; return nullptr; }
+  const V* Find(const K& k) const { return const_cast<TMap*>(this)->Find(k); }
+  V FindRef(const K& k) const { const V* v = Find(k); return v ? *v : V(); }
+  V& FindOrAdd(const K& k) { if (V* v = Find(k)) return *v; D.push_back(TPair<K, V>(k, V())); return D.back().Value; }
+  void Add(const K& k, const V& v) { FindOrAdd(k) = v; }
+  bool Contains(const K& k) const { return Find(k) != nullptr; }
+  void Reset() { D.clear(); }
+  auto begin() { return D.begin(); }
+  auto end() { return D.end(); }
+};
+template <class T> struct TArrayView { TArrayView(T* p, int32 n) : P(p), N(n) {} T* P; int32 N; T& operator[](int32 i) const { return P[i]; } int32 Num() const { return N; } };
+
+struct FRotator {
+  double Pitch = 0, Yaw = 0, Roll = 0;
+  FRotator() {}
+  FRotator(double p, double y, double r) : Pitch(p), Yaw(y), Roll(r) {}
+  FQuat Quaternion() const {
+    const double k = 3.14159265358979 / 360, SP = std::sin(Pitch * k), CP = std::cos(Pitch * k), SY = std::sin(Yaw * k), CY = std::cos(Yaw * k), SR = std::sin(Roll * k), CR = std::cos(Roll * k);
+    return {CR * SP * SY - SR * CP * CY, -CR * SP * CY - SR * CP * SY, CR * CP * SY - SR * SP * CY, CR * CP * CY + SR * SP * SY};
+  }
+  FVector RotateVector(const FVector& v) const { return Quaternion().RotateVector(v); }
+};
+struct FLinearColor { float R = 0, G = 0, B = 0, A = 1; FLinearColor() {} FLinearColor(float r, float g, float b, float a = 1) : R(r), G(g), B(b), A(a) {} };
+
+// ---- objects, actors, components
+struct UWorld; struct AActor; struct APawn; struct USkeletalMeshComponent;
+struct UObject { virtual ~UObject() {} FString GetName() const { return "Object"; } FName GetFName() const { return FName(Tag); } UObject* GetOuter() const { return Outer; } UObject* Outer = nullptr; std::string Tag = "Object"; };
+template <class T, class U> T* Cast(U* o) { return dynamic_cast<T*>(const_cast<std::remove_const_t<U>*>(o)); }
+template <class T, class U> T* Cast(const TObjectPtr<U>& o) { return dynamic_cast<T*>(o.Get()); }
+enum { RF_Transient, LOAD_NoWarn = 1, LOAD_Quiet = 2 };
+inline std::map<std::string, UObject*>& Assets() { static std::map<std::string, UObject*> A; return A; }
+template <class T> T* LoadObject(UObject*, const TCHAR* Name, const TCHAR* = nullptr, uint32 = 0) {
+  std::string n(Name); n = n.substr(n.rfind('.') + 1); auto i = Assets().find(n); return i == Assets().end() ? nullptr : dynamic_cast<T*>(i->second);
+}
+struct AActor : UObject { FTransform Where; FVector Velocity; UWorld* World = nullptr; FVector GetVelocity() const { return Velocity; }
+  FRotator GetActorRotation() const { FVector f = Where.R.RotateVector(FVector(1, 0, 0)); return FRotator(0, std::atan2(f.Y, f.X) * 57.29577951, 0); } };
+struct APawn : AActor { bool bPlayer = true; bool IsPlayerControlled() const { return bPlayer; } };
+struct UCharacterMovementComponent { bool bFalling = false; bool IsFalling() const { return bFalling; } float GetGravityZ() const { return -980.f; } };
+struct ACharacter : APawn { UCharacterMovementComponent Move; UCharacterMovementComponent* GetCharacterMovement() const { return const_cast<UCharacterMovementComponent*>(&Move); } };
+struct APlayerCameraManager { FVector L; FVector GetCameraLocation() const { return L; } };
+struct APlayerController : AActor { APlayerCameraManager* PlayerCameraManager = nullptr; };
+struct FCollisionQueryParams { FCollisionQueryParams(FName, bool, const AActor* = nullptr) {} };
+struct FHitResult { bool bStartPenetrating = false; FVector ImpactPoint, ImpactNormal; };
+enum ECollisionChannel { ECC_Visibility };
+struct UWorld {
+  std::function<bool(const FVector&, double&, FVector&)> Ground;   // height and normal under a point
+  bool LineTraceSingleByChannel(FHitResult& H, const FVector& A, const FVector& B, ECollisionChannel, const FCollisionQueryParams&) const {
+    double z; FVector n; if (!Ground || !Ground(A, z, n) || z > A.Z || z < B.Z) return false;
+    H.ImpactPoint = FVector(A.X, A.Y, z); H.ImpactNormal = n; return true;
+  }
+  APlayerController* GetFirstPlayerController() const { return nullptr; }
+};
+enum ELevelTick { LEVELTICK_All };
+struct FActorComponentTickFunction {};
+struct UActorComponent : UObject {
+  struct { bool bCanEverTick, bStartWithTickEnabled; } PrimaryComponentTick;
+  AActor* Owner = nullptr;
+  AActor* GetOwner() const { return Owner; }
+  virtual void BeginPlay() {}
+  virtual void TickComponent(float, ELevelTick, FActorComponentTickFunction*) {}
+  void RegisterComponent() {}
+  void SetComponentTickEnabled(bool) {}
+};
+namespace ECollisionEnabled { enum Type { NoCollision }; }
+struct USceneComponent : UActorComponent {
+  FTransform Rel; USceneComponent* Parent = nullptr;
+  void SetupAttachment(USceneComponent* p) { Parent = p; }
+  USceneComponent* GetAttachParent() const { return Parent; }
+  FTransform GetComponentTransform() const { return Parent ? Rel * Parent->GetComponentTransform() : (Owner ? Rel * Owner->Where : Rel); }
+  FVector GetComponentLocation() const { return GetComponentTransform().T; }
+  FVector GetComponentScale() const { return GetComponentTransform().S; }
+  FVector GetRelativeLocation() const { return Rel.T; }
+  void SetRelativeLocation(const FVector& t) { Rel.T = t; }
+  void SetRelativeRotation(const FRotator& r) { Rel.R = r.Quaternion(); }
+  void SetRelativeRotation(const FQuat& r) { Rel.R = r; }
+  void SetRelativeScale3D(const FVector& s) { Rel.S = s; }
+  void SetCollisionEnabled(ECollisionEnabled::Type) {}
+  void SetGenerateOverlapEvents(bool) {}
+  void SetCanEverAffectNavigation(bool) {}
+  bool WasRecentlyRendered(float) const { return true; }
+};
+struct UMaterialInstanceDynamic : UObject { void SetVectorParameterValue(FName, const FLinearColor&) {} };
+struct UStaticMesh : UObject {};
+struct UStaticMeshComponent : USceneComponent {
+  bool bCastDynamicShadow, CastShadow; UStaticMesh* M = nullptr;
+  void SetStaticMesh(UStaticMesh* m) { M = m; } UStaticMesh* GetStaticMesh() const { return M; }
+  int32 GetMaterialIndex(FName) const { return INDEX_NONE; } UMaterialInstanceDynamic* CreateDynamicMaterialInstance(int32) { return nullptr; }
+};
+struct UMorphTarget {};
+struct FBoxSphereBounds { FVector Origin, BoxExtent; };
+struct USkeletalMesh : UObject {
+  FReferenceSkeleton Ref; std::vector<std::string> Morphs;
+  const FReferenceSkeleton& GetRefSkeleton() const { return Ref; }
+  FBoxSphereBounds GetImportedBounds() const { return {FVector(0, 0, 85), FVector(30, 20, 85)}; }
+  UMorphTarget* FindMorphTarget(FName n) const { static UMorphTarget T; for (auto& m : Morphs) if (m == n.n) return &T; return nullptr; }
+};
+template <class T> T* NewObject(UObject* Outer, FName = NAME_None, int = 0) { T* o = new T; o->Outer = Outer; o->Owner = dynamic_cast<AActor*>(Outer); return o; }
+
+// ---- animation
+struct FMeshPoseBoneIndex { int32 i; explicit FMeshPoseBoneIndex(int32 x) : i(x) {} };
+struct FBoneContainer {
+  const FReferenceSkeleton* Ref = nullptr; bool IsValid() const { return Ref != nullptr; }
+  const FReferenceSkeleton& GetReferenceSkeleton() const { return *Ref; }
+  FCompactPoseBoneIndex MakeCompactPoseIndex(FMeshPoseBoneIndex m) const { return FCompactPoseBoneIndex(m.i); }
+};
+struct FBlendedCurve {};
+namespace UE { namespace Anim { struct FStackAttributeContainer {}; } }
+struct UAnimInstance;
+struct FAnimInstanceProxy;
+struct FPoseContext {
+  FCompactPose Pose; FBlendedCurve Curve; UE::Anim::FStackAttributeContainer CustomAttributes; const FReferenceSkeleton* Ref;
+  FPoseContext(FAnimInstanceProxy* P);
+  void ResetToRefPose() { Pose.L.assign(Ref->Ref.begin(), Ref->Ref.end()); Pose.Parent = Ref->Parents; }
+};
+struct FAnimationPoseData { FPoseContext& C; FAnimationPoseData(FPoseContext& c) : C(c) {} };
+struct FAnimationInitializeContext { FAnimationInitializeContext(FAnimInstanceProxy*) {} };
+struct FAnimationCacheBonesContext { FAnimationCacheBonesContext(FAnimInstanceProxy*) {} };
+struct FAnimationUpdateContext {};
+struct UAnimSequence : UObject {
+  std::vector<std::vector<FTransform>> F; double Fps = 30;
+  float GetPlayLength() const { return (float)((F.size() - 1) / Fps); }
+  void Sample(double t, FCompactPose& P) const {
+    const double x = std::min(std::max(t * Fps, 0.0), (double)F.size() - 1); const size_t i = std::min((size_t)x, F.size() - 2); const double u = x - i;
+    P.L.resize(F[i].size());
+    for (size_t b = 0; b < F[i].size(); ++b) { P.L[b] = F[i][b]; P.L[b].R = FQuat::Slerp(F[i][b].R, F[i + 1][b].R, u); P.L[b].T = FMath::Lerp(F[i][b].T, F[i + 1][b].T, u); }
+  }
+};
+struct FAnimNode_SequencePlayer_Standalone {
+  UAnimSequence* S = nullptr; float T = 0;
+  void Initialize_AnyThread(const FAnimationInitializeContext&) {} void CacheBones_AnyThread(const FAnimationCacheBonesContext&) {} void Update_AnyThread(const FAnimationUpdateContext&) {}
+  UAnimSequence* GetSequence() const { return S; } bool SetSequence(UAnimSequence* s) { S = s; return true; }
+  bool SetLoopAnimation(bool) { return true; } bool SetPlayRate(float) { return true; } void SetAccumulatedTime(float t) { T = t; }
+  void Evaluate_AnyThread(FPoseContext& O) { O.ResetToRefPose(); if (S) S->Sample(T, O.Pose); }
+};
+struct FAnimInstanceProxy {
+  UAnimInstance* Inst; FBoneContainer Bones;
+  FAnimInstanceProxy(UAnimInstance* I) : Inst(I) {}
+  virtual ~FAnimInstanceProxy() {}
+  const FBoneContainer& GetRequiredBones() const { return Bones; }
+  virtual void Initialize(UAnimInstance*) {} virtual void CacheBones() {} virtual void UpdateAnimationNode(const FAnimationUpdateContext&) {} virtual bool Evaluate(FPoseContext&) { return false; }
+};
+inline FPoseContext::FPoseContext(FAnimInstanceProxy* P) : Ref(P->Bones.Ref) { ResetToRefPose(); }
+struct FAnimationRuntime {
+  static FTransform GetComponentSpaceTransformRefPose(const FReferenceSkeleton& R, int32 b) { FTransform t = R.Ref[b]; for (int32 p = R.Parents[b]; p >= 0; p = R.Parents[p]) t = t * R.Ref[p]; return t; }
+  static void BlendPosesTogetherIndirect(TArrayView<const FCompactPose* const> P, TArrayView<const FBlendedCurve* const>, TArrayView<const UE::Anim::FStackAttributeContainer* const>, TArrayView<const float> W, FAnimationPoseData& O) {
+    auto& L = O.C.Pose.L; L = P[0]->L;
+    for (size_t b = 0; b < L.size(); ++b) {
+      const FQuat r = P[0]->L[b].R; double q[4] = {0, 0, 0, 0}; FVector t;
+      for (int32 i = 0; i < P.Num(); ++i) { const FTransform& f = P[i]->L[b]; const double s = (f.R.X * r.X + f.R.Y * r.Y + f.R.Z * r.Z + f.R.W * r.W < 0 ? -1 : 1) * W[i]; q[0] += s * f.R.X; q[1] += s * f.R.Y; q[2] += s * f.R.Z; q[3] += s * f.R.W; t += f.T * W[i]; }
+      L[b].R = FQuat(q[0], q[1], q[2], q[3]).GetNormalized(); L[b].T = t;
+    }
+  }
+};
+struct UAnimInstance : UObject {
+  USkeletalMeshComponent* Comp = nullptr; std::unique_ptr<FAnimInstanceProxy> Proxy; std::map<std::string, float> Morph;
+  virtual void NativeInitializeAnimation() {} virtual void NativeUpdateAnimation(float) {} virtual FAnimInstanceProxy* CreateAnimInstanceProxy() { return nullptr; }
+  USkeletalMeshComponent* GetSkelMeshComponent() const { return Comp; }
+  void SetMorphTarget(FName n, float v) { Morph[n.n] = v; }
+  AActor* GetOwningActor() const; APawn* TryGetPawnOwner() const { return dynamic_cast<APawn*>(GetOwningActor()); } UWorld* GetWorld() const { return GetOwningActor()->World; }
+  template <class T> T& GetProxyOnGameThread() { return static_cast<T&>(*Proxy); }
+};
+enum class EAnimationMode { AnimationSingleNode, AnimationBlueprint };
+struct USkeletalMeshComponent;
+inline UAnimInstance* (*MakeAnimInstance)() = nullptr;
+inline USkeletalMeshComponent* LastSkel = nullptr;   // the mesh the avatar made (it is private there)
+struct USkeletalMeshComponent : USceneComponent {
+  USkeletalMesh* Mesh = nullptr; UAnimInstance* Inst = nullptr; TArray<FTransform> CS;
+  void SetSkeletalMeshAsset(USkeletalMesh* m) { Mesh = m; } USkeletalMesh* GetSkeletalMeshAsset() const { return Mesh; }
+  void SetAnimationMode(EAnimationMode) {} void SetRenderCustomDepth(bool) {} void SetCustomDepthStencilValue(int32) {}
+  TArray<FName> GetMaterialSlotNames() const { return {}; } void ShowMaterialSection(int32, int32, bool, int32) {} UMaterialInstanceDynamic* CreateDynamicMaterialInstance(int32) { return nullptr; }
+  void SetLeaderPoseComponent(USkeletalMeshComponent*) {} void PlayAnimation(UAnimSequence*, bool) {} void SetPlayRate(float) {} float GetPlayRate() const { return 1; } float GetPosition() const { return 0; }
+  UAnimInstance* GetAnimInstance() const { return Inst; } void InitializeAnimScriptInstance(bool) {}
+  void SetAnimInstanceClass(UClass*) { LastSkel = this; Inst = MakeAnimInstance(); Inst->Comp = this; Inst->Proxy.reset(Inst->CreateAnimInstanceProxy()); Inst->Proxy->Bones.Ref = &Mesh->Ref; CS.SetNum(Mesh->Ref.GetNum());
+    Inst->Proxy->Initialize(Inst); Inst->Proxy->CacheBones(); Inst->NativeInitializeAnimation(); }
+  int32 GetBoneIndex(FName n) const { return Mesh->Ref.FindBoneIndex(n); }
+  const TArray<FTransform>& GetComponentSpaceTransforms() const { return CS; }
+  FTransform GetBoneTransform(int32 i, const FTransform& W) const { return CS[i] * W; }
+  void TickPose(float Dt) {
+    Inst->NativeUpdateAnimation(Dt); FAnimationUpdateContext U; Inst->Proxy->UpdateAnimationNode(U); FPoseContext O(Inst->Proxy.get()); Inst->Proxy->Evaluate(O);
+    for (int32 b = 0; b < CS.Num(); ++b) CS[b] = Mesh->Ref.Parents[b] < 0 ? O.Pose.L[b] : O.Pose.L[b] * CS[Mesh->Ref.Parents[b]];
+  }
+};
+inline AActor* UAnimInstance::GetOwningActor() const { return Comp->Owner; }

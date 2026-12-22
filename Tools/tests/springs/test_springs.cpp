@@ -68,6 +68,7 @@ Result Run(double speed, double yaw_rate, double bob, bool cohesion, int frames 
     CS.Parent = S.Ref.Parents;
     for (auto& l : S.Ref.Ref) CS.Pose.L.push_back(l);
     CS.Pose.L[head].T.Z += bob * std::sin(2 * M_PI * t / 0.35);   // two bobs per 0.7 s stride
+    const std::vector<FTransform> Local = CS.Pose.L;                 // (the solver overwrites the pose, as in the engine)
     if (kick > 0 && f == 40) { for (int j = 1; j < P.Chains[10].CurTail.Num(); ++j) P.Chains[10].CurTail[j] += FVector(kick, 0, 0); }
     P.ApplySprings(CS);
     // per chain: joint deflection from the animated direction, and joint-0 deviation for the cohesion spread
@@ -78,17 +79,17 @@ Result Run(double speed, double yaw_rate, double bob, bool cohesion, int frames 
         FTransform simB = CS.GetComponentSpaceTransform(Ch.Bones[j]);
         FTransform simC = CS.GetComponentSpaceTransform(Ch.Bones[j + 1]);
         FVector simDir = (simC.T - simB.T).GetSafeNormal();
-        FVector animDir = simB.R.RotateVector(CS.Pose.L[Ch.Bones[j + 1].GetInt()].T).GetSafeNormal();
+        FVector animDir = simB.R.RotateVector(Local[Ch.Bones[j + 1].GetInt()].T).GetSafeNormal();
         // bone j itself was turned: its animated direction is the parent's frame applied to the child offset
         FTransform parentCS = CS.GetComponentSpaceTransform(FCompactPoseBoneIndex(S.Ref.Parents[Ch.Bones[j].GetInt()]));
-        animDir = parentCS.R.RotateVector(CS.Pose.L[Ch.Bones[j + 1].GetInt()].T).GetSafeNormal();
+        animDir = parentCS.R.RotateVector(Local[Ch.Bones[j + 1].GetInt()].T).GetSafeNormal();
         double ang = std::acos(std::max(-1.0, std::min(1.0, FVector::DotProduct(simDir, animDir)))) * 57.2958;
         if (!std::isfinite(ang) || !std::isfinite(simC.T.X)) R.finite = false;
         bool sh = Ch.Params.MaxAngle < 30.f;
         if (f >= 30) { if (sh) R.short_peak = std::max(R.short_peak, ang); else R.long_peak = std::max(R.long_peak, ang); }
       }
       FVector d = Ch.CurTail[0] - P.SimComponentToWorld.TransformPosition(
-          (CS.Pose.L[Ch.Bones[1].GetInt()] * (CS.Pose.L[Ch.Bones[0].GetInt()] * CS.GetComponentSpaceTransform(FCompactPoseBoneIndex(head)))).T);
+          (Local[Ch.Bones[1].GetInt()] * (Local[Ch.Bones[0].GetInt()] * CS.GetComponentSpaceTransform(FCompactPoseBoneIndex(head)))).T);
       dev.push_back(d); isShort.push_back(Ch.Params.MaxAngle < 30.f);
     }
     if (f >= 30) {

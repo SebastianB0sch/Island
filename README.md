@@ -250,11 +250,16 @@ Jump, Fall, Land, Swim, Tread, Duel and gestures are crossfaded action layers wi
   drops it as soon as somebody wants something.
 
 What depends on the moment is solved in the game, on top of the takes (`DALivingMotion.h`, `DABodyIK` in
-`DAAvatarAnimInstance.cpp`; tested outside the engine by `Tools/tests/test_living_motion.py`):
+`DAAvatarAnimInstance.cpp`). `Tools/tests/test_animation_playback.py` compiles the complete avatar component and anim
+instance against small engine stand-ins and plays the exported takes through them (stairs, a curve, a sprint, a stop,
+a turn on the spot, a chat, a wave, a jump) for all three skeletons at 30, 60 and 120 fps; it fails when a planted shoe
+slides, a shoe sinks into the ground or a joint jumps:
 
 * **Feet stay where they stand.** A shoe in contact is held in world space while the body turns over it. Turning on
   the spot, stopping in mid-stride or changing the stance makes the character take real steps: one foot at a time,
   the inner foot first, landing where the turn is heading, with the hips lagging behind the shoulders.
+* **Starting, stopping, landing.** The first step swings one leg past the other instead of sliding both apart, a halt
+  ends in a closing step, and after a jump the hips keep the speed of the fall and sink over the planted feet.
 * **Feet find the ground.** Traces under both shoes set them on slopes and stairs (player always, others within
   25 m of the camera), the pelvis sinks until both legs reach, and the body rises over a stair instead of jumping
   up with the capsule.

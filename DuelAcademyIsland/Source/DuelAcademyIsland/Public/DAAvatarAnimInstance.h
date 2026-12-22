@@ -123,7 +123,14 @@ public:
 	void SetEmotion(FName Emotion, float Weight);
 
 	/** Whether the feet stand on something (false in the air, in the water and on the motorcycle). */
-	void SetFeetOnGround(bool bOnGround) { bFeetOnGround = bOnGround; }
+	void SetFeetOnGround(bool bOnGround)
+	{
+		bJustLanded |= bOnGround && !bFeetOnGround;
+		bFeetOnGround = bOnGround;
+	}
+
+	/** How far the body has sunk below the character's floor while the legs absorb a landing (cm, <= 0). */
+	void SetBodyDip(float InDip) { BodyDip = InDip; }
 
 	/** How much of a look at the target the current action leaves the head (1 = all). */
 	void SetLookScale(float InScale) { LookScaleTarget = FMath::Clamp(InScale, 0.f, 1.f); }
@@ -205,10 +212,16 @@ private:
 	// feet on the ground: height (component space, cm) and normal under each foot, from last frame's shown soles
 	void TraceFeet(const USkeletalMeshComponent& Comp, const FVector (&Sole)[2], const bool (&bContact)[2], float Dt);
 	bool bFeetOnGround = true;
+	bool bJustLanded = false;
+	float BodyDip = 0.f;
 	float FootGround[2] = { 0.f, 0.f };
+	float FootGroundWorld[2] = { 0.f, 0.f };    // the same in the world, where it is eased: a planted shoe stays put
+	float FootGroundSpeed[2] = { 0.f, 0.f };
 	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
 	FVector LastSole[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	bool bHaveSole = false;
+	/** The gait phase to set off in: feet passing, the foot that stands further back swinging. */
+	float StartPhase(const USkeletalMeshComponent* Comp) const;
 
 	float GroundSpeed = 0.f;
 	float SwimAlpha = 0.f;
@@ -230,6 +243,8 @@ private:
 	float ActionVelocityA = 0.f;
 	float ActionVelocityB = 0.f;
 	float ActionTargetA = 0.f;
+	/** A pose that still showed was dropped from the blend: the proxy fades the difference out. */
+	bool bCarryPose = false;
 	float ActionPlayRateA = 1.f;
 	float ActionPlayRateB = 1.f;
 	float ActionBlendRateA = 5.f;

@@ -50,6 +50,15 @@ namespace DALiving
 		Value = Target + (Change + Temp) * K;
 	}
 
+	inline void DampTo(double& Value, double& Velocity, float SmoothTime, float Dt)
+	{
+		float V = static_cast<float>(Value);
+		float S = static_cast<float>(Velocity);
+		Damp(V, S, 0.f, SmoothTime, Dt);
+		Value = V;
+		Velocity = S;
+	}
+
 	// ------------------------------------------------------------------------------------------------- feet
 	/**
 	 * Keeps the shoes where they touch the ground, in world space.
@@ -80,7 +89,10 @@ namespace DALiving
 			EFoot State = EFoot::Free;
 			FVector At = FVector::ZeroVector;     // shown ball position (world, XY)
 			double Yaw = 0.0;                     // shown heading (world, degrees)
-			FVector From = FVector::ZeroVector;
+			FVector Speed = FVector::ZeroVector;  // of the shown ball (world, cm/s)
+			FVector From = FVector::ZeroVector;   // the step: where it began, how fast and how high the foot was
+			FVector FromSpeed = FVector::ZeroVector;
+			float FromLift = 0.f;
 			double FromYaw = 0.0;
 			float Time = 0.f;                     // 0 .. 1 through the step
 			float Length = 0.3f;                  // seconds
@@ -89,6 +101,10 @@ namespace DALiving
 			FVector Shift = FVector::ZeroVector;  // world XY, cm
 			double Turn = 0.0;                    // degrees about the world's up
 			float Lift = 0.f;                     // cm
+			float LiftSpeed = 0.f;
+			// how fast the correction changes: a foot that leaves the ground sets off from rest, not at full swing
+			FVector ShiftSpeed = FVector::ZeroVector;
+			double TurnSpeed = 0.0;
 		};
 
 		static constexpr double StepDistance = 9.0;      // cm off the stance that asks for a step ...
@@ -96,11 +112,12 @@ namespace DALiving
 		static constexpr double SettleShare = 0.4;       // the second foot follows sooner, to close the stance
 		static constexpr double MaxStandShift = 32.0;
 		static constexpr double MaxStandTurn = 52.0;     // beyond this the planted shoe pivots on its ball
-		static constexpr double MaxMoveShift = 7.0;
+		static constexpr double MaxMoveShift = 12.0;
 		static constexpr double MaxMoveTurn = 28.0;
 
 		FFoot Foot[2];
 		bool bReady = false;
+		bool bWasGrounded = true;
 		FVector LastOrigin = FVector::ZeroVector;
 		FVector LastBall[2] = { FVector::ZeroVector, FVector::ZeroVector };
 		double LastYaw = 0.0;
@@ -179,13 +196,17 @@ namespace DALiving
 				{
 					if (F.State == EFoot::Free)
 					{
-						if (In.bContact[i])
+						if (In.bContact[i] || !bWasGrounded)      // (both feet take a landing)
 						{
 							F.State = EFoot::Planted;
 						}
 						else
 						{
-							BeginStep(F, 0.26f, 0.f);      // caught in mid-swing: it comes down into the stance
+							// caught in mid-swing: it carries on into the stance
+							BeginStep(F, 0.3f, static_cast<float>(Unit) * 2.5f);
+							const FVector Way = (Ball[i] - F.At).GetSafeNormal();
+							const double Along = FVector::DotProduct(F.FromSpeed, Way);
+							F.FromSpeed = Along > 0.0 ? Way * Along : F.FromSpeed * 0.2;   // no detour
 						}
 					}
 				}
@@ -198,6 +219,7 @@ namespace DALiving
 					F.State = EFoot::Planted;
 				}
 			}
+			bWasGrounded = In.bGrounded;
 			if (In.bGrounded && In.bStanding && !IsStepping())
 			{
 				double Need[2];
@@ -224,7 +246,11 @@ namespace DALiving
 			for (int32 i = 0; i < 2; ++i)
 			{
 				FFoot& F = Foot[i];
-				F.Lift = 0.f;
+				const FVector Was = F.At;
+				if (F.State == EFoot::Planted)
+				{
+					Damp(F.Lift, F.LiftSpeed, 0.f, 0.035f, Dt);
+				}
 				if (F.State == EFoot::Stepping)
 				{
 					F.Time = FMath::Min(1.f, F.Time + Dt / F.Length);
@@ -234,11 +260,14 @@ namespace DALiving
 					FVector To = Origin + Turn.RotateVector(Ball[i] - Origin);
 					To.Z = 0.0;
 					const float P = Smooth01(F.Time);
-					F.At = F.From + (To - F.From) * static_cast<double>(P);
+					const float U = F.Time;
+					F.At = F.From + (To - F.From) * static_cast<double>(P)
+						+ F.FromSpeed * static_cast<double>(F.Length * U * (1.f - U) * (1.f - U));
 					F.Yaw = F.FromYaw + DeltaDeg(F.FromYaw, Yaw[i] + Ahead) * P;
-					// quickly up, a softer way down
-					const float Up = FMath::Sin(3.14159265f * FMath::Sqrt(F.Time));
-					F.Lift = F.Height * FMath::Max(0.f, static_cast<float>(Up));
+					// off the ground and back onto it without a jerk, highest a little before half way
+					const float Up = FMath::Sin(3.14159265f * FMath::Pow(F.Time, 0.85f));
+					F.Lift = F.Height * Up * Up + F.FromLift * (1.f - P);
+					F.LiftSpeed = 0.f;
 					if (F.Time >= 1.f)
 					{
 						F.State = EFoot::Planted;
@@ -247,9 +276,23 @@ namespace DALiving
 				}
 				else if (F.State == EFoot::Free)
 				{
-					const double Keep = 1.0 - Ease(11.f, Dt);
-					F.At = Ball[i] + F.Shift * Keep;
-					F.Yaw = Yaw[i] + F.Turn * Keep;
+					FVector Rest = F.Shift;
+					DampTo(Rest.X, F.ShiftSpeed.X, 0.1f, Dt);
+					DampTo(Rest.Y, F.ShiftSpeed.Y, 0.1f, Dt);
+					double RestTurn = F.Turn;
+					DampTo(RestTurn, F.TurnSpeed, 0.1f, Dt);
+					const FVector To = Ball[i] + Rest;
+					float Want = 0.f;
+					if (In.bGrounded)
+					{
+						// a shoe that travels is off the ground: a slow walk (part idle) hardly lifts it by itself
+						const float Travel = static_cast<float>((To - F.At).Size() / (Unit * Dt));
+						const float Clear = 2.4f * Smooth01((Travel - 15.f) / 90.f) - static_cast<float>(In.Ball[i].Z);
+						Want = static_cast<float>(Unit) * FMath::Clamp(Clear, 0.f, 2.4f);
+					}
+					Damp(F.Lift, F.LiftSpeed, Want, 0.035f, Dt);
+					F.At = To;
+					F.Yaw = Yaw[i] + RestTurn;
 				}
 				const double MaxShift = (In.bStanding ? MaxStandShift : MaxMoveShift) * Unit;
 				const double MaxTurn = In.bStanding ? MaxStandTurn : MaxMoveTurn;
@@ -267,7 +310,18 @@ namespace DALiving
 					const double AllowedTurn = FMath::Max(MaxTurn, FMath::Abs(F.Turn) - 200.0 * Dt);
 					Turn = FMath::Clamp(Turn, -AllowedTurn, AllowedTurn);
 				}
+				if (F.State != EFoot::Free)
+				{
+					F.ShiftSpeed = (Shift - F.Shift) / Dt;
+					F.TurnSpeed = FMath::Clamp(DeltaDeg(F.Turn, Turn) / Dt, -400.0, 400.0);
+					const double Fast = F.ShiftSpeed.Size();
+					if (Fast > 500.0 * Unit)
+					{
+						F.ShiftSpeed = F.ShiftSpeed * (500.0 * Unit / Fast);
+					}
+				}
 				F.At = Ball[i] + Shift;
+				F.Speed = (F.At - Was) / Dt;
 				F.Yaw = Yaw[i] + Turn;
 				F.Shift = Shift;
 				F.Turn = Turn;
@@ -279,6 +333,8 @@ namespace DALiving
 		{
 			F.State = EFoot::Stepping;
 			F.From = F.At;
+			F.FromLift = F.Lift;
+			F.FromSpeed = F.Speed * FMath::Min(1.0, 250.0 / FMath::Max(F.Speed.Size(), 1.0));
 			F.FromYaw = F.Yaw;
 			F.Time = 0.f;
 			F.Length = Length;
@@ -290,6 +346,7 @@ namespace DALiving
 	struct FStairEase
 	{
 		float Offset = 0.f;           // cm added to the avatar's height
+		float Speed = 0.f;            // cm/s: a flight of stairs becomes one steady climb
 		double LastZ = 0.0;
 		bool bHave = false;
 
@@ -307,10 +364,14 @@ namespace DALiving
 			}
 			LastZ = Z;
 			bHave = bGrounded;
-			Offset -= Offset * Ease(bGrounded ? FMath::Lerp(9.f, 15.f, FMath::Clamp(GroundSpeed / 420.f, 0.f, 1.f)) : 20.f, Dt);
-			if (FMath::Abs(Offset) < 0.02f)
+			if (Dt > 0.f)
+			{
+				Damp(Offset, Speed, 0.f, bGrounded ? FMath::Lerp(0.14f, 0.09f, FMath::Clamp(GroundSpeed / 420.f, 0.f, 1.f)) : 0.07f, Dt);
+			}
+			if (FMath::Abs(Offset) < 0.02f && FMath::Abs(Speed) < 1.f)
 			{
 				Offset = 0.f;
+				Speed = 0.f;
 			}
 			return Offset;
 		}

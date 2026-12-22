@@ -309,7 +309,7 @@ void Looking(double Fps)
     FPose A = Take(Hips, Stance, 6.0 * std::sin(2 * M_PI * T * 1.5));
     DABodyIK::FUpper U;
     U.HeadYaw = G.HeadYaw; U.HeadPitch = G.HeadPitch; U.HeadWeight = G.HeadWeight; U.EyeYaw = G.EyeYaw; U.EyePitch = G.EyePitch;
-    DABodyIK::ApplyUpper(Rig, A, S.RestCS[S.Find("head")].R, Eye, U, (float)(1 / Fps), St);
+    DABodyIK::ApplyUpper(Rig, A, S.RestCS[S.Find("head")].R, Eye, U, (float)(1 / Fps), St, false);
     float Yaw, Pitch, EyeYaw, EyePitch;
     DABodyIK::Angles(Turned(A, "head").RotateVector(FVector(0, 1, 0)), Yaw, Pitch);
     DABodyIK::Angles((Turned(A, "head").Inverse() * Turned(A, "J_Adj_L_FaceEye")).RotateVector(FVector(0, 1, 0)), EyeYaw, EyePitch);
@@ -328,6 +328,27 @@ void Looking(double Fps)
   Check(NodHi - NodLo > 9, "a nod survives the look (degrees)", NodHi - NodLo);
   Check(std::fabs(Back) < 1.5, "and the head comes back afterwards (degrees)", Back);
   Check(Blinks >= 1, "blinks with a gaze shift", Blinks);
+}
+
+void Riding()
+{
+  printf("eyes of a motorcycle rider\n");
+  const int Eye[2] = { S.Find("J_Adj_L_FaceEye"), S.Find("J_Adj_R_FaceEye") };
+  FDARiderIKTargets T;
+  T.Pelvis = FVector(0, 3.8, 108.5);
+  for (int i = 0; i < 2; ++i) { const double X = i ? -1 : 1; T.Grip[i] = FVector(32.3 * X, 47, 118.3); T.Ball[i] = FVector(16.2 * X, 19, 39.4); }
+  FPose A = Take(Hips, Stance), B = Take(Hips, Stance);
+  DARiderIK::Apply(Rig, A, T, 1.f);
+  DARiderIK::Apply(Rig, B, T, 1.f);
+  DABodyIK::FUpper U;
+  U.HeadYaw = 40; U.HeadWeight = 0.6f; U.EyeYaw = 20; U.Breath = 1.f;
+  DABodyIK::FUpperState St;
+  DABodyIK::ApplyUpper(Rig, A, S.RestCS[S.Find("head")].R, Eye, U, 1 / 60.f, St, true);
+  Check((At(A, "head") - At(B, "head")).Size() < 1e-6 && (At(A, "hand_l") - At(B, "hand_l")).Size() < 1e-6, "head and hands stay as the rider IK posed them");
+  Check((At(A, "J_Adj_L_FaceEye") - At(B, "J_Adj_L_FaceEye")).Size() < 0.01, "the eyes stay in the head (cm)", (At(A, "J_Adj_L_FaceEye") - At(B, "J_Adj_L_FaceEye")).Size());
+  float Yaw, Pitch;
+  DABodyIK::Angles((Turned(A, "head").Inverse() * Turned(A, "J_Adj_L_FaceEye")).RotateVector(FVector(0, 1, 0)), Yaw, Pitch);
+  Check(std::fabs(Yaw - 8.4) < 0.1, "and turn in it (degrees)", Yaw);
 }
 
 void Face(double Fps)
@@ -412,6 +433,7 @@ int main()
   Ground();
   Looking(60);
   Looking(30);
+  Riding();
   Face(60);
   Face(30);
   Breath();

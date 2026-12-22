@@ -416,8 +416,8 @@ void UDAAvatarComponent::UpdateBodyLean(float DeltaTime, float GroundSpeed)
 		// Lean into acceleration, rock back while braking (only during the speed change).
 		TargetForward = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(Accel / 980.f)) * 0.3f, -3.f, 4.f);
 	}
-	LeanSide = FMath::FInterpTo(LeanSide, TargetSide, DeltaTime, 6.f);
-	LeanForward = FMath::FInterpTo(LeanForward, TargetForward, DeltaTime, 5.f);
+	DALiving::Damp(LeanSide, LeanSideSpeed, TargetSide, 0.2f, DeltaTime);
+	DALiving::Damp(LeanForward, LeanForwardSpeed, TargetForward, 0.22f, DeltaTime);
 }
 
 void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool bInAir)
@@ -474,12 +474,28 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 		StairLift = StairEase.Update(GetComponentLocation().Z, GroundSpeed, !bInAir && Land01 > 0.9f, DeltaTime)
 			/ FMath::Max(static_cast<float>(GetComponentScale().Z), 0.05f);
 	}
+	const bool bStands = !bInAir && Land01 > 0.9f;
+	if (bLandedNow)
+	{
+		bLandedNow = false;
+	}
+	else if (bStands)
+	{
+		DALiving::Damp(LandDip, LandDipSpeed, 0.f, 0.15f, DeltaTime);
+	}
+	else
+	{
+		LandDip = 0.f;
+		LandDipSpeed = 0.f;
+	}
+	const float Dip = LandDip / FMath::Max(static_cast<float>(GetComponentScale().Z), 0.05f);
 	SkelComp->SetRelativeLocation(Pivot - Body.RotateVector(Pivot) +
-		FVector(0.0, 0.0, 30.0 * SwimAlpha * SwimMoveAlpha + RideLift + StairLift));
+		FVector(0.0, 0.0, 30.0 * SwimAlpha * SwimMoveAlpha + RideLift + StairLift + Dip));
 
 	if (UDAAvatarAnimInstance* Anim = Cast<UDAAvatarAnimInstance>(SkelComp->GetAnimInstance()))
 	{
 		Anim->SetFeetOnGround(!bInAir && SwimAlpha < 0.1f && RideAlpha < 0.5f);
+		Anim->SetBodyDip(Dip);
 		FDARiderIKTargets IK;
 		const bool bHaveIK = bRiderIK && MakeRiderIK(IK);
 		Anim->SetRider(IK, bHaveIK ? RideBlend : 0.f);
@@ -691,6 +707,16 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 	if (bWasInAir && !bInAir)
 	{
 		const float Impact = -LastAirVerticalSpeed;
+		// (only the player's feet are sure to be held on the ground by the foot traces)
+		const APawn* Pawn = Cast<APawn>(GetOwner());
+		if (Impact > 120.f && Pawn && Pawn->IsPlayerControlled())
+		{
+			// the capsule stopped somewhere within this frame: sink by what is left of the fall, then slow down
+			LandDipSpeed = -FMath::Min(Impact, 650.f);
+			const float Fell = static_cast<float>(StairEase.LastZ - GetComponentLocation().Z);
+			LandDip = -FMath::Max(0.f, Impact * DeltaTime - FMath::Max(0.f, Fell));
+			bLandedNow = true;
+		}
 		UAnimSequence* Land = FindAnim(NameLand);
 		if (Land && Impact > LandMinImpact)
 		{
@@ -794,7 +820,7 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 		{
 			Want = NameJump;
 			PlayRate = JumpRate;
-			BlendTime = 0.08f;
+			BlendTime = 0.14f;     // (shorter ones fling the hands into the pose)
 		}
 		// Otherwise a short step down: the legs keep walking for the few frames in the air.
 	}
@@ -803,7 +829,7 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 		Want = NameLand;
 		TargetWeight = LandWeight;
 		PlayRate = LandRate;
-		BlendTime = 0.06f;
+		BlendTime = 0.14f;
 	}
 	else if (DuelPoseAlpha > 0.02f && GroundSpeed < 30.f && FindAnim(NameDuel))
 	{

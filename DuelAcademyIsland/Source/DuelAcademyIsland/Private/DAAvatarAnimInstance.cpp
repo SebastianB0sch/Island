@@ -25,6 +25,10 @@ namespace
 	constexpr float FootTraceDistance = 2500.f;
 	/** How far above / below the character's own floor (cm) a foot looks for the ground. */
 	constexpr float FootTraceReach = 48.f;
+	/** How far ahead (s) a swinging foot looks. */
+	constexpr float FootTraceAhead = 0.12f;
+	/** From the ball to the front of the shoe's bearing surface (cm). */
+	constexpr double FootToeReach = 5.5;
 
 	/** Spring parameters by bone-name class (VRM spring bone conventions, lengths in cm). */
 	struct FDASpringParams
@@ -572,17 +576,26 @@ namespace DABodyIK
 		/** Ground under each foot relative to the character's floor (cm) and its normal (component space). */
 		float Ground[2] = { 0.f, 0.f };
 		FVector Normal[2] = { FVector(0.0, 0.0, 1.0), FVector(0.0, 0.0, 1.0) };
+		/** The body has sunk by this much on purpose (a landing, cm, <= 0): the pelvis does not make up for it. */
+		float Dip = 0.f;
 	};
 
 	struct FFeetState
 	{
 		DALiving::FFootPlant Plant;
 		float PelvisDrop = 0.f;
+		float PelvisSpeed = 0.f;
+		/** How far the pelvis is pulled down by a leg that would not reach (cm), let go softly. */
+		float Reach = 0.f;
+		float ReachSpeed = 0.f;
 		/** Shown sole under the ball of each foot (world), for the next frame's ground traces. */
 		FVector SoleWorld[2] = { FVector::ZeroVector, FVector::ZeroVector };
 		bool bContact[2] = { true, true };
 		bool bHave = false;
 	};
+
+	/** Where the back of the heel touches down, behind the ankle joint (cm). */
+	constexpr double HeelBehindAnkle = 4.0;
 
 	inline FQuat AboutUp(double Degrees)
 	{
@@ -643,11 +656,15 @@ namespace DABodyIK
 			Shift.Z = 0.0;
 			const FQuat Tilt = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Up, In.Normal[Side]), Flat);
 			const FQuat Delta = (Tilt * AboutUp(F.Turn)).GetNormalized();
-			Shown[Side] = Sole[Side] + Shift + Up * (In.Ground[Side] + F.Lift / Scale);
+			// two poses with their shoes on the floor can blend into one with a shoe in it: keep ball and heel out
+			const FVector Heel = Bone[Side][2].GetLocation() + (Bone[Side][2].GetRotation() * Rig.Leg[Side].RestRot[2].Inverse())
+				.RotateVector(Up * -(Rig.AnkleFromBall[Side].Z) - Forward * HeelBehindAnkle);
+			const double Out = In.bGrounded ? FMath::Max(0.0, -FMath::Min(Sole[Side].Z, Heel.Z)) : 0.0;
+			Shown[Side] = Sole[Side] + Shift + Up * (In.Ground[Side] + F.Lift / Scale + Out);
 			Ankle[Side] = Shown[Side] + Delta.RotateVector(Bone[Side][2].GetLocation() - Sole[Side]);
 			Foot[Side] = (Delta * Bone[Side][2].GetRotation()).GetNormalized();
 			MeanTurn += 0.5 * F.Turn;
-			Off += Shift.Size() + FMath::Abs(F.Turn) * 0.1 + FMath::Abs(In.Ground[Side]) + F.Lift + Tilt.GetAngle() * 10.0;
+			Off += Shift.Size() + FMath::Abs(F.Turn) * 0.1 + FMath::Abs(In.Ground[Side]) + F.Lift + Out + Tilt.GetAngle() * 10.0;
 			if (F.State == DALiving::FFootPlant::EFoot::Stepping)
 			{
 				// the weight goes over the other leg while this foot is in the air
@@ -664,9 +681,13 @@ namespace DABodyIK
 		State.bHave = true;
 
 		// ---- the pelvis follows the lower foot, and the turn of the feet
-		const float Drop = FMath::Clamp(FMath::Min(In.Ground[0], In.Ground[1]), -28.f, 20.f);
-		State.PelvisDrop += (Drop - State.PelvisDrop) * DALiving::Ease(11.f, Dt);
-		if (Off < 0.02 && FMath::Abs(State.PelvisDrop) < 0.02f)
+		const float Drop = FMath::Clamp(FMath::Min(In.Ground[0], In.Ground[1]) + In.Dip, -28.f, 20.f);
+		if (Dt > 0.f)
+		{
+			DALiving::Damp(State.PelvisDrop, State.PelvisSpeed, Drop, 0.13f, Dt);
+			DALiving::Damp(State.Reach, State.ReachSpeed, 0.f, 0.12f, Dt);
+		}
+		if (Off < 0.02 && FMath::Abs(State.PelvisDrop) < 0.02f && State.Reach < 0.02f)
 		{
 			return;           // on flat ground, standing or walking straight: the take as it is
 		}
@@ -690,6 +711,12 @@ namespace DABodyIK
 			}
 		}
 		Sink = FMath::Min(Sink, 14.0);
+		if (Sink >= State.Reach)
+		{
+			State.Reach = static_cast<float>(Sink);
+			State.ReachSpeed = 0.f;
+		}
+		Sink = State.Reach;
 		Pelvis.SetLocation(Pelvis.GetLocation() - Up * Sink);
 		CS.SetComponentSpaceTransform(FCompactPoseBoneIndex(Rig.Pelvis), Pelvis);
 		FTransform Parent = Pelvis;
@@ -772,9 +799,10 @@ namespace DABodyIK
 		OutPitch = static_cast<float>(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Dir.Z, -1.0, 1.0))));
 	}
 
-	/** HeadRest: the head's rest rotation; Eye: compact indices of the left and right eye bones or INDEX_NONE. */
+	/** HeadRest: the head's rest rotation; Eye: compact indices of the left and right eye bones or INDEX_NONE;
+	 *  bPosed: neck, head and arms are already solved (the motorcycle rider), only the eyes are left to move. */
 	inline void ApplyUpper(const FRig& Rig, FCSPose<FCompactPose>& CS, const FQuat& HeadRest, const int32 (&Eye)[2],
-		const FUpper& In, float Dt, FUpperState& State)
+		const FUpper& In, float Dt, FUpperState& State, bool bPosed)
 	{
 		if (!Rig.bValid)
 		{
@@ -785,10 +813,22 @@ namespace DABodyIK
 		const FCompactPoseBoneIndex NeckBone(Rig.Neck);
 		const FCompactPoseBoneIndex HeadBone(Rig.Head);
 		const FTransform Chest0 = CS.GetComponentSpaceTransform(Chest);
-		FTransform Neck = Local[NeckBone] * Chest0;
-		FTransform Head = Local[HeadBone] * Neck;
-		const bool bBreath = In.Breath > 0.002f;
-		const bool bLook = In.HeadWeight > 0.002f;
+		const bool bBreath = !bPosed && In.Breath > 0.002f;
+		const bool bLook = !bPosed && In.HeadWeight > 0.002f;
+		const float HeadWeight = bLook ? FMath::Clamp(In.HeadWeight, 0.f, 1.f) : 0.f;
+		FTransform Neck;
+		FTransform Head;
+		if (bPosed)
+		{
+			// FCSPose keeps component-space transforms in place of the local ones it has computed: a bone that is
+			// already posed may only be asked for, not composed from Local
+			Head = CS.GetComponentSpaceTransform(HeadBone);
+		}
+		else
+		{
+			Neck = Local[NeckBone] * Chest0;
+			Head = Local[HeadBone] * Neck;
+		}
 		{
 			float Yaw, Pitch;
 			Angles((Head.GetRotation() * HeadRest.Inverse()).RotateVector(Forward), Yaw, Pitch);
@@ -804,7 +844,7 @@ namespace DABodyIK
 		}
 		if (bBreath || bLook)
 		{
-			const float W = FMath::Clamp(In.HeadWeight, 0.f, 1.f);
+			const float W = HeadWeight;
 			const FVector From = Direction(State.MeanYaw, State.MeanPitch);
 			const FVector To = Direction(FMath::Lerp(State.MeanYaw, In.HeadYaw, W), FMath::Lerp(State.MeanPitch, In.HeadPitch, W));
 			const FQuat Look = FQuat::FindBetweenNormals(From, To);
@@ -832,8 +872,8 @@ namespace DABodyIK
 		const FQuat Turned = (Head.GetRotation() * HeadRest.Inverse()).GetNormalized();
 		float Yaw, Pitch;
 		Angles(Turned.Inverse().RotateVector(Direction(In.EyeYaw, In.EyePitch)), Yaw, Pitch);
-		Yaw = FMath::Lerp(In.EyeYaw, Yaw, FMath::Clamp(In.HeadWeight, 0.f, 1.f)) * EyeShare;
-		Pitch = FMath::Lerp(In.EyePitch, Pitch, FMath::Clamp(In.HeadWeight, 0.f, 1.f)) * EyeShare;
+		Yaw = FMath::Lerp(In.EyeYaw, Yaw, HeadWeight) * EyeShare;
+		Pitch = FMath::Lerp(In.EyePitch, Pitch, HeadWeight) * EyeShare;
 		Pitch = FMath::Clamp(Pitch, -EyeUpDown, EyeUpDown);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
@@ -892,7 +932,13 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 	float RiderAlpha = 0.f;
 	FDARiderIKTargets Rider;
 
+	bool bStartCarry = false;
+
 	// worker-thread state
+	TArray<FTransform> LastPose;
+	TArray<FQuat> Carry;
+	float CarryWeight = 0.f;
+	float CarrySpeed = 0.f;
 	DARiderIK::FRig RiderRig;
 	DABodyIK::FFeetState FeetState;
 	DABodyIK::FUpperState UpperState;
@@ -1385,7 +1431,8 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		CS.InitPose(Output.Pose);
 		// The body first (seated on the bike, or its feet on the ground): the head turn and the hair / cloth
 		// springs then work from there.
-		if (RiderRig.bValid && RiderAlpha > 0.001f)
+		const bool bRider = RiderRig.bValid && RiderAlpha > 0.001f;
+		if (bRider)
 		{
 			DARiderIK::Apply(RiderRig, CS, Rider, RiderAlpha);
 			FeetState.Plant.Reset();
@@ -1394,7 +1441,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		{
 			DABodyIK::ApplyFeet(RiderRig, CS, SimComponentToWorld, Feet, SimDt, FeetState);
 		}
-		DABodyIK::ApplyUpper(RiderRig, CS, HeadRest, EyeIndex, Upper, SimDt, UpperState);
+		DABodyIK::ApplyUpper(RiderRig, CS, HeadRest, EyeIndex, Upper, SimDt, UpperState, bRider);
 		ApplySprings(CS);
 		FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
 	}
@@ -1559,9 +1606,53 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 			OutData);
 		return true;
 	}
+
+	/** Three actions in quick succession (jump, fall, land) are one more than the two players can blend: what the
+	 *  dropped one still contributed is kept as an offset per joint and fades out, so the pose never jumps. */
+	void CarryPose(FCompactPose& Pose)
+	{
+		const int32 Num = Pose.GetNumBones();
+		if (bStartCarry && SimDt > 0.f)
+		{
+			bStartCarry = false;
+			if (LastPose.Num() == Num)
+			{
+				Carry.SetNum(Num);
+				for (int32 i = 0; i < Num; ++i)
+				{
+					Carry[i] = (LastPose[i].GetRotation() * Pose[FCompactPoseBoneIndex(i)].GetRotation().Inverse()).GetNormalized();
+				}
+				CarryWeight = 1.f;
+				CarrySpeed = 0.f;
+			}
+		}
+		if (CarryWeight > 0.f && Carry.Num() == Num)
+		{
+			for (int32 i = 0; i < Num; ++i)
+			{
+				FTransform& Bone = Pose[FCompactPoseBoneIndex(i)];
+				Bone.SetRotation((FQuat::Slerp(FQuat::Identity, Carry[i], CarryWeight) * Bone.GetRotation()).GetNormalized());
+			}
+			if (SimDt > 0.f)
+			{
+				DALiving::Damp(CarryWeight, CarrySpeed, 0.f, 0.08f, SimDt);
+				CarryWeight = CarryWeight < 0.004f ? 0.f : CarryWeight;
+			}
+		}
+		if (SimDt > 0.f)
+		{
+			LastPose.SetNum(Num);
+			for (int32 i = 0; i < Num; ++i)
+			{
+				LastPose[i] = Pose[FCompactPoseBoneIndex(i)];
+			}
+		}
+	}
+
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
 		const bool bResult = EvaluateBase(Output);
+		CarryPose(Output.Pose);
 		ApplyProcedural(Output);
 		return bResult;
 	}
@@ -1605,6 +1696,8 @@ void UDAAvatarAnimInstance::NativeInitializeAnimation()
 	LookScale = LookScaleTarget = 1.f;
 	bFeetOnGround = true;
 	bHaveSole = false;
+	bJustLanded = false;
+	BodyDip = 0.f;
 	Gaze = DALiving::FGaze();
 	Blink = DALiving::FBlink();
 	Speech = DALiving::FSpeech();
@@ -1612,6 +1705,7 @@ void UDAAvatarAnimInstance::NativeInitializeAnimation()
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		FootGround[Side] = 0.f;
+		FootGroundSpeed[Side] = 0.f;
 		FootNormal[Side] = FVector::UpVector;
 	}
 	EmotionTargets.Reset();
@@ -1815,12 +1909,17 @@ void UDAAvatarAnimInstance::SetAction(UAnimSequence* Sequence, bool bLoop, float
 	// cutting a rapid Jump -> Fall -> Land chain short.
 	if (ActionWeightB <= 0.002f || ActionWeightA >= ActionWeightB)
 	{
+		bCarryPose |= ActionWeightB > 0.002f;
 		ActionSequenceB = ActionSequenceA;
 		ActionTimeB = ActionTimeA;
 		ActionWeightB = ActionWeightA;
 		ActionPlayRateB = ActionPlayRateA;
 		bActionLoopB = bActionLoopA;
 		ActionVelocityB = ActionVelocityA;
+	}
+	else
+	{
+		bCarryPose |= ActionWeightA > 0.002f;
 	}
 	// The outgoing pose fades out over the incoming action's blend time (a symmetric crossfade).
 	ActionBlendRateB = BlendRate;
@@ -1911,6 +2010,19 @@ void UDAAvatarAnimInstance::UpdateGaze(const FTransform& ComponentToWorld, float
 	LookAlpha = Gaze.HeadWeight;
 }
 
+float UDAAvatarAnimInstance::StartPhase(const USkeletalMeshComponent* Comp) const
+{
+	// the left foot strikes at 0 and the right one at 0.5: at 0.25 the right leg swings, at 0.75 the left
+	if (!Comp || !bHaveSole)
+	{
+		return 0.25f;
+	}
+	const FTransform ToWorld = Comp->GetComponentTransform();
+	const double LeftY = ToWorld.InverseTransformPosition(LastSole[0]).Y;
+	const double RightY = ToWorld.InverseTransformPosition(LastSole[1]).Y;
+	return LeftY < RightY ? 0.75f : 0.25f;
+}
+
 void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const FVector (&Sole)[2], const bool (&bContact)[2], float Dt)
 {
 	const UWorld* World = GetWorld();
@@ -1927,33 +2039,73 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 	const float Floor = static_cast<float>(ToWorld.GetLocation().Z);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		float Target = 0.f;
+		float Target = Floor;
 		FVector Normal = FVector::UpVector;
 		if (bTrace)
 		{
-			// the sole was shown last frame; a foot in the air looks a moment ahead, so it clears the next stair
-			FVector At = Sole[Side];
+			// the sole was shown last frame; a foot in the air also looks a moment ahead, so it clears the next stair
+			FVector At[2] = { Sole[Side], Sole[Side] };
+			int32 Count = 1;
 			if (!bContact[Side] && bHaveSole)
 			{
-				const FVector Move = At - LastSole[Side];
-				At += Move * FMath::Min(1.0, 18.0 / FMath::Max(Move.Size(), 1e-3)) * 2.0;
+				FVector Move = (Sole[Side] - LastSole[Side]) * (FootTraceAhead / FMath::Max(Dt, 1e-3f));
+				Move.Z = 0.0;
+				const double Far = Move.Size();
+				if (Far > 1.0)
+				{
+					At[1] += Move * (FMath::Clamp(Far, 11.0 * Scale, 30.0 * Scale) / Far);
+				}
+				Count = 2;
+			}
+			else if (bContact[Side])
+			{
+				At[1] += ToWorld.TransformVector(FVector(0.0, FootToeReach, 0.0));
+				Count = 2;
 			}
 			const float Reach = FootTraceReach * Scale;
-			FCollisionQueryParams Params(SCENE_QUERY_STAT(DAFootTrace), false, GetOwningActor());
-			FHitResult Hit;
-			if (World->LineTraceSingleByChannel(Hit, FVector(At.X, At.Y, Floor + Reach), FVector(At.X, At.Y, Floor - Reach),
-				ECC_Visibility, Params) && !Hit.bStartPenetrating && Hit.ImpactNormal.Z > 0.6)
+			const FCollisionQueryParams Params(SCENE_QUERY_STAT(DAFootTrace), false, GetOwningActor());
+			bool bFound = false;
+			for (int32 i = 0; i < Count; ++i)
 			{
-				Target = static_cast<float>(ToWorld.InverseTransformPosition(Hit.ImpactPoint).Z);
-				Normal = ToWorld.InverseTransformVectorNoScale(Hit.ImpactNormal).GetSafeNormal();
+				FHitResult Hit;
+				if (World->LineTraceSingleByChannel(Hit, FVector(At[i].X, At[i].Y, Floor + Reach), FVector(At[i].X, At[i].Y, Floor - Reach),
+					ECC_Visibility, Params) && !Hit.bStartPenetrating && Hit.ImpactNormal.Z > 0.6)
+				{
+					// the higher of the two: up before the next stair, down only once past the edge of this one
+					const float Height = static_cast<float>(Hit.ImpactPoint.Z);
+					// (under the toes of a shoe that is down only a stair counts, not the rise of a slope: the forefoot
+					// goes onto the tread, never into the riser)
+					if (!bFound || Height > Target + (bContact[Side] ? 5.f * Scale : 0.f))
+					{
+						bFound = true;
+						Target = Height;
+						Normal = ToWorld.InverseTransformVectorNoScale(Hit.ImpactNormal).GetSafeNormal();
+					}
+				}
 			}
 		}
 		const float Rate = DALiving::Ease(bContact[Side] ? 16.f : 22.f, Dt);
-		FootGround[Side] += (Target - FootGround[Side]) * Rate;
+		if (bTrace)
+		{
+			if (bJustLanded)
+			{
+				FootGroundWorld[Side] = Target;       // the feet hit the ground, they do not ease onto it
+				FootGroundSpeed[Side] = 0.f;
+			}
+			DALiving::Damp(FootGroundWorld[Side], FootGroundSpeed[Side], Target, 0.05f, Dt);
+			FootGround[Side] = FMath::Clamp((FootGroundWorld[Side] - Floor) / Scale, -FootTraceReach, FootTraceReach);
+		}
+		else
+		{
+			FootGround[Side] -= FootGround[Side] * Rate;
+			FootGroundSpeed[Side] = 0.f;
+		}
+		FootGroundWorld[Side] = Floor + FootGround[Side] * Scale;
 		FootNormal[Side] = (FootNormal[Side] + (Normal - FootNormal[Side]) * static_cast<double>(Rate)).GetSafeNormal();
 		LastSole[Side] = Sole[Side];
 	}
 	bHaveSole = true;
+	bJustLanded = false;
 }
 
 void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -2015,11 +2167,11 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		}
 	}
 
-	// Start every walk from a contact phase, so the idle -> walk blend reads as a first step
-	// instead of fading into a random point of the cycle.
+	// Start every walk with the feet passing, the pose nearest to standing: one leg carries the body
+	// while the other swings into the first step. (From a contact pose both feet would slide apart.)
 	if (PreviousSpeed < MinStepSpeed && SmoothedSpeed >= MinStepSpeed && WalkBlendValue + RunBlendValue < 0.05f)
 	{
-		Phase = 0.f;
+		Phase = StartPhase(GetSkelMeshComponent());
 	}
 
 	IdleBlend = FMath::FInterpTo(IdleBlend, TargetIdle, Dt, LocomotionBlendSpeed);
@@ -2097,6 +2249,8 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.ActionWB = ActionWeightB;
 	Proxy.ActionTimeA = ActionTimeA;
 	Proxy.ActionTimeB = ActionTimeB;
+	Proxy.bStartCarry |= bCarryPose;
+	bCarryPose = false;
 	Proxy.bLoopA = bActionLoopA;
 	Proxy.bLoopB = bActionLoopB;
 
@@ -2119,7 +2273,9 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 			TraceFeet(*Comp, Proxy.FeetState.SoleWorld, Proxy.FeetState.bContact, Dt);
 		}
 		Proxy.Feet.bGrounded = bFeetOnGround;
-		Proxy.Feet.bStanding = Speed <= 0.f;
+		Proxy.Feet.Dip = BodyDip;
+		// coming to a halt: the last foot takes its closing step while the body still rolls out
+		Proxy.Feet.bStanding = Speed <= 0.f || (GroundSpeed < 45.f && SmoothedSpeed < PreviousSpeed - 0.5f);
 		Proxy.Feet.Moving = FMath::Clamp(WalkBlendValue + RunBlendValue, 0.f, 1.f);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
