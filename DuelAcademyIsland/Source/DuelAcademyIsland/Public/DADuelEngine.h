@@ -428,6 +428,10 @@ public:
 	/** Mark story/exam/ante mode; call after Start/StartScenario. */
 	void SetDuelMode(const FString& InMode) { ResultStats.Mode = InMode; }
 
+	/** How the AI plays Side.  Kept across Start/StartScenario. */
+	void SetAiProfile(EDuelOwner Side, const FDuelAiProfile& Profile);
+	const FDuelAiProfile& GetAiProfile(EDuelOwner Side) const { return AiProfile(Side); }
+
 	/** Debug helper used by the -DADuelResultWin / -DADuelResultLoss screenshots. */
 	void DebugFinishDuel(bool bPlayerWins);
 
@@ -516,7 +520,6 @@ private:
 	void FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSpell);
 	void ResolveActivatedTrap(int32 Uid, EDuelOwner Side);
 	void DrainOpponentChoices();
-	bool RunAiMainStep(int32 Step);
 
 	// ---- player-directed legacy targeting ----
 	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. */
@@ -611,7 +614,8 @@ private:
 	// ---- summoning ----
 	bool CanSpecialSummon(const FDuelCard& Card);
 	FString SpecialSummonLabel(const FDuelCard& Card) const;
-	bool PerformSpecialSummon(FDuelCard& Card, EDuelOwner Side);
+	/** Places the hand monster once its Special Summon cost is paid. */
+	void CompleteSpecialSummon(EDuelOwner Side, int32 Uid);
 	void OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount = 0, bool bFlipSummon = false);
 	void TriggerEndPhaseEffects(EDuelOwner Side);
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
@@ -654,8 +658,9 @@ private:
 	bool IsLegacyAttackTrapName(const FString& Name) const;
 	bool ActivateTrapInternal(FDuelCard& Trap, EDuelOwner Side, bool bAutomatic);
 	void ResolveTrap(FDuelCard& Trap);
-	bool TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender);
-	bool TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender);
+	/** Activated is the card being answered; the AI weighs its worth (null = always counter). */
+	bool TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
+	bool TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
 	bool ActivateRitual();
 	bool PerformFusion(const FString& FusionType);
 	bool FindFusionOption(EDuelOwner Side, const FString& FusionType, int32* OutResult, TArray<int32>* OutMaterialUids) const;
@@ -665,18 +670,78 @@ private:
 	bool CanActivateMonsterEffect(const FDuelCard& Card);
 	bool IsNormalSummonLocked(const FDuelCard& Card) const;
 
-	// ---- AI ----
+	// ---- AI (DADuelEngineAI.cpp) ----
+	/** One kind of thing the AI can do in a Main Phase. */
+	enum class EAiActionKind : uint8
+	{
+		None,
+		Spell,
+		NormalSummon,
+		SpecialSummon,
+		FlipSummon,
+		MonsterEffect,
+		SetCard,
+		SetTrap,
+		ChangePosition
+	};
+	struct FAiAction
+	{
+		EAiActionKind Kind = EAiActionKind::None;
+		int32 Uid = 0;
+		int32 Score = 0;
+		TArray<int32> TributeUids;
+		bool bSet = false;
+	};
+	/** Plays the active side's Main Phase to the end (or until a player question suspends it). */
 	void AiPlayMainPhase();
-	void AiPlayBattlePhase();
-	void AiNormalSummon();
-	void AiSetTraps();
-	void AiActivateSpells();
+	/** Performs the single best remaining Main Phase action; false when nothing is worth doing. */
+	bool AiTakeMainAction();
+	void AiCollectSpellActions(TArray<FAiAction>& Out);
+	void AiCollectSummonActions(TArray<FAiAction>& Out);
+	void AiCollectFieldActions(TArray<FAiAction>& Out);
+	bool AiPerform(const FAiAction& Action);
+	void AiPerformNormalSummon(const FAiAction& Action);
+	bool AiSetSpellTrap(int32 Uid);
 	void AiActivateSpellCard(FDuelCard& Card);
-	void AiActivateMonsterEffects();
-	void AiActivateManualTraps();
+	void AiPlayBattlePhase();
+	/** True when at least one attack this Battle Phase is worth declaring. */
+	bool AiWantsBattlePhase() const;
+	/** Worth of one attack; Target == nullptr is a direct attack.  <= 0 means do not. */
+	int32 AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Target) const;
+	/** Lets the AI answer the player's play with a Set card it activates by choice. */
+	void AiRespondWithSetCard(EDuelTimingWindow Window);
+	/** Whether the AI spends a counter Trap on this activation. */
+	bool AiWantsToCounter(EDuelOwner Side, const FDuelCard* Activated) const;
 	void AiDiscardToLimit();
-	bool AiAttackWith(FDuelCard& Attacker);
+	const FDuelAiProfile& AiProfile(EDuelOwner Side) const;
+	float AiWeight(EDuelOwner Side, const TCHAR* Key, float Default) const { return AiProfile(Side).Weight(Key, Default); }
+	int32 AiTasteBonus(const FDuelCard& Card) const;
+	/** Worth of holding a card, on a scale where an average card is 100. */
 	int32 AiCardValue(const FDuelCard& Card) const;
+	/** Worth of a card on the field to its controller, as Viewer can see it. */
+	int32 AiFieldValue(const FDuelCard& Card, EDuelOwner Viewer) const;
+	int32 AiBoardValue(EDuelOwner Side, EDuelOwner Viewer, bool bMonsters, bool bSpells) const;
+	int32 AiBestAtk(EDuelOwner Side, bool bAttackPositionOnly) const;
+	int32 AiLowestHandValue(EDuelOwner Side, int32 ExceptUid) const;
+	int32 AiSpellBenefit(const FDuelCard& Card);
+	int32 AiFieldSpellBenefit(const FDuelCard& Card);
+	int32 AiMonsterEffectBenefit(const FDuelCard& Card);
+	int32 AiSetCardBenefit(const FDuelCard& Card);
+	int32 AiRemovalBenefit(EDuelOwner Side, const FDuelCard& Target) const;
+	int32 AiSummonValue(const FDuelCard& Card, EDuelOwner Side, bool bSet) const;
+	bool AiChooseTributes(EDuelOwner Side, int32 Count, TArray<int32>& OutUids, int32& OutCost, int32& OutBestAtk) const;
+	bool AiHasFlipEffect(const FDuelCard& Card) const;
+	/** False for a Spell/Trap that has neither an engine handler nor a script. */
+	bool HasCardEffect(const FDuelCard& Card) const;
+	/** False on the first turn of a normal duel: the opening duelist cannot attack. */
+	bool IsBattlePhaseAllowed() const;
+
+	// ---- side-neutral versions of the player's field actions ----
+	bool SpecialSummonFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool FlipSummonFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanFlipSummon(const FDuelCard& Card) const;
+	bool ChangePositionFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanChangePosition(const FDuelCard& Card) const;
 
 	/**
 	 * The tail of the player's End-Phase handoff (turn-end log, END PHASE
@@ -758,14 +823,18 @@ private:
 		BattleStart,
 		Battle,
 		BattleEnd,
+		Main2,
 		EndPhase,
 		EndWindow,
 		Handoff
 	};
 	/** Where a suspended opponent turn resumes. */
 	EAiTurnStage AiTurnStage = EAiTurnStage::Idle;
-	int32 AiMainStep = 0;
 	int32 AiStepRepeats = 0;
+	/** How often each (card, action) was tried this turn, so no idea is retried forever. */
+	TMap<int32, int32> AiAttempts;
+	FDuelAiProfile PlayerAiProfile;
+	FDuelAiProfile OpponentAiProfile;
 
 	FDuelBannedListRuleset BannedList;
 

@@ -26,11 +26,13 @@ MODULE = REPO / "DuelAcademyIsland" / "Source" / "DuelAcademyIsland"
 SOURCES = [
     "DACardRecords",
     "DADuelEngine",
+    "DADuelEngineAI",
     "DADuelEngineDiagnostics",
     "DADuelResponseSelfTest",
     "DADuelRulesSelfTest",
     "DADuelistAI",
     "DAEffectRuntime",
+    "DAEffectRuntimeAI",
     "DAEffectRuntimeSelfTest",
     "DAOpponentSubsystem",
     "DAPuzzleRuntime",

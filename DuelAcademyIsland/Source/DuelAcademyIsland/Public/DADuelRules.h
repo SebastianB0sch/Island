@@ -314,6 +314,40 @@ struct FDuelScenario
 	}
 };
 
+/**
+ * How an AI-controlled side plays.  A07 authors these per opponent in
+ * Content/Data/Opponents/ai; MakeDuelAiProfile (DADuelistAI.h) converts one.
+ * The defaults are the neutral mid-strength duelist used when no profile is set.
+ */
+struct FDuelAiProfile
+{
+	FString Id;
+	/** 1 plays on instinct, 2 weighs risks, 3 also conserves cards and re-positions carefully. */
+	int32 Difficulty = 2;
+	/** 0 never takes a risk, 1 always presses the attack. */
+	float Aggression = 0.75f;
+	/** Taste per action kind: attack, direct_attack, removal, equip, burn, stall, ... */
+	TMap<FString, float> Weights;
+	/** ATK from which attacking an unknown Set monster is worth the risk. */
+	int32 AttackIntoSetAtk = 1900;
+	/** Minimum ATK gained over the best monster given up in a Tribute Summon. */
+	int32 TributeMinGain = 200;
+	/** Removal is kept for monsters at least this strong unless the board is lost without it. */
+	int32 SaveRemovalForAtk = 1600;
+	/** At or below this LP every defensive Trap is used as soon as it can be. */
+	int32 HoldTrapLp = 2500;
+	bool bDirectAttackWhenLethal = true;
+	bool bRespectFaceDown = true;
+	TArray<FString> PreferredCards;
+	TArray<FString> AvoidCards;
+
+	float Weight(const TCHAR* Key, float Default) const
+	{
+		const float* Found = Weights.Find(Key);
+		return Found ? *Found : Default;
+	}
+};
+
 /** Ante selection and transfer state.  Inventory changes are A06's job. */
 struct FDuelAnteState
 {

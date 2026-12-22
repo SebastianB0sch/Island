@@ -1,6 +1,7 @@
 #include "DAEffectRuntime.h"
 
 #include "DACardRecords.h"
+#include "DAEffectScriptJson.h"
 #include "DuelAcademyIsland.h"
 
 #include "Dom/JsonObject.h"
@@ -11,48 +12,13 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+using namespace DAEffectJson;
+
 namespace
 {
 	/** Bounds for effect-driven event cascades so a trigger loop cannot stall a duel. */
 	constexpr int32 MaxPendingEffectEvents = 64;
 	constexpr int32 MaxEffectEventsPerCascade = 128;
-
-	FString ReadString(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const FString& Default = FString())
-	{
-		FString Value;
-		if (Object.IsValid() && Object->TryGetStringField(Key, Value))
-		{
-			return Value;
-		}
-		return Default;
-	}
-
-	int32 ReadInt(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, int32 Default = 0)
-	{
-		// D9: script-read ints are clamped well past any legal value (LP
-		// amounts, draw counts, counters, card ids) so malformed JSON cannot
-		// produce runaway or implementation-defined truncation values.
-		double Number = 0.0;
-		if (Object.IsValid() && Object->TryGetNumberField(Key, Number))
-		{
-			if (!FMath::IsFinite(Number))
-			{
-				return Default;
-			}
-			return static_cast<int32>(FMath::Clamp(Number, -1.0e9, 1.0e9));
-		}
-		return Default;
-	}
-
-	bool ReadBool(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, bool Default = false)
-	{
-		bool bValue = Default;
-		if (Object.IsValid() && Object->TryGetBoolField(Key, bValue))
-		{
-			return bValue;
-		}
-		return Default;
-	}
 
 	bool ScriptHasOperation(const FDEffectScript& Script, const TCHAR* Operation)
 	{
@@ -2304,7 +2270,8 @@ bool FDAEffectRuntime::TryStartScript(const FDEffectScript& Script, const FDuelC
 		}
 		else
 		{
-			ContinueAfterOptional(Context, true);
+			// The AI declines an optional effect that would only cost it.
+			ContinueAfterOptional(Context, EstimateScript(Script, SourceCard, Event) > 0);
 		}
 		return true;
 	}
@@ -2366,9 +2333,6 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 	Request.bCancellable = Min == 0;
 	Request.Context = Context.Script.Id;
 
-	const bool bEquipScript = ScriptHasOperation(Context.Script, TEXT("equip"));
-	int32 BestEquipUid = 0;
-	int32 BestEquipAtk = -1;
 	for (int32 Uid : CandidateUids)
 	{
 		const FDuelCard* Card = Engine->FindCard(Uid);
@@ -2392,49 +2356,9 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 		Option.CardId = Card->Data.Id;
 		Option.Zone = EDuelZone::None;
 		Request.Options.Add(Option);
-		if (bEquipScript && Card->IsMonster() && Card->Controller == Context.SourceCard.Controller)
-		{
-			const int32 Atk = Engine->GetAtk(*Card);
-			if (Atk > BestEquipAtk)
-			{
-				BestEquipAtk = Atk;
-				BestEquipUid = Uid;
-			}
-		}
 	}
-	TSet<int32> Added;
-	if (bEquipScript && BestEquipUid != 0)
-	{
-		Added.Add(BestEquipUid);
-		Request.DefaultOptionIds.Add(BestEquipUid);
-	}
-	for (int32 Uid : CandidateUids)
-	{
-		if (Request.DefaultOptionIds.Num() >= FMath::Max(1, Min))
-		{
-			break;
-		}
-		if (Uid != Context.SourceCard.Uid && !Added.Contains(Uid))
-		{
-			Added.Add(Uid);
-			Request.DefaultOptionIds.Add(Uid);
-		}
-	}
-	if (Request.DefaultOptionIds.Num() < FMath::Max(1, Min))
-	{
-		for (int32 Uid : CandidateUids)
-		{
-			if (Request.DefaultOptionIds.Num() >= FMath::Max(1, Min))
-			{
-				break;
-			}
-			if (!Added.Contains(Uid))
-			{
-				Added.Add(Uid);
-				Request.DefaultOptionIds.Add(Uid);
-			}
-		}
-	}
+	// Preselected for the player, played as is by the AI.
+	Request.DefaultOptionIds = BestTargets(Context.Script, Context.SourceCard, CandidateUids, Chooser, Min, Max);
 
 	++PromptCount;
 	if (Engine->RequestChoice(Request,
@@ -2592,23 +2516,66 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		return;
 	}
 
+	ContinueScript(Context);
+}
+
+void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
+{
+	if (!Engine || Engine->bWinnerSet)
+	{
+		return;
+	}
+	if (!Context.bCostsPaid)
+	{
+		for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
+		{
+			if (RequestStepPick(Context, Cost))
+			{
+				return;
+			}
+		}
+	}
+
 	const bool bPreviousExecuting = bExecuting;
 	bExecuting = true;
 	FString Error;
-	if (!PayCosts(Context, Error))
+	if (!Context.bCostsPaid)
 	{
-		++FailedScripts;
-		Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
-		bExecuting = bPreviousExecuting;
-		if (!bPreviousExecuting && !bDispatchingEvents)
+		if (!PayCosts(Context, Error))
 		{
-			DrainPendingEvents();
+			++FailedScripts;
+			Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
+			bExecuting = bPreviousExecuting;
+			if (!bPreviousExecuting && !bDispatchingEvents)
+			{
+				DrainPendingEvents();
+			}
+			return;
 		}
-		return;
+		Context.bCostsPaid = true;
+		MarkUsed(Context.Script, Context.SourceCard);
 	}
 
-	MarkUsed(Context.Script, Context.SourceCard);
-	if (ExecuteOperations(Context, Error))
+	bool bSucceeded = true;
+	while (Context.OperationIndex < Context.Script.Operations.Num() && !Engine->bWinnerSet)
+	{
+		const TSharedPtr<FJsonObject> Operation = Context.Script.Operations[Context.OperationIndex];
+		// The pick may be answered later (or at once): this call is finished
+		// either way and must not count as "executing" meanwhile.
+		bExecuting = bPreviousExecuting;
+		if (RequestStepPick(Context, Operation))
+		{
+			return;
+		}
+		bExecuting = true;
+		++Context.OperationIndex;
+		if (!ExecuteOperation(Operation, Context, Error))
+		{
+			bSucceeded = false;
+			break;
+		}
+	}
+	if (bSucceeded)
 	{
 		++ExecutedScripts;
 	}
@@ -2617,19 +2584,8 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		++FailedScripts;
 		Engine->Log(FString::Printf(TEXT("Effect %s failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
 	}
-
-	// Runtime-triggered Trap Cards are not sent to the Graveyard by the legacy
-	// activation path.  Do it here for one-shot Trap scripts.
-	if (Context.SourceCard.IsTrap()
-		&& Context.Script.Duration != TEXT("while_face_up")
-		&& Context.Script.Trigger != EDEffectTrigger::Continuous)
-	{
-		if (FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid))
-		{
-			Trap->bFaceUp = true;
-			Engine->DestroySpellTrap(*Trap, true);
-		}
-	}
+	bExecuting = true;
+	FinishScript(Context);
 	bExecuting = bPreviousExecuting;
 
 	// A manual activation is not inside FireEvent, so its effect-driven events
@@ -2644,11 +2600,88 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		RecomputeContinuous();
 		Engine->CheckWinner();
 	}
+	if (Context.Script.Trigger == EDEffectTrigger::InherentSummon && !Engine->bWinnerSet)
+	{
+		if (FDuelCard* Placed = Engine->FindMonster(Context.SourceCard.Uid))
+		{
+			Engine->TriggerSummonTraps(*Placed, false);
+		}
+	}
+}
+
+void FDAEffectRuntime::FinishScript(const FDEffectContext& Context)
+{
+	// Runtime-triggered Trap Cards are not sent to the Graveyard by the legacy
+	// activation path.  Do it here for one-shot Trap scripts.
+	if (Context.SourceCard.IsTrap()
+		&& Context.Script.Duration != TEXT("while_face_up")
+		&& Context.Script.Trigger != EDEffectTrigger::Continuous)
+	{
+		if (FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid))
+		{
+			Trap->bFaceUp = true;
+			Engine->DestroySpellTrap(*Trap, true);
+		}
+	}
+}
+
+bool FDAEffectRuntime::RequestStepPick(const FDEffectContext& Context, const TSharedPtr<FJsonObject>& Step)
+{
+	const EDuelOwner Chooser = Context.SourceCard.Controller;
+	if (Chooser != EDuelOwner::Player || Engine->bAutoAnswerAllChoices
+		|| Context.StepPicks.ContainsByPredicate([&Step](const FDEffectContext::FStepPick& Pick) { return Pick.Step == Step; }))
+	{
+		return false;
+	}
+	TArray<int32> Options;
+	int32 Min = 0;
+	int32 Max = 0;
+	if (!CollectStepOptions(Step, Context, Options, Min, Max) || Max <= 0 || Options.Num() <= Max)
+	{
+		return false;
+	}
+	const FString Op = ReadString(Step, TEXT("op"));
+	const TCHAR* Verb = Op == TEXT("tribute") ? TEXT("Tribute")
+		: (Op == TEXT("discard") ? TEXT("discard")
+			: (Op == TEXT("banish") ? TEXT("banish")
+				: (Op == TEXT("special_summon") ? TEXT("Special Summon")
+					: (Op == TEXT("search") || Op == TEXT("return_to_hand") ? TEXT("add to the hand") : TEXT("use")))));
+	const FString Prompt = FString::Printf(TEXT("%s: choose %d card(s) to %s."), *CardName(Context.SourceCard), Max, Verb);
+	TArray<int32> Ranked = Options;
+	RankPicks(Ranked, Step, Context.SourceCard, Chooser);
+	++PromptCount;
+	Engine->ChooseCardsFor(Chooser, Context.SourceCard, Prompt, Options, Max, Ranked,
+		[this, Context, Step](const TArray<int32>& Picked)
+		{
+			FDEffectContext Resumed = Context;
+			Resumed.StepPicks.Add({ Step, Picked });
+			ContinueScript(Resumed);
+		});
+	return true;
 }
 
 // ---------------------------------------------------------------------------
 // Costs
 // ---------------------------------------------------------------------------
+
+namespace
+{
+	/** A cost is paid in full or not at all: "banish 2" is not payable with 1. */
+	bool HasRequiredCount(const TSharedPtr<FJsonObject>& Cost, int32 Available)
+	{
+		const TSharedPtr<FJsonObject>* Selector = nullptr;
+		if (!Cost->TryGetObjectField(TEXT("target"), Selector) || !Selector || !Selector->IsValid())
+		{
+			return true;
+		}
+		const TSharedPtr<FJsonObject>* Range = nullptr;
+		if ((*Selector)->TryGetObjectField(TEXT("count"), Range) && Range && Range->IsValid())
+		{
+			return Available >= ReadInt(*Range, TEXT("min"), 1);
+		}
+		return Available >= ReadInt(*Selector, TEXT("count"), 1);
+	}
+}
 
 bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context,
 	FString& OutError) const
@@ -2672,8 +2705,11 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	}
 	if (Op == TEXT("discard") || Op == TEXT("discard_random"))
 	{
-		const int32 Needed = Targets.Num() > 0 ? Targets.Num() : FMath::Max(1, Count);
-		if (Side.Hand.Num() < Needed)
+		// The card being activated cannot pay for itself.
+		const int32 SourceUid = Context.SourceCard.Uid;
+		const int32 Available = Side.Hand.FilterByPredicate([SourceUid](const FDuelCard& C) { return C.Uid != SourceUid; }).Num();
+		if (Targets.Num() > 0 ? !HasRequiredCount(Cost, Targets.Num()) : Available < FMath::Max(1, Count)
+			|| Cost->HasField(TEXT("target")))
 		{
 			OutError = TEXT("not enough cards in hand");
 			return false;
@@ -2682,7 +2718,7 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	}
 	if (Op == TEXT("tribute"))
 	{
-		if (Targets.Num() == 0)
+		if (Targets.Num() == 0 || !HasRequiredCount(Cost, Targets.Num()))
 		{
 			OutError = TEXT("no tribute target");
 			return false;
@@ -2721,7 +2757,7 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	{
 		return true;
 	}
-	if (Targets.Num() == 0)
+	if (Op != TEXT("pay_lp") && (Targets.Num() == 0 || !HasRequiredCount(Cost, Targets.Num())))
 	{
 		OutError = TEXT("no cost target");
 		return false;
@@ -2729,7 +2765,7 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	return true;
 }
 
-bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutError)
+bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 {
 	for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
 	{
@@ -2746,6 +2782,7 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 		const int32 Count = ReadInt(Cost, TEXT("count"), 1);
 		TArray<int32> Targets;
 		ResolveCostTargets(Cost, Context, Targets);
+		Context.CostUids.Append(Targets);
 
 		if (Op == TEXT("pay_lp"))
 		{
@@ -2912,8 +2949,7 @@ bool FDAEffectRuntime::ResolveCostTargets(const TSharedPtr<FJsonObject>& Cost, c
 	const TSharedPtr<FJsonObject>* TargetObject = nullptr;
 	if (Cost->TryGetObjectField(TEXT("target"), TargetObject) && TargetObject && TargetObject->IsValid())
 	{
-		ResolveTargetObjectUids(*TargetObject, Context.SourceCard, Context.Event, OutUids);
-		return OutUids.Num() > 0;
+		return ResolveStepSelector(Cost, Context, OutUids);
 	}
 
 	const FString Zone = ReadString(Cost, TEXT("zone"));
@@ -2960,49 +2996,92 @@ bool FDAEffectRuntime::ResolveOperationTargets(const TSharedPtr<FJsonObject>& Op
 	const TSharedPtr<FJsonObject>* TargetObject = nullptr;
 	if (Operation->TryGetObjectField(TEXT("target"), TargetObject) && TargetObject && TargetObject->IsValid())
 	{
-		ResolveTargetObjectUids(*TargetObject, SourceCard, Event, OutUids);
-		return OutUids.Num() > 0;
+		return ResolveStepSelector(Operation, Context, OutUids);
 	}
 	return false;
 }
 
-bool FDAEffectRuntime::ResolveTargetObjectUids(const TSharedPtr<FJsonObject>& TargetObject,
-	const FDuelCard& SourceCard, const FDEffectEvent& Event, TArray<int32>& OutUids) const
+bool FDAEffectRuntime::CollectStepOptions(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+	TArray<int32>& OutUids, int32& OutMin, int32& OutMax) const
 {
 	OutUids.Reset();
-	if (!TargetObject.IsValid())
+	OutMin = 0;
+	OutMax = 0;
+	const TSharedPtr<FJsonObject>* Selector = nullptr;
+	if (!Step.IsValid() || !Step->TryGetObjectField(TEXT("target"), Selector) || !Selector || !Selector->IsValid())
 	{
 		return false;
 	}
-	const FString Zone = ReadString(TargetObject, TEXT("zone"));
 	const TSharedPtr<FJsonObject>* Filter = nullptr;
-	TargetObject->TryGetObjectField(TEXT("filter"), Filter);
-	const TArray<FDuelCard> Candidates = CollectCandidates(Zone, SourceCard, Event);
-	int32 Count = 1;
+	(*Selector)->TryGetObjectField(TEXT("filter"), Filter);
+	const FString Op = ReadString(Step, TEXT("op"));
+	const bool bCost = Context.Script.Costs.Contains(Step);
+	for (const FDuelCard& Card : CollectCandidates(ReadString(*Selector, TEXT("zone")), Context.SourceCard, Context.Event))
+	{
+		if (!MatchesFilter(Card, Filter ? *Filter : nullptr, Context.SourceCard, Context.Event))
+		{
+			continue;
+		}
+		if (bCost)
+		{
+			// The card being activated cannot pay for itself, the effect's
+			// target cannot be spent before the effect reaches it, and one
+			// card never pays two costs.
+			const int32 Uid = Card.Uid;
+			if ((Op == TEXT("discard") && Uid == Context.SourceCard.Uid) || Context.TargetUids.Contains(Uid)
+				|| Context.StepPicks.ContainsByPredicate([&Step, Uid](const FDEffectContext::FStepPick& Pick)
+				{
+					return Pick.Step != Step && Pick.Uids.Contains(Uid);
+				}))
+			{
+				continue;
+			}
+		}
+		OutUids.Add(Card.Uid);
+	}
 	FString CountString;
 	const TSharedPtr<FJsonObject>* CountObject = nullptr;
-	if (TargetObject->TryGetStringField(TEXT("count"), CountString) && CountString == TEXT("all"))
+	if ((*Selector)->TryGetStringField(TEXT("count"), CountString) && CountString == TEXT("all"))
 	{
-		Count = Candidates.Num();
+		OutMax = OutUids.Num();
 	}
-	else if (TargetObject->TryGetObjectField(TEXT("count"), CountObject) && CountObject && CountObject->IsValid())
+	else if ((*Selector)->TryGetObjectField(TEXT("count"), CountObject) && CountObject && CountObject->IsValid())
 	{
-		Count = ReadInt(*CountObject, TEXT("max"), ReadInt(*CountObject, TEXT("min"), 1));
+		OutMin = ReadInt(*CountObject, TEXT("min"), 1);
+		OutMax = ReadInt(*CountObject, TEXT("max"), OutMin);
 	}
 	else
 	{
-		TargetObject->TryGetNumberField(TEXT("count"), Count);
+		OutMax = ReadInt(*Selector, TEXT("count"), 1);
 	}
-	for (const FDuelCard& Card : Candidates)
+	OutMax = FMath::Clamp(OutMax, 0, OutUids.Num());
+	OutMin = FMath::Min(OutMin > 0 ? OutMin : OutMax, OutMax);
+	return OutUids.Num() > 0;
+}
+
+bool FDAEffectRuntime::ResolveStepSelector(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+	TArray<int32>& OutUids) const
+{
+	for (const FDEffectContext::FStepPick& Pick : Context.StepPicks)
 	{
-		if (OutUids.Num() >= FMath::Max(0, Count))
+		if (Pick.Step == Step)
 		{
-			break;
+			OutUids = Pick.Uids;
+			return OutUids.Num() > 0;
 		}
-		if (MatchesFilter(Card, Filter ? *Filter : nullptr, SourceCard, Event))
-		{
-			OutUids.Add(Card.Uid);
-		}
+	}
+	int32 Min = 0;
+	int32 Max = 0;
+	if (!CollectStepOptions(Step, Context, OutUids, Min, Max))
+	{
+		return false;
+	}
+	if (OutUids.Num() > Max)
+	{
+		// Continuous effects re-resolve on every board change; ranking reads
+		// the stats they are busy computing, so they keep the board order.
+		if (!bRecomputing) RankPicks(OutUids, Step, Context.SourceCard, Context.SourceCard.Controller);
+		OutUids.SetNum(Max);
 	}
 	return OutUids.Num() > 0;
 }
@@ -3096,7 +3175,11 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 				{
 					break;
 				}
-				Engine->DiscardCard(Engine->SideRef(Side).Hand[0], Context.Script.Id);
+				const TArray<int32> Lowest = Engine->LowestValueHandUids(Side, 1);
+				if (FDuelCard* Card = Lowest.Num() > 0 ? Engine->FindCard(Lowest[0]) : nullptr)
+				{
+					Engine->DiscardCard(*Card, Context.Script.Id);
+				}
 			}
 		};
 		if (Player == TEXT("both"))
@@ -3721,22 +3804,6 @@ bool FDAEffectRuntime::ExecuteNegate(const TSharedPtr<FJsonObject>& Operation, c
 	if (Engine->ChainLinks.Num() > 0 && Targets.Num() == 0 && Context.Event.ChainLink <= 0)
 	{
 		Engine->ChainLinks.Last().bNegated = true;
-	}
-	return true;
-}
-
-bool FDAEffectRuntime::ExecuteOperations(const FDEffectContext& Context, FString& OutError)
-{
-	for (const TSharedPtr<FJsonObject>& Operation : Context.Script.Operations)
-	{
-		if (!ExecuteOperation(Operation, Context, OutError))
-		{
-			return false;
-		}
-		if (Engine->bWinnerSet)
-		{
-			break;
-		}
 	}
 	return true;
 }
@@ -5155,48 +5222,7 @@ bool FDAEffectRuntime::CanActivateScriptNow(const FDuelCard& Card, bool bNoScrip
 			continue;
 		}
 		bHasActivateScript = true;
-		if (IsOncePerTurnBlocked(Script, Card))
-		{
-			continue;
-		}
-		if (!EvaluateCondition(Script.Condition, Card, Card, Event))
-		{
-			continue;
-		}
-		if (Script.Target.IsValid())
-		{
-			TArray<int32> Resolved;
-			TArray<int32> Candidates;
-			bool bNeedsPrompt = false;
-			EDuelOwner Chooser = Card.Controller;
-			int32 Min = 0;
-			int32 Max = 0;
-			FString Prompt;
-			if (!ResolveScriptTarget(Script, Card, Event, Resolved, Candidates, bNeedsPrompt, Chooser, Min, Max, Prompt))
-			{
-				continue;
-			}
-			if (Min > 0 && Resolved.Num() == 0 && Candidates.Num() == 0)
-			{
-				continue;
-			}
-		}
-		FDEffectContext Context;
-		Context.Script = Script;
-		Context.SourceCard = Card;
-		Context.Event = Event;
-		Context.Chooser = Card.Controller;
-		bool bCostsOk = true;
-		for (const TSharedPtr<FJsonObject>& Cost : Script.Costs)
-		{
-			FString CostError;
-			if (!CanPayCost(Cost, Context, CostError))
-			{
-				bCostsOk = false;
-				break;
-			}
-		}
-		if (bCostsOk)
+		if (CanStartScript(Script, Card, Event))
 		{
 			return true;
 		}
@@ -5557,10 +5583,6 @@ bool FDAEffectRuntime::ActivateInherentSummon(int32 CardUid, FString& OutError)
 		Event.EventController = Card->Controller;
 		if (TryStartScript(Script, *Card, Event))
 		{
-			if (FDuelCard* Placed = Engine->FindMonster(CardUid))
-			{
-				Engine->TriggerSummonTraps(*Placed, false);
-			}
 			Engine->CheckWinner();
 			return true;
 		}
@@ -5606,8 +5628,7 @@ TArray<FDuelActionInfo> FDAEffectRuntime::GetManualActions(const FDuelCard& Card
 		Event.EventCard = Card;
 		Event.SourceController = Card.Controller;
 		Event.EventController = Card.Controller;
-		if (IsSourceAvailable(Script, Card, Event)
-			&& EvaluateCondition(Script.Condition, Card, Card, Event))
+		if (IsSourceAvailable(Script, Card, Event) && CanStartScript(Script, Card, Event))
 		{
 			FDuelActionInfo Action;
 			Action.Action = EDuelAction::ActivateEffect;

@@ -51,6 +51,18 @@ enum class EDEffectTrigger : uint8
 	Manual
 };
 
+/** What a Spell/Trap mainly does; the AI orders its plays by it. */
+enum class EDEffectRole : uint8
+{
+	Other,
+	Draw,
+	Backrow,
+	Search,
+	Removal,
+	Summon,
+	Burn
+};
+
 struct FDEffectEvent
 {
 	EDEffectTrigger Trigger = EDEffectTrigger::None;
@@ -229,6 +241,16 @@ public:
 	void ClearDeferredResponses() { DeferredResponses.Reset(); }
 	bool HasScriptTrigger(int32 CardId, EDEffectTrigger Trigger) const;
 
+	// AI estimates (DAEffectRuntimeAI.cpp).  An average card is worth 100.
+	/** Net worth of activating this card's scripts for Trigger now; 0 when none can start. */
+	int32 EstimateActivation(const FDuelCard& Card, EDEffectTrigger Trigger) const;
+	/** What the card's own on-summon and continuous scripts add to Normal Summoning it. */
+	int32 EstimateSummonEffect(const FDuelCard& Card) const;
+	int32 EstimateCosts(const FDuelCard& Card, EDEffectTrigger Trigger) const;
+	EDEffectRole GetEffectRole(int32 CardId) const;
+	/** True when the card's own Special Summon procedure could be performed now. */
+	bool CanInherentSummon(const FDuelCard& Card) const;
+
 	/** Summon and activation locks. */
 	bool IsSummonLocked(EDuelOwner Side, bool bSpecial) const;
 
@@ -259,6 +281,16 @@ private:
 		EDuelOwner Chooser = EDuelOwner::Player;
 		TArray<int32> TargetUids;
 		TArray<int32> CostUids;
+		/** Cards already chosen for a cost or operation with its own selector. */
+		struct FStepPick
+		{
+			TSharedPtr<FJsonObject> Step;
+			TArray<int32> Uids;
+		};
+		TArray<FStepPick> StepPicks;
+		/** Where to continue after a player's pick suspended the script. */
+		int32 OperationIndex = 0;
+		bool bCostsPaid = false;
 	};
 
 	struct FDeferredResponse
@@ -380,8 +412,14 @@ private:
 		const FDEffectContext& Context, TArray<int32>& OutUids) const;
 	bool CollectWholeZoneOperationTargets(const TSharedPtr<FJsonObject>& Operation,
 		const FDuelCard& SourceCard, const FDEffectEvent& Event, TArray<int32>& OutUids) const;
-	bool ResolveTargetObjectUids(const TSharedPtr<FJsonObject>& TargetObject,
-		const FDuelCard& SourceCard, const FDEffectEvent& Event, TArray<int32>& OutUids) const;
+	/** Everything a cost or operation's own { zone, filter, count } selector may take. */
+	bool CollectStepOptions(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+		TArray<int32>& OutUids, int32& OutMin, int32& OutMax) const;
+	/** The picks for such a step: the stored choice, otherwise the best ranked cards. */
+	bool ResolveStepSelector(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+		TArray<int32>& OutUids) const;
+	/** Asks the player which cards a step takes.  True when the script is suspended (or was resumed). */
+	bool RequestStepPick(const FDEffectContext& Context, const TSharedPtr<FJsonObject>& Step);
 	bool ResolveCostTargets(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context,
 		TArray<int32>& OutUids) const;
 
@@ -391,9 +429,30 @@ private:
 	void ContinueAfterOptional(FDEffectContext Context, bool bActivate);
 	void ContinueToTargets(FDEffectContext Context);
 	void ContinueAfterTargets(FDEffectContext Context, const TArray<int32>& TargetUids);
-	bool PayCosts(const FDEffectContext& Context, FString& OutError);
+	bool PayCosts(FDEffectContext& Context, FString& OutError);
 	bool CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context, FString& OutError) const;
-	bool ExecuteOperations(const FDEffectContext& Context, FString& OutError);
+	/** Costs, then operations; re-entered after every player pick. */
+	void ContinueScript(FDEffectContext Context);
+	void FinishScript(const FDEffectContext& Context);
+
+	FDEffectEvent MakeOwnEvent(const FDuelCard& Card, EDEffectTrigger Trigger) const;
+	/** Condition, once-per-turn, targets and costs - everything but the source's zone. */
+	bool CanStartScript(const FDEffectScript& Script, const FDuelCard& Card, const FDEffectEvent& Event) const;
+	bool IsOnField(const FDuelCard& Card) const;
+	bool IsHarmfulStep(const TSharedPtr<FJsonObject>& Step, const FDuelCard& Source) const;
+	/** The step that decides what the script's main target is for. */
+	TSharedPtr<FJsonObject> FindTargetStep(const FDEffectScript& Script) const;
+	int32 ScorePick(const FDuelCard& Card, const TSharedPtr<FJsonObject>& Step, const FDuelCard& Source,
+		EDuelOwner Chooser) const;
+	/** Sorts candidates best first from the chooser's point of view. */
+	void RankPicks(TArray<int32>& Uids, const TSharedPtr<FJsonObject>& Step, const FDuelCard& Source,
+		EDuelOwner Chooser) const;
+	TArray<int32> BestTargets(const FDEffectScript& Script, const FDuelCard& Card, const TArray<int32>& Candidates,
+		EDuelOwner Chooser, int32 Min, int32 Max) const;
+	int32 EstimateScript(const FDEffectScript& Script, const FDuelCard& Card, const FDEffectEvent& Event) const;
+	int32 EstimateOperation(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context) const;
+	int32 EstimateStepCost(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context) const;
+	int32 EstimateEquip(const FDuelCard& Equip, const FDuelCard& Bearer) const;
 	bool ExecuteOperation(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context,
 		FString& OutError);
 
