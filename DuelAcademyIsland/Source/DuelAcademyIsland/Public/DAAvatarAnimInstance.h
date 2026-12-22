@@ -22,9 +22,14 @@
 //     coat-tail cloth bones (skirt_* / coattail_*, Tools/dai/anime/outfit.py) and the J_Sec_* helpers, in
 //     world space so they swing when the character starts, stops and turns; a head sphere keeps hair out of
 //     the face
-//   * look-at: neck + head turn towards a target (the player while talking), clamped and eased
-//   * face: random blinks (sometimes double), lip-sync visemes while talking, eased emotions - all on the
-//     face morph targets exported with the cast (Blink, A/I/U/E/O, Joy/Angry/Sorrow/Surprised/Fun)
+//   * feet: planted in world space while the body turns or stops (closing steps, stepping round on the spot) and
+//     set onto the ground they really stand on (slopes, stairs) by two-bone leg IK, the pelvis following
+//   * gaze: the eyes jump to a target (the player while talking) and wander over it, the head, neck and chest
+//     follow; a glance away now and then; without a target the eyes still move
+//   * breath: running raises the exertion; the chest and shoulders heave until the character has recovered
+//   * face: blinks (sometimes double, often with a gaze shift), syllable by syllable lip-sync with phrases and
+//     pauses while talking, eased emotions - all on the face morph targets exported with the cast (Blink,
+//     A/I/U/E/O, Joy/Angry/Sorrow/Surprised/Fun). The state machines are in DALivingMotion.h.
 //   * motorcycle rider: the pelvis on the seat, the back leaning until the hands reach the grips, two-bone IK
 //     arms and legs onto the bars and pegs (a foot on the ground at a stop), driven by UDAAvatarComponent from
 //     the bike's FDARiderTargets (DARiderIK in the .cpp)
@@ -36,9 +41,11 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "DALivingMotion.h"
 #include "DAAvatarAnimInstance.generated.h"
 
 class UAnimSequence;
+class USkeletalMeshComponent;
 
 // ---- rider IK targets begin (extracted by Tools/tests/rider/extract.py)
 /**
@@ -115,7 +122,13 @@ public:
 	/** Ease an emotion morph (Joy, Angry, Sorrow, Surprised, Fun) towards Weight; NAME_None clears all. */
 	void SetEmotion(FName Emotion, float Weight);
 
-	/** Turn the head towards a world location (bEnable false eases back to the animation). */
+	/** Whether the feet stand on something (false in the air, in the water and on the motorcycle). */
+	void SetFeetOnGround(bool bOnGround) { bFeetOnGround = bOnGround; }
+
+	/** How much of a look at the target the current action leaves the head (1 = all). */
+	void SetLookScale(float InScale) { LookScaleTarget = FMath::Clamp(InScale, 0.f, 1.f); }
+
+	/** Turn the eyes and head towards a world location (bEnable false eases back to the animation). */
 	void SetLookAtTarget(const FVector& WorldLocation, bool bEnable);
 
 	/** Self-test / debug: spring chains on this skeleton, the largest spring deflection (degrees) of the last
@@ -165,13 +178,8 @@ private:
 	// face
 	bool bTalking = false;
 	bool bHasFace = false;
-	float BlinkTimer = 2.f;
-	float BlinkClock = -1.f;
-	bool bDoubleBlink = false;
-	float TalkClock = 0.f;
-	float VisemeHold = 0.f;
-	int32 Viseme = 0;
-	float VisemeWeights[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };
+	DALiving::FBlink Blink;
+	DALiving::FSpeech Speech;
 	TMap<FName, float> EmotionTargets;
 	TMap<FName, float> EmotionWeights;
 	FRandomStream FaceRng;
@@ -188,6 +196,19 @@ private:
 	FVector LookTargetWorld = FVector::ZeroVector;
 	bool bLookAt = false;
 	float LookAlpha = 0.f;
+	float LookScale = 1.f;
+	float LookScaleTarget = 1.f;
+	DALiving::FGaze Gaze;
+	DALiving::FExertion Exertion;
+	void UpdateGaze(const FTransform& ComponentToWorld, float Dt);
+
+	// feet on the ground: height (component space, cm) and normal under each foot, from last frame's shown soles
+	void TraceFeet(const USkeletalMeshComponent& Comp, const FVector (&Sole)[2], const bool (&bContact)[2], float Dt);
+	bool bFeetOnGround = true;
+	float FootGround[2] = { 0.f, 0.f };
+	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
+	FVector LastSole[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	bool bHaveSole = false;
 
 	float GroundSpeed = 0.f;
 	float SwimAlpha = 0.f;
@@ -206,6 +227,8 @@ private:
 	float ActionTimeB = 0.f;
 	float ActionWeightA = 0.f;
 	float ActionWeightB = 0.f;
+	float ActionVelocityA = 0.f;
+	float ActionVelocityB = 0.f;
 	float ActionTargetA = 0.f;
 	float ActionPlayRateA = 1.f;
 	float ActionPlayRateB = 1.f;

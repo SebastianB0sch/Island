@@ -207,19 +207,20 @@ Tools/portrait_check.py --strict` verifies the base busts and every declared exp
 
 The skeleton uses the **UE5 Mannequin** naming (`pelvis`, `spine_01`, `upperarm_l` …). Locomotion is
 solved rather than lifted from a stock clip: `Tools/dai/anime/gait.py` generates the **idle, walk and run**
-cycles from a biomechanical gait model authored to human gait-lab norms. The walk is 1.5 m/s at 120 steps/min
-(0.75 m steps, 60 % stance, ~4 cm pelvis bob); the run is 4.2 m/s at ~171 steps/min (1.47 m steps, ~0.2 s
-ground contact and a real flight phase). The walking shoe rolls heel → flat → ball → toe, while the run lands
-on a level midfoot and quickly recovers the heel after toe-off. Two-bone leg IK plants the ankle on the ground
-while the pelvis follows the natural bob (walk: lowest at double support, highest at midstance; run: compressed
-at midstance, highest mid-flight). Reach-aware release and landing anticipation keep the pelvis continuous at
-the flight boundaries; the pelvis sways/yaws under a counter-rotating spine, the head stays level, and the arms
-swing in opposition (a fraction of a beat behind the legs) with 80-105° elbow flexion and relaxed wrists. The
-idle breathes ~15 times a minute with a slow weight shift.
-Every cycle is validated at build time for contact speed, ground penetration, contact percentage, knee and
-elbow ranges, loop closure **and human cadence / step length**, with dense sub-frame reach checks on the run,
-so a take that would read as shuffling, as legs spinning faster than the body travels, or with an IK-clamped
-running leg fails the build.
+cycles for each skeleton from joint curves measured on people (hip, knee and ankle over the gait cycle). The walk
+is 1.5 m/s, the run 4.2 m/s; step length and cadence follow the leg length, so the boys walk at 120 steps/min in
+0.75 m steps and the shorter girls at 129-133 in 0.70 m steps (run: 171 and 180-185 steps/min). The walking shoe
+rolls heel → flat → ball → toe, the run lands on the midfoot and picks the heel up behind; the pelvis bobs, sways,
+drops and yaws under a counter-rotating spine, the head stays level, and the arms swing from the shoulder with the
+forearm, wrist and fingers trailing. The 12 s idle breathes, sighs, shifts its weight from leg to leg and looks
+about.
+Every cycle is validated at build time for contact speed, ground penetration, contact percentage, distance from
+the measured joint curves, elbow range, loop closure **and human cadence / step length**, so a take that would
+read as shuffling, or as legs spinning faster than the body travels, fails the build.
+
+All other takes come from `Tools/dai/anime/performance.py`: keyed poses on smooth curves whose hands, wrists and
+fingers arrive a moment after the arm (`hands.py`), over legs that are solved again for every frame, so both shoes
+stay planted to a fraction of a millimetre. None of the anime cast's takes is a third-party clip.
 
 At runtime a native animation instance (`DAAvatarAnimInstance`) blends **idle → walk → run** following a
 human cadence model: below the walk speed the step rate *and* the step length drop together (~√speed, no
@@ -240,11 +241,24 @@ Jump, Fall, Land, Swim, Tread, Duel and gestures are crossfaded action layers wi
   avatar rights itself and **treads water** (sculling hands, eggbeater kick). The player swims 1.5 m/s
   (2.2 m/s with Shift) — the old 3.3 m/s outpaced any human swimmer and left the stroke behind the body.
 * **Duel** stance has IK-planted feet, soft knees, the disk forearm level across the body and the card hand by
-  the chest, breathing through a 4 s loop.
-* **Gestures** (wave, yes / no, clap, interact) are CC0 Quaternius takes retargeted onto each model with the
-  legs re-solved so both feet stay planted. Students wave when you walk up to them, nod (or shake their head)
-  when they talk, and the player reaches out when using doors and counters; a gesture never plays while
-  moving, so it cannot freeze the legs over the ground.
+  the chest, breathing and shifting its weight through an 8 s loop.
+* **Gestures** (wave, yes / no, clap, interact) and **Talk**, a 9.6 s loop of conversational hands, nods and weight
+  shifts. Students wave when you walk up to them, nod (or shake their head) when they talk, and the player reaches
+  out when using doors and counters; a gesture never plays while moving, so it cannot freeze the legs over the
+  ground.
+* **Fidgets**: a character left standing settles the duel disk on the arm or stretches the neck every 7-22 s, and
+  drops it as soon as somebody wants something.
+
+What depends on the moment is solved in the game, on top of the takes (`DALivingMotion.h`, `DABodyIK` in
+`DAAvatarAnimInstance.cpp`; tested outside the engine by `Tools/tests/test_living_motion.py`):
+
+* **Feet stay where they stand.** A shoe in contact is held in world space while the body turns over it. Turning on
+  the spot, stopping in mid-stride or changing the stance makes the character take real steps: one foot at a time,
+  the inner foot first, landing where the turn is heading, with the hips lagging behind the shoulders.
+* **Feet find the ground.** Traces under both shoes set them on slopes and stairs (player always, others within
+  25 m of the camera), the pelvis sinks until both legs reach, and the body rises over a stair instead of jumping
+  up with the capsule.
+* **Breath**: running raises the exertion; chest and shoulders keep heaving after a sprint until it has worn off.
 
 The player moves at a human-scale 1.5 m/s walk and 4.2 m/s sprint; NPCs stroll at 1.4 m/s and take a step or
 two to get going and to stop. The single-node `SK_Student` and procedural fallback avatars use the same rules
@@ -253,7 +267,7 @@ Unreal's IK Retargeter auto-maps the skeletons to Manny/Quinn if you want the en
 
 ![Gait](Docs/renders/gait.jpg)
 
-*Walk and run cycles rendered from the gait solver at human cadence (120 and 171 steps/min): walking heel strike, flat, heel-off and toe-off; running midfoot contact, a real flight phase and stance compression, with the arms and shoulders counter-swinging.*
+*Walk and run cycles rendered from the gait solver at human cadence (120 and 171 steps/min): walking heel strike, flat, heel-off and toe-off; running midfoot contact, stance compression and flight, with the arms and shoulders counter-swinging.*
 
 ### Anime rendering, cloth and animation
 
@@ -282,18 +296,18 @@ free tools (Blender as a Python module, numpy / scipy, Unreal's own C++):
 * **Secondary motion** (`UDAAvatarAnimInstance`): a VRM-style verlet spring solver in the native
   animation proxy swings the hair (the `HairJoint_*` chains, see "Hair physics") and the skirt and
   coat-tail bones in world space. They lag, overshoot and settle when a character starts, stops or
-  turns, and a head sphere keeps hair out of the face. It runs after the blended takes, so it works on every
+  turns, the same way at every frame rate, and a head sphere keeps hair out of the face. It runs after the blended takes, so it works on every
   clip.
 * **Facial animation**: the face has 16 **morph targets** relative to each
   character's baked resting expression (`Blink`, `Blink_L/R`, the visemes `A I U E O`, `Joy`, `Angry`,
   `Sorrow`, `Surprised`, `Fun`, `EyeJoy`, `BrowAngry`, `BrowSorrow`). At runtime the characters blink every
-  2-6 s (one in five is a double blink) and lip-sync while speaking, and emotions ease in and out
-  (`UDAAvatarComponent::SetTalking / SetEmotion`). NPCs smile a little while you chat with them.
-* **Look-at**: neck and head turn towards the player while talking or standing close (clamped to 65° yaw and
-  28° pitch, split 40 / 60 between neck and head, released when you walk behind them).
-* **Takes**: the idle stands in contrapposto (the weight on one leg, hip shifted over it, the free knee
-  relaxed and the shoulders counter-tilted) with breathing on top. A new **Talk** take raises a hand
-  palm-up in two explanatory beats with head nods, and plays over the idle while a character speaks.
+  2-6 s (twice as often in conversation, sometimes double, and with large gaze shifts) and lip-sync while
+  speaking: syllables that open on a vowel and nearly close for the consonant, grouped into phrases with pauses
+  for breath. Emotions ease in and out (`UDAAvatarComponent::SetTalking / SetEmotion`). NPCs smile a little while
+  you chat with them.
+* **Gaze**: the eyes jump to the player while talking or standing close and wander over the face, with a glance
+  away now and then; the head, neck and chest follow a tenth of a second later (up to 75° yaw and 32° pitch), and
+  let go when you walk behind them. With nothing to look at the eyes still move.
 * **Real heights**: each character has a standing height in cm (`cast.py` `height`: students 153-183 cm,
   staff up to 186 cm, generic boys 170 cm and girls 160 cm ±5 %). The runtime scale is derived from the
   body's own height, so a door, a stair step and a 1.5 m/s walk read at the same human scale as
@@ -389,7 +403,7 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
   older CC0 low-poly student and a procedural avatar remain as fallbacks when no cast is imported.
 * **Human-scale locomotion**: a 1.5 m/s walk (WASD) and 4.2 m/s sprint (Shift) at human cadence (120 and
   ~171 steps/min), with phase-matched idle/walk/run blending whose step rate and length follow real ground
-  speed, foot-planted cycles, lean into turns, and jump/fall/land/swim/tread transitions timed to physics.
+  speed, feet planted on the real ground (slopes, stairs, turning on the spot), lean into turns, and jump/fall/land/swim/tread transitions timed to physics.
   The old 450/950 cm/s arcade speeds were retired because they made any authored stride skate.
 * Location banners + "**New location discovered**" tracking (20 named locations and 19 rooms), compass, minimap.
 * **Island map with fast travel** (M): pick a location with Up/Down + Enter or click a marker. The selected
@@ -475,8 +489,8 @@ springs (the fork dives on the brakes, the rear squats under power, both bottom 
 wheels stay on the ground - the swingarm swings, the fork sliders telescope over the stanchions and the
 shock spring compresses, and every bump reaches the front wheel a wheelbase before the rear.
 
-The rider is posed onto the bike every frame (`DARiderIK` in `DAAvatarAnimInstance.cpp`, on top of the idle
-take): hips on the seat, back leaning until the hands close on the grips (they follow the steering), knees
+The rider is posed onto the bike every frame (`DARiderIK` in `DAAvatarAnimInstance.cpp`, on top of the
+Ride take, which curls the fingers round the grips): hips on the seat, back leaning until the hands close on the grips (they follow the steering), knees
 forward and out round the tank, the balls of the feet on the pegs. The riding style follows the bike -
 seated and a little forward when cruising, chest down behind the plate when boosting, up on the pegs over
 jumps and through the landing (the legs soak it up), weight back on the brakes, upper body more upright than
@@ -552,9 +566,9 @@ Tools/                      procedural asset pipeline (Python + Blender 5.2 "bpy
   dai/textures.py           detail/normal maps from the photo sets (procedural fallback), terrain layers
   dai/thirdparty.py         third-party ingestion: registry, glTF/FBX/OBJ import, PBR texture extraction
   dai/character.py          rigged third-party student -> SK_Student + A_Student_<State> FBX
-  dai/anime/                anime cast on one UE5-Mannequin-named skeleton; biomechanical idle/walk/run
-                            gait solver (gait.py, foot-planting IK + validation); CC0 gesture takes
-                            retargeted onto the skeleton, cast.json
+  dai/anime/                anime cast on UE5-Mannequin-named skeletons; idle/walk/run solver from measured
+                            joint curves (gait.py, with validation), every other take (performance.py),
+                            arms / wrists / fingers (hands.py), cast.json
                             (cast.py = who is who; roster.py = named ambient NPC identities; expressions.py =
                             morph recipes for the portrait frames; portrait_cast.py = portrait-only slots;
                             models.py = import path for artist-made models)
@@ -625,7 +639,7 @@ for what is still procedural. Without the packs the native vegetation, curated
 CC0 props and procedural street furniture stay in place.
 
 The gait solver validates every generated cycle before export (contact speed, penetration, contact
-percentage, knee range, loop closure). To check the runtime blend and planted feet in the engine:
+percentage, distance from the measured joint curves, loop closure). To check the runtime blend and planted feet in the engine:
 
 ```text
 UnrealEditor-Cmd DuelAcademyIsland.uproject /Game/DuelAcademy/Maps/DuelAcademyIsland -game -windowed -DALocomotionTest

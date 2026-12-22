@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="*")
-    ap.add_argument("--poses", default=None, help="comma list of Idle,Walk,Run,Duel,Sit,Talk")
+    ap.add_argument("--poses", default=None, help="comma list of Idle,Walk,Run,Duel,Sit,Talk,Wave,Clap,Fidget1")
     ap.add_argument("--json", default=None)
     ap.add_argument("-v", action="store_true", help="print the poking layer pairs per pose")
     ap.add_argument("--dense", action="store_true", help="every other frame of every take instead of key frames")

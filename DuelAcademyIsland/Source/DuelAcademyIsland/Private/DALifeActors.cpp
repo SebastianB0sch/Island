@@ -198,18 +198,24 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 		const float Wobble = 1.f + 0.22f * FMath::Sin(B.Angle * 0.37f + B.Seed);
 		const float Rad = B.Loop * Wobble;
 		const float Climb = Height * 0.12f * FMath::Sin(Time * 0.17f + B.Seed * 1.9f);
-		const FVector Pos = B.Home + FVector(FMath::Cos(B.Angle) * Rad, FMath::Sin(B.Angle) * Rad, Climb);
+		FVector Pos = B.Home + FVector(FMath::Cos(B.Angle) * Rad, FMath::Sin(B.Angle) * Rad, Climb);
 		// Heading = the tangent of the loop; bank into the turn like a gliding bird.
 		const float Yaw = FMath::RadiansToDegrees(B.Angle) + 90.f * B.Turn;
 		// FRotator roll > 0 dips the right wing: a left (counter-clockwise, Turn = +1) turn banks left.
 		const float Bank = -22.f * B.Turn;
 		const FQuat Body = FRotator(0.f, Yaw, Bank).Quaternion();
 
-		// Wing beat: a few beats, then a glide with the wings held slightly up (gulls glide most of the time).
+		// Wing beat: a few beats, then a glide with the wings held slightly up (gulls glide most of the time). The
+		// beats swell out of the glide and die away into it. The downstroke takes longer than the upstroke, and
+		// the body rides up on it.
 		const float Cycle = FMath::Frac(Time * 0.11f + B.Seed * 0.31f);
-		const float Beating = Cycle > GlideShare ? 1.f : 0.f;
-		const float Beat = FMath::Sin(Time * FlapRate * 2.f * PI + B.FlapPhase);
-		const float WingAngle = Beating > 0.f ? 38.f * Beat : 8.f + 3.f * FMath::Sin(Time * 0.9f + B.Seed);
+		const float Swell = 0.07f;
+		const float Beating = FMath::SmoothStep(GlideShare, GlideShare + Swell, Cycle) * (1.f - FMath::SmoothStep(1.f - Swell, 1.f, Cycle));
+		const float BeatPhase = Time * FlapRate * 2.f * PI + B.FlapPhase;
+		const float Beat = FMath::Cos(BeatPhase - 0.35f * (1.f - FMath::Cos(BeatPhase)));
+		const float Glide = 8.f + 3.f * FMath::Sin(Time * 0.9f + B.Seed);
+		const float WingAngle = FMath::Lerp(Glide, 6.f + 36.f * Beat, Beating);
+		Pos.Z -= BodyLength * 0.12f * B.Scale * Beating * Beat;
 
 		const float S = B.Scale;
 		BodyTransforms[i] = FTransform(Body, Pos, FVector(BodyScale * S, BodyScale * 0.3f * S, BodyScale * 0.26f * S));

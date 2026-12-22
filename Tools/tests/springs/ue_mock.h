@@ -1,4 +1,4 @@
-// Minimal stand-ins for the UE types the spring solver and the rider IK use (UE semantics: Z up, cm, Q1*Q2 applies Q2 first,
+// Minimal stand-ins for the UE types the spring solver, the rider IK and the body IK use (UE semantics: Z up, cm, Q1*Q2 applies Q2 first,
 // FTransform A*B applies A then B).
 #pragma once
 #include <cmath>
@@ -8,27 +8,37 @@
 #include <algorithm>
 #include <functional>
 #include <cstdint>
+#include <random>
 #define TEXT(x) x
 #define INDEX_NONE (-1)
 #define KINDA_SMALL_NUMBER (1.e-4f)
 #define UE_ARRAY_COUNT(a) (int32)(sizeof(a) / sizeof((a)[0]))
-typedef int32_t int32; typedef uint16_t uint16; typedef char TCHAR; typedef uint16 FBoneIndexType;
+typedef int32_t int32; typedef uint16_t uint16; typedef uint8_t uint8; typedef char TCHAR; typedef uint16 FBoneIndexType;
 struct FMath {
   template <class T> static T Clamp(T v, T a, T b) { return v < a ? a : (v > b ? b : v); }
   template <class T> static T Max(T a, T b) { return a > b ? a : b; }
   template <class T> static T Min(T a, T b) { return a < b ? a : b; }
   template <class T> static T Square(T a) { return a * a; }
   template <class T, class U> static T Lerp(const T& a, const T& b, U t) { return a + (b - a) * t; }
-  static float RadiansToDegrees(float r) { return r * 57.29577951f; }
-  static float DegreesToRadians(float d) { return d / 57.29577951f; }
+  template <class T> static T RadiansToDegrees(T r) { return r * T(57.29577951308232); }
+  template <class T> static T DegreesToRadians(T d) { return d / T(57.29577951308232); }
   static float Acos(float x) { return std::acos(x); }
   static double Atan2(double y, double x) { return std::atan2(y, x); }
   static double Asin(double x) { return std::asin(x); }
-  static float Sin(float x) { return std::sin(x); }
-  static float Cos(float x) { return std::cos(x); }
-  static float Abs(float x) { return std::fabs(x); }
-  static double Sqrt(double x) { return std::sqrt(x); }
+  template <class T> static T Sin(T x) { return std::sin(x); }
+  template <class T> static T Cos(T x) { return std::cos(x); }
+  template <class T> static T Abs(T x) { return std::fabs(x); }
+  template <class T> static T Sqrt(T x) { return std::sqrt(x); }
+  static float Exp(float x) { return std::exp(x); }
+  static float Pow(float a, float b) { return std::pow(a, b); }
   static float SmoothStep(float a, float b, float x) { float t = Clamp((x - a) / (b - a), 0.f, 1.f); return t * t * (3 - 2 * t); }
+};
+struct FRandomStream {
+  std::mt19937 g{1};
+  FRandomStream(int32 seed = 1) : g(seed) {}
+  float FRand() { return std::uniform_real_distribution<float>(0.f, 1.f)(g); }
+  float FRandRange(float a, float b) { return a + (b - a) * FRand(); }
+  int32 RandRange(int32 a, int32 b) { return a + (int32)(FRand() * 0.99999f * (b - a + 1)); }
 };
 struct FVector {
   double X = 0, Y = 0, Z = 0;

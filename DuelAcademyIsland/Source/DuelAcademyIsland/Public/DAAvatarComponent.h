@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "DALivingMotion.h"
 #include "DATypes.h"
 #include "DAAvatarComponent.generated.h"
 
@@ -177,6 +178,17 @@ public:
 private:
 	/** SetTalking: plays the Talk gesture take while standing. */
 	bool bSpeaking = false;
+
+	/** SetLookAt: somebody has this character's attention (no idle fidgets). */
+	bool bAttending = false;
+
+	/** Idle fidgets: seconds until the next one (< 0: not waiting), and whether the current gesture is one. */
+	float FidgetTimer = -1.f;
+	bool bFidget = false;
+	void UpdateFidget(float DeltaTime, bool bAtRest);
+
+	/** Smooths the capsule's jumps up and down stairs and kerbs. */
+	DALiving::FStairEase StairEase;
 
 	bool SetupSkeletal();
 	bool SetupCast();
