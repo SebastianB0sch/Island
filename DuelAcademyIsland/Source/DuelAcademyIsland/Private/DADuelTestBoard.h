@@ -14,6 +14,8 @@ namespace DADuelSystemsSelfTest
 		UCardDatabaseSubsystem* Db;
 		FDuelEngine Duel;
 		FDuelScenario Setup;
+		/** Names no card has: such a card is missing from the board, and a test of it proves nothing. */
+		inline static TArray<FString> UnknownCards;
 
 		FBoard(UCardDatabaseSubsystem* InDb, const TCHAR* Id) : Db(InDb), Duel(InDb, 4242)
 		{
@@ -30,6 +32,7 @@ namespace DADuelSystemsSelfTest
 			{
 				if (Pair.Value.Name == Name) return Pair.Key;
 			}
+			UnknownCards.AddUnique(Name);
 			return 0;
 		}
 

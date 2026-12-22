@@ -13,9 +13,9 @@
 
 namespace
 {
-	/** Conditions too steep for a random deal; DADuelCardScriptSelfTest.cpp plays each of them by hand. */
+	/** Conditions too steep for a random deal; DADuelCardScriptSelfTest.cpp and DADuelCardRulingSelfTest.cpp play each of them by hand. */
 	const std::set<std::string> ByHand = {
-		"1029_activate", "1083_blast_4", "1131_activate", "1187_activate", "345_on_flip_summon_search_named", "345_on_normal_summon_search_named",
+		"1029_activate", "1083_blast_4", "1083_blast_5", "1083_blast_6", "1083_blast_7", "1131_activate", "1187_activate", "345_on_flip_summon_search_named", "345_on_normal_summon_search_named",
 		"602_letter_a", "602_letter_l", "801_activate", "805_activate", "858_foe", "872_activate", "881_activate", "987_activate", "1183_activate",
 		"1002_tempest", "283_black_metal", "283_metalzoa", "588_forgive", "602_fate", "626_supply", "671_activate", "705_needles",
 		"830_special_summon_destroy", "973_revive_zombie_normals"

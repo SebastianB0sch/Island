@@ -689,13 +689,21 @@ namespace DADuelSystemsSelfTest
 				B.MineSet({ TEXT("Spiritual Wind Art - Miyabi"), TEXT("Spiritual Water Art - Aoi") }).Mine({ TEXT("Harpie Lady"), TEXT("Mermaid Knight") }).Go();
 				Check(!B.Spring(TEXT("Spiritual Wind Art - Miyabi")) && !B.Spring(TEXT("Spiritual Water Art - Aoi")) && B.MyCount() == 2, TEXT("a Spiritual Art does not Tribute for nothing"));
 			}
+			struct FBlast { int32 Counters; const TCHAR* Target; };
+			for (const FBlast& Blast : { FBlast{ 5, TEXT("Blue-Eyes White Dragon") }, FBlast{ 6, TEXT("Cyber End Dragon") }, FBlast{ 7, TEXT("Blue-Eyes Ultimate Dragon") } })
 			{
-				FCase B(Db);
-				B.Mine({ TEXT("Blast Magician") }).Theirs({ TEXT("Blue-Eyes White Dragon") }).Go();
-				B.Duel.GetEffectRuntime()->AddCounter(B.My(TEXT("Blast Magician")), TEXT("spell"), 5, 20);
-				B.Use(TEXT("Blast Magician"));
-				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ B.Their(TEXT("Blue-Eyes White Dragon")) })) B.Duel.AutoAnswerPendingChoice();
-				Check(B.TheirCount() == 0, TEXT("Blast Magician may spend five counters on a monster with 3000 ATK"));
+				// One counter short, the monster is out of reach; with all of them it falls and every counter is spent.
+				for (const int32 Held : { Blast.Counters - 1, Blast.Counters })
+				{
+					FCase B(Db);
+					B.Mine({ TEXT("Blast Magician") }).Theirs({ Blast.Target }).Go();
+					B.Duel.GetEffectRuntime()->AddCounter(B.My(TEXT("Blast Magician")), TEXT("spell"), Held, 20);
+					B.Use(TEXT("Blast Magician"));
+					for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ B.Their(Blast.Target) })) B.Duel.AutoAnswerPendingChoice();
+					const bool bEnough = Held == Blast.Counters;
+					Check(B.TheirCount() == (bEnough ? 0 : 1) && (!bEnough || B.Duel.GetEffectRuntime()->CountSideCounters(EDuelOwner::Player, TEXT("spell")) == 0),
+						*FString::Printf(TEXT("Blast Magician with %d counters against %s"), Held, Blast.Target));
+				}
 			}
 			{
 				FCase B(Db);
@@ -743,5 +751,7 @@ namespace DADuelSystemsSelfTest
 		TestSummons(Db, Check);
 		TestTexts(Db, Check);
 		TestEngineTexts(Db, Check);
+		// The other card suites ran before this one.
+		Check(FBoard::UnknownCards.Num() == 0, FString(TEXT("every card a test puts on the board exists: ")) + FString::Join(FBoard::UnknownCards, TEXT(", ")));
 	}
 }
