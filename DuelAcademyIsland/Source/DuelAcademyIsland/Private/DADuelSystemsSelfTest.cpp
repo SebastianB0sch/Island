@@ -272,6 +272,28 @@ namespace DADuelSystemsSelfTest
 		}
 	}
 
+	/** Scripts speak of "self" and "opponent": they must read the same from either seat. */
+	void TestBothSeats(UCardDatabaseSubsystem* Db, FCheck Check)
+	{
+		for (EDuelOwner Seat : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			const TCHAR* Name = Seat == EDuelOwner::Player ? TEXT("player") : TEXT("opponent");
+			FBoard B(Db, TEXT("SYS_SEATS"));
+			TArray<int32>& Hand = Seat == EDuelOwner::Player ? B.Setup.PlayerHand : B.Setup.OpponentHand;
+			Hand = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Put(Seat, TEXT("Muka Muka"));
+			B.Put(Seat, TEXT("Cure Mermaid"));
+			B.Start();
+			const FDuelCard* Muka = B.Duel.FindMonster(B.Find(B.Duel.GetSide(Seat).Monsters, TEXT("Muka Muka")));
+			Check(Muka && B.Duel.GetAtk(*Muka) == Muka->Data.Atk + 300 * B.Duel.GetSide(Seat).Hand.Num(),
+				FString::Printf(TEXT("continuous effects work for the %s"), Name));
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			// Turns 1 and 3 are the player's, turn 2 is the opponent's.
+			Check(B.Duel.GetSide(Seat).LP == (Seat == EDuelOwner::Player ? 9600 : 8800), FString::Printf(TEXT("Standby Phase effects work for the %s"), Name));
+		}
+	}
+
 	void TestOpponentAi(UCardDatabaseSubsystem* Db, FCheck Check)
 	{
 		{
@@ -327,6 +349,7 @@ namespace DADuelSystemsSelfTest
 		TestRituals(Database, Check);
 		TestMonsterEffectChoices(Database, Check);
 		TestBattleRules(Database, Check);
+		TestBothSeats(Database, Check);
 		TestOpponentAi(Database, Check);
 	}
 }

@@ -1707,10 +1707,17 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	const FString Zone = ReadString(Condition, TEXT("zone"));
 	if (!Zone.IsEmpty())
 	{
-		const FString Actual = (!Event.SourceZoneAtEvent.IsEmpty()
+		FString Actual = (!Event.SourceZoneAtEvent.IsEmpty()
 			&& Subject.Uid == Event.SourceCard.Uid)
 			? Event.SourceZoneAtEvent
 			: ZoneStringOf(Subject);
+		// ZoneStringOf names zones from the player's seat; a condition names
+		// them from the seat of the card that carries it.
+		if (SourceCard.Controller == EDuelOwner::Opponent)
+		{
+			if (Actual.StartsWith(TEXT("self_"))) Actual = TEXT("opponent_") + Actual.RightChop(5);
+			else if (Actual.StartsWith(TEXT("opponent_"))) Actual = TEXT("self_") + Actual.RightChop(9);
+		}
 		const bool bFromFieldSpecial = Event.bFromField && Subject.Uid == Event.SourceCard.Uid
 			&& IsFieldZoneString(Zone) && Event.Trigger != EDEffectTrigger::None;
 		if (!bFromFieldSpecial)
