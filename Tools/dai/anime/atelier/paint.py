@@ -191,7 +191,7 @@ def _eye(img, X, Z, px, e, sx, iris, iris2, lash, skin, skin_sh):
 
 
 # --------------------------------------------------------------------------- hair
-def hair(path, color, color2=None, highlight=None, band=(0.100, 0.150), ombre=(0.45, 0.30), size=(512, 1024),
+def hair(path, color, color2=None, highlight=None, band=(0.100, 0.150), ombre=(0.45, 0.30), size=(1024, 2048),
          length=1.0, seed=3, accent=None, accent2=None, contrast=1.0, sheen=0.44):
     """Hair sheet: u across a lock, v = distance from the crown / `length` metres (hair.py UVs).
     color2: second tone the hair fades into below ombre[0] (metres) over ombre[1].
@@ -202,56 +202,113 @@ def hair(path, color, color2=None, highlight=None, band=(0.100, 0.150), ombre=(0
     rng = np.random.default_rng(seed)
     img = _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast, sheen)
     if accent is not None:
-        img = np.concatenate([img, _hair_sheet(accent, accent2, None, band, ombre, size, length, rng, contrast)],
-                             axis=1)
+        acc = _hair_sheet(accent, accent2, None, band, ombre, size, length, rng, contrast)
+        # dyed from the ears down: near the crown an accent lock is painted like the hair it lies in, so its root
+        # never shows as a coloured line in the parting
+        D = (np.arange(size[1], dtype=np.float32) + 0.5) / size[1] * length
+        jag = 0.014 * np.sin(np.arange(size[0], dtype=np.float32) * 0.19) * np.sin(np.arange(size[0], dtype=np.float32) * 0.047)
+        k = _smooth((D[:, None] + jag[None] - 0.150) / 0.030)[..., None]
+        img = np.concatenate([img, img + (acc - img) * k], axis=1)
     out = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
     _save(Image.fromarray(out, "RGB"), path)
 
 
 HAIR_TOP_U = 0.80        # hair.TOP_U: u below it is a lock's lit face, above it the underside strip
+HAIR_LANES = 4           # hair.LANES: strand patterns side by side in the lit part
+
+
+def _strands(T, D, rng, n, drift=0.02):
+    """Fine strands along a lock: 1-D noise across it (n cells) that wanders slowly down its length. -1..1"""
+    m = n + 8
+    knots = rng.uniform(-1.0, 1.0, m).astype(np.float32)
+    ph = rng.uniform(0, 6.28, 3)
+    x = T * n + 4.0 + drift * n * (np.sin(D * 9.0 + ph[0]) + 0.5 * np.sin(D * 23.0 + ph[1]))
+    i = np.clip(np.floor(x).astype(np.int32), 0, m - 2)
+    f = _smooth(x - i)
+    return knots[i] * (1.0 - f) + knots[i + 1] * f
 
 
 def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast=1.0, sheen=0.44):
-    """One hair sheet. u: across a lock - the lit face in u < HAIR_TOP_U, the lock's underside (the darker
-    inner tone that gives the mass its depth) beyond it; v: metres from the crown."""
+    """One hair sheet. u: across a lock - HAIR_LANES differently painted lit faces in u < HAIR_TOP_U, the
+    lock's underside (the darker inner tone that gives the mass its depth) beyond them; v: metres from the crown.
+
+    A lane is painted the way character artists paint anime hair: a two- to three-tone clump shape (broad light
+    and shade across the lock), fine strand lines following it, a darker root and edges, and a highlight band
+    broken into individual strands of uneven length."""
     w, h = size
-    u = (np.arange(w, dtype=np.float32) + 0.5) / w
     d = (np.arange(h, dtype=np.float32) + 0.5) / h * length          # row 0 = crown
-    U, D = np.meshgrid(u, d)
-    T = np.clip(U / HAIR_TOP_U, 0.0, 1.0)                             # 0..1 across the lit face
-    under = _aa((U - (HAIR_TOP_U + 0.012)) * w, 1.0)
-    img = np.empty((h, w, 3), np.float32)
-    img[:] = np.asarray(color, np.float32)
-    if color2 is not None:
-        _over(img, color2, _smooth((D - ombre[0]) / max(ombre[1], 1e-3)))
-    base = img.copy()
-    # a few broad soft tones across the lock (no fine strand lines: they stripe the whole head from behind)
-    tone = np.zeros(w, np.float32)
-    for k, amp in ((1, 0.020), (2, 0.012)):
-        tone += amp * np.sin(u / HAIR_TOP_U * k * 2 * np.pi + rng.uniform(0, 6.28))
-    img *= (1.0 + tone * contrast)[None, :, None]
-    # one soft inner-lock groove a little off centre, and a gentle darkening towards both edges
-    groove = np.exp(-((T - 0.68) / 0.035) ** 2) * (0.5 + 0.5 * _smooth((D - 0.05) / 0.10))
-    _mul(img, shade(color, v=0.80, s=1.12), groove * 0.40 * contrast)
-    _mul(img, shade(color, v=0.76, s=1.15), (np.abs(T - 0.5) * 2.0) ** 6 * 0.26 * contrast)
-    # root shadow
-    _mul(img, shade(color, v=0.72, s=1.2), 1.0 - _smooth(D / 0.035))
-    # painted highlight: a soft band round the head whose edges break into teeth that follow the lock
-    hl = highlight or shade(color, v=1.50, s=0.55, h=0.03)
+    lw = int(round(w * HAIR_TOP_U / HAIR_LANES))
+    base_c = np.asarray(color, np.float32)
+    dark = np.asarray(shade(color, v=0.66, s=1.14, h=-0.012), np.float32)
+    lite = np.asarray(shade(color, v=1.22, s=0.88, h=0.010), np.float32)
+    hl = np.asarray(highlight or shade(color, v=1.55, s=0.50, h=0.03), np.float32)
+    if highlight is None and float(np.mean(base_c)) < 0.30:
+        hl = np.asarray(shade(color, v=2.4, s=0.75, h=0.02), np.float32) + 0.06
     lo, hi = band
-    n = 3.0
-    f = (T * n + 0.5) % 1.0
-    k = np.floor(T * n + 0.5)
-    jit = 0.5 + 0.5 * np.sin(k * 2.399 + 0.7)                          # per-tooth length, repeatable
-    tooth = 1.0 - np.abs(f - 0.5) * 2.0                                 # 0 at a tooth's sides .. 1 at its middle
-    lower = hi - (hi - lo) * (0.15 + 0.55 * jit) * (1.0 - tooth ** 0.7)
-    upper = lo + (hi - lo) * (0.10 + 0.30 * (1.0 - jit)) * (1.0 - tooth ** 0.9)
-    a = _smooth((D - upper) / 0.006) * (1.0 - _smooth((D - lower) / 0.003))
-    a *= (1.0 - (np.abs(T - 0.5) * 2.0) ** 4) * (0.70 + 0.30 * tooth)
-    _over(img, hl, a * sheen * (1.0 - under))
+    mid = 0.5 * (lo + hi)
+    img = np.empty((h, w, 3), np.float32)
+
+    def tint(D):                                                     # colour towards the tips
+        return _smooth((D - ombre[0]) / max(ombre[1], 1e-3))[..., None] if color2 is not None else None
+
+    for lane in range(HAIR_LANES):
+        t = (np.arange(lw, dtype=np.float32) + 0.5) / lw
+        T, D = np.meshgrid(t, d)
+        broad = _strands(T, D, rng, 4, 0.010)
+        medium = _strands(T, D, rng, 13, 0.006)
+        fine = _strands(T, D, rng, 44, 0.004)
+        c1, d1, l1 = base_c, dark, lite
+        col = np.empty(T.shape + (3,), np.float32)
+        col[:] = c1
+        k = tint(D)
+        if k is not None:
+            c2 = np.asarray(color2, np.float32)
+            col += (c2 - c1) * k
+            d1 = dark + (np.asarray(shade(color2, v=0.66, s=1.14, h=-0.012), np.float32) - dark) * k
+            l1 = lite + (np.asarray(shade(color2, v=1.22, s=0.88, h=0.010), np.float32) - lite) * k
+        # light and shade of the clump: a lit ridge off centre, a shaded flank, with strand-broken borders
+        x = T + 0.045 * medium + 0.02 * fine
+        ridge = np.exp(-((x - 0.40) / 0.17) ** 2)
+        flank = _smooth((x - 0.66) / 0.05) * 0.85
+        col += (l1 - col) * (ridge * 0.34 * contrast)[..., None]
+        col += (d1 - col) * (flank * 0.42 * contrast)[..., None]
+        # strand lines: the troughs of the medium / fine noise, thin and dark; crests a touch lighter
+        line = _smooth((-medium - 0.30) / 0.35) * 0.42 + _smooth((-fine - 0.45) / 0.30) * 0.30
+        col += (d1 - col) * (np.clip(line, 0, 1) * 0.62 * contrast)[..., None]
+        crest = _smooth((fine - 0.45) / 0.35) * 0.5 + _smooth((broad - 0.35) / 0.4) * 0.35
+        col += (l1 - col) * (np.clip(crest, 0, 1) * 0.30 * contrast)[..., None]
+        # edges and root
+        edge = _smooth((np.abs(T - 0.5) * 2.0 - 0.80) / 0.20)
+        col += (d1 - col) * (edge * 0.60 * contrast)[..., None]
+        root = 1.0 - _smooth((D - 0.012 - 0.020 * (0.5 + 0.5 * medium)) / 0.045)
+        col += (d1 - col) * (root * 0.70)[..., None]
+        # just under the band the hair is a little deeper: the highlight sits on it
+        col += (d1 - col) * (np.exp(-((D - hi - 0.030) / 0.022) ** 2) * 0.22 * contrast)[..., None]
+        # highlight: every strand carries its own streak of the band - long in the middle of the lock
+        ns = 30
+        si = np.floor(T * ns + 0.25 * np.sin(D * 40.0)).astype(np.int32)
+        r1, r2, r3 = (rng.uniform(0, 1, ns + 2).astype(np.float32) for _ in range(3))
+        r1 = 0.5 * r1 + 0.25 * np.roll(r1, 1) + 0.25 * np.roll(r1, -1)
+        r2 = 0.5 * r2 + 0.25 * np.roll(r2, 1) + 0.25 * np.roll(r2, -1)
+        si = np.clip(si, 0, ns + 1)
+        bow = 1.0 - np.abs(T - 0.45) * 1.7
+        up = mid - (hi - lo) * (0.15 + 0.75 * r1[si]) * (0.35 + 0.65 * bow)
+        dn = mid + (hi - lo) * (0.10 + 0.95 * r2[si]) * (0.30 + 0.70 * bow)
+        a = _smooth((D - up) / 0.010) * (1.0 - _smooth((D - dn) / 0.012))
+        f = (T * ns) % 1.0
+        a *= np.where(r3[si] < 0.18, 0.15, 1.0) * (0.72 + 0.28 * np.sin(np.pi * f))
+        a *= 1.0 - _smooth((np.abs(T - 0.5) * 2.0 - 0.72) / 0.22)
+        col += (hl - col) * (np.clip(a, 0, 1) * min(1.0, sheen * 1.35))[..., None]
+        core = _smooth((D - (up + 0.35 * (dn - up)) + 0.004) / 0.008) * (1.0 - _smooth((D - (up + 0.65 * (dn - up))) / 0.008))
+        col += (np.minimum(hl * 1.18 + 0.05, 1.0) - col) * (np.clip(a * core, 0, 1) * min(1.0, sheen * 1.1) * 0.65)[..., None]
+        x0 = lane * lw
+        img[:, x0:x0 + lw] = col
     # the underside strip: the hair's shadow tone, flat
-    und = base * np.array([0.70, 0.68, 0.78], np.float32)
-    img += (und - img) * under[..., None]
+    und = np.empty((h, w - HAIR_LANES * lw, 3), np.float32)
+    und[:] = base_c
+    if color2 is not None:
+        und += (np.asarray(color2, np.float32) - base_c) * tint(d[:, None])
+    img[:, HAIR_LANES * lw:] = und * np.array([0.62, 0.60, 0.72], np.float32)
     return img
 
 
@@ -314,6 +371,10 @@ def _detail(img, U, V, style):
         wd = wd * (1.0 - cut)                               # the notch bites into the lapel
         on = (t > 0.02) * (wd > 0.004)
         _over(img, lp.get("color", shade(style["_color"], v=1.12)), _aa(wd - e, px) * on)
+        if lp.get("trim") is not None:                         # metal piping along its edge
+            rim = (np.abs(e - wd + 0.0035) < 0.0022) & (on > 0)
+            _over(img, lp["trim"], rim.astype(np.float32))
+            _gild(img, rim, U, V, (W, H))
         _tone(img, _aa(line_w * 0.5 - np.abs(e - wd), px) * on, 0.75)
         _tone(img, np.exp(-np.maximum(e - wd, 0.0) / 0.012) * (e > wd) * on, 0.30)
     pl = style.get("pleats")
@@ -412,6 +473,71 @@ def _detail(img, U, V, style):
         _over(img, shade(col, v=1.35, s=0.6), _aa(r * 0.36 - np.hypot(x + r * 0.3, y - r * 0.3), px) * 0.8)
 
 
+# --------------------------------------------------------------------------- relief, metal and leather
+def _relief(img, field, U, V, dims):
+    """Shade a garment's fold field (folds.Folds): hard-edged cool shadows, darker cores, soft lit slopes."""
+    h, w = img.shape[:2]
+    # evaluated at half resolution when the rectangle is large: folds are centimetres wide
+    step = 2 if max(h, w) > 700 else 1
+    sh, core, light = field.shading(U[::step, ::step], V[::step, ::step], max(dims[0] / w, dims[1] / h) * step)
+    if step > 1:
+        from scipy.ndimage import zoom
+        sh, core, light = [np.clip(zoom(a, step, order=1, grid_mode=True, mode="nearest"), 0, 1)[:h, :w]
+                           for a in (sh, core, light)]
+    lum = (img @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    dark = _smooth((0.34 - lum) / 0.22)                    # near-black cloth: its folds read by their lit side
+    img += (np.minimum(img * 1.12 + 0.045, 1.0) - img) * (light * 0.55)[..., None] * (1.0 - dark)
+    img += np.array([0.070, 0.074, 0.105], np.float32) * light[..., None] * dark
+    img *= 1.0 + (np.array([0.735, 0.725, 0.850], np.float32) - 1.0) * (sh * 0.92)[..., None]
+    img *= 1.0 + (np.array([0.70, 0.68, 0.80], np.float32) - 1.0) * (core * 0.80)[..., None]
+
+
+def is_metal(c):
+    """Colours of the trims that are drawn as metal: gold / brass, and bright neutral silver."""
+    r, g, b = [float(x) for x in c]
+    return (0.80 <= r and 0.62 <= g / max(r, 1e-6) <= 0.86 and b / max(r, 1e-6) < 0.46)
+
+
+_GOLD_RAMP = ((0.00, (0.50, 0.44, 0.52)), (0.26, (0.86, 0.76, 0.62)), (0.42, (1.00, 1.00, 1.00)), (0.52, (1.10, 1.24, 1.70)),
+              (0.60, (1.02, 1.04, 1.06)), (0.80, (0.88, 0.80, 0.66)), (1.00, (0.62, 0.54, 0.54)))
+
+
+def _ramp(t, keys):
+    t = np.clip(t, 0.0, 1.0)
+    xs = [k[0] for k in keys]
+    return np.stack([np.interp(t, xs, [k[1][i] for k in keys]) for i in range(3)], axis=-1).astype(np.float32)
+
+
+def _gild(img, mask, U, V, dims):
+    """Metal trim: slanted light / dark reflections and a dark bevel round every painted metal shape."""
+    from scipy.ndimage import binary_erosion
+    if not mask.any():
+        return
+    f = ((U * dims[0] + V * dims[1] * 0.55) / 0.085) % 1.0
+    f = np.where(f < 0.5, f * 2.0, 2.0 - 2.0 * f)
+    img[mask] = np.clip(img * _ramp(f, _GOLD_RAMP), 0.0, 1.0)[mask]
+    px = max(dims[0] / img.shape[1], dims[1] / img.shape[0])
+    rim = mask & ~binary_erosion(mask, iterations=max(1, int(round(0.0011 / px))), border_value=1)
+    img[rim] *= np.array([0.56, 0.47, 0.50], np.float32)
+
+
+def finish(color, kind, px):
+    """A px x px look-up tile for small hard parts, addressed by the surface direction (Kit.add finish=...): u from
+    the left to the right, v from the underside to the top. metal: banded reflections; leather: a soft sheen."""
+    x = (np.arange(px, dtype=np.float32) + 0.5) / px
+    U, V = np.meshgrid(x, 1.0 - x)
+    c = np.asarray(color, np.float32)
+    t = np.clip(V + 0.10 * (U - 0.5), 0.0, 1.0)
+    if kind == "metal":
+        keys = ((0.00, (0.46, 0.42, 0.54)), (0.22, (0.80, 0.74, 0.74)), (0.40, (0.98, 0.95, 0.90)), (0.475, (0.60, 0.53, 0.60)),
+                (0.53, (0.72, 0.65, 0.68)), (0.60, (1.18, 1.26, 1.48)), (0.70, (1.05, 1.06, 1.08)), (0.86, (0.93, 0.90, 0.86)),
+                (1.00, (1.20, 1.28, 1.46)))
+    else:
+        keys = ((0.00, (0.52, 0.48, 0.62)), (0.34, (0.82, 0.79, 0.84)), (0.60, (1.00, 1.00, 1.00)), (0.74, (1.30, 1.30, 1.30)),
+                (0.82, (1.46, 1.50, 1.58)), (0.90, (1.12, 1.12, 1.12)), (1.00, (1.02, 1.02, 1.02)))
+    return np.clip(c * _ramp(t, keys), 0.0, 1.0)
+
+
 # --------------------------------------------------------------------------- cloth atlas
 class Atlas:
     """Garment texture atlas: every garment part gets a rectangle; part UVs (0..1) are remapped into it and
@@ -441,11 +567,8 @@ class Atlas:
         self.sky[x:x + w] = [y + h] * w
         return (x * self.cell, y * self.cell, w * self.cell, h * self.cell)
 
-    def swatch(self, color, px=32):
-        """Small flat-colour block (shared per colour) for parts without a pattern."""
-        key = tuple(round(float(c), 3) for c in color)
-        if key in self.swatches:
-            return self.swatches[key]
+    def _tile(self, px=64):
+        """The next free px x px tile of the shared swatch cells."""
         per = self.cell // px
         if self.swatch_cell is None or self.swatch_n >= per * per:
             self.swatch_cell = self.alloc(1, 1)
@@ -453,8 +576,22 @@ class Atlas:
         x0, y0, _, _ = self.swatch_cell
         x, y = x0 + (self.swatch_n % per) * px, y0 + (self.swatch_n // per) * px
         self.swatch_n += 1
-        self.img[y:y + px, x:x + px] = np.asarray(color, np.float32)
-        self.swatches[key] = (x, y, px, px)
+        return x, y, px, px
+
+    def swatch(self, color):
+        """Small flat-colour block (shared per colour) for parts without a pattern."""
+        key = tuple(round(float(c), 3) for c in color)
+        if key not in self.swatches:
+            x, y, px, _ = self.swatches[key] = self._tile()
+            self.img[y:y + px, x:x + px] = np.asarray(color, np.float32)
+        return self.swatches[key]
+
+    def finish(self, color, kind):
+        """A shared finish() tile (metal / leather) for small hard parts."""
+        key = (kind,) + tuple(round(float(c), 3) for c in color)
+        if key not in self.swatches:
+            x, y, px, _ = self.swatches[key] = self._tile()
+            self.img[y:y + px, x:x + px] = finish(color, kind, px)
         return self.swatches[key]
 
     def paint(self, rect, color, **style):
@@ -468,9 +605,14 @@ class Atlas:
         U, V = np.meshgrid(u, v)
         img = np.empty((h, w, 3), np.float32)
         img[:] = np.asarray(color, np.float32)
+        dims = style.get("dims", (0.6, 0.6))
+        gold = np.zeros((h, w), bool)                       # texels painted in metal (trims, motifs, crests)
         g = style.get("gradient")
         if g:
             _over(img, g[0], 1.0 - _smooth((V - g[1]) / max(g[2] - g[1], 1e-3)))
+        gr = style.get("grade")
+        if gr:                                                # the cloth deepens (and cools) towards its hem
+            _mul(img, (1.0 - 0.30 * gr, 1.0 - 0.32 * gr, 1.0 - 0.16 * gr), 1.0 - _smooth(V / 0.85))
         fold = style.get("fold", 0.0)
         if fold:
             n = style.get("folds", 9)
@@ -492,6 +634,7 @@ class Atlas:
             else:                                     # chevron
                 a = (np.abs(np.abs(cu) / m["size"] + cv) < 0.35) & (np.abs(cu) < m["size"])
             _over(img, m["color"], a.astype(np.float32))
+            gold = np.where(a, is_metal(m["color"]), gold)
         cr = style.get("crest")
         if cr:
             # a large emblem painted on the garment (e.g. the back of a coat): diamond outline, inner diamond,
@@ -510,21 +653,35 @@ class Atlas:
             if cr.get("outline") is not None:
                 _over(img, cr["outline"], crest(cr.get("rim", 0.06)) * cr.get("alpha", 1.0))
             _over(img, cr["color"], crest(0.0) * cr.get("alpha", 1.0))
+            gold = np.where(crest(0.0) > 0, is_metal(cr["color"]), gold)
         pos = 0.0
         for width, col in style.get("hem", ()):
-            _over(img, col, ((V >= pos) & (V < pos + width)).astype(np.float32))
+            a = (V >= pos) & (V < pos + width)
+            _over(img, col, a.astype(np.float32))
+            gold = np.where(a, is_metal(col), gold)
             pos += width
         pos = 0.0
         for width, col in style.get("top", ()):
-            _over(img, col, ((V <= 1.0 - pos) & (V > 1.0 - pos - width)).astype(np.float32))
+            a = (V <= 1.0 - pos) & (V > 1.0 - pos - width)
+            _over(img, col, a.astype(np.float32))
+            gold = np.where(a, is_metal(col), gold)
             pos += width
         pos = 0.0
         for width, col in style.get("edge", ()):
             a = ((U >= pos) & (U < pos + width)) | ((U <= 1.0 - pos) & (U > 1.0 - pos - width))
             _over(img, col, a.astype(np.float32))
+            gold = np.where(a, is_metal(col), gold)
             pos += width
+        _gild(img, gold, U, V, dims)
         if any(k in style for k in _DETAIL_KEYS):
             _detail(img, U, V, dict(style, _color=color))
+        for axis, pos, wd, s in style.get("gloss", ()):      # soft sheen along the part (leather, stockings)
+            d = (U - pos) if axis == "u" else (V - pos)
+            if axis == "u" and style.get("wrap"):
+                d = (d + 0.5) % 1.0 - 0.5
+            _lift(img, np.exp(-(d / wd) ** 2), s)
+        if style.get("relief") is not None:
+            _relief(img, style["relief"], U, V, dims)
         self.img[y:y + h, x:x + w] = img
         # bleed the border texels outwards one pixel so bilinear filtering never picks up the neighbour
         return rect

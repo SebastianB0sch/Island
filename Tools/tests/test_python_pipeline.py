@@ -630,6 +630,7 @@ class AtelierCastTests(unittest.TestCase):
         class Rec(AH.Hair):
             def __init__(self):
                 self.az = []
+                self.rng = np.random.default_rng(1)
 
             def lock(self, a, *args, **kw):
                 self.az.append(a)

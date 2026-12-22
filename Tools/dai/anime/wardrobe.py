@@ -41,8 +41,11 @@ CHAIN_PREFIXES = ("skirt_", "coattail_")
 ARM_BONES = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
 LEG_BONES = ("thigh", "calf", "foot", "ball")
 COVER_REACH = 0.05                  # an outer layer this close above a vertex hides it
+SOFT_LINE_MAT = "M_Anime_OutlineCloth"      # light cloth is inked in a dark plum, not in near-black
+SOFT_LINE_COLOR = (0.27, 0.19, 0.25)
+SOFT_LINE_FROM = 0.36                # luminance from which a cloth counts as light
 SKIN_MARGIN = 0.022                 # covered skin / cloth this close to visible skin / cloth stays
-SHOULDER_ROUND = 0.050             # how far (m) the shoulder tips of the torso block are rounded in
+SHOULDER_ROUND = 0.066             # how far (m) the shoulder tips of the torso block are rounded in
 SLEEVE_HEAD = 0.55               # share of the upper arm's weight a sleeve head hands to the clavicle
 KNEE_SMOOTH = 24                    # weight smoothing passes on trouser legs (no sharp fold behind a bent knee)
 SKIRT_SPLIT = (0.75, 0.5)           # share of a skirt's front / back centre chain handed to the thigh-side chains
@@ -376,9 +379,10 @@ class VBody:
         n = max(n, 18)
         t = np.linspace(0.0, 2 * np.pi, n, endpoint=False)
         # at the shoulder a sleeve has the ease of its garment's body (the atelier cuts sleeves 0.72 closer)
-        ease = ease * (1.0 + 0.39 * (1.0 - float(_smooth((x - S.SHOULDER_X) / 0.08))))
+        head = 1.0 - float(_smooth((x - S.SHOULDER_X) / 0.08))
+        ease = ease * (1.0 + 0.39 * head) + 0.0045 * head            # the sleeve head stands over the shoulder seam
         r = (self.arm(self.xv(x), t) / math.cos(math.pi / n) + ease) * max(cap, 0.12)   # chords clear the arm
-        drop = 0.021 * (1.0 - float(_smooth((x - 0.10) / 0.075)))             # the shoulder slopes below the joint
+        drop = 0.013 * (1.0 - float(_smooth((x - 0.10) / 0.075)))             # the shoulder slopes below the joint
         return np.stack([np.full(n, side * x), -np.cos(t) * r, S.SHOULDER - drop + np.sin(t) * r * squash], axis=1)
 
     def leg_ring(self, z, ease=0.0, n=16, side=1.0, wide=1.0):
@@ -481,7 +485,10 @@ def _skin_part(body, part):
             np.add.at(Wm, inv, Wp)
             np.add.at(cnt, inv, 1.0)
             Wm /= cnt[:, None]
-            for _ in range(KNEE_SMOOTH if part.name.startswith("pants_") else 3):
+            # (passes are set for shells about 25 mm coarse: finer ones need more of them for the same reach)
+            step = float(np.median(np.linalg.norm(part.v[[f[1] for f in part.f]] - part.v[[f[2] for f in part.f]], axis=1)))
+            fine = min(5.0, max(1.0, (0.024 / max(step, 1e-3)) ** 2))
+            for _ in range(int(round((KNEE_SMOOTH if part.name.startswith("pants_") else 3) * fine))):
                 acc = np.zeros_like(Wm)
                 deg = np.zeros(m)
                 np.add.at(acc, e[:, 0], Wm[e[:, 1]])
@@ -682,9 +689,12 @@ def build(arm, meshes, body_obj, rig, entry, key, log=print):
     class Kit(OF.Kit):
         def add(self, part, color, slot="cloth", cells=(1, 1), **style):
             part.arm_space = part.name.startswith(ARM_PARTS)
+            if float(np.dot(color, (0.299, 0.587, 0.114))) > SOFT_LINE_FROM:
+                part.line = SOFT_LINE_MAT
             return super().add(part, color, slot, cells, **style)
 
-    kit = Kit(body, key, mats)
+    bespoke = bool(entry.get("bespoke"))
+    kit = Kit(body, key, mats, texture=4096 if bespoke else 2048, fine=2.0 if bespoke else 1.6)
     for kind, params in entry["wear"]:
         if kind == "shoes":                      # the base model's shoes stay (colors["shoes"])
             continue
@@ -693,15 +703,16 @@ def build(arm, meshes, body_obj, rig, entry, key, log=print):
             params["fingerless"] = True
         if kind == "legwear":                    # socks end inside the base model's shoes
             params.setdefault("bottom", float(body.zc(min(body.shoe_top, float(body.h["foot_l"][2]) + 0.03))) - 0.02)
-        body.over_shoes = kind == "pants"
+        body.over_shoes = kind in ("pants", "boots")
         body.torso = body.torso_closed if kind in ("pants", "skirt") else body.torso_open
         OF.GARMENTS[kind](kit, **params)
     body.over_shoes = False
     parts = [p for p in kit.parts if len(p.v)]
     specs = kit.save(C.OUT_TEXTURES, f"{TEX_REL}/{key}")
-    for name, spec in specs.items():
+    for spec in specs.values():
         spec["cel"] = "cloth"
         spec["fill"] = 0.45
+    specs[SOFT_LINE_MAT] = dict(kind="outline", color=SOFT_LINE_COLOR)
     palette.register(specs)
     bones = []
     for prefix in sorted(kit.cloth_prefixes):

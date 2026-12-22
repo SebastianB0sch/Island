@@ -373,7 +373,8 @@ def w_hips(z_start, z_full, amount=0.8):
 # --------------------------------------------------------------------------- Blender mesh
 def assemble(name, parts, arm, material_fn, outline=0.0030, log=None, outline_mat=OUTLINE_MAT):
     """Join parts into one skinned mesh object: materials, UVs, vertex groups, shape keys, rounded shading
-    normals and the inverted-hull ink line (per-vertex width = outline * part.outline)."""
+    normals and the inverted-hull ink line (per-vertex width = outline * part.outline; a part's own `line`
+    names another ink material than outline_mat)."""
     import bpy
     parts = [p for p in parts if p is not None and len(p.v)]
     V = np.concatenate([p.v for p in parts])
@@ -381,10 +382,12 @@ def assemble(name, parts, arm, material_fn, outline=0.0030, log=None, outline_ma
     OL = np.concatenate([p.outline for p in parts])
     n = len(V)
     faces, fmat, off = [], [], 0
+    fline = []
     N = np.zeros((n, 3))
     for p in parts:
         faces += [tuple(i + off for i in f) for f in p.f]
         fmat += list(p.face_mat) if p.face_mat is not None else [p.mat] * len(p.f)
+        fline += [getattr(p, "line", None) or outline_mat] * len(p.f)
         nrm = vertex_normals(p.v, p.f)
         subs = getattr(p, "_round_cs", [(len(p.v), p.round_c)])
         a = 0
@@ -414,13 +417,14 @@ def assemble(name, parts, arm, material_fn, outline=0.0030, log=None, outline_ma
     # inverted hull: geometric (position-merged) normals so split UV seams do not open the line
     hull_n = vertex_normals(V, faces)
     keep = OL > 1e-6
-    hull_faces = [tuple(i + n for i in reversed(f)) for f in faces if all(keep[i] for i in f)]
+    inked = [k for k, f in enumerate(faces) if all(keep[i] for i in f)]
+    hull_faces = [tuple(i + n for i in reversed(faces[k])) for k in inked]
     hull_v = V + hull_n * (outline * OL)[:, None]
     allV = np.concatenate([V, hull_v])
     allUV = np.concatenate([UV, UV])
     allN = np.concatenate([N, -hull_n])
     all_faces = faces + hull_faces
-    fmat = fmat + [outline_mat] * len(hull_faces)
+    fmat = fmat + [fline[k] for k in inked]
 
     me = bpy.data.meshes.new(name)
     me.from_pydata(allV.tolist(), [], all_faces)

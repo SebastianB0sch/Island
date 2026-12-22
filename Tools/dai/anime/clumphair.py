@@ -31,6 +31,7 @@ from .. import palette
 
 TEX_REL = "Characters"
 OBJECT_NAME = "ClumpHair"            # models.add_outline skips it: the locks bring their own ink hull
+CROWN_VOLUME = 0.013                 # m (design head): extra stand-off of the hair at the crown
 TINT_PAINT = (0.93, 0.93, 0.93)      # neutral hair under a runtime tint ("HairTint" material slots)
 
 
@@ -171,6 +172,8 @@ class FittedHead:
 
     def scalp(self, theta, s, loft=0.0):
         theta, s = np.broadcast_arrays(np.asarray(theta, np.float64), np.asarray(s, np.float64))
+        # anime hair stands off the crown: a head of hair is ~8% taller than its skull and round on top
+        loft = np.asarray(loft, np.float64) + CROWN_VOLUME * self.size * (1.0 - _smooth((s - 0.10) / 0.36))
         p = self._surface(theta, s)
         h = 4e-3
         dt = self._surface(theta + h, s) - self._surface(theta - h, s)
@@ -321,7 +324,7 @@ def build(arm, meshes, entry, key, log=print):
     parts, bones = hr.build(mat, key, cap_line=opt.get("cap", (0.27, 0.50, 0.74)), tie_mat=tie_mat,
                             min_chain=opt.get("min_chain", 0.085))
     AB.ensure_bones(arm, bones)
-    line = opt.get("outline", 0.0028 * entry.get("outline", 0.0022) / 0.0022)
+    line = opt.get("outline", 0.0019 * entry.get("outline", 0.0022) / 0.0022)
     obj = AM.assemble(OBJECT_NAME, parts, arm, preview_material, outline=line, log=None, outline_mat=line_mat)
     meshes.append(obj)
     log(f"  clump hair: {key}: {len(hr.locks)} locks, {len(bones)} spring bones, "

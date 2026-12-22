@@ -31,6 +31,7 @@ from PIL import Image
 from .. import atomic, cache
 from .. import config as C
 from .. import palette, thirdparty
+from . import physique
 from . import skin as K
 from .vrm import alpha_modes, read_vrm, target_names
 
@@ -426,6 +427,9 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                 # Always refresh the output copy: the cache may predate a texture
                 # or material change, and the previous code kept stale files forever.
                 with Image.open(base_png) as cached:
+                    if role == "skin" and "body" in mat.name.lower() and entry.get("wear"):
+                        from .facepaint import match_body
+                        cached = Image.fromarray(match_body(np.asarray(cached.convert("RGB"))))
                     atomic.save_image(cached, dst, optimize=True)
                 name = f"M_Anime_{base}_{safe}"
             else:
@@ -446,7 +450,7 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
 
 
 # --------------------------------------------------------------------------- face parts atlas
-FACE_PARTS_SIZE = (2048, 1024)
+FACE_PARTS_SIZE = (4096, 2048)
 FACE_PARTS_PAD = 6
 
 
@@ -732,10 +736,14 @@ def build_model(cid, entry, key_name, log=print):
     spec = thirdparty.registry()["anime_models"][base]
     path = thirdparty.tp_path(spec["file"])
     arm, meshes = load(path, log, entry.get("expression"))
+    if entry.get("wear"):
+        # (looks that keep the base model's own clothes keep its proportions: those clothes are cut to them)
+        physique.reshape(arm, meshes, base, log)
     key = key_name(cid)
     palette.register({K.OUTLINE_MAT: dict(kind="outline", color=OUTLINE_COLOR)})
     preview_material(K.OUTLINE_MAT)
-    from . import hairdo, outfit
+    from . import facepaint, hairdo, outfit
+    clump = None
     tailored = set()
     hidden_skin = None
     body = next((m for m in meshes if any(role_of(s.material.name) == "skin" and "body" in s.material.name.lower()
@@ -760,9 +768,8 @@ def build_model(cid, entry, key_name, log=print):
         # clump hair (clumphair.py): the base model's hair mesh is replaced by generated locks
         from . import clumphair
         face = next(m for m in meshes if m.name.startswith("Face"))
-        if entry.get("face_shape"):
-            hairdo.reshape_face(face, **entry["face_shape"])
-        _, hair_mats = clumphair.build(arm, meshes, entry, key, log)
+        facepaint.warp(face, entry.get("body", {}).get("female"), **(entry.get("face_shape") or {}))
+        clump, hair_mats = clumphair.build(arm, meshes, entry, key, log)
         tailored |= hair_mats
         if rig is not None and entry.get("accessories"):
             extra = hairdo.accessories(arm, face, entry["accessories"], key, rig)
@@ -774,11 +781,10 @@ def build_model(cid, entry, key_name, log=print):
     materials(key, key_name(base), entry, meshes, alpha, log, skip=tailored, rig=rig, source=path)
     face_obj = next((m for m in meshes if m.name.startswith("Face")), None)
     if face_obj is not None:
-        repaint = None
-        if entry.get("bespoke"):
-            from . import bespoke, hero     # a bespoke design's own eyes, lashes and brows
-            repaint = bespoke.repaint_for(hero.DESIGNS[entry["bespoke"]])
-        merge_face_parts(key, face_obj, log, repaint=repaint)
+        painted = bool(entry.get("hair_style"))     # clump-haired looks get the whole painted face
+        if painted:
+            facepaint.paint_skin(key, face_obj, clump, entry, log)
+        merge_face_parts(key, face_obj, log, repaint=facepaint.repaint_for(entry) if painted else None)
         add_face_outline(face_obj, entry.get("outline", 0.0022) * 0.8, log)
     if hidden_skin is not None:
         wardrobe.strip_skin(body, hidden_skin)       # the skin under the clothes (nothing left to poke through)

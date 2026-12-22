@@ -34,11 +34,11 @@ SHEEN = (0.36, 0.44, 0.70)            # the cool highlight ring on the blue-blac
 TINT = (0.93, 0.93, 0.93)             # neutral coat under the runtime dorm tint
 INK = (0.13, 0.14, 0.19)
 SHIRT = (0.20, 0.21, 0.26)
-PANTS = (0.15, 0.16, 0.21)
+PANTS = (0.185, 0.20, 0.275)
 LEATHER = (0.33, 0.20, 0.13)
 GOLD = (0.90, 0.72, 0.30)
 SILVER = (0.80, 0.82, 0.86)
-BOOTS = (0.18, 0.15, 0.14)
+BOOTS = (0.27, 0.19, 0.17)
 GUARD = (0.30, 0.31, 0.36)            # bracer shell
 
 HAIR_COMMON = dict(color=HAIR, tip=HAIR_TIP, accent=COPPER, accent_tip=COPPER_TIP, tie=CORD, sheen_color=SHEEN,
@@ -91,9 +91,9 @@ HERO_FRINGE = [
 HERO = dict(
     key="Hero", base="vroid_c", female=False, height=172, tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=11, sections=dict(
-        spikes=dict(n=13, lift=0.50, free=0.064, rings=(0.20, 0.34, 0.47), start=56.0, flare=0.80, gravity=0.22, symmetric=True,
-                    droop=0.07, up=0.30, width=0.058, curl=0.35, side_tame=0.60, lift_decay=0.30),
-        back=dict(to=0.67, free=0.070, n=10, start=108.0, curl=1.15, flare=0.13, layers=2, width=1.55, accent=[0]),
+        spikes=dict(n=12, lift=0.26, free=0.092, rings=(0.37, 0.50), start=62.0, flare=0.62, gravity=0.20, symmetric=True,
+                    droop=0.05, up=0.16, width=0.062, curl=0.85, side_tame=0.45, lift_decay=0.40),
+        back=dict(to=0.67, free=0.078, n=10, start=108.0, curl=1.15, flare=0.13, layers=2, width=1.55, accent=[0]),
         tails=[dict(at=(180.0, 0.63), n=5, free=0.24, direction=(0.0, 0.40, -0.92), spread=0.014, width=0.040,
                     gravity=0.40, accent=[1, 3])],
         ahoge=dict(free=0.065, az=-0.22)),
@@ -111,7 +111,7 @@ HERO = dict(
             dict(az=92.0, s0=0.06, s1=0.62, free=0.068, loft=(0.012, 0.012), width=0.064, thick=0.26, gravity=0.45,
                  flare=0.02, curl=0.6, forward=0.04, mirror=True, asym=1.08, accent=True),
         ]),
-    face=dict(iris=IRIS, lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), face_shape=dict(chin=0.008, jaw=-0.05),
+    face=dict(iris=(0.90, 0.52, 0.13), lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), face_shape=dict(chin=0.004, jaw=-0.04),
               earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, pants=PANTS, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
 )
@@ -128,27 +128,29 @@ def _coat(sleeve, hem, hem_front, waist, flare, open_=18.0, ease=0.020, vent=(0.
                                    hem=[(0.020, INK), (0.006, GOLD)], motif=SUIT, crest=CREST),
                         sleeve_style=dict(hem=[(0.08, INK), (0.012, GOLD), (0.012, INK)],
                                           motif=dict(SUIT, n=9, v=0.13, size=0.26, h=0.035)),
-                        detail=dict(lapel=dict(z=1.13, w=0.064, color=shade(TINT, v=0.82)), pockets=("chest_r",),
+                        detail=dict(lapel=dict(z=1.13, w=0.064, color=INK, trim=GOLD), pockets=("chest_r",),
                                     chest_kind="welt", yoke=True, back_seam=True, panels=True)))
 
 
 def _strap(side, pouch_col):
     """Leather strap from one shoulder across the chest to the other hip and over the shoulder down the back."""
     s = 1.0 if side == "l" else -1.0
-    return ("strap", dict(color=LEATHER, path=[(1.425, 26.0 * s), (1.33, 12.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s)],
-                          over=[(1.425, 154.0 * s), (1.30, 172.0 * s), (1.15, 205.0 * s), (1.04, 240.0 * s)],
+    return ("strap", dict(color=LEATHER, path=[(1.392, 44.0 * s), (1.33, 24.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s)],
+                          over=[(1.392, 136.0 * s), (1.30, 160.0 * s), (1.15, 205.0 * s), (1.04, 240.0 * s)],
                           width=0.030, ease=0.030, buckles=(0.38,), buckle=SILVER, pouch=(0.80, pouch_col)))
 
 
 HERO["wear"] = [
     ("top", dict(color=SHIRT, hem=0.97, ease=0.004, sleeves="long", cells=(1, 2), detail=dict(zip=True, panels=True, yoke=True))),
     ("collar", dict(color=SHIRT, kind="stand", size=1.30)),
-    ("pants", dict(color=PANTS, ease=0.015, taper=0.45, leg_style=dict(hem=[(0.03, shade(PANTS, v=0.75))]))),
+    ("pants", dict(color=PANTS, ease=0.013, taper=0.75, hem=0.26)),
+    ("boots", dict(color=BOOTS, top=0.385, straps=(0.165, 0.285), trim=GOLD, buckle=SILVER)),
     ("belt", dict(color=LEATHER, z=1.010, width=0.030, buckle=SILVER, tilt=0.0)),
     ("belt", dict(color=shade(LEATHER, v=0.72), z=0.965, width=0.024, buckle=GOLD, ease=0.030, tilt=0.07,
                   pouch=shade(LEATHER, v=0.95))),
-    ("legstrap", dict(color=shade(LEATHER, v=0.72), side="r", z=0.74, buckle=SILVER, pouch=shade(LEATHER, v=0.9), pouch_at=-40.0)),
+    ("legstrap", dict(color=shade(LEATHER, v=0.72), side="r", z=0.72, ease=0.022, buckle=SILVER, pouch=shade(LEATHER, v=0.9), pouch_at=-40.0)),
     _coat("l", hem=0.50, hem_front=0.95, waist=0.022, flare=0.040),
+    ("collar", dict(color=TINT, kind="coat", slot="tint", style=dict(dims=(0.55, 0.12), top=[(0.10, INK), (0.05, GOLD)]))),
     _strap("l", shade(LEATHER, v=0.85)),
     ("gloves", dict(color=INK, cuff=0.555, style=dict(hem=[(0.10, shade(INK, v=1.5))]))),
     ("bracer", dict(color=GUARD, side="r", x0=0.445, x1=0.585, trim=GOLD, disk=INK, glow=COPPER)),
@@ -169,9 +171,9 @@ HEROINE_FRINGE = [dict(lk, s1=lk["s1"] - 0.015, free=lk["free"] * 0.8) for lk in
 HEROINE = dict(
     key="Heroine", base="vroid_a", female=True, height=163, tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=23, sections=dict(
-        spikes=dict(n=11, lift=0.28, free=0.050, rings=(0.22, 0.38), start=58.0, flare=0.70, gravity=0.30, symmetric=True,
-                    droop=0.10, width=0.060, curl=0.4, side_tame=0.70),
-        back=dict(to=0.72, free=0.34, n=12, start=100.0, taper=0.14, layers=2, flare=0.05, curl=0.6, wave=0.20,
+        spikes=dict(n=11, lift=0.10, free=0.120, rings=(0.46, 0.56), start=66.0, flare=0.30, gravity=0.30, symmetric=True,
+                    droop=0.06, width=0.064, curl=0.9, side_tame=0.70),
+        back=dict(to=0.72, free=0.40, n=12, start=100.0, taper=0.18, layers=3, flare=0.05, curl=0.9, wave=0.28,
                   width=1.60),
         # half up: a tail tied high at the back of the crown
         tails=[dict(at=(180.0, 0.30), n=6, free=0.26, direction=(0.0, 0.75, 0.30), wave=0.25, gravity=0.34,
@@ -201,12 +203,14 @@ HEROINE["wear"] = [
     ("top", dict(color=SHIRT, hem=0.99, ease=0.004, sleeves="long", cells=(1, 2), detail=dict(zip=True, panels=True))),
     ("collar", dict(color=SHIRT, kind="stand", size=1.20)),
     ("skirt", dict(color=INK, length=0.29, pleats=16, flare=0.12, style=dict(hem=[(0.035, shade(INK, v=0.7)), (0.012, GOLD)]))),
-    ("legwear", dict(color=(0.08, 0.08, 0.10), top=0.60, style=dict(top=[(0.030, GOLD), (0.012, INK)]))),
+    ("legwear", dict(color=(0.10, 0.10, 0.14), top=0.60, style=dict(top=[(0.030, GOLD), (0.012, INK)]))),
+    ("boots", dict(color=BOOTS, top=0.30, straps=(0.155,), trim=GOLD, buckle=SILVER)),
     ("belt", dict(color=LEATHER, z=1.035, width=0.026, buckle=SILVER)),
     ("belt", dict(color=shade(LEATHER, v=0.72), z=0.985, width=0.022, buckle=GOLD, ease=0.034, tilt=-0.07,
                   pouch=shade(LEATHER, v=0.95))),
     ("legstrap", dict(color=shade(LEATHER, v=0.72), side="l", z=0.665, buckle=SILVER, pouch=shade(LEATHER, v=0.9), pouch_at=-80.0)),
     _coat("r", hem=0.58, hem_front=1.00, waist=0.020, flare=0.020, open_=16.0, ease=0.024, vent=(0.90, 0.16)),
+    ("collar", dict(color=TINT, kind="coat", slot="tint", size=0.9, style=dict(dims=(0.55, 0.12), top=[(0.10, INK), (0.05, GOLD)]))),
     _strap("r", shade(LEATHER, v=0.85)),
     ("gloves", dict(color=INK, cuff=0.560, style=dict(hem=[(0.10, shade(INK, v=1.5))]))),
     ("bracer", dict(color=GUARD, side="l", x0=0.445, x1=0.580, trim=GOLD, disk=INK, glow=COPPER)),

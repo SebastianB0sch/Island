@@ -35,10 +35,16 @@ UV_LENGTH = 1.0                       # metres of hair the texture's v axis cove
 LONG = 0.20                           # free length (m) from which a lock gets a "Long" chain
 BAND_END = 0.156                      # distance from the crown where paint.hair's highlight band ends
 TOP_U = 0.80                          # the sheet's u < TOP_U is the lit face of a lock, the rest its underside
+LANES = 4                             # differently painted strand patterns side by side in the lit part of the sheet
 
 
 def _unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
+def _lane_u(t, lane):
+    """Sheet u of a point `t` (0..1 across a lock) in one of the painted strand lanes."""
+    return (np.clip(t, 0.0, 1.0) * 0.96 + 0.02 + lane % LANES) * TOP_U / LANES
 
 
 class Lock:
@@ -54,6 +60,8 @@ class Lock:
         self.kind = kind
         self.accent = False                 # painted in the accent colour (Hair.split)
         self.braid = 0.0                    # > 0: a plait, bead length in metres
+        self.splits = 0                     # side strands that peel off the lock towards its tip
+        self.lane = 0                       # painted strand pattern (LANES)
         seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
         self.arc = np.concatenate([[0.0], np.cumsum(seg)])
 
@@ -76,6 +84,7 @@ class Hair:
         self.extra = []                     # parts that are not locks (buns)
         self.ties = []                      # (position, direction, radius) of tail / braid / bun ties
         self.split = False                  # two-colour texture: u < 0.5 hair colour, u > 0.5 accent
+        self.splits = True                  # locks end in several strands instead of one point
         self.res = 1                        # geometric resolution (2: twice the path samples and columns - hero.py)
 
     @staticmethod
@@ -212,11 +221,14 @@ class Hair:
                 az = az[:-1]
             for a in az:
                 u = abs((a - np.pi) / (np.pi - a0))               # 0 centre back .. 1 sides
-                ln = free * (1.0 + taper * (1.0 - u)) * (1.0 - 0.16 * layer) * self._jit(0.05)
+                loose = 0.0 if blunt > 0.5 else 1.0
+                ln = free * (1.0 + taper * (1.0 - u)) * (1.0 - 0.16 * layer) * self._jit(0.05 + 0.10 * loose)
                 arc = 0.095 * (2 * (np.pi - a0) / max(m - 1, 1))
                 lk = self.lock(a, 0.05, to - 0.05 * layer, free=ln, loft=(loft[0], loft[1] + 0.006 * layer),
-                               width=arc * width, thick=0.24, gravity=gravity, flare=flare * (1.0 + 0.5 * layer),
-                               curl=curl, wave=wave, blunt=blunt, lift=lift, sector=a)
+                               width=arc * width * self._jit(0.14 * loose), thick=0.24, gravity=gravity,
+                               flare=flare * (1.0 + 0.5 * layer) * self._jit(0.35 * loose),
+                               sweep=self.rng.uniform(-0.13, 0.13) * loose, curl=curl * self._jit(0.3 * loose),
+                               wave=wave * self._jit(0.3), blunt=blunt, lift=lift, sector=a)
                 lk.accent = self._is_accent(accent, layer)
 
     def spikes(self, n=16, lift=0.55, free=0.07, rings=(0.20, 0.34, 0.50), start=48.0, flare=0.9, gravity=0.10,
@@ -237,8 +249,9 @@ class Hair:
             for a in az:
                 rel = abs(((a + np.pi) % (2 * np.pi)) - np.pi)            # 0 front .. pi back
                 sd = side_tame * float(np.exp(-((rel - 0.5 * np.pi) / 0.62) ** 2))
-                lk = self.lock(a, 0.03, s1 * self._jit(0.06), free=free * self._jit(0.20) * (1.0 + 0.25 * row),
-                               loft=(0.012, 0.018 + 0.003 * row), width=width, thick=0.30,
+                lk = self.lock(a, 0.03, s1 * self._jit(0.07), free=free * self._jit(0.28) * (1.0 + 0.25 * row),
+                               sweep=self.rng.uniform(-0.16, 0.16), loft=(0.012, 0.021 - 0.003 * min(row, 2)),
+                               width=width * self._jit(0.16), thick=0.30,
                                gravity=gravity + droop * row + 0.30 * sd, flare=flare * (1.0 - 0.75 * sd),
                                lift=lift * (1.0 - lift_decay * row) * (1.0 - sd),
                                curl=curl, wave=wave, up=up * (1.0 - 0.12 * row) * (1.0 - sd), kind="short", sector=a)
@@ -264,7 +277,7 @@ class Hair:
             lk.d0 = 0.16
             lk.accent = self._is_accent(accent, i)
             made.append(lk)
-        self.ties.append((base + d * 0.028 * self.k, d, (spread * 0.7 + 0.015) * self.k))
+        self.ties.append((base + d * 0.022 * self.k, d, (spread * 0.55 + 0.008) * self.k))
         return base, made
 
     def braid(self, at=(180.0, 0.62), free=0.40, direction=(0.0, 0.4, -0.8), width=0.036, bead=0.030, gravity=0.34,
@@ -308,8 +321,8 @@ class Hair:
         C = cols + 1
         u = np.abs(((np.arange(C) / cols * 5.0) % 1.0) - 0.5) * 2.0          # five strands wound round
         nv = len(p.v)
-        p.uv[: len(lat) * C, 0] = np.tile(u, len(lat)) * TOP_U
-        p.uv[len(lat) * C:, 0] = 0.5 * TOP_U
+        p.uv[: len(lat) * C, 0] = np.tile(_lane_u(u, 1), len(lat))
+        p.uv[len(lat) * C:, 0] = _lane_u(0.5, 1)
         d = np.linalg.norm(p.v - self.head.scalp(0.0, 0.0, 0.0)[0], axis=1) / k
         p.uv[:, 1] = 1.0 - np.clip(0.17 + (d - d.min()) * 0.8, 0.0, 0.999)
         p._accent = bool(accent)
@@ -340,7 +353,9 @@ class Hair:
         p = M.loft("hair_cap", mat, pts, closed=True, cap0=True, outline=0.0)
         d = np.linalg.norm(p.v - self.head.scalp(0.0, 0.0, 0.0)[0], axis=1) / self.k
         p.uv[:, 1] = 1.0 - np.clip(d * 1.25 / UV_LENGTH, 0.0, 0.999)
-        p.uv[:, 0] = 0.5 * TOP_U                                  # the middle of a lock: no streaks on the scalp
+        # strands on the scalp as well: the lanes repeated round the head
+        ph = np.arange(len(p.v)) % 49 / 48.0 * 12.0
+        p.uv[:, 0] = _lane_u(np.abs((ph % 2.0) - 1.0), 0)
         return p.rigid("head").rounded(self.C + (0, 0.012 * self.k, 0), 0.8)
 
     def _braid_part(self, lk, mat):
@@ -371,7 +386,7 @@ class Hair:
         a = np.linspace(0.0, 2 * np.pi, cols, endpoint=False)
         rings = path[:, None] + r[:, None, None] * (np.cos(a)[None, :, None] * side[:, None]
                                                     + np.sin(a)[None, :, None] * nrm[:, None] * 0.82)
-        cu = np.abs(np.linspace(0.0, 2.0, cols + 1) % 2.0 - 1.0) * TOP_U         # two strands round the plait
+        cu = _lane_u(np.abs(np.linspace(0.0, 2.0, cols + 1) % 2.0 - 1.0), 2)     # two strands round the plait
         p = M.loft("braid", mat, rings, closed=True, cap1=True, us=cu, vs=np.zeros(n + 1))
         C = cols + 1
         v = 1.0 - np.clip((lk.d0 + d / S) / UV_LENGTH, 0.0, 0.999)
@@ -388,7 +403,7 @@ class Hair:
         d = _unit(np.asarray(d, np.float64))
         a = _unit(np.cross(d, (0.0, 0.0, 1.0)) if abs(d[2]) < 0.95 else np.cross(d, (1.0, 0.0, 0.0)))
         b = np.cross(d, a)
-        tr = max(0.0045 * self.k, r * 0.26)
+        tr = max(0.0045 * self.k, r * 0.34)
         big = np.linspace(0.0, 2 * np.pi, 15)
         small = np.linspace(0.0, 2 * np.pi, 7, endpoint=False)
         rings = []
@@ -399,50 +414,96 @@ class Hair:
         p.uv[:] = (0.5, 0.5)
         return p.rounded(pos, 0.0)
 
-    def _lock_part(self, lk, mat):
+    def _lock_parts(self, lk, mat):
+        """A lock as geometry: its main blade and the strands that peel off it towards the tip."""
         if lk.braid:
-            return self._braid_part(lk, mat)
-        K = len(lk.p)
+            return [self._braid_part(lk, mat)]
+        rng = np.random.default_rng(int(abs(lk.sector) * 1e4) + int(lk.arc[-1] * 1e5) % 9973)
+        lk.lane = int(rng.integers(0, LANES))
+        out = [self._blade(lk, mat, lk.lane)]
+        n = lk.splits if lk.splits else 1 if lk.kind == "fringe" else (2 if lk.width > 0.036 * self.k and lk.kind != "strand" else 0)
+        if not self.splits or lk.blunt > 0.5:
+            n = 0
+        side0 = rng.choice([-1.0, 1.0])
+        for i in range(n):
+            sd = side0 if i % 2 == 0 else -side0
+            out.append(self._blade(lk, mat, int(rng.integers(0, LANES)), strand=dict(
+                side=sd, start=rng.uniform(0.24, 0.42), reach=rng.uniform(0.80, 0.93) if i % 2 else rng.uniform(0.90, 1.0),
+                width=rng.uniform(0.40, 0.55), off=rng.uniform(0.24, 0.32), fan=rng.uniform(0.10, 0.30),
+                lift=rng.uniform(0.10, 0.32))))
+        return out
+
+    def _blade(self, lk, mat, lane, strand=None):
+        """One blade-shaped ribbon along a lock's path: slim at the root, widest in the middle, a long taper to a
+        sharp point; its cross-section is a shallow lens that wraps round the head. strand: a thinner blade that
+        leaves the main one at `start` on one side and fans outwards from it."""
         S = self.k
         L = max(lk.arc[-1], 1e-6)
-        tau = lk.arc / L
-        tip_len = max(0.012 * S, min(0.40 * L, 0.085 * S) * (1.0 - lk.blunt))
-        tip = np.clip((L - lk.arc) / tip_len, 0.0, 1.0) ** 0.72
-        w = lk.width * np.minimum(1.0, 0.62 + tau * 1.6) * tip
-        w = np.maximum(w, lk.width * 0.03)
-        th = np.minimum(lk.width * lk.thick, 0.011 * S) * np.minimum(1.0, 0.45 + tau * 2.2) * (0.25 + 0.75 * tip)
-        tan = _unit(np.gradient(lk.p, axis=0))
-        side = _unit(np.cross(tan, lk.n))
+        # even resampling along a slightly relaxed path (the comb's scalp / free parts meet in a kink)
+        n = max(14, int(round(L / (0.011 * S if self.res > 1 else 0.016 * S))))
+        t0, t1 = (0.0, 1.0) if strand is None else (strand["start"], strand["reach"])
+        t = np.linspace(t0, t1, n if strand is None else max(8, int(n * (t1 - t0))))
+        P, N = lk.p.copy(), lk.n.copy()
+        for _ in range(3):
+            P[1:-1] = 0.25 * P[:-2] + 0.5 * P[1:-1] + 0.25 * P[2:]
+            N[1:-1] = 0.25 * N[:-2] + 0.5 * N[1:-1] + 0.25 * N[2:]
+        arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        arc *= L / max(arc[-1], 1e-9)
+        a = t * L
+        from scipy.interpolate import CubicSpline
+        ok = np.concatenate([[True], np.diff(arc) > 1e-7])
+        path = CubicSpline(arc[ok], P[ok])(a)
+        nrm = _unit(np.stack([np.interp(a, arc, N[:, c]) for c in range(3)], axis=1))
+        tan = _unit(np.gradient(path, axis=0))
+        side = _unit(np.cross(tan, nrm))
         nrm = _unit(np.cross(side, tan))
-        # five columns over the lit face, three under it; both edges are doubled so the underside can sit in
-        # its own (darker) strip of the sheet without the texture sweeping across a face
-        us = np.array([-1.0, -0.55, 0.0, 0.55, 1.0, 1.0, 0.5, 0.0, -0.5, -1.0])
-        bulge = np.array([0.0, 0.70, 1.0, 0.70, 0.0, 0.0, -0.28, -0.40, -0.28, 0.0])
-        cu = np.array([0.0, 0.225, 0.5, 0.775, 1.0]) * TOP_U
-        cu = np.concatenate([cu, [0.99, 0.95, 0.91, 0.87, 0.83, 0.83]])
-        if self.res > 1:
-            # finer lens: nine columns over the lit face, nine under it (smooth curvature in close-ups)
-            x = np.linspace(-1.0, 1.0, 9)
-            us = np.concatenate([x, x[::-1]])
-            bulge = np.concatenate([(1.0 - x * x) ** 0.9, -0.40 * (1.0 - x * x) ** 0.9])
-            cu = np.concatenate([(x + 1.0) * 0.5 * TOP_U, np.linspace(0.99, 0.83, 9), [0.83]])
-        rings = lk.p[:, None] + side[:, None] * (us[None, :, None] * w[:, None, None] * 0.5) + \
-            nrm[:, None] * (bulge[None, :, None] * th[:, None, None])
-        dist = lk.d0 + lk.arc / S
-        if lk.kind == "short" and 0 < lk.free_from < K and dist[lk.free_from - 1] < BAND_END:
-            # a spike leaving the scalp above the painted highlight band: the band belongs to the head's
-            # silhouette, not to the middle of a free spike - its free part starts below the band
-            dist[lk.free_from:] += BAND_END - dist[lk.free_from - 1]
+        K = len(path)
+        tau = (t - t0) / (t1 - t0)
+        W = lk.width * (1.0 if strand is None else strand["width"])
+        if strand is None:
+            taper = np.clip((1.0 - tau) / (0.62 * (1.0 - 0.72 * lk.blunt)), 0.0, 1.0)
+            root = 0.60 + 0.40 * M.smooth(tau / 0.30)
+            w = W * root * (1.0 - (1.0 - taper) ** 1.7)
+        else:
+            w = W * np.sin(np.pi * np.clip(tau, 0.0, 1.0) ** 0.80) ** 0.85
+            w = np.maximum(w, W * 0.02)
+            off = lk.width * strand["off"] * (0.55 + 0.45 * tau) * strand["side"]
+            fan = strand["fan"] * lk.width * strand["side"] * tau ** 2 * 1.6
+            path = path + side * (off + fan)[:, None] + nrm * (lk.width * 0.11 * strand["lift"] * np.sin(np.pi * np.minimum(tau * 1.2, 1.0)))[:, None]
+        w[-1] = W * 0.012
+        w = np.maximum(w, W * 0.012)
+        th = np.minimum(w * lk.thick * 0.85, 0.0085 * S) * (0.45 + 0.55 * M.smooth(tau / 0.25))
+        m = 7 if self.res > 1 else 5
+        x = np.linspace(-1.0, 1.0, m)
+        xu = np.linspace(1.0, -1.0, 3)                                # the underside is flat: three columns do
+        us = np.concatenate([x, xu])
+        # a soft ridge a little off centre instead of a round lens: the light breaks along the lock
+        top = (1.0 - np.abs(x) ** 2.2) * (1.0 + 0.10 * np.cos(3.0 * np.pi * (x - 0.12)))
+        bulge = np.concatenate([top, -0.30 * (1.0 - xu * xu)])
+        cu = np.concatenate([_lane_u((x + 1.0) * 0.5, lane), np.linspace(0.99, 0.83, 3), [0.83]])
+        half = us[None, :] * w[:, None] * 0.5
+        # wrap round the head: the edges follow the curvature (radius ~ the skull's) while the lock lies on it
+        depth = half ** 2 / (2.0 * 0.095 * S)
+        rings = path[:, None] + side[:, None] * half[..., None] + nrm[:, None] * (bulge[None, :] * th[:, None] - depth)[..., None]
+        dist = lk.d0 + a / S
+        f = lk.free_from
+        if lk.kind == "short" and 0 < f < len(lk.arc):
+            d_free = lk.d0 + lk.arc[f - 1] / S
+            if d_free < BAND_END:
+                # a spike leaving the scalp above the painted highlight band: the band belongs to the head's
+                # silhouette, not to the middle of a free spike - its free part starts below the band
+                dist = np.where(a >= lk.arc[f], dist + BAND_END - d_free, dist)
         v = 1.0 - np.clip(dist / UV_LENGTH, 0.0, 0.999)
         p = M.loft("lock", mat, rings, closed=True, cap1=True, us=cu, vs=np.zeros(K))
         C = rings.shape[1] + 1
         p.uv[: K * C, 1] = np.repeat(v, C)
         p.uv[K * C:, 1] = v[-1]
-        ol = np.repeat(0.25 + 0.50 * tip, C)
-        p.outline = np.concatenate([ol, np.full(len(p.v) - len(ol), 0.3)])
+        thin = np.clip(w / (0.030 * S), 0.0, 1.0)
+        ol = np.repeat((0.22 + 0.55 * thin) * (0.35 + 0.65 * M.smooth(tau / 0.25)), C)
+        p.outline = np.concatenate([ol, np.full(len(p.v) - len(ol), 0.10)])
         below = np.clip((self.C[2] - 0.10 * S - p.v[:, 2]) / (0.25 * S), 0.0, 1.0)
         p.rounded(self.C + (0, 0.012 * S, 0), 0.62 * (1.0 - below) + 0.12 * below)
-        p._tau = np.concatenate([np.repeat(lk.arc, C), np.full(len(p.v) - K * C, lk.arc[-1])])
+        p._tau = np.concatenate([np.repeat(a, C), np.full(len(p.v) - K * C, a[-1])])
         return p
 
     def _weights_like(self, part, pos, donors):
@@ -467,8 +528,7 @@ class Hair:
         chains = self._chains(key, min_chain)
         bones = [b for ch in chains for b in ch["bones"]]
         lock_parts = []
-        for lk in self.locks:
-            p = self._lock_part(lk, mat)
+        for lk, p in [(lk, p) for lk in self.locks for p in self._lock_parts(lk, mat)]:
             p._accent = lk.accent
             lock_parts.append(p)
             p.rigid("head")

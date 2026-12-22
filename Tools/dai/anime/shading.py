@@ -63,7 +63,7 @@ def face_normals(obj, arm=None, log=print, blend=FACE_BLEND):
 
 
 # --------------------------------------------------------------------------- hair
-HAIR_BLEND = 0.82          # 0 own strand normals .. 1 pure volume normal
+HAIR_BLEND = 0.58          # 0 own strand normals .. 1 pure volume normal
 HAIR_SIGMA = 0.03          # m: spatial smoothing of the hair mass normal
 
 
