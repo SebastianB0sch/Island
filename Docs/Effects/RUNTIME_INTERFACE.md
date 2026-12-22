@@ -468,7 +468,8 @@ position until the end of its controller's next turn. Custom conditions:
 `not_summoned_this_turn` (no Summon of any kind by this player, a Set does not
 count) and `not_normal_summoned_this_turn`. After every resolved script the
 continuous effects are evaluated again, so a `self_destruct` whose condition
-the script just met happens at once (Spark Gun). A script of a card that fell
+the script just met happens at once (Spark Gun). A `ref` inside a `count_filter`
+compares with the event card (Chain Destruction). A script of a card that fell
 while the other duelist controlled it runs for the owner of the card once the
 card lies in the Graveyard.
 

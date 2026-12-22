@@ -530,7 +530,7 @@ private:
 	/** How many cards the running script's last moving operation affected. */
 	int32 LastMovedCount = 0;
 	/** Copy of the running script's reference card, for "ref" filters. */
-	FDuelCard ReferenceCard;
+	mutable FDuelCard ReferenceCard;
 	int32 ReferenceCardAtk = 0;
 	/** Monsters handed back to their owner when this turn ends. */
 	TSet<int32> ControlReturnUids;

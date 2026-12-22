@@ -2470,6 +2470,8 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	{
 		const TSharedPtr<FJsonObject>* CountFilter = nullptr;
 		Condition->TryGetObjectField(TEXT("count_filter"), CountFilter);
+		// A "ref" in a condition compares with the card the event is about (Chain Destruction).
+		TGuardValue<FDuelCard> Compared(ReferenceCard, Event.EventCard.Uid > 0 ? Event.EventCard : ReferenceCard);
 		return CountMatchingZoneCards(Zone, SourceCard, Event, CountFilter ? *CountFilter : nullptr);
 	};
 	int32 CountTotal = 0;

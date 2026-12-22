@@ -398,12 +398,14 @@ namespace DADuelSystemsSelfTest
 		void TestSummons(UCardDatabaseSubsystem* Db, FCheck Check)
 		{
 			// Monsters that Special Summon themselves, with a script and without one.
-			struct FOwn { const TCHAR* Name; FNames Grave; };
-			for (const FOwn& Own : { FOwn{ TEXT("Chaos Sorcerer"), { TEXT("Mystical Elf"), TEXT("Kuriboh") } }, FOwn{ TEXT("Inferno"), { TEXT("Fireyarou") } },
-				FOwn{ TEXT("Elemental Hero Bubbleman"), {} } })
+			struct FOwn { const TCHAR* Name; const TCHAR* First; const TCHAR* Second; };
+			for (const FOwn& Own : { FOwn{ TEXT("Chaos Sorcerer"), TEXT("Mystical Elf"), TEXT("Kuriboh") }, FOwn{ TEXT("Inferno"), TEXT("Fireyarou"), nullptr },
+				FOwn{ TEXT("Elemental Hero Bubbleman"), nullptr, nullptr } })
 			{
 				FCase B(Db);
-				B.Hand({ Own.Name }).Grave(Own.Grave).Go();
+				B.Hand({ Own.Name });
+				for (const TCHAR* Dead : { Own.First, Own.Second }) if (Dead) B.Grave({ Dead });
+				B.Go();
 				FString E;
 				B.Duel.SpecialSummon(B.Find(B.Me().Hand, Own.Name), E);
 				Check(Arrive(B, true) && InPosition(B, B.Me(), Own.Name, EDuelPosition::Defense), FString(Own.Name) + TEXT(" may arrive in Defense Position"));
@@ -686,6 +688,48 @@ namespace DADuelSystemsSelfTest
 				FCase B(Db);
 				B.MineSet({ TEXT("Spiritual Wind Art - Miyabi"), TEXT("Spiritual Water Art - Aoi") }).Mine({ TEXT("Harpie Lady"), TEXT("Mermaid Knight") }).Go();
 				Check(!B.Spring(TEXT("Spiritual Wind Art - Miyabi")) && !B.Spring(TEXT("Spiritual Water Art - Aoi")) && B.MyCount() == 2, TEXT("a Spiritual Art does not Tribute for nothing"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Blast Magician") }).Theirs({ TEXT("Blue-Eyes White Dragon") }).Go();
+				B.Duel.GetEffectRuntime()->AddCounter(B.My(TEXT("Blast Magician")), TEXT("spell"), 5, 20);
+				B.Use(TEXT("Blast Magician"));
+				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ B.Their(TEXT("Blue-Eyes White Dragon")) })) B.Duel.AutoAnswerPendingChoice();
+				Check(B.TheirCount() == 0, TEXT("Blast Magician may spend five counters on a monster with 3000 ATK"));
+			}
+			{
+				FCase B(Db);
+				B.MineSet({ TEXT("Chain Destruction") }).Hand({ TEXT("Kuriboh"), TEXT("Kuriboh") }).Deck({ TEXT("Kuriboh") }).Go();
+				FString E;
+				B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Kuriboh")), {}, false, E);
+				const bool bOffered = B.Pick({ B.Find(B.Me().Spells, TEXT("Chain Destruction")) });
+				B.Settle();
+				Check(bOffered && B.My(TEXT("Kuriboh")) && B.Me().Graveyard.Num() == 3 && B.Me().Hand.Num() == 0, TEXT("Chain Destruction may answer the player's own Summon"));
+			}
+			for (const bool bRival : { false, true })
+			{
+				FCase B(Db);
+				B.MineSet({ TEXT("Torrential Tribute") }).Hand({ TEXT("Kuriboh") });
+				if (bRival) B.Theirs({ TEXT("Blue-Eyes White Dragon") });
+				B.Go();
+				FString E;
+				B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Kuriboh")), {}, false, E);
+				const bool bOffered = B.Pick({ B.Find(B.Me().Spells, TEXT("Torrential Tribute")) });
+				B.Settle();
+				Check(bOffered == bRival && B.MyCount() == (bRival ? 0 : 1) && B.TheirCount() == 0, bRival ? TEXT("Torrential Tribute may answer the player's own Summon")
+					: TEXT("nobody is asked to destroy only their own monster"));
+			}
+			{
+				FCase B(Db);
+				B.MineSet({ TEXT("Torrential Tribute") }).TheirsSet({ TEXT("Trap Hole") }).Theirs({ TEXT("Kuriboh") }).Hand({ TEXT("Gemini Elf") }).Go();
+				B.Normal(TEXT("Gemini Elf"));
+				Check(!B.My(TEXT("Gemini Elf")) && B.TheirCount() == 1 && B.TheirSpells() == 0, TEXT("the opponent still answers a Summon the player let pass"));
+			}
+			{
+				FCase B(Db);
+				B.TheirsSet({ TEXT("Chain Destruction") }).TheirHand({ TEXT("Gemini Elf"), TEXT("Gemini Elf") }).Go();
+				B.PassTurn();
+				Check(B.Their(TEXT("Gemini Elf")) && B.Has(B.Foe().Hand, TEXT("Gemini Elf")), TEXT("the opponent does not aim Chain Destruction at their own hand"));
 			}
 		}
 	}

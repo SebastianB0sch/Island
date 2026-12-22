@@ -4454,6 +4454,23 @@ void FDuelEngine::TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon)
 		OpenSummonResponseWindow(Summoned.Uid, bNormalSummon);
 		return;
 	}
+	if (Summoned.Controller == EDuelOwner::Player && UsesPlayerResponseWindows()
+		&& OpenSummonResponseWindow(Summoned.Uid, bNormalSummon))
+	{
+		// The player answers their own Summon first; then it is the opponent's turn to answer.
+		ContinueAfterPlayerChoices([this, Uid = Summoned.Uid, bNormalSummon]()
+		{
+			if (FDuelCard* Live = FindMonster(Uid)) AiAnswerSummon(*Live, bNormalSummon);
+		});
+		return;
+	}
+	AiAnswerSummon(Summoned, bNormalSummon);
+}
+
+void FDuelEngine::AiAnswerSummon(FDuelCard& Summoned, bool bNormalSummon)
+{
+	if (bWinnerSet) return;
+	const EDuelOwner DefenderSide = Other(Summoned.Controller);
 	if (EffectRuntime && (EffectRuntime->IsTrapActivationLocked(DefenderSide)
 		|| (bNormalSummon && EffectRuntime->AreSummonResponsesLocked(Summoned.Uid))))
 	{
@@ -8681,6 +8698,7 @@ bool FDuelEngine::OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon
 		}
 		return false;
 	}
+	const bool bOwn = Summoned->Controller == EDuelOwner::Player;
 	TArray<FResponseCandidate> Candidates;
 	if (EffectRuntime && bNormalSummon && EffectRuntime->AreSummonResponsesLocked(SummonedUid))
 	{
@@ -8700,9 +8718,10 @@ bool FDuelEngine::OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon
 			{
 				continue;
 			}
-			const bool bTrapHole = IsName(Card, TEXT("Trap Hole"))
+			const bool bTrapHole = !bOwn && IsName(Card, TEXT("Trap Hole"))
 				&& bNormalSummon && Summoned->bFaceUp && GetAtk(*Summoned) >= 1000;
-			const bool bTorrential = IsName(Card, TEXT("Torrential Tribute"));
+			// Any Summon will do, but nobody is asked whether to wash away only their own monsters.
+			const bool bTorrential = IsName(Card, TEXT("Torrential Tribute")) && (!bOwn || CountMonsters(EDuelOwner::Opponent) > 0);
 			if (!bTrapHole && !bTorrential)
 			{
 				continue;
@@ -8715,13 +8734,13 @@ bool FDuelEngine::OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon
 		}
 	}
 	CollectDeferredScriptResponses(Candidates);
-	CollectSetCardResponses(EDuelTimingWindow::ResponseToSummon, Candidates);
+	if (!bOwn) CollectSetCardResponses(EDuelTimingWindow::ResponseToSummon, Candidates);
 	if (Candidates.Num() == 0)
 	{
 		return false;
 	}
-	const FString Prompt = FString::Printf(TEXT("%s summons %s (%d ATK). Activate a card?"),
-		*SideRef(Summoned->Controller).Name, *CardName(*Summoned), GetAtk(*Summoned));
+	const FString Prompt = FString::Printf(TEXT("%s %s (%d ATK). Activate a card?"),
+		*SideDoes(Summoned->Controller, TEXT("summon")), *CardName(*Summoned), GetAtk(*Summoned));
 	return OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToSummon, Prompt, SummonedUid, Candidates,
 		[this, SummonedUid](const FResponseCandidate* Chosen)
 		{

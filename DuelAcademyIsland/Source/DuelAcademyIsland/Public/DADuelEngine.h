@@ -809,6 +809,7 @@ private:
 	void CompleteSpecialSummon(EDuelOwner Side, int32 Uid);
 	void OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount = 0, bool bFlipSummon = false);
 	void TriggerEndPhaseEffects(EDuelOwner Side);
+	void AiAnswerSummon(FDuelCard& Summoned, bool bNormalSummon);
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
 	void SpecialSummonAttributeFromDeck(const FDuelCard& Source, const FString& Attribute, int32 MaxAtk);
 	/** Special Summons a card from the hand or the Deck in Attack Position; a searched Deck is shuffled. */
