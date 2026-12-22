@@ -1,9 +1,11 @@
 // Command-line host for the shipped duel engine; see build.py.
 //
-//   duel_runner --content <Content dir> rules | effects | puzzles | exams | economy | automation | selftest [N] | interactive [N] | stress [N]
+//   duel_runner --content <Content dir> rules | effects | puzzles | exams | economy | automation | selftest [N] | interactive [N] | stress [N] | ui [N] [frame dir]
 
 #include "DADuelEngine.h"
 #include "DACalendarSubsystem.h"
+#include "DACardArtSubsystem.h"
+#include "DACharacterPortraitSubsystem.h"
 #include "DADeckLogic.h"
 #include "DADuelRulesSelfTest.h"
 #include "DAEconomyTests.h"
@@ -27,18 +29,28 @@ template <class T> T* Start(FSubsystemCollectionBase& Collection)
 	return &Subsystem;
 }
 
-int RunEconomy(FSubsystemCollectionBase& Collection, UCardDatabaseSubsystem* Database)
+int RunDuelUi(int32 Games, const char* FrameDir);
+
+void StartCampus(FSubsystemCollectionBase& Collection)
 {
 	Start<UDASaveSubsystem>(Collection);
 	Start<UDACalendarSubsystem>(Collection);
 	Start<UDATitleSystem>(Collection);
 	Start<UDAProfileSubsystem>(Collection)->InitializeNewGame("Test Student");
 	Start<UDAStorySubsystem>(Collection);
-	UDAShopSubsystem* Shop = Start<UDAShopSubsystem>(Collection);
-	UDAInventorySubsystem* Inventory = Start<UDAInventorySubsystem>(Collection);
-	UDADeckLogic* Decks = Start<UDADeckLogic>(Collection);
+	Start<UDAShopSubsystem>(Collection);
+	Start<UDAInventorySubsystem>(Collection);
+	Start<UDADeckLogic>(Collection);
+	Start<UCardArtSubsystem>(Collection);
+	Start<UCharacterPortraitSubsystem>(Collection);
+}
+
+int RunEconomy(UCardDatabaseSubsystem* Database)
+{
+	const UGameInstance* Game = UGameInstance::Get();
 	int32 Failures = 0;
-	const FString Summary = DAEconomyTests::Run(Inventory, Shop, Decks, Database, &Failures);
+	const FString Summary = DAEconomyTests::Run(Game->GetSubsystem<UDAInventorySubsystem>(),
+		Game->GetSubsystem<UDAShopSubsystem>(), Game->GetSubsystem<UDADeckLogic>(), Database, &Failures);
 	TArray<FString> Lines;
 	Summary.ParseIntoArray(Lines, "\n");
 	for (const FString& Line : Lines)
@@ -106,7 +118,15 @@ int main(int Argc, char** Argv)
 	if (Suite == "effects") return Report(FDAEffectRuntimeSelfTest::Run(&Database));
 	if (Suite == "puzzles") return Report(FDAPuzzleSelfTest::Run(&Database));
 	if (Suite == "exams") return Report(FDAExamSelfTest::Run(&Database));
-	if (Suite == "economy") return RunEconomy(Collection, &Database);
+	if (Suite == "economy" || Suite == "ui") StartCampus(Collection);
+	if (Suite == "economy") return RunEconomy(&Database);
+	if (Suite == "ui")
+	{
+		// A new game owns the cards of its default Decks (ADAHUD does this).
+		const UGameInstance* Game = UGameInstance::Get();
+		Game->GetSubsystem<UDAInventorySubsystem>()->GrantStarterCollection(Game->GetSubsystem<UDADeckLogic>()->GetDefaultStarterCards());
+	}
+	if (Suite == "ui") return RunDuelUi(N > 0 ? N : 40, Args.size() > 4 ? Args[4].c_str() : nullptr);
 	if (Suite == "automation") return RunAutomation();
 	if (Suite == "selftest") return Text(FDuelEngine::RunSelfTest(&Database, N > 0 ? N : 200));
 	if (Suite == "interactive") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100));

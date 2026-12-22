@@ -663,3 +663,28 @@ chosen monster leaves the field before the choice resolves (the equip must be
 destroyed rather than left face-up).  Screenshot harnesses are available with
 `-DADuelScreenshot` and `-DADuelChoiceScreenshot` (the latter captures
 `DADuelChoice.png` with a live pending target choice).
+
+## Duel screen: hidden information, fitting text, headless play
+
+What the player may know about the opponent's cards is decided in the engine, not on the screen:
+
+- `IsSecretCard(Card)` is a face-down card of the opponent. `PublicCardName(Card)` names every other card and says
+  "a Set monster" / "a Set card" for these. Log lines and visual events about a card that may still be face-down
+  (attack declared on it, returned to the hand or Deck) use it; `MoveToHand` / `MoveToDeck*` fly such a card face-down.
+- The opponent's draws are logged as "draws a card" unless their hand is played revealed.
+- `DescribeChoiceCard(Card)` writes every card option in a question ("Opponent's zone 2: Set monster"). New prompts
+  must use it instead of `CardName`.
+- Log tone `debug` is engine bookkeeping ("Choice pending: ..."). The duel log skips it.
+
+Text on the screen is cut by measured width: `DuelFit(Text, Width, Scale)` for one line, the `MaxLines` argument of
+`DrawWrappedText` for more. Card text uses the largest of three sizes at which all of it fits above the buttons.
+
+The result behind a REMATCH stays pending until the board closes: backing out of the picker still spends the duel's
+time and answers the story. A rematch keeps the first duel's mode, DP rule and (in the story) the opponent's deck. A
+rematch can turn a story loss into a win; a win stands.
+
+`duel_runner ... ui N [DIR]` (in `test_duel_engine`) plays N duels and N/2 puzzles and practical exams through the shipped
+`FDADuelUI` on a recording canvas, in six window sizes. It fails when text or buttons leave the window, a label is wider
+than its button, a duel stops moving, a result is recorded other than once, or a secret card is named or shown. With
+DIR it writes frames, and `Tools/tests/duel/render_frame.py` draws them as PNGs. Fonts are a stand-in for the engine's
+Roboto, so spacing is close but not exact.

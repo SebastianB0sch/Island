@@ -594,6 +594,8 @@ private:
 	void CollectSetCardResponses(EDuelTimingWindow Window, TArray<FResponseCandidate>& OutCandidates, int32 ExcludeUid = 0);
 	/** Adds the effect runtime's deferred event-triggered player Traps. */
 	void CollectDeferredScriptResponses(TArray<FResponseCandidate>& OutCandidates);
+	/** Where a card is and what the player may know about it, as an option in a question. */
+	FString DescribeChoiceCard(const FDuelCard& Card) const;
 	FString DescribeResponseCard(const FDuelCard& Card) const;
 	bool IsPlayerPassingThisTurn() const { return PlayerPassTurn == TurnNumber; }
 	/** Runs Fn now, or once no player question is pending any more. */
@@ -756,6 +758,10 @@ private:
 	int32 FindMonsterZone(EDuelOwner Side, int32 Uid) const;
 	int32 FindSpellZone(EDuelOwner Side, int32 Uid) const;
 	FString CardName(const FDuelCard& Card) const;
+	/** A face-down card of the opponent: the player may see that it is there, not what it is. */
+	static bool IsSecretCard(const FDuelCard& Card);
+	/** The card's name, or "a Set monster" / "a Set card" while it is secret. */
+	FString PublicCardName(const FDuelCard& Card) const;
 	bool IsName(const FDuelCard& Card, const TCHAR* Name) const;
 	bool IsHarpieLady(const FDuelCard& Card) const;
 	bool IsElementalHero(const FDuelCard& Card) const;

@@ -402,9 +402,13 @@ void FDADuelUI::NotifyDuelFinished(bool bPlayerWon)
 
 	DuelResultDpEarned = DpEarned;
 	bDuelResultDraw = bDraw;
-	bStoryResultPending = true;
-	bStoryResultWon = bWon;
-	bStoryResultDraw = bDraw;
+	// A rematch can turn a loss around for the story, but a win already earned stands.
+	if (!bStoryResultPending || !bStoryResultWon)
+	{
+		bStoryResultPending = true;
+		bStoryResultWon = bWon;
+		bStoryResultDraw = bDraw;
+	}
 
 	// Pinned contract #1: a result was recorded, so any waiting no-result
 	// state is answered for good (story resolves normally on close).
@@ -464,17 +468,17 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 	// NOT re-open the story duel. A fresh story picker sees no recorded result
 	// and a story command still waiting for a duel.
 	const bool bStoryResultPendingBeforeOpen = bStoryResultPending;
-	bool bStoryOwned = false;
+	bool bStoryWaiting = false;
 	if (OwnerHUD.IsValid())
 	{
 		UDAStorySubsystem* Story = UDAStorySubsystem::Get(OwnerHUD.Get());
-		bStoryOwned = Story && Story->HasPendingDuel();
+		bStoryWaiting = Story && Story->HasPendingDuel();
 	}
-	bStoryOwned = bStoryOwned && !bStoryResultPendingBeforeOpen;
+	const bool bStoryOwned = bStoryWaiting && !bStoryResultPendingBeforeOpen;
 
 	// A free duel against someone you keep beating brings out their improved
 	// deck.  Story duels name the deck they want, so they are left alone.
-	if (!bStoryOwned && DuelModeString.Equals(TEXT("free"), ESearchCase::IgnoreCase))
+	if (!bStoryWaiting && DuelModeString.Equals(TEXT("free"), ESearchCase::IgnoreCase))
 	{
 		const UDAOpponentSubsystem* Opponents = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
 		const UDAProfileSubsystem* Profile = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAProfileSubsystem>() : nullptr;
@@ -485,10 +489,8 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 		}
 	}
 
-	bStoryResultPending = false;
-	bStoryResultWon = false;
-	bStoryResultDraw = false;
-
+	// The result behind a rematch picker stays pending: backing out still has to
+	// spend the duel's time and answer the story.
 	// A brand-new picker supersedes the previous no-result state.
 	bDeckSelectClosedWithoutResult = false;
 	bDuelOpenedForStory = bStoryOwned;
@@ -582,9 +584,6 @@ void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
 	bScenarioResultValid = false;
 	DuelScenarioElapsed = 0.0f;
 	ScenarioDuelResult = FDAScenarioDuelResult();
-	bStoryResultPending = false;
-	bStoryResultWon = false;
-	bStoryResultDraw = false;
 	DuelSelectedUid = 0;
 	DuelTributeHandUid = 0;
 	bDuelTributeSet = false;
@@ -1157,7 +1156,7 @@ void FDADuelUI::DrawShadowText(const FString& Text, const FLinearColor& Color, f
 }
 
 float FDADuelUI::DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, UFont* Font,
-	float Scale, const FLinearColor& Color, float LineSpacing)
+	float Scale, const FLinearColor& Color, float LineSpacing, int32 MaxLines, bool bCenter)
 {
 	UFont* UseFont = Font ? Font : GetFont(false);
 	if (!UseFont)
@@ -1167,19 +1166,19 @@ float FDADuelUI::DrawWrappedText(const FString& Text, float X, float Y, float Ma
 	const float EffectiveScale = DuelTextScale(Scale);
 	TArray<FString> Words;
 	Text.ParseIntoArrayWS(Words);
+	TArray<FString> Lines;
 	FString CurrentLine;
+	float Width = 0.0f;
 	float LineHeight = 18.0f;
-	GetTextSize(TEXT("Ag"), LineHeight, LineHeight, UseFont, EffectiveScale);
+	GetTextSize(TEXT("Ag"), Width, LineHeight, UseFont, EffectiveScale);
 	for (const FString& Word : Words)
 	{
 		const FString Candidate = CurrentLine.IsEmpty() ? Word : CurrentLine + TEXT(" ") + Word;
-		float Width = 0.0f;
 		float Height = 0.0f;
 		GetTextSize(Candidate, Width, Height, UseFont, EffectiveScale);
 		if (!CurrentLine.IsEmpty() && Width > MaxWidth)
 		{
-			DrawShadowText(CurrentLine, X, Y, UseFont, EffectiveScale, Color, false, false);
-			Y += LineHeight + LineSpacing;
+			Lines.Add(CurrentLine);
 			CurrentLine = Word;
 		}
 		else
@@ -1189,7 +1188,25 @@ float FDADuelUI::DrawWrappedText(const FString& Text, float X, float Y, float Ma
 	}
 	if (!CurrentLine.IsEmpty())
 	{
-		DrawShadowText(CurrentLine, X, Y, UseFont, EffectiveScale, Color, false, false);
+		Lines.Add(CurrentLine);
+	}
+	if (MaxLines > 0 && Lines.Num() > MaxLines)
+	{
+		// Say that there is more, without running past the edge.
+		Lines.SetNum(MaxLines);
+		FString& Last = Lines[MaxLines - 1];
+		float Height = 0.0f;
+		GetTextSize(Last + TEXT("..."), Width, Height, UseFont, EffectiveScale);
+		while (Last.Len() > 1 && Width > MaxWidth)
+		{
+			Last = Last.Left(Last.Len() - 1).TrimEnd();
+			GetTextSize(Last + TEXT("..."), Width, Height, UseFont, EffectiveScale);
+		}
+		Last += TEXT("...");
+	}
+	for (const FString& Line : Lines)
+	{
+		DrawShadowText(Line, X, Y, UseFont, EffectiveScale, Color, bCenter, false);
 		Y += LineHeight + LineSpacing;
 	}
 	return Y;
@@ -1237,6 +1254,10 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 	if (DuelMessageTimer > 0.0f)
 	{
 		DuelMessageTimer = FMath::Max(0.0f, DuelMessageTimer - DeltaSeconds);
+		if (DuelEngine && DuelMessageTurn != DuelEngine->GetTurnNumber())
+		{
+			DuelMessageTimer = 0.0f;
+		}
 	}
 
 	// Soft hover tick when the pointer moves onto a different duel control.
@@ -1559,7 +1580,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 		{
 			if (bConfirm)
 			{
-				OpenDeckSelect(DuelOpponentId, DuelOpponentName, DuelOpponentDeckId);
+				OpenDeckSelect(DuelOpponentId, DuelOpponentName, DuelOpponentDeckId, DuelModeString, bDuelAwardDP);
 			}
 			if (PlayerOwner->WasInputKeyJustPressed(EKeys::Escape))
 			{
@@ -2277,6 +2298,7 @@ void FDADuelUI::DuelShowMessage(const FString& Message, const FLinearColor& Colo
 {
 	PlayCue(OwnerHUD.Get(), EDASfx::Deny, 0.5f);
 	DuelMessage = Message;
+	DuelMessageTurn = DuelEngine ? DuelEngine->GetTurnNumber() : 0;
 	DuelMessageColor = Color;
 	DuelMessageTimer = 4.0f;
 }
@@ -2290,14 +2312,28 @@ FDuelCard* FDADuelUI::GetDuelSelectedCard()
 	return DuelEngine->FindCard(DuelSelectedUid);
 }
 
-FString FDADuelUI::DuelTrim(const FString& Text, int32 MaxLength) const
+FString FDADuelUI::DuelFit(const FString& Text, float Width, float Scale, bool bLarge) const
 {
 	const FString Clean = CleanDuelText(Text);
-	if (Clean.Len() <= MaxLength)
+	UFont* Font = GetFont(bLarge);
+	const float MaxWidth = DS(Width);
+	const float Size = DuelTextScale(Scale * DuelScale);
+	float TextW = 0.0f;
+	float TextH = 0.0f;
+	GetTextSize(Clean, TextW, TextH, Font, Size);
+	if (!Font || TextW <= MaxWidth)
 	{
 		return Clean;
 	}
-	return Clean.Left(FMath::Max(0, MaxLength - 3)) + TEXT("...");
+	int32 Fits = 0;
+	int32 TooLong = Clean.Len();
+	while (TooLong - Fits > 1)
+	{
+		const int32 Middle = (Fits + TooLong) / 2;
+		GetTextSize(Clean.Left(Middle).TrimEnd() + TEXT("..."), TextW, TextH, Font, Size);
+		(TextW <= MaxWidth ? Fits : TooLong) = Middle;
+	}
+	return Clean.Left(Fits).TrimEnd() + TEXT("...");
 }
 
 void FDADuelUI::AddDuelHit(const FString& Action, int32 Value, float X, float Y, float W, float H, const FString& Payload)
@@ -2576,7 +2612,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	// selecting, opening a pile, and closing it feel physical.
 	EDASfx ClickCue = EDASfx::UiClick;
 	float ClickVolume = 0.5f;
-	if (Action == TEXT("select") || Action == TEXT("tribute"))
+	if (Action == TEXT("select") || Action == TEXT("inspect") || Action == TEXT("tribute"))
 	{
 		ClickCue = EDASfx::CardFlip;
 		ClickVolume = 0.55f;
@@ -2618,7 +2654,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	{
 		if (Action == TEXT("rematch") && !bDuelScenarioActive)
 		{
-			OpenDeckSelect(DuelOpponentId, DuelOpponentName, DuelOpponentDeckId);
+			OpenDeckSelect(DuelOpponentId, DuelOpponentName, DuelOpponentDeckId, DuelModeString, bDuelAwardDP);
 		}
 		else if (Action == TEXT("return") || (Action == TEXT("rematch") && bDuelScenarioActive))
 		{
@@ -2663,6 +2699,16 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 		}
 		DuelPileOwner = (Value / 10) == 0 ? EDuelOwner::Player : EDuelOwner::Opponent;
 		DuelPileType = static_cast<EDuelPileType>(PileType);
+		return;
+	}
+	if (Action == TEXT("inspect"))
+	{
+		// Reading a card from a pile closes the pile and shows the card beside the board.
+		if (!IsDuelTributeMode())
+		{
+			DuelPileType = EDuelPileType::None;
+			DuelSelectedUid = Value;
+		}
 		return;
 	}
 	if (Action == TEXT("select"))
@@ -2932,7 +2978,7 @@ void FDADuelUI::DrawDuelDeckSelect()
 				*DuelOpponentName, DeckSelectOptions.Num(), DeckSelectPageCount(DeckSelectOptions.Num()))
 			: FString::Printf(TEXT("%s is waiting for a duel. Choose one of %d Decks."),
 				*DuelOpponentName, DeckSelectOptions.Num());
-		DrawShadowText(DeckCountLine, Muted, DX(158.0f), DY(104.0f), GetFont(false), 0.8f * DuelScale, false);
+		DrawShadowText(DuelFit(DeckCountLine, 950.0f, 0.8f), Muted, DX(158.0f), DY(104.0f), GetFont(false), 0.8f * DuelScale, false);
 	}
 
 	DrawPanel(DX(1130.0f), DY(26.0f), DS(430.0f), DS(98.0f),
@@ -2942,7 +2988,7 @@ void FDADuelUI::DrawDuelDeckSelect()
 	DrawShadowText(DuelOpponentName.ToUpper(), Gold, DX(1238.0f), DY(38.0f), GetFont(false), 0.95f * DuelScale, false);
 	const FStarterDeckDef* OpponentDeck = Cards ? Cards->FindDeck(DuelOpponentDeckId) : nullptr;
 	const FString OpponentDeckName = OpponentDeck && !OpponentDeck->Name.IsEmpty() ? OpponentDeck->Name : DuelOpponentDeckId;
-	DrawShadowText(FString::Printf(TEXT("%s  /  8000 LP"), *DuelTrim(OpponentDeckName.ToUpper(), 26)), Paper, DX(1238.0f), DY(64.0f), GetFont(false), 0.68f * DuelScale, false);
+	DrawShadowText(DuelFit(OpponentDeckName.ToUpper(), 200.0f, 0.68f) + TEXT("  /  8000 LP"), Paper, DX(1238.0f), DY(64.0f), GetFont(false), 0.68f * DuelScale, false);
 	if (!Cards || !Cards->IsLoaded() || DeckSelectOptions.Num() == 0)
 	{
 		DrawShadowText(TEXT("Card database not loaded (Content/Data/cards.json is missing or invalid)."),
@@ -2955,7 +3001,7 @@ void FDADuelUI::DrawDuelDeckSelect()
 		DrawShadowText(FString::Printf(TEXT("Click a deck or press 1-%d. Esc returns."), PageSlots),
 			Muted, DX(1238.0f), DY(88.0f), GetFont(false), 0.58f * DuelScale, false);
 	}
-	DrawDuelButton(TEXT("BACK"), TEXT("back"), 0, 70.0f, 120.0f, 120.0f, 34.0f,
+	DrawDuelButton(TEXT("BACK"), TEXT("back"), 0, 70.0f, 128.0f, 120.0f, 26.0f,
 		true, FLinearColor(0.42f, 0.68f, 0.86f));
 
 	if (!Cards || !Cards->IsLoaded())
@@ -2996,7 +3042,6 @@ void FDADuelUI::DrawDuelDeckSelect()
 	const float ArtCardW = ArtSlotW;
 	const float ArtCardH = ArtCardW * 142.0f / 98.0f;
 	const float ArtStride = ArtSlotW + 8.0f;
-	const int32 TrimChars = FMath::Max(18, FMath::RoundToInt(37.0f * (PanelW - 44.0f) / 416.0f));
 
 	for (int32 Row = 0; Row < RowCount; ++Row)
 	{
@@ -3028,8 +3073,8 @@ void FDADuelUI::DrawDuelDeckSelect()
 			DrawRect(Accent, AX, AY, AW, 4.0f);
 		}
 
-		DrawShadowText(DuelTrim(Deck.Name.ToUpper(), FMath::Max(12, TrimChars * 2 / 3)), Accent, DX(PX + 22.0f), DY(PY + 20.0f), GetFont(true), 1.05f * DuelScale, false);
-		DrawShadowText(Deck.Subtitle.ToUpper(), Muted, DX(PX + 22.0f), DY(PY + 52.0f), GetFont(false), 0.7f * DuelScale, false);
+		DrawShadowText(DuelFit(Deck.Name.ToUpper(), PW - 44.0f, 1.05f, true), Accent, DX(PX + 22.0f), DY(PY + 20.0f), GetFont(true), 1.05f * DuelScale, false);
+		DrawShadowText(DuelFit(Deck.Subtitle.ToUpper(), PW - 44.0f, 0.7f), Muted, DX(PX + 22.0f), DY(PY + 52.0f), GetFont(false), 0.7f * DuelScale, false);
 		DrawShadowText(FString::Printf(TEXT("%d MAIN  /  %d EXTRA"), Deck.Cards.Num(), Deck.Extra.Num()),
 			Paper, DX(PX + 22.0f), DY(PY + 76.0f), GetFont(false), 0.62f * DuelScale, false);
 
@@ -3054,7 +3099,7 @@ void FDADuelUI::DrawDuelDeckSelect()
 		}
 
 		DrawWrappedText(Deck.Description, DX(PX + 22.0f), DY(PY + 258.0f), DS(PW - 44.0f),
-			GetFont(false), 0.68f * DuelScale, Paper, 3.0f);
+			GetFont(false), 0.68f * DuelScale, Paper, 3.0f, 6);
 
 		DrawPanel(DX(PX + 20.0f), DY(PY + 382.0f), DS(PW - 40.0f), DS(1.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), DuelLine);
 		DrawShadowText(TEXT("KEY CARDS"), Muted, DX(PX + 22.0f), DY(PY + 400.0f), GetFont(false), 0.62f * DuelScale, false);
@@ -3062,13 +3107,11 @@ void FDADuelUI::DrawDuelDeckSelect()
 		for (int32 NameIndex = 0; NameIndex < PreviewCards.Num() && NameIndex < 5; ++NameIndex)
 		{
 			const FCardRecord* Record = PreviewCards[NameIndex];
-			FString CardLine = Record->Name;
-			if (Record->IsMonster())
-			{
-				CardLine += FString::Printf(TEXT("   %d/%d"), Record->Atk, Record->Def);
-			}
-			DrawShadowText(DuelTrim(CardLine, TrimChars), Record->IsMonster() ? Paper : AccentCyan,
+			// The preview holds monsters only: name on the left, ATK/DEF in a column on the right.
+			DrawShadowText(DuelFit(Record->Name, PW - 144.0f, 0.63f), Paper,
 				DX(PX + 22.0f), DY(NameY), GetFont(false), 0.63f * DuelScale, false);
+			DrawShadowText(FString::Printf(TEXT("%d/%d"), Record->Atk, Record->Def), Muted,
+				DX(PX + PW - 66.0f), DY(NameY), GetFont(false), 0.63f * DuelScale, true);
 			NameY += 23.0f;
 		}
 
@@ -3080,10 +3123,10 @@ void FDADuelUI::DrawDuelDeckSelect()
 		if (!bLegal)
 		{
 			DrawWrappedText(Option.Problem, DX(PX + 22.0f), DY(ButtonY - 44.0f), DS(PW - 44.0f),
-				GetFont(false), 0.6f * DuelScale, FLinearColor(0.95f, 0.5f, 0.4f), 2.0f);
+				GetFont(false), 0.6f * DuelScale, FLinearColor(0.95f, 0.5f, 0.4f), 2.0f, 2);
 		}
-		DrawShadowText(bLegal ? FString::Printf(TEXT("DUEL %s   [%d]"), *DuelOpponentName.ToUpper(), Row + 1)
-			: FString(TEXT("NOT READY TO DUEL")),
+		DrawShadowText(DuelFit(bLegal ? FString::Printf(TEXT("DUEL %s   [%d]"), *DuelOpponentName.ToUpper(), Row + 1)
+			: FString(TEXT("NOT READY TO DUEL")), PW - 56.0f, 0.88f),
 			bLegal ? Accent : Muted, DX(PX + PW * 0.5f), DY(ButtonY + 12.0f), GetFont(false), 0.88f * DuelScale, true);
 		AddDuelHit(TEXT("deck"), DeckIndex, DX(PX), DY(PY), DS(PW), DS(PH), Deck.Id);
 	}
@@ -3181,18 +3224,23 @@ void FDADuelUI::DrawDuelHudBar(const FDuelSide& Side, const FString& CharacterId
 		DY(Y + 12.0f - (PortraitSize - 64.0f) * 0.5f), DS(PortraitSize), DS(PortraitSize), Accent, 1.0f, true);
 
 	const float TextX = bRight ? X + 18.0f : X + 88.0f;
-	DrawShadowText(Side.Name.ToUpper(), Accent, DX(TextX), DY(Y + 9.0f), GetFont(false), 0.86f * DuelScale, false);
+	DrawShadowText(DuelFit(Side.Name.ToUpper(), 310.0f, 0.86f), Accent, DX(TextX), DY(Y + 9.0f), GetFont(false), 0.86f * DuelScale, false);
 	const bool bLow = LpDisplay <= 2000.0f;
-	DrawShadowText(FString::Printf(TEXT("%d LP"), FMath::RoundToInt(LpDisplay)),
+	const FString LpText = FString::Printf(TEXT("%d LP"), FMath::RoundToInt(LpDisplay));
+	DrawShadowText(LpText,
 		bLow ? FLinearColor(0.98f, 0.38f, 0.32f) : Paper, DX(TextX), DY(Y + 31.0f),
 		GetFont(true), 1.18f * DuelScale, false);
 	DrawShadowText(FString::Printf(TEXT("HAND %d    DECK %d    GRAVE %d"),
 		Side.Hand.Num(), Side.Deck.Num(), Side.Graveyard.Num()), Muted, DX(TextX), DY(Y + 70.0f),
 		GetFont(false), 0.58f * DuelScale, false);
 
-	const float BarX = bRight ? X + 156.0f : X + 150.0f;
-	const float BarW = 150.0f;
-	const float BarY = Y + 57.0f;
+	// The bar starts after the number, however many digits it has.
+	float LpW = 0.0f;
+	float LpH = 0.0f;
+	GetTextSize(LpText, LpW, LpH, GetFont(true), DuelTextScale(1.18f * DuelScale));
+	const float BarX = TextX + FMath::Max(138.0f, LpW / FMath::Max(DuelScale, 0.01f) + 12.0f);
+	const float BarW = FMath::Min(150.0f, (bRight ? PortraitX : X + W) - 16.0f - BarX);
+	const float BarY = Y + 48.0f;
 	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.9f), DX(BarX), DY(BarY), DS(BarW), DS(7.0f));
 	const float Ratio = FMath::Clamp(LpDisplay / 8000.0f, 0.0f, 1.0f);
 	DrawRect(bLow ? FLinearColor(0.9f, 0.28f, 0.24f) : Accent, DX(BarX), DY(BarY), DS(BarW * Ratio), DS(7.0f));
@@ -3413,7 +3461,7 @@ void FDADuelUI::DrawDuelFxAttack(const FDuelFx& Fx, float T)
 	}
 }
 
-void FDADuelUI::DrawDuelFxDamage(const FDuelFx& Fx, float T)
+void FDADuelUI::DrawDuelFxDamage(const FDuelFx& Fx, float T, float OffsetX)
 {
 	const bool bDamage = Fx.Type == EDuelVisualEventType::Damage;
 	const FLinearColor Color = bDamage ? FLinearColor(1.0f, 0.40f, 0.32f) : FLinearColor(0.50f, 0.94f, 0.60f);
@@ -3456,16 +3504,16 @@ void FDADuelUI::DrawDuelFxDamage(const FDuelFx& Fx, float T)
 		}
 	}
 
-	DrawShadowText(Number, Color, DX(Fx.Source.X), DY(Fx.Source.Y + 18.0f - Rise),
+	DrawShadowText(Number, Color, DX(Fx.Source.X + OffsetX), DY(Fx.Source.Y + 18.0f - Rise),
 		GetFont(true), (1.2f * Pop) * DuelScale, true);
 	if (bDamage && Fx.Amount >= 2000)
 	{
-		DrawShadowText(TEXT("CRITICAL"), FLinearColor(1.0f, 0.78f, 0.38f), DX(Fx.Source.X),
+		DrawShadowText(TEXT("CRITICAL"), FLinearColor(1.0f, 0.78f, 0.38f), DX(Fx.Source.X + OffsetX),
 			DY(Fx.Source.Y - 14.0f - Rise * 0.35f), GetFont(false), 0.62f * DuelScale, true);
 	}
 	if (!Fx.Text.IsEmpty())
 	{
-		DrawShadowText(Fx.Text, Color, DX(Fx.Source.X), DY(Fx.Source.Y + 42.0f - Rise * 0.65f),
+		DrawShadowText(Fx.Text, Color, DX(Fx.Source.X + OffsetX), DY(Fx.Source.Y + 42.0f - Rise * 0.65f),
 			GetFont(false), 0.5f * DuelScale, true);
 	}
 }
@@ -3667,7 +3715,18 @@ void FDADuelUI::DrawDuelFx()
 		}
 		else if (Fx.Type == EDuelVisualEventType::Damage || Fx.Type == EDuelVisualEventType::Heal)
 		{
-			DrawDuelFxDamage(Fx, T);
+			// Two hits on the same spot at once stand side by side: middle, right, left.
+			int32 Earlier = 0;
+			for (const FDuelFx* Other = DuelFx.GetData(); Other != &Fx; ++Other)
+			{
+				const float OtherLocal = Other->Elapsed - Other->Delay;
+				if ((Other->Type == EDuelVisualEventType::Damage || Other->Type == EDuelVisualEventType::Heal)
+					&& Other->Side == Fx.Side && OtherLocal >= 0.0f && OtherLocal <= Other->Duration)
+				{
+					++Earlier;
+				}
+			}
+			DrawDuelFxDamage(Fx, T, ((Earlier + 1) / 2) * (Earlier % 2 == 1 ? 130.0f : -130.0f));
 		}
 		else if (Fx.Type == EDuelVisualEventType::Destroy)
 		{
@@ -3829,11 +3888,11 @@ void FDADuelUI::DrawDuelCutIn()
 		DX(X + 6.0f), DY(Y + 6.0f), DS(W - 12.0f), DS(TopH - 12.0f));
 	DrawShadowText(DuelCutInCharacter == TEXT("player") ? TEXT("YOU") : DuelOpponentName.ToUpper(), Accent,
 		DX(X + 20.0f), DY(Y + 8.0f), GetFont(true), 1.25f * DuelScale, false);
-	DrawShadowText(DuelCutInTitle.ToUpper(), PaperA, DX(X + 20.0f), DY(Y + 42.0f),
+	DrawShadowText(DuelFit(DuelCutInTitle.ToUpper(), W - 40.0f, 0.82f), PaperA, DX(X + 20.0f), DY(Y + 42.0f),
 		GetFont(false), 0.82f * DuelScale, false);
 	if (!DuelCutInSubtitle.IsEmpty())
 	{
-		DrawShadowText(DuelTrim(DuelCutInSubtitle.ToUpper(), 42), MutedA, DX(X + 20.0f),
+		DrawShadowText(DuelFit(DuelCutInSubtitle.ToUpper(), W - 40.0f, 0.58f), MutedA, DX(X + 20.0f),
 			DY(Y + 64.0f), GetFont(false), 0.58f * DuelScale, false);
 	}
 
@@ -3951,14 +4010,35 @@ void FDADuelUI::DrawDuelActive()
 	auto DrawPile = [this](const FString& Label, int32 Count, int32 Type, EDuelOwner PileOwner, float X, float Y)
 	{
 		const float W = 126.0f;
-		const float H = 34.0f;
+		const float H = 29.0f;
 		const bool bHover = DuelMousePosition.X >= DX(X) && DuelMousePosition.X <= DX(X + W)
 			&& DuelMousePosition.Y >= DY(Y) && DuelMousePosition.Y <= DY(Y + H);
 		DrawPanel(DX(X), DY(Y), DS(W), DS(H), bHover ? FLinearColor(0.06f, 0.1f, 0.14f, 0.98f)
 			: FLinearColor(0.02f, 0.04f, 0.06f, 0.92f), bHover ? GoldSoft : DuelLine);
-		DrawShadowText(FString::Printf(TEXT("%s %d"), *Label, Count), Paper, DX(X + 10.0f), DY(Y + 9.0f),
+		DrawShadowText(FString::Printf(TEXT("%s %d"), *Label, Count), Paper, DX(X + 10.0f), DY(Y + 6.0f),
 			GetFont(false), 0.6f * DuelScale, false);
 		AddDuelHit(TEXT("pile"), (PileOwner == EDuelOwner::Player ? 0 : 10) + Type, DX(X), DY(Y), DS(W), DS(H));
+	};
+
+	auto DrawMonsterStats = [this](const FDuelCard& Card, float X, float Y)
+	{
+		if (!Card.bFaceUp)
+		{
+			return;
+		}
+		// The numbers on the scan are too small to read here, and effects change them.
+		const auto StatColor = [](int32 Now, int32 Printed)
+		{
+			return Now > Printed ? FLinearColor(0.55f, 0.94f, 0.62f) : (Now < Printed ? FLinearColor(1.0f, 0.50f, 0.42f) : Paper);
+		};
+		const int32 Atk = DuelEngine->GetAtk(Card);
+		const int32 Def = DuelEngine->GetDef(Card);
+		DrawRect(FLinearColor(0.0f, 0.01f, 0.02f, 0.82f), DX(X + 2.0f), DY(Y + 110.0f), DS(84.0f), DS(16.0f));
+		DrawShadowText(FString::Printf(TEXT("%d"), Atk), StatColor(Atk, Card.Data.Atk), DX(X + 23.0f), DY(Y + 111.0f),
+			GetFont(false), 0.5f * DuelScale, true);
+		DrawShadowText(TEXT("/"), Muted, DX(X + 44.0f), DY(Y + 111.0f), GetFont(false), 0.5f * DuelScale, true);
+		DrawShadowText(FString::Printf(TEXT("%d"), Def), StatColor(Def, Card.Data.Def), DX(X + 65.0f), DY(Y + 111.0f),
+			GetFont(false), 0.5f * DuelScale, true);
 	};
 
 	// Opponent hand.
@@ -4011,6 +4091,7 @@ void FDADuelUI::DrawDuelActive()
 				DuelSelectedUid == Card.Uid || IsDuelChoiceSelected(Card.Uid) || EquipTargetHighlightUid == Card.Uid,
 				IsHoverRect(X, 320.0f, 88.0f, 128.0f) || IsDuelChoiceTarget(Card.Uid),
 				Card.Position == EDuelPosition::Defense, IsDuelChoiceTarget(Card.Uid));
+			DrawMonsterStats(Card, X, 320.0f);
 			AddDuelHit(TEXT("select"), Card.Uid, DX(X), DY(320.0f), DS(88.0f), DS(128.0f));
 		}
 		else
@@ -4046,6 +4127,7 @@ void FDADuelUI::DrawDuelActive()
 					|| EquipTargetHighlightUid == Card.Uid,
 				IsHoverRect(X, 494.0f, 88.0f, 128.0f) || IsDuelChoiceTarget(Card.Uid),
 				Card.Position == EDuelPosition::Defense, IsDuelChoiceTarget(Card.Uid));
+			DrawMonsterStats(Card, X, 494.0f);
 			AddDuelHit(IsDuelTributeMode() ? TEXT("tribute") : TEXT("select"), Card.Uid,
 				DX(X), DY(494.0f), DS(88.0f), DS(128.0f));
 		}
@@ -4075,13 +4157,13 @@ void FDADuelUI::DrawDuelActive()
 
 	// Piles.
 	DrawPile(TEXT("DECK"), OpponentSide.Deck.Num(), 1, EDuelOwner::Opponent, 1040.0f, 184.0f);
-	DrawPile(TEXT("EXTRA"), OpponentSide.Extra.Num(), 2, EDuelOwner::Opponent, 1040.0f, 226.0f);
-	DrawPile(TEXT("GRAVE"), OpponentSide.Graveyard.Num(), 3, EDuelOwner::Opponent, 1040.0f, 268.0f);
-	DrawPile(TEXT("BANISH"), OpponentSide.Banished.Num(), 4, EDuelOwner::Opponent, 1040.0f, 310.0f);
+	DrawPile(TEXT("EXTRA"), OpponentSide.Extra.Num(), 2, EDuelOwner::Opponent, 1040.0f, 217.0f);
+	DrawPile(TEXT("GRAVE"), OpponentSide.Graveyard.Num(), 3, EDuelOwner::Opponent, 1040.0f, 250.0f);
+	DrawPile(TEXT("BANISH"), OpponentSide.Banished.Num(), 4, EDuelOwner::Opponent, 1040.0f, 283.0f);
 	DrawPile(TEXT("DECK"), PlayerSide.Deck.Num(), 1, EDuelOwner::Player, 1040.0f, 630.0f);
-	DrawPile(TEXT("EXTRA"), PlayerSide.Extra.Num(), 2, EDuelOwner::Player, 1040.0f, 672.0f);
-	DrawPile(TEXT("GRAVE"), PlayerSide.Graveyard.Num(), 3, EDuelOwner::Player, 1040.0f, 714.0f);
-	DrawPile(TEXT("BANISH"), PlayerSide.Banished.Num(), 4, EDuelOwner::Player, 1040.0f, 756.0f);
+	DrawPile(TEXT("EXTRA"), PlayerSide.Extra.Num(), 2, EDuelOwner::Player, 1040.0f, 663.0f);
+	DrawPile(TEXT("GRAVE"), PlayerSide.Graveyard.Num(), 3, EDuelOwner::Player, 1040.0f, 696.0f);
+	DrawPile(TEXT("BANISH"), PlayerSide.Banished.Num(), 4, EDuelOwner::Player, 1040.0f, 729.0f);
 
 	DrawDuelHand(PlayerSide);
 	DrawDuelCommandPanel(PlayerSide, Selected, bPlayerTurn, bAiTurn, bChoicePending);
@@ -4111,7 +4193,7 @@ void FDADuelUI::DrawDuelActive()
 		Hint = DuelMessage;
 	}
 	DrawPanel(DX(540.0f), DY(872.0f), DS(480.0f), DS(22.0f), FLinearColor(0.018f, 0.035f, 0.05f, 0.95f), DuelLine);
-	DrawShadowText(DuelTrim(Hint, 62), DuelMessageTimer > 0.0f ? DuelMessageColor : Muted,
+	DrawShadowText(DuelFit(Hint, 464.0f, 0.52f), DuelMessageTimer > 0.0f ? DuelMessageColor : Muted,
 		DX(780.0f), DY(876.0f), GetFont(false), 0.52f * DuelScale, true);
 
 	// Low-LP heartbeat vignette.  It is deliberately subtle so it never
@@ -4138,11 +4220,12 @@ void FDADuelUI::DrawDuelLog()
 	DrawShadowText(TEXT("DUEL LOG"), Gold, DX(42.0f), DY(126.0f), GetFont(false), 0.78f * DuelScale, false);
 	DrawRect(DuelLine, DX(42.0f), DY(150.0f), DS(304.0f), 1.0f);
 	const TArray<FDuelLogEntry>& Entries = DuelEngine->GetLog();
-	const int32 FirstEntry = FMath::Max(0, Entries.Num() - 17);
 	float LogY = 162.0f;
-	for (int32 I = Entries.Num() - 1; I >= FirstEntry; --I)
+	for (int32 I = Entries.Num() - 1; I >= 0 && LogY < 796.0f; --I)
 	{
 		const FDuelLogEntry& Entry = Entries[I];
+		// Bookkeeping of the rules engine, for tests and the output log only.
+		if (Entry.Tone == TEXT("debug")) continue;
 		FLinearColor LogColor = Paper;
 		if (Entry.Tone == TEXT("turn")) LogColor = Gold;
 		else if (Entry.Tone == TEXT("phase")) LogColor = Muted;
@@ -4154,8 +4237,9 @@ void FDADuelUI::DrawDuelLog()
 		else if (Entry.Tone == TEXT("summon")) LogColor = FLinearColor(0.62f, 0.9f, 0.66f);
 		else if (Entry.Tone == TEXT("effect")) LogColor = FLinearColor(0.72f, 0.82f, 0.96f);
 		else if (Entry.Tone == TEXT("draw")) LogColor = FLinearColor(0.82f, 0.82f, 0.74f);
-		DrawShadowText(DuelTrim(Entry.Message, 50), LogColor, DX(42.0f), DY(LogY), GetFont(false), 0.58f * DuelScale, false);
-		LogY += 38.0f;
+		const float EndY = DrawWrappedText(CleanDuelText(Entry.Message), DX(42.0f), DY(LogY), DS(304.0f), GetFont(false),
+			0.58f * DuelScale, LogColor, 0.0f, 2);
+		LogY = (EndY - DuelOffsetY - DuelShakeY) / FMath::Max(DuelScale, 0.01f) + 8.0f;
 	}
 	const int32 TurnLimit = DuelEngine->GetTurnLimit();
 	const FString LimitLabel = TurnLimit > 0
@@ -4272,12 +4356,45 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		const bool bInOpenHand = DuelEngine->IsHandRevealed(EDuelOwner::Opponent)
 			&& DuelEngine->GetSide(EDuelOwner::Opponent).Hand.ContainsByPredicate([Selected](const FDuelCard& C) { return C.Uid == Selected->Uid; });
 		const bool bCardHidden = !Selected->bFaceUp && Selected->Controller != EDuelOwner::Player && !bInOpenHand;
-		float DetailTextEndY = RY + 380.0f;
+		const bool bMain = DuelEngine->GetPhase() == EDuelPhase::Main1 || DuelEngine->GetPhase() == EDuelPhase::Main2;
+		const bool bBattlePhase = DuelEngine->GetPhase() == EDuelPhase::Battle;
+		const bool bCanAct = bPlayerTurn && !bAiTurn && !bChoicePending;
+		// Field monsters show attack targets in the Battle Phase (below); hand
+		// cards and Set cards keep their actions so Quick-Play Spells and Traps
+		// can be used mid-battle.
+		const bool bSelectedFieldMonster = DuelEngine->FindMonster(DuelSelectedUid) != nullptr;
+		// The opponent's face-up Fusion Gate serves both duelists.
+		const FDuelCard* SharedCard = Selected->bFaceUp ? DuelEngine->FindSpellTrap(DuelSelectedUid) : nullptr;
+		const bool bInHand = Selected->Controller == EDuelOwner::Player && PlayerSide.Hand.ContainsByPredicate(
+			[this](const FDuelCard& C) { return C.Uid == DuelSelectedUid; });
+		const bool bShowActions = (Selected->Controller == EDuelOwner::Player || SharedCard) && bCanAct
+			&& (bMain || (bBattlePhase && !bSelectedFieldMonster));
+		TArray<FDuelActionInfo> Actions;
+		if (bShowActions)
+		{
+			Actions = bInHand ? DuelEngine->GetHandActions(DuelSelectedUid)
+				: bSelectedFieldMonster ? DuelEngine->GetMonsterActions(DuelSelectedUid)
+				: DuelEngine->GetSpellTrapActions(DuelSelectedUid);
+		}
+		TArray<FDuelAttackTarget> Targets;
+		if (Selected->Controller == EDuelOwner::Player && Selected->IsMonster() && bBattlePhase && bCanAct)
+		{
+			Targets = DuelEngine->GetAttackTargets(DuelSelectedUid);
+		}
+
+		// The card text gets every line the buttons below it do not need.
+		const float ButtonsBottom = RY + 696.0f;
+		float ButtonsH = bShowActions ? 62.0f : 0.0f;
+		if (Actions.Num() > 0) ButtonsH = Actions.Num() * 42.0f;
+		if (Targets.Num() > 0) ButtonsH = 24.0f + Targets.Num() * 34.0f;
+		const float TextTop = RY + 376.0f;
+		const float ButtonsTop = FMath::Max(TextTop + 56.0f, ButtonsBottom - ButtonsH);
+		float DetailTextEndY = DY(TextTop);
 		if (!bCardHidden)
 		{
 			DrawDuelCard(*Selected, DX(RX + (RW - 170.0f) * 0.5f), DY(RY + 42.0f), DS(170.0f), DS(246.0f),
-				!Selected->bFaceUp, false, false, Selected->Position == EDuelPosition::Defense);
-			DrawShadowText(DuelTrim(Selected->Data.Name, 38), Paper, DX(RX + 20.0f), DY(RY + 300.0f),
+				false, false, false, Selected->Position == EDuelPosition::Defense);
+			DrawShadowText(DuelFit(Selected->Data.Name, RW - 40.0f, 0.78f), Paper, DX(RX + 20.0f), DY(RY + 300.0f),
 				GetFont(false), 0.78f * DuelScale, false);
 			FString TypeLine = Selected->Data.CardType;
 			if (!Selected->Data.MonsterType.IsEmpty() && Selected->Data.MonsterType != TEXT("Spell") && Selected->Data.MonsterType != TEXT("Trap"))
@@ -4291,7 +4408,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					TypeLine += FString::Printf(TEXT(" / EQUIPPED TO %s"), *EquipTarget->Data.Name.ToUpper());
 				}
 			}
-			DrawShadowText(DuelTrim(TypeLine, 48), AccentCyan, DX(RX + 20.0f), DY(RY + 326.0f), GetFont(false), 0.6f * DuelScale, false);
+			DrawShadowText(DuelFit(TypeLine, RW - 40.0f, 0.6f), AccentCyan, DX(RX + 20.0f), DY(RY + 326.0f), GetFont(false), 0.6f * DuelScale, false);
 			if (Selected->IsMonster())
 			{
 				DrawShadowText(FString::Printf(TEXT("ATK %d   DEF %d   LV %d"), DuelEngine->GetAtk(*Selected),
@@ -4303,10 +4420,23 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 						DX(RX + 200.0f), DY(RY + 348.0f), GetFont(false), 0.58f * DuelScale, false);
 				}
 			}
-			DetailTextEndY = DrawWrappedText(DuelTrim(Selected->Data.Description.Replace(TEXT("ð"), TEXT(" ")), 420),
-				DX(RX + 20.0f), DY(RY + 380.0f),
-				DS(RW - 40.0f), GetFont(false), 0.54f * DuelScale,
-				FLinearColor(0.72f, 0.78f, 0.8f), 2.0f);
+			// The largest size at which the whole text fits; the smallest one ends in dots if even that is too long.
+			const FString RulesText = CleanDuelText(Selected->Data.Description.Replace(TEXT("ð"), TEXT(" ")));
+			float TextScale = 0.0f;
+			int32 TextLines = 1;
+			for (const float Candidate : { 0.68f, 0.61f, 0.54f })
+			{
+				float TextW = 0.0f;
+				float LineH = 0.0f;
+				GetTextSize(RulesText, TextW, LineH, GetFont(false), DuelTextScale(Candidate * DuelScale));
+				TextScale = Candidate;
+				TextLines = FMath::Max(1, FMath::FloorToInt(DS(ButtonsTop - 6.0f - TextTop) / FMath::Max(1.0f, LineH + 1.0f)));
+				// Word wrap leaves about a tenth of each line empty.
+				if (TextW / DS(RW - 40.0f) * 1.1f + 1.0f <= TextLines) break;
+			}
+			DetailTextEndY = DrawWrappedText(RulesText,
+				DX(RX + 20.0f), DY(TextTop), DS(RW - 40.0f), GetFont(false), TextScale * DuelScale,
+				FLinearColor(0.72f, 0.78f, 0.8f), 1.0f, TextLines);
 		}
 		else
 		{
@@ -4315,33 +4445,20 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 				DX(RX + 20.0f), DY(RY + 92.0f), DS(RW - 40.0f), GetFont(false), 0.66f * DuelScale, Muted, 3.0f);
 		}
 
-		const bool bMain = DuelEngine->GetPhase() == EDuelPhase::Main1 || DuelEngine->GetPhase() == EDuelPhase::Main2;
-		const bool bBattlePhase = DuelEngine->GetPhase() == EDuelPhase::Battle;
-		// Field monsters show attack targets in the Battle Phase (below); hand
-		// cards and Set cards keep their actions so Quick-Play Spells and Traps
-		// can be used mid-battle.
-		const bool bSelectedFieldMonster = DuelEngine->FindMonster(DuelSelectedUid) != nullptr;
-		// The opponent's face-up Fusion Gate serves both duelists.
-		const FDuelCard* SharedCard = Selected->bFaceUp ? DuelEngine->FindSpellTrap(DuelSelectedUid) : nullptr;
-		if ((Selected->Controller == EDuelOwner::Player || SharedCard) && bPlayerTurn && !bAiTurn && !bChoicePending
-			&& (bMain || (bBattlePhase && !bSelectedFieldMonster)))
+		// Buttons follow the text, but never start so low that one falls off.
+		const float ActionsY = FMath::Min(ButtonsTop, FMath::Max(RY + 520.0f, (DetailTextEndY - DuelOffsetY - DuelShakeY) / DuelScale + 8.0f));
+		if (bShowActions)
 		{
-			float ActionY = FMath::Min(FMath::Max(RY + 520.0f, DetailTextEndY + 10.0f), RY + 612.0f);
-			auto DrawAction = [this, &ActionY, RX, RY](const FString& Label, const FString& Action, int32 Value)
+			float ActionY = ActionsY;
+			auto DrawAction = [this, &ActionY, RX](const FString& Label, const FString& Action, int32 Value)
 			{
-				if (ActionY + 34.0f > RY + 696.0f)
-				{
-					return;
-				}
 				DrawDuelButton(Label, Action, Value, RX + 20.0f, ActionY, 320.0f, 34.0f);
 				ActionY += 42.0f;
 			};
 
-			if (Selected->Controller == EDuelOwner::Player && PlayerSide.Hand.ContainsByPredicate(
-				[this](const FDuelCard& C) { return C.Uid == DuelSelectedUid; }))
+			if (bInHand)
 			{
-				const TArray<FDuelActionInfo> HandActions = DuelEngine->GetHandActions(DuelSelectedUid);
-				if (HandActions.Num() == 0)
+				if (Actions.Num() == 0)
 				{
 					FString Reason = TEXT("No legal action for this card right now.");
 					if (Selected->IsMonster() && PlayerSide.bNormalSummoned)
@@ -4363,7 +4480,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					DrawWrappedText(Reason, DX(RX + 20.0f), DY(ActionY), DS(RW - 40.0f),
 						GetFont(false), 0.56f * DuelScale, FLinearColor(0.72f, 0.72f, 0.62f), 2.0f);
 				}
-				for (const FDuelActionInfo& Action : HandActions)
+				for (const FDuelActionInfo& Action : Actions)
 				{
 					FString Hit = TEXT("select");
 					if (Action.Action == EDuelAction::NormalSummon || Action.Action == EDuelAction::TributeSummon) Hit = TEXT("summon");
@@ -4375,9 +4492,9 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					DrawAction(Action.Label, Hit, DuelSelectedUid);
 				}
 			}
-			else if (Selected->IsMonster() && DuelEngine->FindMonster(DuelSelectedUid))
+			else if (bSelectedFieldMonster)
 			{
-				for (const FDuelActionInfo& Action : DuelEngine->GetMonsterActions(DuelSelectedUid))
+				for (const FDuelActionInfo& Action : Actions)
 				{
 					if (Action.Action == EDuelAction::FlipSummon) DrawAction(Action.Label, TEXT("flip"), DuelSelectedUid);
 					else if (Action.Action == EDuelAction::ChangePosition) DrawAction(Action.Label, TEXT("position"), DuelSelectedUid);
@@ -4388,12 +4505,11 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 			else if (DuelEngine->FindSpellTrap(DuelSelectedUid))
 			{
 				// One action covers Set Traps and Set Quick-Play Spells.
-				const TArray<FDuelActionInfo> SetActions = DuelEngine->GetSpellTrapActions(DuelSelectedUid);
-				for (const FDuelActionInfo& Action : SetActions)
+				for (const FDuelActionInfo& Action : Actions)
 				{
 					DrawAction(Action.Label, Action.Action == EDuelAction::ActivateEffect ? TEXT("fieldeffect") : TEXT("activatetrap"), DuelSelectedUid);
 				}
-				if (SetActions.Num() == 0 && !Selected->bFaceUp)
+				if (Actions.Num() == 0 && !Selected->bFaceUp)
 				{
 					const FString SetHint = DuelEngine->IsSetTooRecently(*Selected)
 						? FString(TEXT("Set this turn. It can be activated from your opponent's next turn."))
@@ -4405,23 +4521,16 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		}
 
 		// Battle targets replace the generic action list while a monster is selected.
-		if (Selected->Controller == EDuelOwner::Player && Selected->IsMonster()
-			&& DuelEngine->GetPhase() == EDuelPhase::Battle && bPlayerTurn && !bAiTurn && !bChoicePending)
+		if (Targets.Num() > 0)
 		{
-			const TArray<FDuelAttackTarget> Targets = DuelEngine->GetAttackTargets(DuelSelectedUid);
-			if (Targets.Num() > 0)
+			DrawShadowText(TEXT("ATTACK TARGETS"), FLinearColor(0.96f, 0.62f, 0.38f),
+				DX(RX + 20.0f), DY(ActionsY), GetFont(false), 0.66f * DuelScale, false);
+			float TargetY = ActionsY + 24.0f;
+			for (const FDuelAttackTarget& Target : Targets)
 			{
-				const float BattleTop = FMath::Min(FMath::Max(RY + 500.0f, DetailTextEndY + 8.0f), RY + 620.0f);
-				DrawShadowText(TEXT("ATTACK TARGETS"), FLinearColor(0.96f, 0.62f, 0.38f),
-					DX(RX + 20.0f), DY(BattleTop), GetFont(false), 0.66f * DuelScale, false);
-				float TargetY = BattleTop + 20.0f;
-				for (const FDuelAttackTarget& Target : Targets)
-				{
-					DrawDuelButton(DuelTrim(Target.Label, 40), TEXT("attack"), Target.Uid,
-						RX + 20.0f, TargetY, 320.0f, 30.0f, true, FLinearColor(0.72f, 0.34f, 0.24f));
-					TargetY += 34.0f;
-					if (TargetY > RY + 690.0f) break;
-				}
+				DrawDuelButton(Target.Label, TEXT("attack"), Target.Uid,
+					RX + 20.0f, TargetY, 320.0f, 30.0f, true, FLinearColor(0.72f, 0.34f, 0.24f));
+				TargetY += 34.0f;
 			}
 		}
 	}
@@ -4445,8 +4554,8 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 	}
 	else if (bAiTurn)
 	{
-		DrawWrappedText(FString::Printf(TEXT("%s is dueling...\n%s"), *DuelOpponentName, *DuelEngine->GetLastAiMessage()),
-			DX(RX + 20.0f), DY(RY + 560.0f), DS(RW - 40.0f), GetFont(false), 0.7f * DuelScale, GoldSoft, 3.0f);
+		DrawWrappedText(DuelEngine->GetLastAiMessage(),
+			DX(RX + 20.0f), DY(RY + 704.0f), DS(RW - 40.0f), GetFont(false), 0.7f * DuelScale, GoldSoft, 3.0f, 2);
 	}
 }
 
@@ -4584,20 +4693,22 @@ void FDADuelUI::DrawDuelChoice()
 	DrawShadowText(Title, Gold, DX(X + 20.0f), DY(Y + 12.0f), GetFont(false), 0.74f * DuelScale, false);
 
 	const FDuelCard* Source = Request->SourceCardUid != 0 ? DuelEngine->FindCard(Request->SourceCardUid) : nullptr;
-	if (Source)
+	if (Source && (Source->bFaceUp || Source->Controller == EDuelOwner::Player))
 	{
-		DrawShadowText(DuelTrim(FString::Printf(TEXT("FROM %s"), *Source->Data.Name.ToUpper()), 42),
+		DrawShadowText(DuelFit(FString::Printf(TEXT("FROM %s"), *Source->Data.Name.ToUpper()), W - 40.0f, 0.48f),
 			Muted, DX(X + 20.0f), DY(Y + 38.0f), GetFont(false), 0.48f * DuelScale, false);
 	}
 
-	const float PromptEndY = DrawWrappedText(DuelTrim(Request->Prompt, 180), DX(X + 20.0f), DY(Y + 60.0f),
+	const float PromptEndY = (DrawWrappedText(CleanDuelText(Request->Prompt), DX(X + 20.0f), DY(Y + 60.0f),
 		DS(W - 40.0f), GetFont(false), 0.58f * DuelScale,
-		FLinearColor(0.86f, 0.90f, 0.92f), 2.0f);
+		FLinearColor(0.86f, 0.90f, 0.92f), 2.0f, 5) - DuelOffsetY - DuelShakeY) / DuelScale;
 
 	if (Request->MaxSelections > 1 || Request->MinSelections > 1)
 	{
-		DrawShadowText(FString::Printf(TEXT("SELECT %d-%d   CHOSEN %d"),
-			Request->MinSelections, Request->MaxSelections, DuelChoiceSelected.Num()),
+		const FString Amount = Request->MinSelections == Request->MaxSelections
+			? FString::Printf(TEXT("SELECT %d"), Request->MaxSelections)
+			: FString::Printf(TEXT("SELECT %d TO %d"), Request->MinSelections, Request->MaxSelections);
+		DrawShadowText(FString::Printf(TEXT("%s   CHOSEN %d"), *Amount, DuelChoiceSelected.Num()),
 			AccentCyan, DX(X + 20.0f), DY(FMath::Max(Y + 132.0f, PromptEndY + 2.0f)),
 			GetFont(false), 0.50f * DuelScale, false);
 	}
@@ -4633,11 +4744,21 @@ void FDADuelUI::DrawDuelChoice()
 		DrawShadowText(FString::Printf(TEXT("%d"), Index - FirstOption + 1), Muted,
 			DX(X + 36.0f), DY(RowY + 13.0f), GetFont(false), 0.42f * DuelScale, true);
 		const float LabelY = Option.DisabledReason.IsEmpty() ? RowY + 13.0f : RowY + 5.0f;
-		DrawShadowText(DuelTrim(Option.Label, 38), bEnabled ? Paper : FLinearColor(0.42f, 0.46f, 0.48f),
-			DX(X + 50.0f), DY(LabelY), GetFont(false), 0.53f * DuelScale, false);
+		const FLinearColor LabelColor = bEnabled ? Paper : FLinearColor(0.42f, 0.46f, 0.48f);
+		const FString Label = CleanDuelText(Option.Label);
+		const FString ShortLabel = DuelFit(Label, W - 76.0f, 0.53f);
+		if (ShortLabel == Label || !Option.DisabledReason.IsEmpty())
+		{
+			DrawShadowText(ShortLabel, LabelColor, DX(X + 50.0f), DY(LabelY), GetFont(false), 0.53f * DuelScale, false);
+		}
+		else
+		{
+			DrawWrappedText(Label, DX(X + 50.0f), DY(RowY + 6.0f), DS(W - 76.0f), GetFont(false), 0.53f * DuelScale,
+				LabelColor, 0.0f, 2);
+		}
 		if (!Option.DisabledReason.IsEmpty())
 		{
-			DrawShadowText(DuelTrim(Option.DisabledReason, 42), FLinearColor(0.66f, 0.48f, 0.40f),
+			DrawShadowText(DuelFit(Option.DisabledReason, W - 76.0f, 0.40f), FLinearColor(0.66f, 0.48f, 0.40f),
 				DX(X + 50.0f), DY(RowY + 25.0f), GetFont(false), 0.40f * DuelScale, false);
 		}
 		if (bEnabled)
@@ -4695,7 +4816,7 @@ void FDADuelUI::DrawDuelChoice()
 		ChoiceHint = DuelMessage;
 		ChoiceHintColor = DuelMessageColor;
 	}
-	DrawShadowText(DuelTrim(ChoiceHint, 52), ChoiceHintColor,
+	DrawShadowText(DuelFit(ChoiceHint, W - 24.0f, 0.46f), ChoiceHintColor,
 		DX(X + W * 0.5f), DY(Y + H - 26.0f), GetFont(false), 0.46f * DuelScale, true);
 }
 
@@ -4793,7 +4914,7 @@ void FDADuelUI::DrawDuelResult()
 			? TEXT("\"Good duel. You read the field better than I did - come back for a rematch whenever you want.\"")
 			: TEXT("\"That was a solid attempt. Shuffle up, rethink your plays, and challenge me again.\""));
 	DrawWrappedText(ResultQuote,
-		DX(X + 110.0f), DY(Y + 444.0f), DS(W - 220.0f), GetFont(false), 0.70f * DuelScale, Paper, 3.0f);
+		DX(X + W * 0.5f), DY(Y + 444.0f), DS(W - 220.0f), GetFont(false), 0.70f * DuelScale, Paper, 3.0f, 2, true);
 
 	if (bDuelScenarioActive)
 	{
@@ -4857,36 +4978,45 @@ void FDADuelUI::DrawDuelPile()
 	DrawPanel(DX(X), DY(Y), DS(W), DS(H), FLinearColor(0.02f, 0.038f, 0.058f, 0.99f), DuelLine);
 	DrawShadowText(FString::Printf(TEXT("%s  -  %s  (%d)"),
 		*Side.Name.ToUpper(), *Title, Cards->Num()), Gold, DX(X + 26.0f), DY(Y + 20.0f), GetFont(false), 0.9f * DuelScale, false);
-	DrawShadowText(bContentsHidden ? TEXT("Contents are face-down.") : TEXT("Click close to return to the duel."),
+	DrawShadowText(bContentsHidden ? TEXT("The cards are face-down.")
+		: Cards->Num() == 0 ? TEXT("No cards here.") : TEXT("Click a card to read it. Esc closes."),
 		Muted, DX(X + 26.0f), DY(Y + 48.0f), GetFont(false), 0.62f * DuelScale, false);
 	DrawDuelButton(TEXT("CLOSE"), TEXT("closepile"), 0, X + W - 140.0f, Y + 16.0f, 110.0f, 34.0f);
 
-	const int32 Columns = 9;
-	const int32 MaxRows = 4;
-	const int32 MaxCards = Columns * MaxRows;
-	const float CardW = 100.0f;
-	const float CardH = 145.0f;
-	const float Gap = 14.0f;
-	const float GridW = Columns * CardW + (Columns - 1) * Gap;
-	const float StartX = X + (W - GridW) * 0.5f;
-	const float StartY = Y + 88.0f;
-	for (int32 I = 0; I < Cards->Num() && I < MaxCards; ++I)
+	if (bContentsHidden)
 	{
-		const int32 Col = I % Columns;
-		const int32 Row = I / Columns;
-		const float CX = StartX + Col * (CardW + Gap);
-		const float CY = StartY + Row * (CardH + 18.0f);
-		DrawDuelCard((*Cards)[I], DX(CX), DY(CY), DS(CardW), DS(CardH), bContentsHidden);
-		if (!bContentsHidden)
+		if (Cards->Num() > 0)
 		{
-			DrawShadowText(DuelTrim((*Cards)[I].Data.Name, 18), Paper, DX(CX + CardW * 0.5f), DY(CY + CardH + 2.0f),
-				GetFont(false), 0.44f * DuelScale, true);
+			DrawDuelCard((*Cards)[0], DX(X + W * 0.5f - 90.0f), DY(Y + 210.0f), DS(180.0f), DS(261.0f), true);
 		}
+		return;
 	}
-	if (Cards->Num() > MaxCards)
+
+	// The largest cards with which the whole pile fits.
+	const float Gap = 14.0f;
+	const float NameH = 18.0f;
+	const float GridMaxW = W - 40.0f;
+	const float GridMaxH = H - 106.0f;
+	float CardW = 104.0f;
+	int32 Columns = 1;
+	do
 	{
-		DrawShadowText(FString::Printf(TEXT("Showing first %d of %d cards."), MaxCards, Cards->Num()), Muted,
-			DX(X + W * 0.5f), DY(Y + H - 26.0f), GetFont(false), 0.58f * DuelScale, true);
+		CardW -= 4.0f;
+		Columns = FMath::FloorToInt((GridMaxW + Gap) / (CardW + Gap));
+	}
+	while (CardW > 44.0f && Columns * FMath::FloorToInt(GridMaxH / (CardW * 1.45f + NameH)) < Cards->Num());
+	const float CardH = CardW * 1.45f;
+	const float StartX = X + (W - Columns * (CardW + Gap) + Gap) * 0.5f;
+	const float StartY = Y + 88.0f;
+	for (int32 I = 0; I < Cards->Num(); ++I)
+	{
+		const FDuelCard& Card = (*Cards)[I];
+		const float CX = StartX + (I % Columns) * (CardW + Gap);
+		const float CY = StartY + (I / Columns) * (CardH + NameH);
+		DrawDuelCard(Card, DX(CX), DY(CY), DS(CardW), DS(CardH), false, false, IsDuelHoverRect(CX, CY, CardW, CardH));
+		DrawShadowText(DuelFit(Card.Data.Name, CardW + Gap - 4.0f, 0.44f), Paper, DX(CX + CardW * 0.5f), DY(CY + CardH + 2.0f),
+			GetFont(false), 0.44f * DuelScale, true);
+		AddDuelHit(TEXT("inspect"), Card.Uid, DX(CX), DY(CY), DS(CardW), DS(CardH));
 	}
 }
 
@@ -4966,7 +5096,7 @@ void FDADuelUI::DrawDuelCard(const FDuelCard& Card, float X, float Y, float W, f
 		else if (Card.IsTrap()) Fill = FLinearColor(0.22f, 0.09f, 0.24f, 1.0f);
 		else if (Card.IsFusion()) Fill = FLinearColor(0.26f, 0.16f, 0.06f, 1.0f);
 		DrawRect(Fill, X + BorderWidth, Y + BorderWidth, W - BorderWidth * 2.0f, H - BorderWidth * 2.0f);
-		DrawWrappedText(Card.Data.Name, X + DS(6.0f), Y + DS(10.0f), W - DS(12.0f),
+		DrawWrappedText(Card.Data.Name, X + DS(6.0f), Y + DS(Card.Counters > 0 ? 27.0f : 10.0f), W - DS(12.0f),
 			GetFont(false), 0.44f * DuelScale, Paper, 1.0f);
 		if (Card.IsMonster())
 		{
@@ -5012,7 +5142,7 @@ void FDADuelUI::DrawDuelButton(const FString& Label, const FString& Action, int3
 	if (bHover) Border = Paper;
 	DrawPanel(DX(X), DY(Y), DS(W), DS(H),
 		bHover ? FLinearColor(0.06f, 0.11f, 0.16f, 0.98f) : FLinearColor(0.025f, 0.045f, 0.065f, 0.96f), Border);
-	DrawShadowText(Label, bEnabled ? Paper : FLinearColor(0.42f, 0.48f, 0.52f),
+	DrawShadowText(DuelFit(Label, W - 10.0f, 0.62f), bEnabled ? Paper : FLinearColor(0.42f, 0.48f, 0.52f),
 		DX(X + W * 0.5f), DY(Y + H * 0.5f - 8.0f), GetFont(false), 0.62f * DuelScale, true);
 	if (bEnabled)
 	{

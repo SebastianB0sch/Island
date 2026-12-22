@@ -8,6 +8,16 @@ class UDAStorySubsystem : public UGameInstanceSubsystem
 {
 	TMap<FString, int32> PendingPackGrants;
 public:
+	/** Set by a test that plays a story duel; the UI reports back through NotifyDuelResult. */
+	bool bWaitingForDuel = false;
+	int32 Results = 0;
+	int32 TimeSpent = 0;
+	bool bLastWon = false;
+	static UDAStorySubsystem* Get(const UObject*) { return UGameInstance::Get()->GetSubsystem<UDAStorySubsystem>(); }
+	bool HasPendingDuel() const { return bWaitingForDuel; }
+	void NotifyDuelResult(bool bWon, bool) { bWaitingForDuel = false; bLastWon = bWon; ++Results; }
+	void NotifyDuelTimeSpent(const FString&) { ++TimeSpent; }
+
 	TArray<FString> GetPendingPackGrants() const
 	{
 		TArray<FString> Ids;

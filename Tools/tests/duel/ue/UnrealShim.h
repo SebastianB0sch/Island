@@ -43,6 +43,7 @@ typedef unsigned long long uint64;
 
 #define TEXT(x) x
 #define INDEX_NONE (-1)
+#define PI 3.14159265f
 #define KINDA_SMALL_NUMBER (1.e-4f)
 #define SMALL_NUMBER (1.e-8f)
 #define UE_ARRAY_COUNT(a) ((int32)(sizeof(a) / sizeof((a)[0])))
@@ -121,6 +122,18 @@ struct FMath
 	static int32 DivideAndRoundUp(int32 A, int32 B) { return (A + B - 1) / B; }
 	template <class T, class U> static T Lerp(T A, T B, U T1) { return (T)(A + (B - A) * T1); }
 	static int32 RandRange(int32 A, int32 B) { return A + std::rand() % (B - A + 1); }
+	static float FRand() { return (float)std::rand() / (float)RAND_MAX; }
+	static float Sin(float V) { return std::sin(V); }
+	static float Cos(float V) { return std::cos(V); }
+	static float Pow(float A, float B) { return std::pow(A, B); }
+	static float Fmod(float A, float B) { return std::fmod(A, B); }
+	static float FInterpTo(float Now, float Target, float Delta, float Speed)
+	{
+		if (Speed <= 0.f || std::fabs(Target - Now) < 1.e-4f) return Target;
+		return Now + (Target - Now) * Clamp(Delta * Speed, 0.f, 1.f);
+	}
+	static float InterpEaseIn(float A, float B, float T, float E) { return Lerp(A, B, Pow(T, E)); }
+	static float InterpEaseOut(float A, float B, float T, float E) { return Lerp(A, B, 1.f - Pow(1.f - T, E)); }
 };
 
 /** UE's FRandomStream linear congruential generator, bit for bit. */
@@ -196,6 +209,7 @@ public:
 	bool IsEmpty() const { return S.empty(); }
 	void Reset(int32 = 0) { S.clear(); }
 	void Empty(int32 = 0) { S.clear(); }
+	void Reserve(int32 N) { S.reserve((size_t)N); }
 	TCHAR operator[](int32 I) const { return S[(size_t)I]; }
 	TCHAR& operator[](int32 I) { return S[(size_t)I]; }
 	const char* begin() const { return S.data(); }
@@ -257,6 +271,7 @@ public:
 		if (R) *R = B;
 		return true;
 	}
+	FString TrimEnd() const { FString R = *this; while (!R.S.empty() && std::isspace((unsigned char)R.S.back())) R.S.pop_back(); return R; }
 	void TrimStartAndEndInline()
 	{
 		size_t A = 0, B = S.size();
@@ -279,6 +294,7 @@ public:
 	}
 	bool IsNumeric() const { return !S.empty() && S.find_first_not_of("0123456789.-+") == std::string::npos; }
 	int32 ParseIntoArray(TArray<FString>& Out, const TCHAR* Delim, bool bCullEmpty = true) const;
+	int32 ParseIntoArrayWS(TArray<FString>& Out) const;
 	static FString FromInt(int32 V) { return FString(std::to_string(V)); }
 	static FString SanitizeFloat(double V) { char B[64]; std::snprintf(B, sizeof(B), "%.6g", V); return FString(B); }
 	static FString Printf(const TCHAR* Fmt, ...) __attribute__((format(printf, 1, 2)))
@@ -422,6 +438,13 @@ inline int32 FString::ParseIntoArray(TArray<FString>& Out, const TCHAR* Delim, b
 	return Out.Num();
 }
 
+inline int32 FString::ParseIntoArrayWS(TArray<FString>& Out) const
+{
+	FString Spaced = *this;
+	for (char& C : Spaced.S) if (std::isspace((unsigned char)C)) C = ' ';
+	return Spaced.ParseIntoArray(Out, " ");
+}
+
 struct FShimHash
 {
 	size_t operator()(const FString& X) const
@@ -532,6 +555,19 @@ public:
 	TArray<T> Array() const { return Items; }
 	const T* begin() const { return Items.begin(); }
 	const T* end() const { return Items.end(); }
+
+	class TIterator
+	{
+		TSet& Set;
+		int32 I = 0;
+	public:
+		explicit TIterator(TSet& In) : Set(In) {}
+		explicit operator bool() const { return I < Set.Items.Num(); }
+		TIterator& operator++() { ++I; return *this; }
+		const T& operator*() const { return Set.Items[I]; }
+		void RemoveCurrent() { Set.Remove(Set.Items[I]); --I; }
+	};
+	TIterator CreateIterator() { return TIterator(*this); }
 };
 
 // ---- smart pointers -------------------------------------------------------------------------------------
@@ -686,12 +722,42 @@ struct FVector
 	static const FVector ZeroVector;
 };
 inline const FVector FVector::ZeroVector{};
+struct FVector2D
+{
+	double X = 0, Y = 0;
+	FVector2D() = default;
+	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	FVector2D operator+(const FVector2D& O) const { return { X + O.X, Y + O.Y }; }
+	FVector2D operator-(const FVector2D& O) const { return { X - O.X, Y - O.Y }; }
+	FVector2D operator*(double K) const { return { X * K, Y * K }; }
+	double Size() const { return std::sqrt(X * X + Y * Y); }
+	static const FVector2D ZeroVector;
+};
+inline const FVector2D FVector2D::ZeroVector{};
+struct FColor
+{
+	uint8 R = 0, G = 0, B = 0, A = 255;
+	FColor() = default;
+	FColor(uint8 InR, uint8 InG, uint8 InB, uint8 InA = 255) : R(InR), G(InG), B(InB), A(InA) {}
+	static FColor FromHex(const FString& Hex)
+	{
+		const unsigned long V = std::strtoul(*Hex, nullptr, 16);
+		return FColor((uint8)(V >> 16), (uint8)(V >> 8), (uint8)V);
+	}
+};
 struct FLinearColor
 {
 	float R = 0, G = 0, B = 0, A = 1;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	static float FromSRGB(uint8 V) { const float F = V / 255.f; return F <= 0.04045f ? F / 12.92f : std::pow((F + 0.055f) / 1.055f, 2.4f); }
+	static FLinearColor FromSRGBColor(const FColor& C) { return { FromSRGB(C.R), FromSRGB(C.G), FromSRGB(C.B), C.A / 255.f }; }
+	FLinearColor operator*(float K) const { return { R * K, G * K, B * K, A * K }; }
+	FLinearColor operator*(const FLinearColor& O) const { return { R * O.R, G * O.G, B * O.B, A * O.A }; }
+	FLinearColor operator+(const FLinearColor& O) const { return { R + O.R, G + O.G, B + O.B, A + O.A }; }
+	static const FLinearColor White, Black, Transparent;
 };
+inline const FLinearColor FLinearColor::White(1, 1, 1, 1), FLinearColor::Black(0, 0, 0, 1), FLinearColor::Transparent(0, 0, 0, 0);
 
 /** AddDynamic is a macro in UE; as a member template the call sites read the same. */
 template <class... P> struct TShimMulticast
@@ -754,6 +820,14 @@ public:
 	T* operator->() const { return P; }
 	void Reset() { P = nullptr; }
 };
+template <class T> struct TObjectPtr
+{
+	T* P = nullptr;
+	TObjectPtr(T* In = nullptr) : P(In) {}
+	T* Get() const { return P; }
+	T* operator->() const { return P; }
+	operator T*() const { return P; }
+};
 inline UObject* GetTransientPackage() { return nullptr; }
 /** Garbage collected by never being freed before exit. */
 template <class T> T* NewObject(UObject* = nullptr) { static std::vector<std::unique_ptr<T>> Alive; Alive.push_back(std::make_unique<T>()); return Alive.back().get(); }
@@ -773,6 +847,9 @@ public:
 class UWorld : public UObject
 {
 public:
+	/** Seconds of game time; only the UI host moves it. */
+	double Seconds = 0;
+	float GetTimeSeconds() const { return (float)Seconds; }
 	bool HasBegunPlay() const { return false; }
 	UGameInstance* GetGameInstance() const { return UGameInstance::Get(); }
 };

@@ -3057,16 +3057,7 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 		}
 		FDuelChoiceOption Option;
 		Option.Id = Uid;
-		Option.Label = Card->IsMonster()
-			? FString::Printf(TEXT("%s (%d/%d)"), *CardName(*Card), Engine->GetAtk(*Card), Engine->GetDef(*Card))
-			: CardName(*Card);
-		const int32 Zone = Card->IsMonster()
-			? Engine->FindMonsterZone(Card->Controller, Uid)
-			: ((Card->IsSpell() || Card->IsTrap()) ? Engine->FindSpellZone(Card->Controller, Uid) : INDEX_NONE);
-		if (Zone != INDEX_NONE)
-		{
-			Option.Label = FString::Printf(TEXT("Z%d  %s"), Zone + 1, *Option.Label);
-		}
+		Option.Label = Engine->DescribeChoiceCard(*Card);
 		Option.CardUid = Uid;
 		Option.CardId = Card->Data.Id;
 		Option.Zone = EDuelZone::None;

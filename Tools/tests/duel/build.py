@@ -1,4 +1,4 @@
-"""Compile the shipped duel engine outside Unreal.
+"""Compile the shipped duel engine, its screen and the economy outside Unreal.
 
 The duel sources are copied unmodified into a build directory next to one-line forwarding headers for the
 engine includes they use ("CoreMinimal.h", "Dom/JsonObject.h", ...), all of which resolve to
@@ -51,12 +51,16 @@ SOURCES = [
     "DAInventorySubsystem",
     "DAShopSubsystem",
     "DAEconomyTests",
+    "DADuelUI",
+    "DACardArtSubsystem",
+    "DACharacterPortraitSubsystem",
     "DAExamSubsystem",
     "DAExamSelfTest",
     "DAExamTests",
     "DAPuzzleTests",
 ]
-STUBBED = {"DASaveGame.h", "DAStorySubsystem.h"}
+# Module and engine headers replaced by a stand-in in ue/ instead of the empty forwarding header.
+STUBBED = {path.name for path in (HERE / "ue").glob("*.h")} - {"UnrealShim.h"}
 # UE's own warning set differs, so only the ones that mean a real bug are errors.
 FLAGS = ["-std=c++20", "-w", "-Werror=format", "-Werror=return-type", "-Werror=uninitialized"]
 
@@ -85,12 +89,14 @@ def stage(out: Path) -> list[Path]:
     queue = [f"{name}.cpp" for name in SOURCES]
     while queue:
         name = queue.pop()
-        if name in seen:
+        if name in seen or name == "UnrealShim.h":
             continue
         seen.add(name)
         found = next((d / name for d in (MODULE / "Private", MODULE / "Public") if (d / name).is_file()), None)
         if name in STUBBED:
-            _write(src / name, (HERE / "ue" / name).read_text(encoding="utf-8"))
+            text = (HERE / "ue" / name).read_text(encoding="utf-8")
+            _write(src / name, text)
+            queue += re.findall(r'^\s*#include\s+"([^"]+)"', text, re.M)
             continue
         if found is None:
             forwards.add(name)
@@ -100,7 +106,7 @@ def stage(out: Path) -> list[Path]:
         queue += re.findall(r'^\s*#include\s+"([^"]+)"', text, re.M)
     for name in forwards:
         _write(src / name, '#pragma once\n#include "UnrealShim.h"\n')
-    for path in list((HERE / "ue").glob("UnrealShim.*")) + [HERE / "duel_runner.cpp"]:
+    for path in list((HERE / "ue").glob("UnrealShim.*")) + [HERE / "duel_runner.cpp", HERE / "duel_ui_host.cpp"]:
         _write(src / path.name, path.read_text(encoding="utf-8"))
     return sorted(src.glob("*.cpp"))
 

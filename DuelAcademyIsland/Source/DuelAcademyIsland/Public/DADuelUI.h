@@ -7,6 +7,7 @@
 #include "DADuelEngine.h"
 
 class ADAHUD;
+class APlayerController;
 class UCanvas;
 class UFont;
 class UWorld;
@@ -198,9 +199,10 @@ private:
 	void DrawShadowText(const FString& Text, const FLinearColor& Color, float X, float Y, UFont* Font,
 		float Scale, bool bCenter = false, bool bApplyDuelBoost = true);
 	float DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, UFont* Font, float Scale,
-		const FLinearColor& Color, float LineSpacing = 4.0f);
+		const FLinearColor& Color, float LineSpacing = 4.0f, int32 MaxLines = 0, bool bCenter = false);
 	float DuelTextScale(float Scale) const;
-	FString DuelTrim(const FString& Text, int32 MaxLength) const;
+	/** Shortens text to what fits in Width board units at this size; short text comes back whole. */
+	FString DuelFit(const FString& Text, float Width, float Scale, bool bLarge = false) const;
 
 	void PlaySfx(const TCHAR* SoundName, float Volume = 1.0f) const;
 	void ShowToast(const FString& Text, FLinearColor Color = FLinearColor::White);
@@ -262,7 +264,7 @@ private:
 	void DrawDuelFxSummon(const FDuelFx& Fx, float T);
 	void DrawDuelFxSpellTrap(const FDuelFx& Fx, float T);
 	void DrawDuelFxAttack(const FDuelFx& Fx, float T);
-	void DrawDuelFxDamage(const FDuelFx& Fx, float T);
+	void DrawDuelFxDamage(const FDuelFx& Fx, float T, float OffsetX);
 	void DrawDuelFxDestroy(const FDuelFx& Fx, float T, float Ease);
 	void DrawDuelFxTransfer(const FDuelFx& Fx, float T, float Ease, const FLinearColor& SideColor);
 	void DrawDuelFxPosition(const FDuelFx& Fx, float T);
@@ -317,6 +319,8 @@ private:
 	float DuelMessageTimer = 0.0f;
 	float DuelResultEnterTime = 0.0f;
 	FString DuelMessage;
+	/** The turn the message belongs to; it does not outlive that turn. */
+	int32 DuelMessageTurn = 0;
 	FLinearColor DuelMessageColor = FLinearColor(0.95f, 0.74f, 0.38f, 1.0f);
 	bool bDuelResultWon = false;
 	bool bDuelResultNotified = false;

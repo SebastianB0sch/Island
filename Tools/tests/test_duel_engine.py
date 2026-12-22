@@ -56,6 +56,10 @@ class DuelEngineTests(unittest.TestCase):
         """The DuelAcademy.* automation tests (opponents, puzzles, exams)."""
         self.play("automation")
 
+    def test_duel_screen(self):
+        """Whole duels, puzzles and practical exams through the shipped duel screen, by a scripted mouse and keyboard."""
+        self.play("ui", "60")
+
     def test_ai_duels_finish(self):
         self.play("selftest", "300")
 
