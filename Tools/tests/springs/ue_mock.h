@@ -129,6 +129,7 @@ struct FString {
   FString(const char* c) : s(c) {}
   FString(const std::string& c) : s(c) {}
   bool StartsWith(const char* p) const { return s.rfind(p, 0) == 0; }
+  bool RemoveFromStart(const char* p) { if (s.rfind(p, 0) != 0) return false; s.erase(0, std::string(p).size()); return true; }
   bool Contains(const char* p) const { return s.find(p) != std::string::npos; }
   bool Contains(const FString& p) const { return s.find(p.s) != std::string::npos; }
   bool FindLastChar(char c, int32& i) const { auto p = s.rfind(c); if (p == std::string::npos) return false; i = (int32)p; return true; }
