@@ -156,7 +156,7 @@ def sailor_f(accent, skirt=None, top=WHITE, legs=BLACK, shoes=BROWN, bow=None, s
     return [("top", dict(color=top, hem=0.995, ease=0.008, sleeves="short", puff=0.012, slot=slot,
                          style=dict(hem=[(0.05, accent)]), sleeve_style=dict(hem=[(0.16, accent), (0.05, WHITE)]))),
             ("collar", dict(color=accent, kind="sailor", style=dict(hem=[(0.07, WHITE), (0.05, accent), (0.05, WHITE)]))),
-            ("bow", dict(color=bow or RED, knot=GOLD, size=0.8, tails=0.085)),
+            ("bow", dict(color=bow or RED, knot=GOLD, size=0.8, tails=0.050)),
             ("skirt", dict(color=skirt, length=length, style=dict(hem=[(0.05, WHITE), (0.045, skirt), (0.035, WHITE)]))),
             ("legwear", dict(color=legs, top=thigh, style=dict(top=[(0.035, accent)]))),
             ("band", dict(color=accent, side="l", x=0.635, width=0.016, ease=0.004)),

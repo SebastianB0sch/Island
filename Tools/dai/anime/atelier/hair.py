@@ -99,12 +99,13 @@ class Hair:
     # ------------------------------------------------------------------ lock paths
     def lock(self, az, s0, s1, free=0.0, sweep=0.0, loft=(0.004, 0.012), width=0.030, thick=0.25,
              gravity=0.30, flare=0.0, curl=0.0, wave=0.0, lift=0.0, direction=None, blunt=0.0, kind=None,
-             n_scalp=9, sector=None, forward=0.0, up=0.0):
+             n_scalp=9, sector=None, forward=0.0, up=0.0, hook=0.0):
         """Comb one lock from ring s0 to s1 at azimuth az (rad, 0 = front), then let `free` metres hang.
         sweep: azimuth change along the scalp part; flare: push away from the body axis; curl: tip turn
         (> 0 outwards / upwards); lift: initial upward kick of the free part; direction: explicit start
         direction of the free part; forward: push of the free part towards the chest; up: buoyancy against
-        gravity (> 1: the lock keeps rising - upswept spikes)."""
+        gravity (> 1: the lock keeps rising - upswept spikes); hook: extra azimuth the last third of the scalp part
+        bends by, so the point curves instead of running straight down."""
         hd = self.head
         K = self.k
         long_ = free >= LONG
@@ -112,7 +113,7 @@ class Hair:
         n_scalp = (n_scalp - 1) * self.res + 1
         t = np.linspace(0.0, 1.0, n_scalp)
         s = s0 + (s1 - s0) * t
-        th = az + sweep * t ** 1.6
+        th = az + sweep * t ** 1.6 + hook * M.smooth((t - 0.55) / 0.45)
         lo = loft[0] + (loft[1] - loft[0]) * M.smooth(t * 1.15)
         p, n = hd.scalp(th, s, lo)
         path, nrm = [q for q in p], [q for q in n]
@@ -173,10 +174,18 @@ class Hair:
         return 1.0 + self.rng.uniform(-amount, amount)
 
     def fringe(self, kind="centre", to=0.43, n=6, width=58.0, sweep=0.25, loft=(0.014, 0.021), spread=2.0,
-               tip=0.016, long_mid=0.0, part=0.0, curl=0.0, s0=0.05, accent=False):
-        """Fringe over the forehead, from the crown to ring `to` (0.42 brows .. 0.50 eyes .. 0.58 cheeks)."""
+               tip=0.016, long_mid=0.0, part=0.0, curl=0.0, s0=0.05, accent=False, rhythm=1.0):
+        """Fringe over the forehead, from the crown to ring `to` (0.42 brows .. 0.50 eyes .. 0.58 cheeks).
+        rhythm: how far the locks differ - broad ones beside slim ones, long beside short, points that bend towards
+        their neighbour and loose wisps across the gaps; 0 is an even row of equal points."""
         w = np.radians(width)
-        az = np.linspace(-w, w, n) + np.radians(part)
+        if kind == "straight":                                   # cut to one length: many slim locks, small uneven points
+            n, spread, rhythm = int(round(n * 1.7)), spread * 1.12, 0.75 * rhythm
+        beat = np.random.default_rng(1000 * n + int(round(to * 1000)) + int(round(part)))
+        big = np.array([1.0 if (i + n // 2) % 2 == 0 else -1.0 for i in range(n)]) * beat.uniform(0.65, 1.0, n) * rhythm
+        share = 1.0 + 0.30 * big
+        at = np.concatenate([[0.0], np.cumsum(0.5 * (share[1:] + share[:-1]))])
+        az = (2.0 * at / at[-1] - 1.0) * w + np.radians(part)
         for i, a in enumerate(az):
             u = (a - np.radians(part)) / w                       # -1 .. 1 across the fringe
             end, sw = to, 0.0
@@ -195,13 +204,30 @@ class Hair:
             elif kind == "straight":
                 end = to
             end = end * self._jit(0.025 if kind != "straight" else 0.004)
-            if kind != "straight":                               # a tip may touch the lashes, not cross the iris
-                end = min(end, float(np.interp(abs(np.degrees(a + sw)), EYE_AZ, EYE_RING)))
-            arc = 0.090 * (2 * w / max(n - 1, 1))
-            lk = self.lock(a, s0, end, free=tip, sweep=sw, loft=(loft[0], loft[1] + 0.0025 * (i % 2)),
+            hook = 0.0
+            if kind == "straight":
+                end *= 1.0 + 0.030 * big[i]
+                hook = rhythm * beat.uniform(-0.07, 0.07)
+            else:
+                end *= 1.0 + (0.035 if big[i] > 0 else 0.075) * big[i]
+                # slim locks lean towards the broad one next to them, broad ones follow the fringe
+                hook = rhythm * (0.10 * np.sign(sw if sw else 1.0) if big[i] > 0 else beat.choice([-0.13, 0.13]))
+                # a tip may touch the lashes, not cross the iris
+                tip_az = abs(np.degrees(a + sw + hook))
+                if big[i] > 0 and tip_az > 36.0:                 # beside the eye a broad lock still reaches over it
+                    tip_az = max(36.0, tip_az - 14.0)
+                end = min(end, float(np.interp(tip_az, EYE_AZ, EYE_RING)))
+            arc = 0.090 * (2 * w / max(n - 1, 1)) * (1.0 + 0.36 * big[i])
+            lk = self.lock(a, s0, end, free=tip, sweep=sw, loft=(loft[0], loft[1] + (0.0030 if big[i] > 0 else 0.0)), hook=hook,
                            width=arc * spread, thick=0.24, gravity=0.55, curl=curl, forward=0.25,
-                           blunt=0.75 if kind == "straight" else 0.0, kind="fringe")
+                           blunt=(0.80 if big[i] > 0 else 0.45) if kind == "straight" else 0.0, kind="fringe")
             lk.accent = self._is_accent(accent, i)
+            if rhythm > 0.5 and kind != "straight" and big[i] > 0 and i + 1 < n:      # a wisp crossing the gap to the next lock
+                b, s = 0.5 * (a + az[i + 1]), beat.choice([-1.0, 1.0])
+                e = min(end * beat.uniform(0.97, 1.03), float(np.interp(abs(np.degrees(b + sw + 0.20 * s)), EYE_AZ, EYE_RING)))
+                wisp = self.lock(b, s0 + 0.10, e, free=tip * 1.2, sweep=sw, hook=0.20 * s, loft=(loft[0], loft[1] + 0.006),
+                                 width=0.017, thick=0.30, gravity=0.50, forward=0.25, kind="strand")
+                wisp.accent = lk.accent
 
     def sides(self, to=0.66, free=0.10, n=2, at=74.0, width=0.038, curl=0.0, flare=0.02, loft=(0.014, 0.018),
               forward=0.10, wave=0.0, sweep=0.0, asym=1.0, accent=False):

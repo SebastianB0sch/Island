@@ -1038,10 +1038,10 @@ def collar(kit, color, kind="shirt", style=None, size=1.0, slot="cloth", z=1.398
         ks = np.linspace(0.0, 1.0, 7)
         for k in ks:
             zz = 1.408 - drop * k
-            pts = np.array([b.torso_ring(float(zq), 0.014 + 0.003 * k, theta=np.array([tq]))[0]
-                            for zq, tq in zip(np.minimum(zz, 1.405), th)])
-            # the flap narrows towards the V point at the front
-            pts[:, 0] *= 1.0 - 0.55 * front * k
+            # the flap narrows towards the V point at the front: along the body, not through it
+            turn = np.where(th > np.pi, th - 2 * np.pi, th) * (1.0 - 0.55 * front * k)
+            pts = np.array([b.torso_ring(float(zq), 0.019 + 0.003 * k, theta=np.array([tq]))[0]
+                            for zq, tq in zip(np.minimum(zz, 1.405), turn)])
             pts[:, 2] = zz
             rows.append(pts)
         p = M.loft("sailor", None, np.array(rows), closed=False, vs=np.linspace(1.0, 0.0, len(ks)))
@@ -1053,7 +1053,7 @@ def bow(kit, color, z=1.335, size=1.0, tails=0.06, y=None, x=0.0, bone=None, sty
     """Ribbon bow (chest by default; give `bone` + position for hair bows)."""
     b = kit.body
     if y is None:
-        y = b.front_y(z) - 0.022
+        y = b.front_y(z) - (0.036 if any(p.name == "sailor" for p in kit.parts) else 0.022)      # on top of the flaps
     c = np.array([x, y, z])
     parts = []
     for sx in (1.0, -1.0):

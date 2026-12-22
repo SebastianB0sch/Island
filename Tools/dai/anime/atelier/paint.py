@@ -234,7 +234,7 @@ def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contra
 
     A lane is painted the way character artists paint anime hair: a two- to three-tone clump shape (broad light
     and shade across the lock), fine strand lines following it, a darker root and edges, and a highlight band
-    broken into individual strands of uneven length."""
+    with pointed borders."""
     w, h = size
     d = (np.arange(h, dtype=np.float32) + 0.5) / h * length          # row 0 = crown
     lw = int(round(w * HAIR_TOP_U / HAIR_LANES))
@@ -284,19 +284,20 @@ def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contra
         col += (d1 - col) * (root * 0.70)[..., None]
         # just under the band the hair is a little deeper: the highlight sits on it
         col += (d1 - col) * (np.exp(-((D - hi - 0.030) / 0.022) ** 2) * 0.22 * contrast)[..., None]
-        # highlight: every strand carries its own streak of the band - long in the middle of the lock
-        ns = 30
-        si = np.floor(T * ns + 0.25 * np.sin(D * 40.0)).astype(np.int32)
-        r1, r2, r3 = (rng.uniform(0, 1, ns + 2).astype(np.float32) for _ in range(3))
-        r1 = 0.5 * r1 + 0.25 * np.roll(r1, 1) + 0.25 * np.roll(r1, -1)
-        r2 = 0.5 * r2 + 0.25 * np.roll(r2, 1) + 0.25 * np.roll(r2, -1)
-        si = np.clip(si, 0, ns + 1)
-        bow = 1.0 - np.abs(T - 0.45) * 1.7
-        up = mid - (hi - lo) * (0.15 + 0.75 * r1[si]) * (0.35 + 0.65 * bow)
-        dn = mid + (hi - lo) * (0.10 + 0.95 * r2[si]) * (0.30 + 0.70 * bow)
-        a = _smooth((D - up) / 0.010) * (1.0 - _smooth((D - dn) / 0.012))
-        f = (T * ns) % 1.0
-        a *= np.where(r3[si] < 0.18, 0.15, 1.0) * (0.72 + 0.28 * np.sin(np.pi * f))
+        # highlight: a clean band whose borders run out into tapered points, a few long and most short, the way it is
+        # drawn - not a streak per strand, which breaks up into specks on dark hair
+        bow = np.clip(1.0 - np.abs(T - 0.45) * 1.7, 0.0, 1.0)
+        reach = []
+        for cells in (9, 11):
+            x = T * cells + 0.10 * np.sin(D * 40.0 + lane) + 0.5 * (len(reach) % 2)
+            c = np.clip(np.floor(x).astype(np.int32), 0, cells + 1)
+            tall = (rng.uniform(0.0, 1.0, cells + 2) ** 1.6).astype(np.float32)
+            tooth = 1.0 - np.abs(2.0 * (x - np.floor(x)) - 1.0)
+            reach.append((0.16 + (0.30 + 0.85 * tall[c]) * tooth) * (0.30 + 0.70 * bow))
+        up = mid - (hi - lo) * 0.80 * reach[0]
+        dn = mid + (hi - lo) * 0.95 * reach[1]
+        a = _smooth((D - up) / 0.007) * (1.0 - _smooth((D - dn) / 0.009))
+        a *= 1.0 - 0.22 * _smooth((-fine - 0.25) / 0.4)                # the strand lines run on through it
         a *= 1.0 - _smooth((np.abs(T - 0.5) * 2.0 - 0.72) / 0.22)
         col += (hl - col) * (np.clip(a, 0, 1) * min(1.0, sheen * 1.35))[..., None]
         core = _smooth((D - (up + 0.35 * (dn - up)) + 0.004) / 0.008) * (1.0 - _smooth((D - (up + 0.65 * (dn - up))) / 0.008))
