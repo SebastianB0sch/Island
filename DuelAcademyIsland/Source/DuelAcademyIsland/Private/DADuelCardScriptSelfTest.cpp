@@ -3015,6 +3015,33 @@ namespace DADuelSystemsSelfTest
 			B.Cast(TEXT("Scroll of Bewitchment"));
 			Check(B.Has(B.Me().Hand, TEXT("Scroll of Bewitchment")), TEXT("A Spell without an effect stays in the hand"));
 		}
+		{
+			FBoard B(Db, TEXT("CARD_290"));
+			B.Put(EDuelOwner::Opponent, TEXT("Dark Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"));
+			Check(B.Foe().LP == 6100 && B.Has(B.Foe().Spells, TEXT("Dark Mirror Force")), TEXT("Dark Mirror Force waits for a Defense Position monster"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_291"));
+			B.Put(EDuelOwner::Opponent, TEXT("Dark Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"));
+			Check(B.Has(B.Me().Banished, TEXT("Mystical Elf")) && B.Has(B.Foe().Graveyard, TEXT("Dark Mirror Force")), TEXT("Dark Mirror Force banishes the defenders"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_292"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Pot of Generosity")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Pot of Generosity"));
+			Check(B.Has(B.Me().Hand, TEXT("Pot of Generosity")), TEXT("Pot of Generosity does not count itself"));
+		}
 	}
 
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)

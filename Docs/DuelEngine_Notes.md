@@ -638,7 +638,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **193/193**, rules **514/514**, duel smoke **1,000
+Expected: effect runtime **193/193**, rules **517/517**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a

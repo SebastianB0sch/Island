@@ -2811,6 +2811,8 @@ bool FDAEffectRuntime::CanBegin(const FDEffectScript& Script, const FDuelCard& S
 	int32 Max = 0;
 	FString Prompt;
 	if (!ResolveScriptTarget(Script, SourceCard, Event, Targets, Candidates, bPrompt, Chooser, Min, Max, Prompt)) return false;
+	// "All monsters" of none is nothing to do: the card stays where it is.
+	if (Candidates.Num() == 0 && Script.Target.IsValid() && !ReadBool(Script.Target, TEXT("optional"), false)) return false;
 	FDEffectContext Context;
 	Context.Script = Script;
 	Context.SourceCard = SourceCard;
@@ -3028,6 +3030,12 @@ bool FDAEffectRuntime::ResolveScriptTarget(const FDEffectScript& Script, const F
 		&& !Zone.StartsWith(TEXT("opponent"));
 	for (const FDuelCard& Candidate : CollectCandidates(Zone, SourceCard, Event))
 	{
+		// A Spell leaves the hand before it resolves, so it cannot pick itself there.
+		if (Script.Trigger == EDEffectTrigger::OnActivate && SourceCard.IsSpell()
+			&& Candidate.Uid == SourceCard.Uid && Zone.Contains(TEXT("hand")))
+		{
+			continue;
+		}
 		// Equip Spells go on any face-up monster (either side); the AI's
 		// default answer still prefers its own strongest monster.
 		if (bEquipScript && (!Candidate.bFaceUp || !Candidate.IsMonster()))
