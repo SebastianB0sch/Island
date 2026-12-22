@@ -379,7 +379,7 @@ def build(kit, body, foot, kind="loafer", color=(0.35, 0.22, 0.16), sole=None, a
             a = start * (1 - k) + leg * k
             a[:, :2] = leg[:, :2] + (start - leg)[:, :2] * (1 - k) ** 1.7        # the instep curves up into the shin
             rr.append(a)
-        so = M.loft("shoe_sock", None, np.array(rr), closed=True)
+        so = M.loft("stockfoot", None, np.array(rr), closed=True)
         so.outline *= 0.8
         # (the light down the shin runs on from the stocking above it)
         put(so, sock, gloss=[("u", 0.20, 0.070, 0.34), ("u", 0.90, 0.045, 0.18)])
@@ -388,7 +388,8 @@ def build(kit, body, foot, kind="loafer", color=(0.35, 0.22, 0.16), sole=None, a
     for side, sg in (("l", 1.0), ("r", -1.0)):
         for p, col, stl in parts:
             q = copy.deepcopy(p)
-            q.w = tree(q.v, side)
+            if p.name.startswith("shoe"):            # (the stocking is skinned like the leg it covers: wardrobe._skin_part)
+                q.w = tree(q.v, side)
             q.name = f"{p.name}_{side}"
             q = _mirrored(q, sg)
             q.model_space = True

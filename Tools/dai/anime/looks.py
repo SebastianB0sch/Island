@@ -404,7 +404,7 @@ FACES = {
     "student_m1": _f((1.00, 0.95), tilt=0.02),
     "student_f1": _f((1.02, 1.03), tilt=-0.05),
     "student_f2": _f((1.05, 1.07), tilt=-0.12, cheeks=0.04),
-    "banner": _f((0.96, 0.80), tilt=-0.10, nose=0.002, brow_w=2.0),
+    "banner": _f((0.98, 1.02), tilt=-0.10, nose=0.002, brow_w=2.0),
     "sheppard": _f((0.90, 0.74), tilt=-0.14, width=0.04, cheeks=0.12, jaw=0.08, nose=0.002, brow_w=5.0),
     "mimicry": _f((1.00, 0.88), tilt=0.10, jaw=-0.03, brow_w=1.0),
     "dorothy": _f((0.95, 0.88), tilt=-0.14, width=0.03, cheeks=0.10),
