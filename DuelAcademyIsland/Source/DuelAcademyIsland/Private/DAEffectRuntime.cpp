@@ -1972,7 +1972,7 @@ int32 FDAEffectRuntime::ResolveReference(const FString& Reference, const FDEffec
 	if (Reference == TEXT("$equipped"))
 	{
 		const FDuelCard* Source = Engine ? Engine->FindCard(Context.SourceCard.Uid) : nullptr;
-		return Source ? Source->EquippedToUid : Context.SourceCard.EquippedToUid;
+		return Source && Source->EquippedToUid != 0 ? Source->EquippedToUid : Context.SourceCard.EquippedToUid;
 	}
 	if (Reference == TEXT("$target")) return Context.TargetUids.Num() > 0 ? Context.TargetUids[0] : 0;
 	if (Reference == TEXT("$cost")) return Context.CostUids.Num() > 0 ? Context.CostUids[0] : 0;
@@ -2769,7 +2769,10 @@ bool FDAEffectRuntime::IsSourceAvailable(const FDEffectScript& Script, const FDu
 			|| Script.Trigger == EDEffectTrigger::OnAttackTarget
 			|| Script.Trigger == EDEffectTrigger::OnBattleStart
 			|| Script.Trigger == EDEffectTrigger::OnDamageCalculated
-			|| Script.Trigger == EDEffectTrigger::OnDamageTaken))
+			|| Script.Trigger == EDEffectTrigger::OnDamageTaken
+			|| ((Script.Trigger == EDEffectTrigger::OnDestroy
+				|| Script.Trigger == EDEffectTrigger::OnSentToGraveyard
+				|| Script.Trigger == EDEffectTrigger::OnPositionChange) && Event.SourceCard.Uid != Live->Uid)))
 	{
 		// A Continuous Trap keeps watching from its face-up place.
 		if (ShouldStayOnFieldAfterActivation(*Live)) return Live->bFaceUp;
@@ -3201,7 +3204,9 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 		if (Trap && Trap->IsTrap() && !Trap->bFaceUp && Context.Script.Trigger != EDEffectTrigger::OnActivate)
 		{
 			// The AI's event Traps start here without a chain window.
-			Engine->RevealActivatedTrap(*Trap, Trap->Controller);
+			if (Trap->Uid == Engine->AnnouncedTrapUid) Trap->bFaceUp = true;
+			else Engine->RevealActivatedTrap(*Trap, Trap->Controller);
+			Engine->AnnouncedTrapUid = 0;
 		}
 	}
 
@@ -3279,8 +3284,7 @@ void FDAEffectRuntime::FinishScript(const FDEffectContext& Context)
 	{
 		if (FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid))
 		{
-			Trap->bFaceUp = true;
-			Engine->DestroySpellTrap(*Trap, true);
+			Engine->SendResolvedTrap(Trap->Uid);
 		}
 	}
 }
@@ -3509,7 +3513,8 @@ bool FDAEffectRuntime::RequestStepPick(const FDEffectContext& Context, const TSh
 			: (Op == TEXT("banish") ? TEXT("banish")
 				: (Op == TEXT("special_summon") ? TEXT("Special Summon")
 					: (Op == TEXT("search") || Op == TEXT("return_to_hand") ? TEXT("add to the hand") : TEXT("use")))));
-	const FString Prompt = FString::Printf(TEXT("%s: choose %d card(s) to %s."), *CardName(Context.SourceCard), Max, Verb);
+	const FString Prompt = FString::Printf(TEXT("%s: choose %d %s to %s."), *CardName(Context.SourceCard), Max,
+		Max == 1 ? TEXT("card") : TEXT("cards"), Verb);
 	TArray<int32> Ranked = Options;
 	RankPicks(Ranked, Step, Context.SourceCard, Chooser);
 	++PromptCount;
@@ -4265,8 +4270,8 @@ bool FDAEffectRuntime::ExecuteSummon(const TSharedPtr<FJsonObject>& Operation, c
 		if (FDuelCard* Placed = Engine->FindMonster(Uid))
 		{
 			Placed->bSpecialSummoned = bSpecial;
-			Engine->Log(FString::Printf(TEXT("%s %s %s in %s Position."), *Engine->GetSide(Side).Name,
-				bSpecial ? TEXT("Special Summons") : TEXT("Summons"), *CardName(*Placed),
+			Engine->Log(FString::Printf(TEXT("%s %s in %s Position."),
+				*Engine->SideDoes(Side, bSpecial ? TEXT("Special Summon") : TEXT("Summon")), *CardName(*Placed),
 				bFaceUp ? (Position == EDuelPosition::Attack ? TEXT("Attack") : TEXT("Defense")) : TEXT("face-down Defense")),
 				TEXT("summon"));
 			if (bFaceUp) Engine->OnSummon(*Placed, bSpecial, 0);
@@ -5240,8 +5245,8 @@ bool FDAEffectRuntime::ExecuteInherentSummon(const TSharedPtr<FJsonObject>& Oper
 		if (FDuelCard* Placed = Engine->FindMonster(Uid))
 		{
 			Placed->bSpecialSummoned = true;
-			Engine->Log(FString::Printf(TEXT("%s Special Summons %s by its inherent procedure."),
-				*Engine->GetSide(Copy.Owner).Name, *CardName(*Placed)), TEXT("summon"));
+			Engine->Log(FString::Printf(TEXT("%s %s by its own effect."),
+				*Engine->SideDoes(Copy.Owner, TEXT("Special Summon")), *CardName(*Placed)), TEXT("summon"));
 			Engine->OnSummon(*Placed, true, 0);
 		}
 	}
@@ -5276,6 +5281,16 @@ bool FDAEffectRuntime::ExecuteRandomOutcome(const TSharedPtr<FJsonObject>& Opera
 	}
 	const int32 CompareValue = bCoin ? Heads : Sum;
 	const bool bSuccess = CompareValue >= SuccessMin && CompareValue <= SuccessMax;
+
+	FString Results;
+	for (int32 Result : LastRandomResults)
+	{
+		if (!Results.IsEmpty()) Results += TEXT(", ");
+		Results += bCoin ? FString(Result == 1 ? TEXT("Heads") : TEXT("Tails")) : FString::FromInt(Result);
+	}
+	Engine->Log(FString::Printf(TEXT("%s: the %s %s %s."), *CardName(Context.SourceCard),
+		bCoin ? (Count == 1 ? TEXT("coin") : TEXT("coins")) : (Count == 1 ? TEXT("die") : TEXT("dice")),
+		bCoin ? (Count == 1 ? TEXT("lands on") : TEXT("land on")) : (Count == 1 ? TEXT("shows") : TEXT("show")), *Results), TEXT("effect"));
 
 	Engine->EmitVisual(EDuelVisualEventType::Effect, Context.SourceCard.Controller, &Context.SourceCard,
 		bCoin ? Heads : Sum, bCoin ? (bSuccess ? TEXT("COIN HEADS") : TEXT("COIN TAILS")) : TEXT("DIE"));
@@ -6604,7 +6619,10 @@ namespace
 			|| Trigger == EDEffectTrigger::OnFlipSummon
 			|| Trigger == EDEffectTrigger::OnAttackDeclared
 			|| Trigger == EDEffectTrigger::OnAttackTarget
-			|| Trigger == EDEffectTrigger::OnDamageTaken;
+			|| Trigger == EDEffectTrigger::OnDamageTaken
+			|| Trigger == EDEffectTrigger::OnDestroy
+			|| Trigger == EDEffectTrigger::OnSentToGraveyard
+			|| Trigger == EDEffectTrigger::OnPositionChange;
 	}
 }
 
@@ -6696,7 +6714,9 @@ bool FDAEffectRuntime::IsDeferredResponseLegal(int32 Index) const
 		return false;
 	}
 	// The summoned / attacking monster the Trap answers must still be there.
-	if (Response.Event.EventCard.Uid > 0 && !Engine->FindMonster(Response.Event.EventCard.Uid))
+	const bool bAnswersDeparture = Response.Event.Trigger == EDEffectTrigger::OnDestroy
+		|| Response.Event.Trigger == EDEffectTrigger::OnSentToGraveyard;
+	if (!bAnswersDeparture && Response.Event.EventCard.Uid > 0 && !Engine->FindMonster(Response.Event.EventCard.Uid))
 	{
 		return false;
 	}

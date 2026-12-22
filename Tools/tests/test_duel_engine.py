@@ -51,6 +51,10 @@ class DuelEngineTests(unittest.TestCase):
     def test_interactive_duels_finish(self):
         self.play("interactive", "300")
 
+    def test_random_deck_duels_finish(self):
+        """Random decks from every scripted card reach effects the shipped decks never combine."""
+        self.play("stress", "300")
+
 
 if __name__ == "__main__":
     unittest.main()

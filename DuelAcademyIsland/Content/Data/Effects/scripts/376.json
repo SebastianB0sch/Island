@@ -32,7 +32,8 @@
       "once_per_turn": false,
       "condition": {
         "controller": "opponent",
-        "position": "defense"
+        "position": "defense",
+        "field_scan": true
       },
       "source_text": "You can only activate this card when a monster on your opponent's side of the field in face-up Attack Position is changed to face-up Defense Position. Destroy all Defense Position monsters on your opponent's side of the field."
     }

@@ -148,6 +148,11 @@ void FDuelEngine::ResetDuelState()
 	ActiveSide = EDuelOwner::Player;
 	Phase = EDuelPhase::Main1;
 	TurnNumber = 0;
+	BattleAttackerUid = 0;
+	BattleTargetUid = 0;
+	BattleFlippedUid = 0;
+	AnnouncedTrapUid = 0;
+	LastDamageReason.Reset();
 	bStarted = false;
 	bWinnerSet = false;
 	bDraw = false;
@@ -1822,7 +1827,7 @@ void FDuelEngine::ConsumeVisualEvents(TArray<FDuelVisualEvent>& OutEvents)
 	VisualEvents.Reset();
 }
 
-void FDuelEngine::OnSpellActivated()
+void FDuelEngine::OnSpellActivated(const FDuelCard& Spell)
 {
 	for (EDuelOwner Owner : { EDuelOwner::Player, EDuelOwner::Opponent })
 	{
@@ -1838,7 +1843,7 @@ void FDuelEngine::OnSpellActivated()
 	}
 	if (EffectRuntime)
 	{
-		EffectRuntime->OnCardActivated(ActiveSide, false, nullptr);
+		EffectRuntime->OnCardActivated(Spell.Controller, false, &Spell);
 	}
 }
 
@@ -2756,7 +2761,7 @@ void FDuelEngine::OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount, b
 					Placed->bSpecialSummoned = true;
 					OnSummon(*Placed, true);
 				}
-				Log(FString::Printf(TEXT("%s Special Summons Des Frog from the %s."), *State.Name,
+				Log(FString::Printf(TEXT("%s Des Frog from the %s."), *SideDoes(Side, TEXT("Special Summon")),
 					bFromDeck ? TEXT("Deck") : TEXT("hand")), TEXT("effect"));
 			}
 			else
@@ -3531,7 +3536,7 @@ void FDuelEngine::ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 Attacke
 		{
 			if (FDuelCard* StillThere = FindSpellTrap(TrapUid))
 			{
-				if (!IsPersistentSpellTrap(*StillThere)) DestroySpellTrap(*StillThere, true);
+				if (!IsPersistentSpellTrap(*StillThere)) SendResolvedTrap(StillThere->Uid);
 			}
 			return;
 		}
@@ -3643,8 +3648,19 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 			BattleTargetUid = 0;
 			BattleFlippedUid = 0;
 			CheckWinner();
+			OfferOwnTurnResponses();
 		});
 	});
+}
+
+void FDuelEngine::OfferOwnTurnResponses()
+{
+	// During the opponent's turn the AI loop offers these between its steps.
+	if (bWinnerSet || ActiveSide != EDuelOwner::Player || !EffectRuntime || EffectRuntime->GetDeferredResponseCount() == 0)
+	{
+		return;
+	}
+	ContinueAfterPlayerChoices([this]() { OfferDeferredScriptResponses(); });
 }
 
 FDuelCard* FDuelEngine::PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target)
@@ -3724,7 +3740,7 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 		Log(TEXT("Mirror Force destroys all Attack Position monsters."), TEXT("trap"));
 		if (FDuelCard* StillThere = FindSpellTrap(TrapUid))
 		{
-			if (!IsPersistentSpellTrap(*StillThere)) DestroySpellTrap(*StillThere, true);
+			if (!IsPersistentSpellTrap(*StillThere)) SendResolvedTrap(StillThere->Uid);
 		}
 		return true;
 	}
@@ -3733,7 +3749,7 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 		const int32 Damage = GetAtk(Attacker);
 		Log(FString::Printf(TEXT("Magic Cylinder burns %s for %d."), *SideRef(AttackerSide).Name, Damage), TEXT("trap"));
 		InflictDamage(AttackerSide, Damage, TEXT("Magic Cylinder"));
-		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) DestroySpellTrap(*StillThere, true);
+		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) SendResolvedTrap(StillThere->Uid);
 		return true;
 	}
 	if (TrapName == TEXT("Negate Attack"))
@@ -3741,7 +3757,7 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 		Log(TEXT("Negate Attack ends the Battle Phase."), TEXT("trap"));
 		EmitVisual(EDuelVisualEventType::PhaseChange, AttackerSide, nullptr, 0, TEXT("ATTACK NEGATED"));
 		EndBattlePhaseByEffect();
-		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) DestroySpellTrap(*StillThere, true);
+		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) SendResolvedTrap(StillThere->Uid);
 		return true;
 	}
 	if (TrapName == TEXT("A Hero Emerges"))
@@ -3776,11 +3792,11 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 				Log(FString::Printf(TEXT("A Hero Emerges reveals %s and sends it to the Graveyard."), *CardName(Revealed)), TEXT("trap"));
 			}
 		}
-		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) DestroySpellTrap(*StillThere, true);
+		if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) SendResolvedTrap(StillThere->Uid);
 		return false;
 	}
 
-	if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) DestroySpellTrap(*StillThere, true);
+	if (FDuelCard* StillThere = FindSpellTrap(TrapUid)) SendResolvedTrap(StillThere->Uid);
 	return false;
 }
 
@@ -4370,7 +4386,7 @@ void FDuelEngine::TriggerFlipEffect(FDuelCard& Card, EDuelOwner Side)
 						{
 							Placed->bSpecialSummoned = true;
 						}
-						Log(FString::Printf(TEXT("%s Special Summons %s with Cyber Jar."), *State.Name, *CardName(PickedCard)), TEXT("effect"));
+						Log(FString::Printf(TEXT("%s %s with Cyber Jar."), *SideDoes(PickSide, TEXT("Special Summon")), *CardName(PickedCard)), TEXT("effect"));
 						if (FDuelCard* Placed = FindMonster(PickedCard.Uid))
 						{
 							OnSummon(*Placed, true);
@@ -4593,7 +4609,7 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 				SpecialSummonElementalHero(Controller);
 				if (FDuelCard* StillThere = FindSpellTrap(HeroSignalUid))
 				{
-					DestroySpellTrap(*StillThere, true);
+					SendResolvedTrap(StillThere->Uid);
 				}
 			}
 		}
@@ -4687,6 +4703,17 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 	return true;
 }
 
+void FDuelEngine::SendResolvedTrap(int32 Uid)
+{
+	// A Trap that has done its work goes to the Graveyard; nothing destroyed it.
+	FDuelCard Copy;
+	if (FindSpellTrap(Uid) && RemoveFromZone(Copy, Uid))
+	{
+		Copy.bFaceUp = true;
+		MoveToGrave(Copy, TEXT("resolve"), true);
+	}
+}
+
 void FDuelEngine::DestroySpellTrap(FDuelCard& Card, bool bByEffect)
 {
 	if (!Card.IsValid())
@@ -4703,6 +4730,9 @@ void FDuelEngine::DestroySpellTrap(FDuelCard& Card, bool bByEffect)
 	const EDuelOwner Controller = Existing->Controller;
 	const int32 Zone = FindSpellZone(Controller, Uid);
 	const int32 TargetUid = Existing->EquippedToUid != 0 ? Existing->EquippedToUid : Existing->TiedToUid;
+
+	const bool bWasFaceUp = Existing->bFaceUp;
+	const int32 BearerUid = Existing->EquippedToUid;
 
 	FDuelCard Copy;
 	if (!RemoveFromZone(Copy, Uid))
@@ -4754,7 +4784,11 @@ void FDuelEngine::DestroySpellTrap(FDuelCard& Card, bool bByEffect)
 	DestroyEvent.Zone = Zone;
 	if (EffectRuntime)
 	{
-		EffectRuntime->OnDestroyed(Copy, false, Name, true);
+		// Effects see the card as it last was on the field.
+		FDuelCard LastSeen = Copy;
+		LastSeen.bFaceUp = bWasFaceUp;
+		LastSeen.EquippedToUid = BearerUid;
+		EffectRuntime->OnDestroyed(LastSeen, false, Name, true);
 	}
 	if (Name == TEXT("Black Pendant"))
 	{
@@ -5225,7 +5259,7 @@ void FDuelEngine::SpecialSummonAttributeFromDeck(EDuelOwner Side, const FString&
 	if (FDuelCard* Placed = FindMonster(Uid))
 	{
 		Placed->bSpecialSummoned = true;
-		Log(FString::Printf(TEXT("%s Special Summons %s from the Deck."), *SideRef(Side).Name, *CardName(*Placed)), TEXT("effect"));
+		Log(FString::Printf(TEXT("%s %s from the Deck."), *SideDoes(Side, TEXT("Special Summon")), *CardName(*Placed)), TEXT("effect"));
 		OnSummon(*Placed, true);
 	}
 }
@@ -5288,7 +5322,7 @@ void FDuelEngine::SpecialSummonElementalHero(EDuelOwner Side)
 	if (FDuelCard* Placed = FindMonster(Uid))
 	{
 		Placed->bSpecialSummoned = true;
-		Log(FString::Printf(TEXT("%s Special Summons %s."), *SideRef(Side).Name, *CardName(*Placed)), TEXT("trap"));
+		Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("Special Summon")), *CardName(*Placed)), TEXT("trap"));
 		OnSummon(*Placed, true);
 	}
 }
@@ -5334,7 +5368,7 @@ void FDuelEngine::SpecialSummonHarpieSisters(EDuelOwner Side)
 	if (FDuelCard* Placed = FindMonster(Uid))
 	{
 		Placed->bSpecialSummoned = true;
-		Log(FString::Printf(TEXT("%s Special Summons %s from the %s."), *SideRef(Side).Name,
+		Log(FString::Printf(TEXT("%s %s from the %s."), *SideDoes(Side, TEXT("Special Summon")),
 			*SummonedName, bFromDeck ? TEXT("Deck") : TEXT("hand")), TEXT("effect"));
 		OnSummon(*Placed, true);
 	}
@@ -6192,7 +6226,7 @@ bool FDuelEngine::ActivateSpell(int32 Uid, FString& OutError)
 	{
 		FDuelVisualEvent& SpellEvent = EmitVisual(EDuelVisualEventType::Spell, EDuelOwner::Player, Placed, 0, Name);
 		SpellEvent.Zone = FindSpellZone(EDuelOwner::Player, Uid);
-		OnSpellActivated();
+		OnSpellActivated(*Placed);
 		++ResultStats.SpellsActivated;
 		ResolveSpell(*Placed);
 	}
@@ -6208,6 +6242,7 @@ bool FDuelEngine::ActivateSpell(int32 Uid, FString& OutError)
 	// helper skips persistent/Field cards, so this only moves the resolved
 	// Spell off the final board.
 	CleanupResolvedChainCard(Uid);
+	OfferOwnTurnResponses();
 	return true;
 }
 
@@ -6362,7 +6397,7 @@ bool FDuelEngine::ActivateQuickPlayFromHand(int32 Uid, FString& OutError)
 	{
 		FDuelVisualEvent& SpellEvent = EmitVisual(EDuelVisualEventType::Spell, EDuelOwner::Player, Placed, 0, Name);
 		SpellEvent.Zone = FindSpellZone(EDuelOwner::Player, Uid);
-		OnSpellActivated();
+		OnSpellActivated(*Placed);
 		++ResultStats.SpellsActivated;
 		ResolveSpell(*Placed);
 	}
@@ -7407,8 +7442,6 @@ bool FDuelEngine::AnswerChoice(int32 RequestId, const TArray<int32>& InOptionIds
 	}
 
 	PendingChoices.RemoveAt(0);
-	InvokeChoiceResolver(Request.RequestId, Request, OptionIds);
-
 	FString Labels;
 	for (int32 OptionId : OptionIds)
 	{
@@ -7423,6 +7456,7 @@ bool FDuelEngine::AnswerChoice(int32 RequestId, const TArray<int32>& InOptionIds
 	}
 	Log(FString::Printf(TEXT("Choice answered: %s%s"), *Request.Prompt,
 		Labels.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" -> %s"), *Labels)), TEXT("choice"));
+	InvokeChoiceResolver(Request.RequestId, Request, OptionIds);
 
 	// If the player's answer uncovered an opponent-side question, drain it now
 	// so the AI cannot stall behind the player queue.
@@ -7868,7 +7902,7 @@ bool FDuelEngine::ActivateSetSpellInternal(int32 Uid, FString& OutError)
 	{
 		FDuelVisualEvent& SpellEvent = EmitVisual(EDuelVisualEventType::Spell, Side, Placed, 0, Name);
 		SpellEvent.Zone = FindSpellZone(Side, Uid);
-		OnSpellActivated();
+		OnSpellActivated(*Placed);
 		if (Side == EDuelOwner::Player)
 		{
 			++ResultStats.SpellsActivated;
@@ -7953,6 +7987,7 @@ bool FDuelEngine::ActivateResponseCandidate(const FResponseCandidate& Candidate)
 		}
 		const FString TrapName = CardName(*Trap);
 		Log(FString::Printf(TEXT("You activate %s!"), *TrapName), TEXT("trap"));
+		AnnouncedTrapUid = Candidate.CardUid;
 		FDuelVisualEvent& TrapEvent = EmitVisual(EDuelVisualEventType::Trap, EDuelOwner::Player, Trap, 0, TrapName);
 		TrapEvent.Zone = FindSpellZone(EDuelOwner::Player, Candidate.CardUid);
 		++ResultStats.TrapsActivated;
@@ -8154,7 +8189,7 @@ void FDuelEngine::ResolveLegacySummonTrap(int32 TrapUid, int32 SummonedUid, bool
 	}
 	if (FDuelCard* StillThere = FindSpellTrap(TrapUid))
 	{
-		DestroySpellTrap(*StillThere, true);
+		SendResolvedTrap(StillThere->Uid);
 	}
 }
 
@@ -8439,7 +8474,7 @@ void FDuelEngine::FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSp
 		if (Gone && !bFieldSpell && !IsPersistentSpellTrap(*Gone))
 		{
 			FDuelCard Copy = *Gone;
-			OnSpellActivated();
+			OnSpellActivated(Copy);
 			ResolveSpell(Copy);
 			if (EffectRuntime && !bWinnerSet && FindCard(Uid))
 			{
@@ -8453,7 +8488,7 @@ void FDuelEngine::FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSp
 		}
 		return;
 	}
-	OnSpellActivated();
+	OnSpellActivated(*Placed);
 	if (Side == EDuelOwner::Player)
 	{
 		++ResultStats.SpellsActivated;
@@ -8468,6 +8503,7 @@ void FDuelEngine::FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSp
 	}
 	CheckWinner();
 	CleanupResolvedChainCard(Uid);
+	OfferOwnTurnResponses();
 }
 
 void FDuelEngine::ResolveActivatedTrap(int32 Uid, EDuelOwner Side)
@@ -9200,8 +9236,8 @@ bool FDuelEngine::ActivateCounterTrapResponse(int32 TrapUid, int32 TargetChainLi
 	{
 		++ResultStats.TrapsActivated;
 	}
-	Log(FString::Printf(TEXT("%s activates %s in response to chain link %d."),
-		*SideRef(TrapController).Name, *TrapName, TargetChainLinkNumber), TEXT("trap"));
+	Log(FString::Printf(TEXT("%s %s in response to chain link %d."),
+		*SideDoes(TrapController, TEXT("activate")), *TrapName, TargetChainLinkNumber), TEXT("trap"));
 	return true;
 }
 

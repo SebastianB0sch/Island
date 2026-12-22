@@ -27,6 +27,7 @@
       "condition": {
         "controller": "self",
         "card_type": "Monster",
+        "field_scan": true,
         "custom": "sent_from_field_to_graveyard"
       },
       "target": {

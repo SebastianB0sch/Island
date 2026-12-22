@@ -572,6 +572,8 @@ private:
 	bool OpenPhaseResponseWindow(EDuelTimingWindow Window, const FString& Prompt);
 	/** Offers leftover deferred event Traps (for example from a nested summon). */
 	bool OfferDeferredScriptResponses();
+	/** Offers the player's Set Traps that answer what the player's own action just caused. */
+	void OfferOwnTurnResponses();
 	void FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSpell);
 	void ResolveActivatedTrap(int32 Uid, EDuelOwner Side);
 	void DrainOpponentChoices();
@@ -697,6 +699,7 @@ private:
 	void TriggerFlipEffect(FDuelCard& Card, EDuelOwner Side);
 	/** Returns true when the card was actually moved to the Graveyard/Banished pile. */
 	bool DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Attacker, bool bWasFaceDown, const FString& Reason);
+	void SendResolvedTrap(int32 Uid);
 	void DestroySpellTrap(FDuelCard& Card, bool bByEffect);
 	void DestroyAllMonsters(const FString& Reason);
 	void DestroyAllSpellTraps(bool bByEffect);
@@ -720,6 +723,8 @@ private:
 	int32 BattleAttackerUid = 0;
 	int32 BattleTargetUid = 0;
 	int32 BattleFlippedUid = 0;
+	/** A Set Trap whose activation was already announced, although it is turned over only when it resolves. */
+	int32 AnnouncedTrapUid = 0;
 	/** What dealt the most recent damage. */
 	FString LastDamageReason;
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */
@@ -900,7 +905,7 @@ private:
 	 */
 	void ContinueDeferredPlayerHandoff();
 
-	void OnSpellActivated();
+	void OnSpellActivated(const FDuelCard& Spell);
 	FDuelVisualEvent& EmitVisual(EDuelVisualEventType Type, EDuelOwner Side, const FDuelCard* Card = nullptr,
 		int32 Amount = 0, const FString& Text = FString(), bool bFaceDown = false,
 		const FDuelVisualEventTargetInfo* TargetInfo = nullptr);
