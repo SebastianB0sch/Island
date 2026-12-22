@@ -35,6 +35,7 @@ class MeshBuilder:
         self.face_mats = []    # list[str]
         self.face_smooth = []  # list[bool]
         self.colors = {}       # vertex index -> (r, g, b, a); vertices not listed are white
+        self.solids = None     # set to [] to record the world bounds of every box / cylinder (x0 .. z1)
         self._stack = [Matrix.Identity(4)]
 
     # ------------------------------------------------------------------ transforms
@@ -119,11 +120,18 @@ class MeshBuilder:
             "+x": [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)],
             "-x": [(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)],
         }
+        self._note_solid((x0, y0, z0), (x1, y1, z1))
         for k, pts in sides.items():
             if k in skip:
                 continue
             m = mats.get(k, mat) if mats else mat
             self.poly(pts, m)
+
+    def _note_solid(self, mn, mx):
+        if self.solids is None:
+            return
+        ps = [self.matrix @ _v((x, y, z)) for x in (mn[0], mx[0]) for y in (mn[1], mx[1]) for z in (mn[2], mx[2])]
+        self.solids.append(tuple(f(p[i] for p in ps) for f in (min, max) for i in range(3)))
 
     def box_mm(self, mn, mx, mat, skip=(), mats=None):
         c = ((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2)
@@ -164,6 +172,8 @@ class MeshBuilder:
     def cylinder(self, base, radius, height, mat, seg=16, radius_top=None, cap_top=True,
                  cap_bottom=True, smooth=True, cap_mat=None, angle0=0.0):
         rt = radius if radius_top is None else radius_top
+        r = max(radius, rt)
+        self._note_solid((base[0] - r, base[1] - r, base[2]), (base[0] + r, base[1] + r, base[2] + height))
         self.lathe([(radius, 0.0), (rt, height)], mat, seg, cap_top, cap_bottom, base, smooth,
                    angle0=angle0, cap_mat=cap_mat)
 

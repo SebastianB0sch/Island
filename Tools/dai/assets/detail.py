@@ -181,10 +181,19 @@ def _doors_on(aset, x0, y0, x1, y1, z, tol=0.45):
     return out
 
 
+def put_now(kind, size, x, y, z, yaw, build):
+    """Default for dress_room / floor_clutter: build(x, y, z, yaw) on the spot. kind: switch | outlet | ac | exit |
+    calendar (on a wall: size = width, depth off the wall, height; z is the centre, for ac the top), ceiling (size = x, y, height
+    below z), floor (size = width along the wall, depth, height above z)."""
+    build(x, y, z, yaw)
+
+
 def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, skip_walls=(), ac=None,
-               outlet_spacing=3.2, keep_clear=()):
+               outlet_spacing=3.2, keep_clear=(), put=None):
     """Fixtures every real room has (see module doc). Walls: 's' (y0), 'n' (y1), 'w' (x0), 'e' (x1).
-    keep_clear: [(xa, ya, xb, yb)] wall spans where nothing may be mounted (built-ins, windows to the floor)."""
+    keep_clear: [(xa, ya, xb, yb)] wall spans where nothing may be mounted (built-ins, windows to the floor).
+    put: how a fixture is placed (see put_now); the academy queues them until the furniture is in."""
+    put = put or put_now
     st = STYLES.get(style, STYLES["dorm"])
     rnd = random.Random(seed)
     doors = _doors_on(aset, x0, y0, x1, y1, z)
@@ -215,9 +224,10 @@ def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, sk
                     px = min(max(sx, x0), x1) if on in "sn" else x0 if on == "w" else x1
                     py = (y0 if on == "s" else y1) if on in "sn" else min(max(sy, y0), y1)
                     if x0 + 0.15 <= px <= x1 - 0.15 or y0 + 0.15 <= py <= y1 - 0.15:
-                        switch(nc, px, py, z + 1.15, yaw)
+                        put("switch", (0.12, 0.018, 0.12), px, py, z + 1.15, yaw, lambda *p: switch(nc, *p))
                         if st.get("thermostat") and side == 1:
-                            thermostat(nc, *(_P(px, py, yaw, -0.25 * side, 0)), z + 1.45, yaw)
+                            put("switch", (0.09, 0.03, 0.12), *(_P(px, py, yaw, -0.25 * side, 0)), z + 1.45, yaw,
+                                lambda *p: thermostat(nc, *p))
                         break
     # outlets
     if st.get("outlets"):
@@ -230,26 +240,29 @@ def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, sk
                 t = (k + 0.5) / n
                 px, py = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                 if not blocked(px, py, 0.4):
-                    outlet(nc, px, py, z + 0.3, yaw)
+                    put("outlet", (0.08, 0.014, 0.12), px, py, z + 0.3, yaw, lambda *p: outlet(nc, *p))
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     for kc in keep_clear:      # (a keep-clear area under the centre - a stairwell: the ceiling fixtures go beside it)
         xa, xb, ya, yb = min(kc[0], kc[2]), max(kc[0], kc[2]), min(kc[1], kc[3]), max(kc[1], kc[3])
         if xa - 0.8 <= cx <= xb + 0.8 and ya - 0.6 <= cy <= yb + 0.6:
             cx = xb + 1.0 if xb + 1.0 < x1 - 0.5 else xa - 1.0
     if st.get("smoke"):
-        ceiling_fixture(nc, cx + 0.6, cy + 0.4, z_ceil, "smoke")
+        put("ceiling", (0.14, 0.14, 0.04), cx + 0.6, cy + 0.4, z_ceil, 0.0,
+            lambda x, y, z, yaw: ceiling_fixture(nc, x, y, z, "smoke"))
     if st.get("rose"):
-        ceiling_fixture(nc, cx, cy, z_ceil, "rose")
+        put("ceiling", (0.84, 0.84, 0.07), cx, cy, z_ceil, 0.0,
+            lambda x, y, z, yaw: ceiling_fixture(nc, x, y, z, "rose"))
     if st.get("sprinklers"):
         nx = max(1, int((x1 - x0) / 3.0))
         ny = max(1, int((y1 - y0) / 3.0))
         for i in range(nx):
             for j in range(ny):
-                ceiling_fixture(nc, x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny, z_ceil, "sprinkler")
+                put("ceiling", (0.06, 0.06, 0.07), x0 + (x1 - x0) * (i + 0.5) / nx, y0 + (y1 - y0) * (j + 0.5) / ny,
+                    z_ceil, 0.0, lambda x, y, z, yaw: ceiling_fixture(nc, x, y, z, "sprinkler"))
     if st.get("vents"):
-        ceiling_fixture(nc, x0 + (x1 - x0) * 0.25, y0 + (y1 - y0) * 0.7, z_ceil, "vent")
-        if (x1 - x0) * (y1 - y0) > 40:
-            ceiling_fixture(nc, x0 + (x1 - x0) * 0.75, y0 + (y1 - y0) * 0.3, z_ceil, "vent")
+        for tx, ty in ((0.25, 0.7), (0.75, 0.3))[:2 if (x1 - x0) * (y1 - y0) > 40 else 1]:
+            put("ceiling", (0.6, 0.6, 0.026), x0 + (x1 - x0) * tx, y0 + (y1 - y0) * ty, z_ceil, 0.0,
+                lambda x, y, z, yaw: ceiling_fixture(nc, x, y, z, "vent"))
     want_ac = st.get("ac") if ac is None else ac
     if want_ac:
         # the longest wall without a door
@@ -261,7 +274,7 @@ def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, sk
             px, py = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
             if not blocked(px, py, 0.6):
                 top = min(z_ceil - 0.12, z + 2.75)
-                ac_unit(nc, px, py, top, yaw)
+                put("ac", (0.85, 0.25, 0.29), px, py, top, yaw, lambda *p: ac_unit(nc, *p))
     if st.get("exit") and doors:
         on, dx, dy, w = doors[0]
         a, b, yaw = walls[on]
@@ -270,7 +283,8 @@ def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, sk
         # over the door head (a tall French door's leaf would sweep through a sign at the usual 2.45 m)
         head = max([s["props"]["height"] for s in aset.sockets if s["type"] == "door"
                     and math.hypot(s["pos"][0] - dx, s["pos"][1] - dy) < 0.05 and abs(s["pos"][2] - z) < 0.35] or [2.15])
-        exit_sign(nc, aset, ex, ey, min(z_ceil - 0.15, max(z + 2.45, z + head + 0.14)), yaw)
+        put("exit", (0.36, 0.085, 0.16), ex, ey, min(z_ceil - 0.15, max(z + 2.45, z + head + 0.14)), yaw,
+            lambda *p: exit_sign(nc, aset, *p))
     if st.get("calendar") and any(n not in skip_walls for n in walls):
         names = [n for n in walls if n not in skip_walls]
         n = rnd.choice(names)
@@ -278,7 +292,7 @@ def dress_room(aset, mb, nc, x0, y0, x1, y1, z, z_ceil, style="dorm", seed=0, sk
         t = rnd.uniform(0.25, 0.75)
         px, py = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
         if not blocked(px, py, 0.5):
-            calendar(nc, px, py, z + 1.55, yaw, seed)
+            put("calendar", (0.3, 0.01, 0.42), px, py, z + 1.55, yaw, lambda *p: calendar(nc, *p, seed))
 
 
 # --------------------------------------------------------------------------- clutter (procedural, no collision)
@@ -475,8 +489,9 @@ def table_set(nc, aset, x, y, z, yaw, kind="tea", seats=4, seed=0, length=1.2):
         aset.prop("SM_Int_Bananas", (px, py, z), yaw + rnd.uniform(-30, 30))
 
 
-def floor_clutter(nc, aset, x0, y0, x1, y1, z, kind="dorm", n=6, seed=0, clear=()):
+def floor_clutter(nc, aset, x0, y0, x1, y1, z, kind="dorm", n=6, seed=0, clear=(), put=None):
     """Things along the walls of a room: bags, shoes, boxes, a guitar, balls ... (keeps `clear` rects free)."""
+    put = put or put_now
     rnd = random.Random(seed)
     cands = {"dorm": ("bag", "shoes", "box", "ball", "ukulele", "bat", "laundry"),
              "store": ("box", "box", "crate", "broom"),
@@ -494,33 +509,42 @@ def floor_clutter(nc, aset, x0, y0, x1, y1, z, kind="dorm", n=6, seed=0, clear=(
             continue
         what = rnd.choice(cands)
         if what == "bag":
-            with nc.at((px, py, z), rot=yaw + rnd.uniform(-20, 20)):
-                c = rnd.choice(("M_IntFabricNavy", "M_IntFabricRed", "M_IntWoodDark", "M_IntFabricGreen"))
-                nc.box((0, 0, 0.17), (0.34, 0.16, 0.34), c)
-                nc.box((0, -0.09, 0.12), (0.26, 0.03, 0.16), c)
-                nc.box((0, 0, 0.37), (0.12, 0.03, 0.06), c)
+            r, c = rnd.uniform(-20, 20), rnd.choice(("M_IntFabricNavy", "M_IntFabricRed", "M_IntWoodDark", "M_IntFabricGreen"))
+
+            def bag(x, y, z, yaw, r=r, c=c):
+                with nc.at((x, y, z), rot=yaw + r):
+                    nc.box((0, 0, 0.17), (0.34, 0.16, 0.34), c)
+                    nc.box((0, -0.09, 0.12), (0.26, 0.03, 0.16), c)
+                    nc.box((0, 0, 0.37), (0.12, 0.03, 0.06), c)
+            put("floor", (0.4, 0.33, 0.4), px, py, z, yaw, bag)
         elif what == "shoes":
-            with nc.at((px, py, z), rot=yaw + rnd.uniform(-25, 25)):
-                c = rnd.choice(("M_IntFabricRed", "M_IntFabricWhite", "M_IntBlack"))
-                for s in (-1, 1):
-                    nc.box((s * 0.065, 0, 0.04), (0.1, 0.27, 0.08), c)
-        elif what == "box":
-            aset.prop("SM_Int_Box", (px, py, z), yaw + rnd.uniform(-15, 15))
-        elif what == "crate":
-            aset.prop("SM_Crate", (px, py, z), yaw + rnd.uniform(-10, 10), 0.6)
-        elif what == "ball":
-            aset.prop("SM_Int_Ball", (px, py, z), rnd.uniform(0, 360))
-        elif what == "ukulele":
-            aset.prop("SM_Int_Ukulele", (px, py, z), yaw)
-        elif what == "bat":
-            aset.prop("SM_Int_BaseballBat", (px, py, z), yaw)
-        elif what == "broom":
-            aset.prop("SM_Int_Broom", (px, py, z), yaw)
+            r, c = rnd.uniform(-25, 25), rnd.choice(("M_IntFabricRed", "M_IntFabricWhite", "M_IntBlack"))
+
+            def shoes(x, y, z, yaw, r=r, c=c):
+                with nc.at((x, y, z), rot=yaw + r):
+                    for s in (-1, 1):
+                        nc.box((s * 0.065, 0, 0.04), (0.1, 0.27, 0.08), c)
+            put("floor", (0.34, 0.36, 0.08), px, py, z, yaw, shoes)
+        elif what in ("box", "crate", "ball", "ukulele", "bat", "broom"):
+            name, size, scale = {"box": ("SM_Int_Box", (0.54, 0.62, 0.36), 1.0), "crate": ("SM_Crate", (0.7, 0.7, 0.6), 0.6),
+                                 "ball": ("SM_Int_Ball", (0.54, 0.54, 0.24), 1.0),
+                                 "ukulele": ("SM_Int_Ukulele", (0.2, 0.08, 0.55), 1.0),
+                                 "bat": ("SM_Int_BaseballBat", (0.08, 0.08, 0.93), 1.0),
+                                 "broom": ("SM_Int_Broom", (0.46, 0.6, 1.22), 1.0)}[what]
+            r = rnd.uniform(-15, 15) if what == "box" else rnd.uniform(-10, 10) if what == "crate" else \
+                rnd.uniform(0, 360) if what == "ball" else 0.0
+            put("floor", size, px, py, z, yaw, lambda x, y, z, yaw, name=name, r=r, scale=scale:
+                aset.prop(name, (x, y, z), r if name == "SM_Int_Ball" else yaw + r, scale))
         elif what == "bin":
-            nc.cylinder((px, py, z), 0.16, 0.34, "M_IntSteelBlue", seg=12, cap_top=False)
+            put("floor", (0.32, 0.32, 0.34), px, py, z, yaw, lambda x, y, z, yaw:
+                nc.cylinder((x, y, z), 0.16, 0.34, "M_IntSteelBlue", seg=12, cap_top=False))
         elif what == "laundry":
-            nc.cylinder((px, py, z), 0.22, 0.42, "M_IntWood", seg=10)
-            nc.sphere((px, py, z + 0.42), 0.18, rnd.choice(("M_IntFabricWhite", "M_IntFabricBlue")), seg=8, rings=5)
+            c = rnd.choice(("M_IntFabricWhite", "M_IntFabricBlue"))
+
+            def laundry(x, y, z, yaw, c=c):
+                nc.cylinder((x, y, z), 0.22, 0.42, "M_IntWood", seg=10)
+                nc.sphere((x, y, z + 0.42), 0.18, c, seg=8, rings=5)
+            put("floor", (0.44, 0.44, 0.6), px, py, z, yaw, laundry)
         elif what == "papers":
             paper_stack(nc, px, py, z, rnd.uniform(0, 90), 3, seed + k)
         elif what == "plank":
