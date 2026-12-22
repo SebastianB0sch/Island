@@ -329,7 +329,7 @@ struct FDuelAiProfile
 	/** Taste per action kind: attack, direct_attack, removal, equip, burn, stall, ... */
 	TMap<FString, float> Weights;
 	/** ATK from which attacking an unknown Set monster is worth the risk. */
-	int32 AttackIntoSetAtk = 1900;
+	int32 AttackIntoSetAtk = 1200;
 	/** Minimum ATK gained over the best monster given up in a Tribute Summon. */
 	int32 TributeMinGain = 200;
 	/** Removal is kept for monsters at least this strong unless the board is lost without it. */
@@ -338,6 +338,8 @@ struct FDuelAiProfile
 	int32 HoldTrapLp = 2500;
 	bool bDirectAttackWhenLethal = true;
 	bool bRespectFaceDown = true;
+	/** Looks at the whole Battle Phase before the first attack: which monster takes which target, and is it enough to win? */
+	bool bPlanBattles = true;
 	TArray<FString> PreferredCards;
 	TArray<FString> AvoidCards;
 

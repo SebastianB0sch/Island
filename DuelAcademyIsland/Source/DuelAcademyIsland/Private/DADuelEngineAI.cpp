@@ -23,6 +23,8 @@ namespace
 	constexpr int32 UnknownSpellTrapValue = 90;
 	/** An unknown Set monster is assumed to have about this much DEF. */
 	constexpr int32 UnknownDef = 1400;
+	/** A beginner leaves Set monsters alone below this ATK. */
+	constexpr int32 FearSetAtk = 2000;
 	/** An idea scoring below this is not worth a card or a risk. */
 	constexpr int32 MinimumBenefit = 10;
 	constexpr int32 LethalBonus = 5000;
@@ -1230,9 +1232,10 @@ int32 FDuelEngine::AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Tar
 			}
 			else
 			{
-				// It may be a wall or a flip effect; only a strong attacker should find out.
-				const int32 Needed = Profile.bRespectFaceDown && Profile.Difficulty > 1
-					? Profile.AttackIntoSetAtk - Scaled(600, FMath::Max(0.f, Profile.Aggression - 0.5f)) : 1200;
+				// It may be a wall or a flip effect, but leaving it alone loses more duels than
+				// finding out (duel_runner arena). Only beginners are afraid of it.
+				const int32 Needed = Profile.Difficulty <= 1 ? FearSetAtk : !Profile.bRespectFaceDown ? 1
+					: Profile.AttackIntoSetAtk - Scaled(600, FMath::Max(0.f, Profile.Aggression - 0.5f));
 				if (Atk < Needed) return 0;
 				Score = 45 + (Atk - UnknownDef) / 20;
 			}
@@ -1280,6 +1283,112 @@ int32 FDuelEngine::AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Tar
 	}
 	// Send the weakest monster that does the job and keep the big ones free.
 	return Score > 0 ? FMath::Max(1, Score - Atk / 200) : 0;
+}
+
+FDuelEngine::FAiAttackPlan FDuelEngine::AiPlanAttacks(const TSet<int32>& Refused) const
+{
+	const EDuelOwner Side = ActiveSide;
+	const EDuelOwner Opp = Other(Side);
+	const int32 EnemyLp = SideRef(Opp).LP;
+	TArray<const FDuelCard*> Attackers;
+	TArray<const FDuelCard*> Targets;
+	for (const FDuelCard& Card : SideRef(Side).Monsters) if (Card.IsValid() && !Refused.Contains(Card.Uid) && CanAttack(Card)) Attackers.Add(&Card);
+	for (const FDuelCard& Card : SideRef(Opp).Monsters) if (Card.IsValid()) Targets.Add(&Card);
+	FAiAttackPlan Plan;
+	if (Attackers.Num() == 0) return Plan;
+
+	// What each attack is worth, deals and clears; the last column is the direct attack.
+	struct FMove { int32 Score = 0; int32 Damage = 0; bool bLegal = false; bool bClears = false; };
+	constexpr int32 Zones = 5;
+	FMove Moves[Zones][Zones + 1];
+	bool bAlwaysDirect[Zones] = {};
+	const int32 Direct = Targets.Num();
+	for (int32 A = 0; A < Attackers.Num(); ++A)
+	{
+		const FDuelCard& Attacker = *Attackers[A];
+		bAlwaysDirect[A] = (IsName(Attacker, TEXT("Amphibious Bugroth MK-3")) && HasUmi(Side))
+			|| (EffectRuntime && EffectRuntime->CanAttackDirectly(Attacker));
+		// A monster that must attack goes even when nothing about it is good.
+		const int32 Floor = EffectRuntime && EffectRuntime->MustAttack(Attacker) ? 1 : 8;
+		for (int32 T = 0; T <= Targets.Num(); ++T)
+		{
+			const FDuelCard* Target = T < Direct ? Targets[T] : nullptr;
+			FMove& Move = Moves[A][T];
+			if ((Target && !CanBeAttackTarget(Attacker, *Target))
+				|| (EffectRuntime && !EffectRuntime->CanDeclareAttack(Attacker, Target == nullptr))) continue;
+			Move.Score = AiScoreAttack(Attacker, Target);
+			Move.bLegal = Move.Score >= Floor;
+			const int32 Atk = GetBattleAtk(Attacker, Target);
+			if (!Target) Move.Damage = Atk;
+			else if (Target->bFaceUp)
+			{
+				const bool bAttackPosition = Target->Position == EDuelPosition::Attack;
+				const int32 Guard = bAttackPosition ? GetAtk(*Target) : GetDef(*Target);
+				const bool bPiercing = IsName(Attacker, TEXT("Spear Dragon")) || (EffectRuntime && EffectRuntime->HasPiercing(Attacker.Uid));
+				if (Atk > Guard && (bAttackPosition || bPiercing)) Move.Damage = Atk - Guard;
+				Move.bClears = (Atk > Guard || (Atk == Guard && Atk > 0 && bAttackPosition))
+					&& !(EffectRuntime && EffectRuntime->ShouldPreventDestruction(*Target, true, TEXT("battle")));
+			}
+			else
+			{
+				// A guess: good enough to plan with, never enough to count on for the win.
+				Move.bClears = Atk > UnknownDef;
+			}
+			// A single attack that wins is worth its damage here; the plan as a whole decides about winning.
+			if (Move.Score >= LethalBonus) Move.Score = 100 + Move.Damage / 10;
+		}
+	}
+
+	struct FResult { int32 Value = 0; int32 Damage = 0; int32 Attacker = INDEX_NONE; int32 Target = INDEX_NONE; bool bKnown = false; };
+	FResult Memo[1 << Zones][1 << Zones];
+	// bSure only trusts what is face-up: it looks for the most damage instead of the best trades.
+	TFunction<FResult(int32, int32, bool)> Solve = [&](int32 Left, int32 Standing, bool bSure) -> FResult
+	{
+		FResult& Best = Memo[Left][Standing];
+		if (Best.bKnown) return Best;
+		FResult Found;
+		Found.bKnown = true;
+		for (int32 A = 0; A < Attackers.Num(); ++A)
+		{
+			if (!(Left & (1 << A))) continue;
+			for (int32 T = 0; T <= Direct; ++T)
+			{
+				const FMove& Move = Moves[A][T];
+				if (T < Direct ? !(Standing & (1 << T)) : (Standing != 0 && !bAlwaysDirect[A])) continue;
+				if (!Move.bLegal && !(bSure && Move.Damage > 0) && !(bSure && Move.bClears)) continue;
+				const bool bClears = T < Direct && Move.bClears && !(bSure && !Targets[T]->bFaceUp);
+				const FResult Rest = Solve(Left & ~(1 << A), bClears ? Standing & ~(1 << T) : Standing, bSure);
+				const int32 Damage = Move.Damage + Rest.Damage;
+				const int32 Value = bSure ? Damage : Move.Score + Rest.Value;
+				// Equal plans start with the attack that is worth most by itself.
+				if (Value > Found.Value || (Value == Found.Value && Found.Attacker != INDEX_NONE
+					&& Move.Score > Moves[Found.Attacker][Found.Target].Score))
+				{
+					Found.Value = Value;
+					Found.Damage = Damage;
+					Found.Attacker = A;
+					Found.Target = T;
+				}
+			}
+		}
+		Best = Found;
+		return Found;
+	};
+	const int32 AllAttackers = (1 << Attackers.Num()) - 1;
+	const int32 AllTargets = (1 << Targets.Num()) - 1;
+	FResult Chosen = Solve(AllAttackers, AllTargets, true);
+	const bool bWins = Chosen.Damage >= EnemyLp && AiProfile(Side).bDirectAttackWhenLethal;
+	if (!bWins)
+	{
+		for (FResult (&Row)[1 << Zones] : Memo) for (FResult& Entry : Row) Entry = FResult();
+		Chosen = Solve(AllAttackers, AllTargets, false);
+	}
+	if (Chosen.Attacker == INDEX_NONE) return Plan;
+	Plan.AttackerUid = Attackers[Chosen.Attacker]->Uid;
+	Plan.TargetUid = Chosen.Target < Direct ? Targets[Chosen.Target]->Uid : 0;
+	Plan.Damage = Chosen.Damage;
+	Plan.Score = bWins ? LethalBonus : Chosen.Value;
+	return Plan;
 }
 
 bool FDuelEngine::AiWantsBattlePhase() const
@@ -1334,6 +1443,12 @@ void FDuelEngine::AiPlayBattlePhase()
 			{
 				if (Defender.IsValid() && CanBeAttackTarget(Attacker, Defender)) Consider(&Defender);
 			}
+		}
+		if (AiProfile(Side).bPlanBattles)
+		{
+			const FAiAttackPlan Plan = AiPlanAttacks(Refused);
+			BestAttacker = Plan.AttackerUid;
+			BestTarget = Plan.TargetUid;
 		}
 		if (BestAttacker == 0)
 		{

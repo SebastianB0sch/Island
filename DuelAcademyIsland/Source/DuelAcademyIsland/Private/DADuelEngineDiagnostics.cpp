@@ -1056,6 +1056,41 @@ namespace
 	}
 }
 
+int32 FDuelEngine::PlayAiDuel(UCardDatabaseSubsystem* Database, const FDuelScenario& Setup,
+	const FDuelAiProfile& PlayerSeat, const FDuelAiProfile& OpponentSeat)
+{
+	FDuelEngine Duel(Database, Setup.Seed);
+	Duel.SetAutoAnswerAllChoices(true);
+	Duel.SetAiProfile(EDuelOwner::Player, PlayerSeat);
+	Duel.SetAiProfile(EDuelOwner::Opponent, OpponentSeat);
+	FString Error;
+	if (!Duel.StartScenario(Setup, Error)) return 0;
+	for (int32 Step = 0; Step < SelfTestMaxSteps && !Duel.IsOver(); ++Step)
+	{
+		if (Duel.GetActiveSide() == EDuelOwner::Player && !Duel.bAiTurnPending)
+		{
+			Duel.AiPlayMainPhase();
+			if (Duel.AiWantsBattlePhase())
+			{
+				Duel.EnterBattlePhase();
+				Duel.AiPlayBattlePhase();
+				Duel.EndBattlePhase();
+				Duel.AiPlayMainPhase();
+			}
+			if (!Duel.IsOver() && Duel.IsPlayerTurn()) Duel.AiDiscardToLimit();
+			Duel.EndTurn();
+		}
+		else
+		{
+			Duel.bAiTurnPending = true;
+			Duel.RunOpponentTurn();
+		}
+	}
+	EDuelOwner WinnerSide = EDuelOwner::Opponent;
+	if (!Duel.IsOver() || Duel.IsDraw() || !Duel.TryGetWinner(WinnerSide)) return 0;
+	return WinnerSide == EDuelOwner::Player ? 1 : -1;
+}
+
 FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks,
 	TFunction<void(int32, FRandomStream&, FDuelScenario&)> Deal, TFunction<void(const FDuelEngine&)> OnFinished)
 {

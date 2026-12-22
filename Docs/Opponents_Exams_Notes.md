@@ -149,7 +149,7 @@ Deck rules enforced by `Tools/puzzles/validate.py`:
     "burn": 0.1, "stall": 0.1, "draw": 0.4, "search": 0.7
   },
   "thresholds": {
-    "attack_into_set_atk": 1900, "tribute_min_gain": 200,
+    "attack_into_set_atk": 1200, "tribute_min_gain": 200,
     "save_removal_for_atk": 1600, "hold_trap_lp": 2500,
     "direct_attack_when_lethal": true, "respect_face_down": true
   },

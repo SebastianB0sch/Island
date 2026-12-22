@@ -25,7 +25,7 @@
     "big_monster": 0.9
   },
   "thresholds": {
-    "attack_into_set_atk": 1900,
+    "attack_into_set_atk": 1200,
     "tribute_min_gain": 200,
     "save_removal_for_atk": 1600,
     "hold_trap_lp": 2500,

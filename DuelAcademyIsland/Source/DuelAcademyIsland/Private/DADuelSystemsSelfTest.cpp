@@ -274,6 +274,49 @@ namespace DADuelSystemsSelfTest
 			B.PlayOpponentTurn();
 			Check(B.Duel.IsOver() && B.Me().LP == 0, TEXT("AI: finds the Power Bond that wins the duel"));
 		}
+		for (const bool bPlans : { true, false })
+		{
+			// One Vorse Raider has to fall so that the other can attack directly for the win.
+			FBoard B(Db, TEXT("SYS_AI_TRADE"));
+			B.Setup.PlayerLp = 1900;
+			B.Put(EDuelOwner::Player, TEXT("Vorse Raider"));
+			B.Put(EDuelOwner::Opponent, TEXT("Vorse Raider"));
+			B.Put(EDuelOwner::Opponent, TEXT("Vorse Raider"));
+			FDuelAiProfile Profile;
+			Profile.Aggression = 0.2f;
+			Profile.bPlanBattles = bPlans;
+			B.Duel.SetAiProfile(EDuelOwner::Opponent, Profile);
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check((B.Duel.IsOver() && B.Me().LP == 0) == bPlans, bPlans ? TEXT("AI: trades a monster when the next attack then wins") : TEXT("AI: a beginner does not see the win behind a trade"));
+		}
+		{
+			// Both can attack directly: together that wins, stopping to destroy a monster does not.
+			FBoard B(Db, TEXT("SYS_AI_DIRECT"));
+			B.Setup.PlayerLp = 2600;
+			B.Put(EDuelOwner::Player, TEXT("Cyber-Stein"));
+			B.Put(EDuelOwner::Opponent, TEXT("Umi"), EDuelZone::Field);
+			B.Put(EDuelOwner::Opponent, TEXT("Amphibious Bugroth MK-3"));
+			B.Put(EDuelOwner::Opponent, TEXT("Amphibious Bugroth MK-3"));
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check(B.Duel.IsOver() && B.Me().LP == 0, TEXT("AI: adds up its direct attacks"));
+		}
+		for (const int32 Level : { 1, 2 })
+		{
+			FBoard B(Db, TEXT("SYS_AI_SET"));
+			B.Put(EDuelOwner::Player, TEXT("Kuriboh"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			FDuelAiProfile Profile;
+			Profile.Difficulty = Level;
+			B.Duel.SetAiProfile(EDuelOwner::Opponent, Profile);
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check(B.Has(B.Me().Monsters, TEXT("Kuriboh")) == (Level == 1), Level == 1 ? TEXT("AI: a beginner is afraid of a Set monster") : TEXT("AI: attacks a Set monster"));
+		}
 	}
 
 	void Run(UCardDatabaseSubsystem* Database, FCheck Check)

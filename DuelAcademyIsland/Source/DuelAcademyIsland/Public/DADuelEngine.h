@@ -383,6 +383,9 @@ public:
 
 	/** Debug/self-test helper: simulate a complete AI-vs-AI duel. */
 	static FString RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterations);
+	/** Test helper: the AI plays both seats.  1 = the player's seat won, -1 = the opponent's, 0 = undecided. */
+	static int32 PlayAiDuel(UCardDatabaseSubsystem* Database, const FDuelScenario& Setup,
+		const FDuelAiProfile& PlayerSeat, const FDuelAiProfile& OpponentSeat);
 	/**
 	 * Self-test helper: Games interactive duels with response windows on.
 	 * The player side plays random legal actions through the public API and
@@ -1006,6 +1009,16 @@ private:
 	void AiPlayBattlePhase();
 	/** True when at least one attack this Battle Phase is worth declaring. */
 	bool AiWantsBattlePhase() const;
+	struct FAiAttackPlan
+	{
+		int32 AttackerUid = 0;
+		int32 TargetUid = 0;
+		int32 Score = 0;
+		/** Battle damage the whole plan deals when nothing interferes. */
+		int32 Damage = 0;
+	};
+	/** The first attack of the best way to spend every attack that is left. */
+	FAiAttackPlan AiPlanAttacks(const TSet<int32>& Refused) const;
 	/** Worth of one attack; Target == nullptr is a direct attack.  <= 0 means do not. */
 	int32 AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Target) const;
 	/** Lets the AI answer the player's play with a Set card it activates by choice. */
