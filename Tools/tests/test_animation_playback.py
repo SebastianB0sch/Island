@@ -63,7 +63,7 @@ class AnimationPlaybackTests(unittest.TestCase):
             self.assertEqual(read.returncode, 0, read.stderr)
             runs = [(fps, scene, 1.0) for fps in (30, 60, 120) for scene in (1, 2)]
             if group == "VroidC":
-                runs += [(60, scene, scale) for scene in (1, 2) for scale in (0.878, 1.067)]      # Syrus, Crowler
+                runs += [(fps, scene, scale) for fps in (30, 60, 120) for scene in (1, 2) for scale in (0.878, 1.067)]      # Syrus, Crowler
             for fps, scene, scale in runs:
                 with self.subTest(group=group, fps=fps, scene=scene, scale=scale):
                     run = subprocess.run([self.exe, takes, os.devnull, str(fps), str(scene), str(scale)],

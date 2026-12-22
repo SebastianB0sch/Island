@@ -227,6 +227,9 @@ namespace DARiderIK
 	constexpr float LeanStep = 2.f;
 	/** Comfortable reach (share of the straight arm) and how far the shoulder blades may protract (cm). */
 	constexpr float ReachShare = 0.93f;
+	/** Share of the leg's length from which it straightens ever more slowly, and the length it never exceeds. */
+	constexpr double LegEase = 0.955;
+	constexpr double LegLimit = 0.988;
 	constexpr float MaxProtract = 7.f;
 	/** The wrist sits this far behind the grip centre (the palm wraps the grip) and above it (cm). */
 	constexpr float WristBehindGrip = 6.5f;
@@ -548,7 +551,16 @@ namespace DARiderIK
 			const FVector Hip = (Local[FCompactPoseBoneIndex(Leg.Bone[0])] * Torso.Bone[0]).GetLocation();
 			const FQuat FootDelta = (FQuat(Up, -Mirror * FMath::DegreesToRadians(ToeOut)) *
 				FQuat(Left, -FMath::DegreesToRadians(FMath::Clamp(T.ToeDown[Side], -20.f, 60.f)))).GetNormalized();
-			const FVector Ankle = T.Ball[Side] + FootDelta.RotateVector(Rig.AnkleFromBall[Side]);
+			FVector Ankle = T.Ball[Side] + FootDelta.RotateVector(Rig.AnkleFromBall[Side]);
+			// a leg let down to the ground eases into its full length: the knee neither whips straight nor locks
+			const double Full = Leg.Length[0] + Leg.Length[1];
+			const double Far = (Ankle - Hip).Size();
+			const double Over = Far - LegEase * Full;
+			if (Over > 0.0)
+			{
+				const double Room = (LegLimit - LegEase) * Full;
+				Ankle = Hip + (Ankle - Hip) * ((LegEase * Full + Room * (1.0 - FMath::Exp(-Over / Room))) / Far);
+			}
 			const FVector Pole(KneePole.X * Mirror, KneePole.Y, KneePole.Z);
 			FVector Knee, Foot, Hinge;
 			SolveTwoBone(Hip, Ankle, Pole.GetSafeNormal(), Leg.Length[0], Leg.Length[1], Knee, Foot, Hinge);

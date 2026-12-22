@@ -7,6 +7,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DAEngineSynthComponent.h"
+#include "DALivingMotion.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -812,6 +813,7 @@ void UDAMotorcycleComponent::SetDeployed(bool bOn)
 		// the rider gets on with a foot on the ground
 		AirTime = LandHold = 0.f;
 		StandAlpha = TuckAlpha = DriveAlpha = 0.f;
+		StandSpeed = TuckSpeed = DriveSpeed = FootDownSpeed = 0.f;
 		FootDownAlpha = 1.f;
 		bFootDownWanted = true;
 		RiderSink = RiderSinkVelocity = 0.f;
@@ -1017,11 +1019,11 @@ void UDAMotorcycleComponent::UpdateRiderStyle(float DeltaTime, const FDABikePose
 
 	// Up on the pegs over jumps and through the landing.
 	const float StandTarget = ((Pose.bAirborne && AirTime > 0.12f) || LandHold > 0.f) ? 1.f : 0.f;
-	StandAlpha = FMath::FInterpTo(StandAlpha, StandTarget, DeltaTime, StandTarget > StandAlpha ? 8.f : 4.f);
+	DALiving::Damp(StandAlpha, StandSpeed, StandTarget, StandTarget > StandAlpha ? 0.18f : 0.35f, DeltaTime);
 
 	// Chest down behind the plate when boosting at speed (and a little at a fast cruise).
 	const float TuckTarget = (Pose.bBoosting && Speed > 1300.f ? 1.f : FMath::Clamp((Speed - 1600.f) / 600.f, 0.f, 0.4f)) * (1.f - StandAlpha);
-	TuckAlpha = FMath::FInterpTo(TuckAlpha, TuckTarget, DeltaTime, 3.f);
+	DALiving::Damp(TuckAlpha, TuckSpeed, TuckTarget, 0.45f, DeltaTime);
 
 	// Left foot down when stopped; back on the peg as soon as the bike pulls away.
 	if (!Pose.bAirborne && Speed < 45.f && Pose.Throttle < 0.1f)
@@ -1032,11 +1034,11 @@ void UDAMotorcycleComponent::UpdateRiderStyle(float DeltaTime, const FDABikePose
 	{
 		bFootDownWanted = false;
 	}
-	FootDownAlpha = FMath::FInterpTo(FootDownAlpha, bFootDownWanted ? 1.f : 0.f, DeltaTime, bFootDownWanted ? 4.5f : 8.f);
+	DALiving::Damp(FootDownAlpha, FootDownSpeed, bFootDownWanted ? 1.f : 0.f, bFootDownWanted ? 0.32f : 0.2f, DeltaTime);
 
 	// Weight forward under power, back and braced on the brakes.
 	const float DriveTarget = bBraking ? -1.f : FMath::Clamp(Acceleration / 1100.f, -0.6f, 1.f) * (Pose.Throttle > 0.1f ? 1.f : 0.5f);
-	DriveAlpha = FMath::FInterpTo(DriveAlpha, DriveTarget, DeltaTime, 5.f);
+	DALiving::Damp(DriveAlpha, DriveSpeed, DriveTarget, 0.28f, DeltaTime);
 
 	RiderSinkVelocity += (-RiderSink * 140.f - RiderSinkVelocity * 15.f) * DeltaTime;
 	RiderSink = FMath::Clamp(RiderSink + RiderSinkVelocity * DeltaTime, -3.f, 14.f);

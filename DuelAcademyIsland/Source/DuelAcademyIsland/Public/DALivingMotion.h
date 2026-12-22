@@ -266,8 +266,9 @@ namespace DALiving
 					F.Yaw = F.FromYaw + DeltaDeg(F.FromYaw, Yaw[i] + Ahead) * P;
 					// off the ground and back onto it without a jerk, highest a little before half way
 					const float Up = FMath::Sin(3.14159265f * FMath::Pow(F.Time, 0.85f));
-					F.Lift = F.Height * Up * Up + F.FromLift * (1.f - P);
-					F.LiftSpeed = 0.f;
+					const float Arc = F.Height * Up * Up + F.FromLift * (1.f - P);
+					// a swing caught by the halt sinks faster than the step rises: no scuffing over the floor
+					Damp(F.Lift, F.LiftSpeed, FMath::Max(Arc, Clearance((F.At - Was).Size() / Dt, In.Ball[i].Z, Unit)), 0.02f, Dt);
 					if (F.Time >= 1.f)
 					{
 						F.State = EFoot::Planted;
@@ -285,16 +286,15 @@ namespace DALiving
 					float Want = 0.f;
 					if (In.bGrounded)
 					{
-						// a shoe that travels is off the ground: a slow walk (part idle) hardly lifts it by itself
-						const float Travel = static_cast<float>((To - F.At).Size() / (Unit * Dt));
-						const float Clear = 2.4f * Smooth01((Travel - 15.f) / 90.f) - static_cast<float>(In.Ball[i].Z);
-						Want = static_cast<float>(Unit) * FMath::Clamp(Clear, 0.f, 2.4f);
+						Want = Clearance((To - F.At).Size() / Dt, In.Ball[i].Z, Unit);
 					}
-					Damp(F.Lift, F.LiftSpeed, Want, 0.035f, Dt);
+					Damp(F.Lift, F.LiftSpeed, Want, 0.028f, Dt);
 					F.At = To;
 					F.Yaw = Yaw[i] + RestTurn;
 				}
-				const double MaxShift = (In.bStanding ? MaxStandShift : MaxMoveShift) * Unit;
+				// braking to a halt, the body still rolls on over the last planted shoe: the slower, the further it may trail
+				const double Slow = FMath::Clamp(1.0 - BodySpeed / (240.0 * Unit), 0.0, 1.0);
+				const double MaxShift = (In.bStanding ? MaxStandShift : FMath::Lerp(MaxMoveShift, MaxStandShift, Slow)) * Unit;
 				const double MaxTurn = In.bStanding ? MaxStandTurn : MaxMoveTurn;
 				FVector Shift = F.At - Ball[i];
 				double Turn = DeltaDeg(Yaw[i], F.Yaw);
@@ -329,6 +329,14 @@ namespace DALiving
 		}
 
 	private:
+		/** A shoe that travels is off the ground: a slow walk (part idle) hardly lifts it by itself. cm to add. */
+		static float Clearance(double Speed, double Height, double Unit)
+		{
+			const float Travel = static_cast<float>(Speed / Unit);
+			const float Clear = 2.4f * Smooth01((Travel - 15.f) / 90.f) - static_cast<float>(Height);
+			return static_cast<float>(Unit) * FMath::Clamp(Clear, 0.f, 2.4f);
+		}
+
 		static void BeginStep(FFoot& F, float Length, float Height)
 		{
 			F.State = EFoot::Stepping;

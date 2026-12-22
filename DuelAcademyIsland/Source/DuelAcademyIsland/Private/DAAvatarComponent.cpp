@@ -541,10 +541,10 @@ namespace
 	constexpr float PelvisAbovePegs = 83.f;
 	/** Standing hips go back over the pegs (cm). */
 	constexpr float StandHipsBack = 6.f;
-	/** Foot put down at a stop: leg reach from the hip joint to the ankle (cm, a hair under the straight 79 cm leg),
+	/** Foot put down at a stop: leg reach from the hip joint to the ankle (cm, a slightly bent 79 cm leg),
 	 *  where the left hip joint sits relative to the pelvis bone, and the ankle above / behind the ball of a
 	 *  tiptoeing foot. A shorter rider slides further off the seat towards the ground, up to MaxFootDownSlide. */
-	constexpr float LegReach = 78.f;
+	constexpr float LegReach = 76.f;
 	const FVector LeftHipFromPelvis(8.8, 0.0, -5.5);
 	const FVector TiptoeAnkleFromBall(0.0, -4.5, 12.5);
 	constexpr float MaxFootDownSlide = 14.f;
@@ -593,7 +593,9 @@ bool UDAAvatarComponent::MakeRiderIK(FDARiderIKTargets& Out) const
 		const double Short = (Ankle - Hip).Size() - LegReach;
 		if (Short > 0.0)
 		{
-			Out.Pelvis += (Ankle - Hip).GetSafeNormal() * (FMath::Min(Short, static_cast<double>(MaxFootDownSlide)) * FootDown);
+			// (the hips lead, so that the leg never hangs from them at full stretch on its way down)
+			const float Lead = DALiving::Smooth01(FootDown * 1.4f);
+			Out.Pelvis += (Ankle - Hip).GetSafeNormal() * (FMath::Min(Short, static_cast<double>(MaxFootDownSlide)) * Lead);
 		}
 	}
 	// Upright-ish cruising, chest down when tucked, "attack position" standing; weight forward on the gas,
