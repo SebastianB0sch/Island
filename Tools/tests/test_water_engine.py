@@ -597,17 +597,17 @@ class WaterMaterialTests(unittest.TestCase):
         river = instances["M_River"]
         full = {"T_WaterFoam": lambda u, v: (1.0, 1.0, 1.0, 1.0)}
         # UV1 after the FBX import: (foam, 1 - bank)
-        calm = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 0.0), 2.0, uvs={0: (2.0, 30.0), 1: (0.0, 1.0)}, textures=full)[0]
-        rapids = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 0.0), 2.0, uvs={0: (2.0, 30.0), 1: (1.0, 1.0)}, textures=full)[0]
-        bank = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 0.0), 2.0, uvs={0: (0.0, 30.0), 1: (0.0, 0.0)}, textures=full)[0]
+        calm = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 1500.0), 2.0, uvs={0: (2.0, 30.0), 1: (0.0, 1.0)}, textures=full)[0]
+        rapids = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 1500.0), 2.0, uvs={0: (2.0, 30.0), 1: (1.0, 1.0)}, textures=full)[0]
+        bank = self.evaluate(river, "MP_OPACITY", (0.0, 0.0, 1500.0), 2.0, uvs={0: (0.0, 30.0), 1: (0.0, 0.0)}, textures=full)[0]
         self.assertEqual(calm, 0.0)
         self.assertGreater(rapids, 0.5)
         self.assertGreater(bank, 0.3)
         # The pattern seen at V now is the one that was at V + Flow * dt (the import flipped V: downstream = -V).
         ramp = {"T_WaterNormal": lambda u, v: (0.5, v % 1.0, 1.0, 1.0), "T_WaterDetailN": lambda u, v: (0.5, 0.5, 1.0, 1.0)}
         river.scalars["WaveStrength"] = 1.0
-        now = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 0.0), 1.0, uvs={0: (1.0, 10.0), 1: (0.0, 1.0)}, textures=ramp)
-        later = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 0.0), 1.5, uvs={0: (1.0, 10.0 - 1.4 * 0.5), 1: (0.0, 1.0)},
+        now = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 1500.0), 1.0, uvs={0: (1.0, 10.0), 1: (0.0, 1.0)}, textures=ramp)
+        later = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 1500.0), 1.5, uvs={0: (1.0, 10.0 - 1.4 * 0.5), 1: (0.0, 1.0)},
                               textures=ramp)
         for a, b in zip(now, later):
             self.assertAlmostEqual(a, b, places=9)
@@ -647,6 +647,35 @@ class WaterMaterialTests(unittest.TestCase):
                 if last is not None:
                     self.assertLess(max(abs(a - b) for a, b in zip(c, last)), 0.006)
                 last = c
+
+    def test_a_river_mouth_has_the_ripples_foam_and_gloss_of_the_open_water(self):
+        self.project()
+        _, instances = self.build()
+        river = instances["M_River"]
+        wavy = {"T_WaterNormal": lambda u, v: (0.5 + 0.3 * math.sin(6.3 * u), 0.5 + 0.2 * math.cos(6.3 * v), 1.0, 1.0),
+                "T_WaterDetailN": lambda u, v: (0.5 + 0.2 * math.cos(6.3 * v), 0.5 + 0.1 * math.sin(6.3 * u), 1.0, 1.0),
+                "T_WaterFoam": lambda u, v: (0.5 + 0.5 * math.sin(6.3 * u), 0.5 + 0.5 * math.cos(6.3 * v), 0.5, 1.0),
+                "T_WaterShore": lambda u, v: (0.1, 0.03, 1.0, 0.0),
+                "T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0)}
+        stream = ((0.6, 0.8, 0.0), (-0.8, 0.6, 0.0))                 # a ribbon lying across the axes
+        args = dict(uvs={0: (2.0, 30.0), 1: (0.0, 0.1)}, textures=wavy, tangents=stream)
+        for other, z in (("M_Ocean", 0.0), ("M_LakeWater", 3000.0), ("M_LakeWater", 2994.0)):
+            open_water = instances[other]
+            open_water.scalars["WaveAmount"] = 0.0                   # the swell itself moves the lake, not the river
+            for x, t in ((31234.5, 0.0), (-9120.0, 7.3)):
+                for prop in ("MP_NORMAL", "MP_ROUGHNESS", "MP_OPACITY", "MP_BASE_COLOR"):
+                    a = self.evaluate(river, prop, (x, -48987.6, z), t, **args)
+                    b = self.evaluate(open_water, prop, (x, -48987.6, z), t, textures=wavy)
+                    for p, q in zip(a, b):
+                        self.assertAlmostEqual(p, q, places=9, msg=f"{other}: {prop}")
+        # up the river the ripples follow the ribbon
+        far = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 1500.0), 0.0, **args)
+        straight = self.evaluate(river, "MP_NORMAL", (0.0, 0.0, 1500.0), 0.0, **dict(args, tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))))
+        self.assertAlmostEqual(far[0], 0.6 * straight[0] - 0.8 * straight[1], places=9)
+        # a cascade that falls through the lake's level stays a cascade
+        rapids = dict(args, uvs={0: (2.0, 30.0), 1: (1.0, 0.1)})
+        at, above = (self.evaluate(river, "MP_OPACITY", (0.0, 0.0, z), 0.0, **rapids)[0] for z in (3000.0, 3100.0))
+        self.assertAlmostEqual(at, above, places=9)
 
     def test_pool_rings_are_finite_and_switch_off(self):
         self.project()

@@ -101,11 +101,13 @@ Palette keys are documented at the top of `Tools/dai/palette.py`.
 Today: the **Academy River** (lake -> past the academy and Millbrook -> Willow Pond -> the sea below the gym,
 1.9 km) and the **Forest Creek** (a spring in the forest -> the east coast, 0.7 km), with six bridges.
 
-Where a river meets the lake or the sea its surface dips under the other one. `M_DA_River` takes on that
-water's colour on the way - the last metre above the sea, the last decimetres at the lake's level, with the
-same shallow-water tint from `T_WaterShore` - so the two are the same colour where they cross. The instance
-gets both colours from the palette (`LakeScatter` / `LakeAbsorption`, `SeaScatter` / `SeaAbsorption`,
-`LakeLevel`). The ripples are not cross-faded: the river's run with the stream, the others with the wind.
+Where a river meets the lake or the sea its surface dips under the other one. `M_DA_River` turns into that water
+on the way - over the last metre above the sea, and over 3 cm of fall (some 40 m) below the lake: colour with the
+shallow-water tint, ripples, shore foam and gloss, from the same graph functions as `M_DA_Water`. The instance
+gets the values of both waters from the palette (`Lake...` / `Sea...` parameters, `LakeLevel`). Rapids that fall
+through the lake's level elsewhere stay rapids. The river's normal is moved to world space for this with a
+Transform node; if the editor refuses it, the river keeps its own ripples to the end. The swell of the open water
+is not carried up the river.
 
 ## The lake's arms
 

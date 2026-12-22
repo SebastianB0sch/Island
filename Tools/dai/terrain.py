@@ -873,6 +873,8 @@ class Terrain:
             wet = fresh & (d <= edge + 0.4) & (new < w - 0.03)
             lvl = water[sel]
             lvl[wet] = w[wet]
+            # the mouth: ground the channel cuts below sea level is under the sea, all the way out to it
+            lvl[(w <= 0.05) & (new < C.SEA_LEVEL) & ~np.isfinite(lvl)] = C.SEA_LEVEL
             water[sel] = lvl
             rw = self.river_wet[sel]
             rw[wet] = 1.0

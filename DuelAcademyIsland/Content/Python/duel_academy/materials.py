@@ -421,6 +421,68 @@ def _detail_normals(g, xy, t, layers):
     return total
 
 
+def _open_water_ripples(g, xy, scale, t, depth):
+    """Ripples of the sea and the lake (tangent xy, before WaveStrength): three swell layers and fine wind
+    ripples over the world position, the fine ones fading with distance."""
+    near_w = g.one_minus(g.sat(g.mul(g.sub(depth, g.const(2500.0)), g.const(1.0 / 9000.0))))
+    mid_w = g.one_minus(g.mul(g.sat(g.mul(g.sub(depth, g.const(20000.0)), g.const(1.0 / 60000.0))), g.const(0.7)))
+    swell = T("T_WaterNormal")
+    ripple = TX("T_WaterDetailN", "T_WaterNormal")
+    return _detail_normals(g, g.mul(xy, scale), t, [
+        (swell, 1.0, 0.015, 0.008, mid_w),
+        (swell, 0.37, -0.011, 0.017, mid_w),
+        (ripple, 3.3, 0.05, -0.035, g.mul(near_w, g.const(0.8))),
+        (swell, 0.083, 0.004, 0.006, g.const(0.6)),
+    ])
+
+
+def _open_water_foam(g, xy, time):
+    """(blobs, lace) of the sea's and the lake's drifting foam."""
+    foam_tex, blob_ch, lace_ch = _foam_texture()
+    fuv = g.mul(xy, g.scalar("FoamScale", 1.0 / 600.0))
+    fp1 = g.node(unreal.MaterialExpressionPanner, speed_x=0.012, speed_y=0.007)
+    g.link(fuv, "", fp1, "Coordinate")
+    g.link(time, "", fp1, "Time")
+    fp2 = g.node(unreal.MaterialExpressionPanner, speed_x=-0.009, speed_y=0.011)
+    g.link(g.mul(fuv, g.const(1.7)), "", fp2, "Coordinate")
+    g.link(time, "", fp2, "Time")
+    f1 = g.tex("", foam_tex, S_LIN, fp1, param=False)
+    f2 = g.tex("", foam_tex, S_LIN, fp2, param=False)
+    return (g.add(g.mul(f1, g.const(0.6), blob_ch), g.mul(f2, g.const(0.4), blob_ch)),
+            g.add(g.mul(f1, g.const(0.6), lace_ch), g.mul(f2, g.const(0.4), lace_ch)))
+
+
+def _shore_foam(g, dist01, time, lace):
+    """Foam along the shore, 0..1, from T_WaterShore's distance."""
+    # a solid rim right at the waterline
+    rim = g.one_minus(g.sat(g.div(dist01, g.scalar("ShoreRim", 0.05))))
+    # lapping bands that travel towards the shore and die out with distance
+    phase = g.add(g.add(g.mul(dist01, g.scalar("ShoreBands", 6.0)), g.mul(time, g.scalar("ShoreSpeed", 0.12))),
+                  g.mul(lace, g.const(0.15)))
+    wave01 = g.add(g.mul(g.sin(phase), g.const(0.5)), g.const(0.5))
+    wave2 = g.mul(wave01, wave01)
+    reach = g.one_minus(g.sat(g.div(dist01, g.scalar("ShoreReach", 0.35))))
+    band = g.mul(g.mul(wave2, wave2), g.mul(reach, reach))
+    raw = g.add(g.mul(rim, g.const(1.2)), g.mul(band, g.const(0.9)))
+    return g.sat(g.sub(g.mul(raw, g.add(g.mul(lace, g.const(1.3)), g.const(0.35))), g.const(0.25)))
+
+
+def _open_water_rough(g, depth):
+    return g.lerp(g.const(0.03), g.const(0.12), g.sat(g.mul(depth, g.const(1.0 / 200000.0))))
+
+
+def _tangent_to_world(g, n):
+    """A tangent-space vector in world space, or None where the editor does not take the node's settings."""
+    try:
+        node = MEL.create_material_expression(g.mat, unreal.MaterialExpressionTransform, g.x, g.y)
+        node.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT)
+        node.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        return node if g.link(n, "", node, "") else None
+    except Exception as e:  # noqa: BLE001
+        C.warn(f"{g.name}: no tangent to world transform: {e}")
+        return None
+
+
 def build_water():
     """M_DA_Water - the sea and the lake (single layer water).
 
@@ -492,38 +554,17 @@ def build_water():
 
     # ---- normal: wave normal + detail layers (the fine ones fade with distance)
     scale = g.scalar("WaveScale", 0.0012)
-    uv1 = g.mul(xy, scale)
     # WaveSpeed scales the detail layers' time: 1 for the sea and the lake
     wt = g.mul(time, g.scalar("WaveSpeed", 1.0))
     depth = g.node(unreal.MaterialExpressionPixelDepth)
-    near_w = g.one_minus(g.sat(g.mul(g.sub(depth, g.const(2500.0)), g.const(1.0 / 9000.0))))
-    mid_w = g.one_minus(g.mul(g.sat(g.mul(g.sub(depth, g.const(20000.0)), g.const(1.0 / 60000.0))), g.const(0.7)))
-    swell = T("T_WaterNormal")
-    ripple = TX("T_WaterDetailN", "T_WaterNormal")
-    detail = _detail_normals(g, uv1, wt, [
-        (swell, 1.0, 0.015, 0.008, mid_w),
-        (swell, 0.37, -0.011, 0.017, mid_w),
-        (ripple, 3.3, 0.05, -0.035, g.mul(near_w, g.const(0.8))),
-        (swell, 0.083, 0.004, 0.006, g.const(0.6)),
-    ])
+    detail = _open_water_ripples(g, xy, scale, wt, depth)
     detail = g.mul(detail, g.scalar("WaveStrength", 0.45))
     n_xy = g.sub(detail, g.mul(slope, m))
     n_z = g.maxn(g.sub(g.const(1.0), g.mul(fold, m)), g.const(0.05))
     g.out(g.one_input(unreal.MaterialExpressionNormalize, g.append(n_xy, n_z)), unreal.MaterialProperty.MP_NORMAL)
 
     # ---- foam
-    foam_tex, blob_ch, lace_ch = _foam_texture()
-    fuv = g.mul(xy, g.scalar("FoamScale", 1.0 / 600.0))
-    fp1 = g.node(unreal.MaterialExpressionPanner, speed_x=0.012, speed_y=0.007)
-    g.link(fuv, "", fp1, "Coordinate")
-    g.link(time, "", fp1, "Time")
-    fp2 = g.node(unreal.MaterialExpressionPanner, speed_x=-0.009, speed_y=0.011)
-    g.link(g.mul(fuv, g.const(1.7)), "", fp2, "Coordinate")
-    g.link(time, "", fp2, "Time")
-    f1 = g.tex("", foam_tex, S_LIN, fp1, param=False)
-    f2 = g.tex("", foam_tex, S_LIN, fp2, param=False)
-    lace = g.add(g.mul(f1, g.const(0.6), lace_ch), g.mul(f2, g.const(0.4), lace_ch))
-    blobs = g.add(g.mul(f1, g.const(0.6), blob_ch), g.mul(f2, g.const(0.4), blob_ch))
+    blobs, lace = _open_water_foam(g, xy, time)
 
     shore_tex = T("T_WaterShore")
     # (declared even without the shore map, so instances can always set them)
@@ -535,18 +576,8 @@ def build_water():
         sh = g.tex("", shore_tex, S_MSK, iuv, param=False, clamp=True)
         depth01 = g.mask(sh, "r")                # 0 at the waterline .. 1 at >= 8 m
         dist01 = g.mask(sh, "g")                 # 0 at the waterline .. 1 at >= 40 m from the shore
-        # a solid rim right at the waterline
-        rim = g.one_minus(g.sat(g.div(dist01, g.scalar("ShoreRim", 0.05))))
-        # lapping bands that travel towards the shore and die out with distance
-        phase = g.add(g.add(g.mul(dist01, g.scalar("ShoreBands", 6.0)), g.mul(time, g.scalar("ShoreSpeed", 0.12))),
-                      g.mul(lace, g.const(0.15)))
-        wave01 = g.add(g.mul(g.sin(phase), g.const(0.5)), g.const(0.5))
-        wave2 = g.mul(wave01, wave01)
-        reach = g.one_minus(g.sat(g.div(dist01, g.scalar("ShoreReach", 0.35))))
-        band = g.mul(g.mul(wave2, wave2), g.mul(reach, reach))
-        raw = g.add(g.mul(rim, g.const(1.2)), g.mul(band, g.const(0.9)))
-        broken = g.sub(g.mul(raw, g.add(g.mul(lace, g.const(1.3)), g.const(0.35))), g.const(0.25))
-        shore_foam = g.mul(g.mul(g.sat(broken), shore_strength), shore_amount)
+        broken = _shore_foam(g, dist01, time, lace)
+        shore_foam = g.mul(g.mul(broken, shore_strength), shore_amount)
     # whitecaps where the crests of several waves pile up (fold / FoldMax), not in sheltered water (m)
     fold_n = g.div(g.mul(fold, m), g.scalar("FoldMax", 1.0))
     # fold_n is 0..1 of the set's own maximum (real sets are gentle: sum(k s A) ~ 0.13 for the sea), so the
@@ -555,8 +586,7 @@ def build_water():
     crest_foam = g.mul(g.mul(crest, g.sat(g.add(g.mul(blobs, g.const(1.2)), g.const(0.3)))), g.scalar("Crest", 0.0))
     foam = g.sat(g.add(shore_foam, crest_foam)) if shore_foam is not None else g.sat(crest_foam)
 
-    rough_far = g.lerp(g.const(0.03), g.const(0.12), g.sat(g.mul(depth, g.const(1.0 / 200000.0))))
-    g.out(g.lerp(rough_far, g.const(0.45), foam), unreal.MaterialProperty.MP_ROUGHNESS)
+    g.out(g.lerp(_open_water_rough(g, depth), g.const(0.45), foam), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_METALLIC)
 
     # ---- water body colour
@@ -630,7 +660,7 @@ def build_pool_water():
 # M_DA_River: height over the sea (cm) within which a river turns into sea water; and, either side of the lake's
 # level, the height within which it is lake water / the height over which that fades
 RIVER_SEA_BLEND_CM = 100.0
-RIVER_LAKE_NEAR_CM, RIVER_LAKE_BLEND_CM = 7.0, 10.0
+RIVER_LAKE_NEAR_CM, RIVER_LAKE_BLEND_CM = 7.0, 3.0
 
 
 def build_river():
@@ -657,7 +687,7 @@ def build_river():
     n1 = g.mask(g.tex("", swell, S_NRM, flowing(1.0 / 3.0, 1.0, 0.0), param=False), "rg", "RGB")
     n2 = g.mask(g.tex("", ripple, S_NRM, flowing(1.0 / 1.3, 0.7, 0.37), param=False), "rg", "RGB")
     n_xy = g.mul(g.add(n1, n2), g.scalar("WaveStrength", 0.5))
-    g.out(g.one_input(unreal.MaterialExpressionNormalize, g.append(n_xy, g.const(1.0))), unreal.MaterialProperty.MP_NORMAL)
+    own_normal = g.one_input(unreal.MaterialExpressionNormalize, g.append(n_xy, g.const(1.0)))
 
     foam_tex, blob_ch, lace_ch = _foam_texture()
     f1 = g.tex("", foam_tex, S_LIN, flowing(1.0 / 2.5, 0.9, 0.0), param=False)
@@ -670,33 +700,62 @@ def build_river():
     rapids = g.sat(g.mul(rapids_in, g.add(g.mul(blobs, g.const(1.4)), g.const(0.4))))
     bank_foam = g.mul(g.mul(g.sat(g.mul(g.sub(bank, g.const(0.75)), g.const(4.0))), lace), g.const(0.8))
     foam = g.sat(g.mul(g.add(rapids, bank_foam), g.scalar("Foam", 1.0)))
-    g.out(g.lerp(g.const(0.05), g.const(0.5), foam), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_METALLIC)
     scatter = g.vector("ScatterColor", (0.04, 0.16, 0.16))
     absorb = g.vector("Absorption", (0.4, 0.07, 0.05))
-    # Where the river runs into the lake or the sea it takes on their colour, shallow-water tint included, so
-    # no line shows where one surface dips under the other. Told by height: the last metre above the sea, the
-    # last decimetres at the lake's level (a river leaves the lake almost level).
+    # Where the river runs into the lake or the sea it turns into that water - colour with the shallow-water
+    # tint, ripples, foam, gloss - so no line shows where one surface dips under the other. Told by height: the last metre above the sea, the
+    # last centimetres at the lake's level (a river leaves the lake almost level: 3 cm are some 40 m).
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     z = g.mask(wp, "b")
     to_sea = _smooth01(g, g.one_minus(g.sat(g.mul(z, g.const(1.0 / RIVER_SEA_BLEND_CM)))))
     off_lake = g.one_input(unreal.MaterialExpressionAbs, g.sub(z, g.scalar("LakeLevel", 3000.0)))
     to_lake = _smooth01(g, g.one_minus(g.sat(g.mul(g.sub(off_lake, g.const(RIVER_LAKE_NEAR_CM)),
                                                    g.const(1.0 / RIVER_LAKE_BLEND_CM)))))
+    # (the creek falls through the lake's level far from the lake: rapids are not lake water)
+    to_lake = g.mul(to_lake, g.one_minus(g.sat(g.mul(rapids_in, g.const(4.0)))))
     shallow = g.const(0.0)
+    shore_foam = g.const(0.0)
+    # 1 on the lower half of the island: which of the two waters the parameters are read for (switches where
+    # neither shows)
+    lake_foam, sea_foam = g.scalar("LakeShoreFoam", 0.25), g.scalar("SeaShoreFoam", 0.9)
+    sea_side = g.sat(g.sub(g.mul(g.scalar("LakeLevel", 3000.0), g.const(0.5)), z))
+    near_open = g.maxn(to_lake, to_sea)
+
+    def of_open_water(name, lake, sea):
+        return g.lerp(g.scalar(f"Lake{name}", lake), g.scalar(f"Sea{name}", sea), sea_side)
+
     shore_tex = T("T_WaterShore")
     mirror = g.scalar("MirrorY", 0.0)
     if shore_tex is not None:
         iuv = g.add(g.mul(g.mask(wp, "rg"), g.const(1.0 / ISLAND_SIZE_CM)), g.const(-ISLAND_MIN_CM / ISLAND_SIZE_CM))
         iu, iv = g.mask(iuv, "r"), g.mask(iuv, "g")
         iuv = g.append(iu, g.lerp(iv, g.one_minus(iv), mirror))
-        shallow = g.one_minus(g.mask(g.tex("", shore_tex, S_MSK, iuv, param=False, clamp=True), "r"))
+        shore = g.tex("", shore_tex, S_MSK, iuv, param=False, clamp=True)
+        shallow = g.one_minus(g.mask(shore, "r"))
+        _, open_lace = _open_water_foam(g, g.mask(wp, "rg"), time)
+        shore_foam = g.mul(_shore_foam(g, g.mask(shore, "g"), time, open_lace), g.lerp(lake_foam, sea_foam, sea_side))
     scatter_k = g.lerp(g.const(1.0), g.scalar("ShallowScatter", 1.6), shallow)          # as in M_DA_Water
     absorb_k = g.lerp(g.const(1.0), g.scalar("ShallowAbsorption", 0.6), shallow)
     for body, near in (("Lake", to_lake), ("Sea", to_sea)):
         scatter = g.lerp(scatter, g.mul(g.vector(f"{body}Scatter", (0.03, 0.17, 0.19)), scatter_k), near)
         absorb = g.lerp(absorb, g.mul(g.vector(f"{body}Absorption", (0.43, 0.065, 0.045)), absorb_k), near)
-    foam_color = g.vector("FoamColor", (0.92, 0.96, 1.0))
+    foam = g.lerp(foam, shore_foam, near_open)
+    depth = g.node(unreal.MaterialExpressionPixelDepth)
+    rough = g.lerp(g.const(0.05), _open_water_rough(g, depth), near_open)
+    g.out(g.lerp(rough, g.lerp(g.const(0.5), g.const(0.45), near_open), foam), unreal.MaterialProperty.MP_ROUGHNESS)
+    # the open water's ripples lie in world space, the stream's follow the ribbon
+    world_normal = _tangent_to_world(g, own_normal)
+    if world_normal is not None:
+        ripples = _open_water_ripples(g, g.mask(wp, "rg"), of_open_water("WaveScale", 0.0022, 0.0012), time, depth)
+        ripples = g.mul(ripples, of_open_water("WaveStrength", 0.3, 0.5))
+        open_normal = g.one_input(unreal.MaterialExpressionNormalize, g.append(ripples, g.const(1.0)))
+        g.settings(tangent_space_normal=False)
+        g.out(g.one_input(unreal.MaterialExpressionNormalize, g.lerp(world_normal, open_normal, near_open)),
+              unreal.MaterialProperty.MP_NORMAL)
+    else:
+        g.out(own_normal, unreal.MaterialProperty.MP_NORMAL)
+    foam_color = g.lerp(g.vector("FoamColor", (0.92, 0.96, 1.0)), g.const3((0.9, 0.95, 1.0)), near_open)
     if ok and _slw_output(g, scatter, absorb):
         g.out(g.mul(foam_color, foam), unreal.MaterialProperty.MP_BASE_COLOR)
         g.out(g.mul(foam, g.const(0.85)), unreal.MaterialProperty.MP_OPACITY)
@@ -1637,11 +1696,15 @@ def build_instances(palette, masters):
             elif kind in ("pool", "river"):
                 _set_water_body(mi, spec)
                 if kind == "river" and not still:
-                    # the colours of the waters it runs into, for the blend at its two ends
+                    # the look of the waters it runs into, for the blend at its two ends
                     for body, wave_set in (("Lake", "lake"), ("Sea", "ocean")):
                         other = next((s for s in palette.values() if s.get("kind") == "water"
                                       and s.get("waves") == wave_set), None)
                         _set_water_body(mi, other or spec, f"{body}Scatter", f"{body}Absorption")
+                        for key, param, default in (("wave_scale", "WaveScale", 0.0012), ("foam", "ShoreFoam", 0.8),
+                                                    ("wave_strength", "WaveStrength", 0.45)):
+                            value = float((other or {}).get(key, default))      # defaults as in M_DA_Water
+                            MEL.set_material_instance_scalar_parameter_value(mi, body + param, value)
                     level = (water.get("lake") or {}).get("level")
                     MEL.set_material_instance_scalar_parameter_value(mi, "LakeLevel", float(level or 3000.0))
                     MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 0.0)

@@ -411,6 +411,21 @@ class SeamTests(unittest.TestCase):
         with Image.open(self.FOLDER / name) as img:
             return np.asarray(img).astype(np.float32) / 255.0
 
+    def test_rivers_run_into_the_sea_without_a_dry_strip(self):
+        # a strip of "land" across a mouth would draw surf and wet sand straight over the river
+        water = json.loads((self.FOLDER.parent / "Data" / "water.json").read_text(encoding="utf-8"))
+        a = self.load("T_WaterShore.png")
+        n = a.shape[0]
+        lo, size = water["wave_mask"]["min"], water["wave_mask"]["max"][0] - water["wave_mask"]["min"][0]
+        self.assertTrue(water["rivers"])
+        for river in water["rivers"]:
+            p = np.array(river["points"], np.float64)[-15:, :2]
+            t = np.linspace(0, len(p) - 1, 200)
+            x, y = (np.interp(t, np.arange(len(p)), p[:, i]) for i in (0, 1))
+            col = np.clip(((x - lo[0]) / size * n).astype(int), 0, n - 1)
+            row = np.clip(((y - lo[1]) / size * n).astype(int), 0, n - 1)
+            self.assertGreater(float(a[row, col, 2].min()), 0.8, river["id"])
+
     # maps of the whole island and single pictures: these do not repeat
     NOT_TILES = ("TerrainColor", "TerrainSplat", "WaterShore", "WaveMask", "IslandMap", "CardBack", "White",
                  "FlatNormal", "DefaultMask")
