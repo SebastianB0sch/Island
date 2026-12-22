@@ -115,15 +115,33 @@
      "loop": true,
      "seconds": 12.0
     },
+    "Idle_Chumley": {
+     "name": "A_Anime_Chumley_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Chumley_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
     "Idle_Crowler": {
      "name": "A_Anime_Crowler_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_Crowler_Idle.fbx",
      "loop": true,
      "seconds": 12.0
     },
+    "Idle_Hero": {
+     "name": "A_Anime_Hero_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Hero_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
     "Idle_Jaden": {
      "name": "A_Anime_Jaden_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_Jaden_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentM1": {
+     "name": "A_Anime_StudentM1_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentM1_Idle.fbx",
      "loop": true,
      "seconds": 12.0
     },
@@ -255,6 +273,12 @@
     "Idle_Alexis": {
      "name": "A_Anime_Alexis_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_Alexis_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Heroine": {
+     "name": "A_Anime_Heroine_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Heroine_Idle.fbx",
      "loop": true,
      "seconds": 12.0
     },
