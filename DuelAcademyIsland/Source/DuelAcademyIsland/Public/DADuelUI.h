@@ -293,7 +293,9 @@ private:
 	TSet<int32> DuelChoiceCardUids;
 
 	int32 DuelTributeHandUid = 0;
+	/** Whether the Tributes being chosen are for a Set rather than a face-up Summon. */
 	bool bDuelTributeSet = false;
+	bool IsDuelTributeMode() const { return DuelTributeHandUid != 0; }
 	TSet<int32> DuelTributeUids;
 	EDuelPileType DuelPileType = EDuelPileType::None;
 	EDuelOwner DuelPileOwner = EDuelOwner::Player;

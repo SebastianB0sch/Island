@@ -7103,8 +7103,10 @@ TArray<FDuelActionInfo> FDAEffectRuntime::GetManualActions(const FDuelCard& Card
 	{
 		return TArray<FDuelActionInfo>();
 	}
-	return { { EDuelAction::ActivateEffect,
-		Available.Num() == 1 ? GetScriptLabel(Card.Data.Id, Available[0]) : FString(TEXT("Activate effect...")), 0 } };
+	// The full card text is shown above the button; only a short label fits on it.
+	const FString Label = GetScriptLabel(Card.Data.Id, Available[0]);
+	return { { EDuelAction::ActivateEffect, Available.Num() > 1 ? FString(TEXT("Activate effect..."))
+		: (Label.Len() <= 44 ? Label : FString(TEXT("Activate effect"))), 0 } };
 }
 
 bool FDAEffectRuntime::ActivateManualScript(int32 CardUid, int32 ScriptIndex, FString& OutError)

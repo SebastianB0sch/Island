@@ -804,6 +804,7 @@ void FDADuelUI::CloseDuel()
 	DuelHitTargets.Reset();
 	DuelPileType = EDuelPileType::None;
 	DuelSelectedUid = 0;
+	DuelTributeHandUid = 0;
 	bDuelTributeSet = false;
 	DuelTributeUids.Reset();
 	DuelChoiceRequestId = 0;
@@ -1264,6 +1265,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 				bDuelResultNotified = false;
 				DuelResultEnterTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 				DuelSelectedUid = 0;
+				DuelTributeHandUid = 0;
 				bDuelTributeSet = false;
 			}
 			return;
@@ -1403,7 +1405,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 			}
 			else if (bResponseHold) SkipDuelPresentation();
 			else if (DuelPileType != EDuelPileType::None) DuelPileType = EDuelPileType::None;
-			else if (bDuelTributeSet) DuelCancelTribute();
+			else if (IsDuelTributeMode()) DuelCancelTribute();
 			else DuelSelectedUid = 0;
 		}
 
@@ -2148,7 +2150,7 @@ void FDADuelUI::DuelBeginTribute(int32 HandUid, bool bSet)
 
 void FDADuelUI::DuelConfirmTribute()
 {
-	if (!DuelEngine || !bDuelTributeSet)
+	if (!DuelEngine || !IsDuelTributeMode())
 	{
 		return;
 	}
@@ -2573,7 +2575,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	}
 	if (Action == TEXT("select"))
 	{
-		if (bDuelTributeSet)
+		if (IsDuelTributeMode())
 		{
 			return;
 		}
@@ -2616,7 +2618,12 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 		else
 		{
 			const int32 Required = DuelEngine->GetRequiredTributes(DuelTributeHandUid);
-			if (DuelTributeUids.Num() < Required)
+			const FDuelCard* Offered = DuelEngine->FindMonster(Value);
+			if (Offered && Offered->bNoTributeSummon)
+			{
+				DuelShowMessage(TEXT("That Token cannot be Tributed for a Summon."));
+			}
+			else if (DuelTributeUids.Num() < Required)
 			{
 				DuelTributeUids.Add(Value);
 			}
@@ -3933,7 +3940,7 @@ void FDADuelUI::DrawDuelActive()
 					|| EquipTargetHighlightUid == Card.Uid,
 				IsHoverRect(X, 494.0f, 88.0f, 128.0f) || IsDuelChoiceTarget(Card.Uid),
 				Card.Position == EDuelPosition::Defense, IsDuelChoiceTarget(Card.Uid));
-			AddDuelHit(bDuelTributeSet ? TEXT("tribute") : TEXT("select"), Card.Uid,
+			AddDuelHit(IsDuelTributeMode() ? TEXT("tribute") : TEXT("select"), Card.Uid,
 				DX(X), DY(494.0f), DS(88.0f), DS(128.0f));
 		}
 		else
@@ -4093,7 +4100,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 	DrawShadowText(Selected ? TEXT("CARD DETAIL") : TEXT("DUEL COMMAND"), Gold,
 		DX(RX + 20.0f), DY(RY + 14.0f), GetFont(false), 0.68f * DuelScale, false);
 
-	if (!Selected && !DuelEngine->IsAwaitingDiscard() && !bDuelTributeSet)
+	if (!Selected && !DuelEngine->IsAwaitingDiscard() && !IsDuelTributeMode())
 	{
 		int32 PlayerMonsterCount = 0;
 		int32 OppMonsterCount = 0;
@@ -4117,8 +4124,10 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 			DX(RX + 20.0f), DY(RY + 380.0f), GetFont(false), 0.62f * DuelScale, false);
 		DrawShadowText(FString::Printf(TEXT("%s's monsters: %d / 5"), *DuelOpponentName, OppMonsterCount), Paper,
 			DX(RX + 20.0f), DY(RY + 404.0f), GetFont(false), 0.62f * DuelScale, false);
-		DrawShadowText(FString::Printf(TEXT("Your hand: %d / 6"), PlayerSide.Hand.Num()),
-			PlayerSide.Hand.Num() > 6 ? FLinearColor(0.98f, 0.46f, 0.34f) : Paper,
+		const int32 HandLimit = DuelEngine->GetHandLimit(EDuelOwner::Player);
+		DrawShadowText(HandLimit > 60 ? FString::Printf(TEXT("Your hand: %d (no limit)"), PlayerSide.Hand.Num())
+				: FString::Printf(TEXT("Your hand: %d / %d"), PlayerSide.Hand.Num(), HandLimit),
+			PlayerSide.Hand.Num() > HandLimit ? FLinearColor(0.98f, 0.46f, 0.34f) : Paper,
 			DX(RX + 20.0f), DY(RY + 428.0f), GetFont(false), 0.62f * DuelScale, false);
 		DrawShadowText(PlayerSide.bNormalSummoned ? TEXT("Normal Summon: used this turn")
 			: TEXT("Normal Summon: available"),
@@ -4136,10 +4145,10 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 			DuelEngine->GetDiscardCount()), DX(RX + 20.0f), DY(RY + 70.0f), DS(RW - 40.0f),
 			GetFont(false), 0.72f * DuelScale, Paper, 3.0f);
 	}
-	else if (bDuelTributeSet)
+	else if (IsDuelTributeMode())
 	{
 		const int32 Required = DuelEngine->GetRequiredTributes(DuelTributeHandUid);
-		DrawShadowText(TEXT("TRIBUTE SUMMON"), FLinearColor(0.55f, 0.9f, 0.64f), DX(RX + 20.0f), DY(RY + 46.0f),
+		DrawShadowText(bDuelTributeSet ? TEXT("TRIBUTE SET") : TEXT("TRIBUTE SUMMON"), FLinearColor(0.55f, 0.9f, 0.64f), DX(RX + 20.0f), DY(RY + 46.0f),
 			GetFont(false), 0.8f * DuelScale, false);
 		DrawWrappedText(FString::Printf(TEXT("Select %d tribute(s) on your field. Selected: %d / %d"),
 			Required, DuelTributeUids.Num(), Required), DX(RX + 20.0f), DY(RY + 70.0f), DS(RW - 40.0f),
@@ -4150,7 +4159,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 	}
 	else if (Selected)
 	{
-		const bool bCardHidden = !Selected->bFaceUp && Selected->Owner != EDuelOwner::Player;
+		const bool bCardHidden = !Selected->bFaceUp && Selected->Controller != EDuelOwner::Player;
 		float DetailTextEndY = RY + 380.0f;
 		if (!bCardHidden)
 		{
@@ -4200,7 +4209,9 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		// cards and Set cards keep their actions so Quick-Play Spells and Traps
 		// can be used mid-battle.
 		const bool bSelectedFieldMonster = DuelEngine->FindMonster(DuelSelectedUid) != nullptr;
-		if (Selected->Controller == EDuelOwner::Player && bPlayerTurn && !bAiTurn && !bChoicePending
+		// The opponent's face-up Fusion Gate serves both duelists.
+		const FDuelCard* SharedCard = Selected->bFaceUp ? DuelEngine->FindSpellTrap(DuelSelectedUid) : nullptr;
+		if ((Selected->Controller == EDuelOwner::Player || SharedCard) && bPlayerTurn && !bAiTurn && !bChoicePending
 			&& (bMain || (bBattlePhase && !bSelectedFieldMonster)))
 		{
 			float ActionY = FMath::Min(FMath::Max(RY + 520.0f, DetailTextEndY + 10.0f), RY + 612.0f);
@@ -4248,10 +4259,11 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					else if (Action.Action == EDuelAction::SpecialSummon) Hit = TEXT("special");
 					else if (Action.Action == EDuelAction::ActivateSpell) Hit = TEXT("activatespell");
 					else if (Action.Action == EDuelAction::SetSpellTrap) Hit = TEXT("settrap");
+					else if (Action.Action == EDuelAction::ActivateEffect) Hit = TEXT("effect");
 					DrawAction(Action.Label, Hit, DuelSelectedUid);
 				}
 			}
-			else if (Selected->IsMonster() && Selected->Owner == EDuelOwner::Player)
+			else if (Selected->IsMonster() && DuelEngine->FindMonster(DuelSelectedUid))
 			{
 				for (const FDuelActionInfo& Action : DuelEngine->GetMonsterActions(DuelSelectedUid))
 				{
@@ -4261,7 +4273,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					else if (Action.Action == EDuelAction::ContactFusion) DrawAction(Action.Label, TEXT("contactfusion"), DuelSelectedUid);
 				}
 			}
-			else if ((Selected->IsTrap() || Selected->IsSpell()) && DuelEngine->FindSpellTrap(DuelSelectedUid))
+			else if (DuelEngine->FindSpellTrap(DuelSelectedUid))
 			{
 				// One action covers Set Traps and Set Quick-Play Spells.
 				const TArray<FDuelActionInfo> SetActions = DuelEngine->GetSpellTrapActions(DuelSelectedUid);
@@ -4281,7 +4293,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		}
 
 		// Battle targets replace the generic action list while a monster is selected.
-		if (Selected->Owner == EDuelOwner::Player && Selected->IsMonster()
+		if (Selected->Controller == EDuelOwner::Player && Selected->IsMonster()
 			&& DuelEngine->GetPhase() == EDuelPhase::Battle && bPlayerTurn && !bAiTurn && !bChoicePending)
 		{
 			const TArray<FDuelAttackTarget> Targets = DuelEngine->GetAttackTargets(DuelSelectedUid);
@@ -4303,7 +4315,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 	}
 
 	// Primary command buttons.
-	if (bPlayerTurn && !bAiTurn && !DuelEngine->IsAwaitingDiscard() && !bDuelTributeSet && !bChoicePending)
+	if (bPlayerTurn && !bAiTurn && !DuelEngine->IsAwaitingDiscard() && !IsDuelTributeMode() && !bChoicePending)
 	{
 		if (DuelEngine->GetPhase() == EDuelPhase::Battle)
 		{
