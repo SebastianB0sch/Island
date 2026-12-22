@@ -135,8 +135,8 @@ def _coat(sleeve, hem, hem_front, waist, flare, open_=18.0, ease=0.020, vent=(0.
 def _strap(side, pouch_col):
     """Leather strap from one shoulder across the chest to the other hip and over the shoulder down the back."""
     s = 1.0 if side == "l" else -1.0
-    return ("strap", dict(color=LEATHER, path=[(1.392, 44.0 * s), (1.33, 24.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s), (1.01, -96.0 * s)],
-                          over=[(1.392, 136.0 * s), (1.30, 160.0 * s), (1.15, 205.0 * s), (1.03, 240.0 * s), (1.01, 264.0 * s)],
+    return ("strap", dict(color=LEATHER, path=[(1.380, 60.0 * s), (1.32, 32.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s), (1.01, -96.0 * s)],
+                          over=[(1.380, 122.0 * s), (1.30, 154.0 * s), (1.15, 205.0 * s), (1.03, 240.0 * s), (1.01, 264.0 * s)],
                           width=0.030, ease=0.034, buckles=(0.34,), buckle=SILVER, pouch=(0.66, pouch_col)))
 
 

@@ -108,10 +108,10 @@ HAIR = {
     # two low plaits falling in front of the shoulders
     "twinbraids": dict(fringe=dict(kind="straight", to=0.425, n=7, spread=1.7), sides=dict(to=0.62, free=0.05, n=1),
                        back=dict(to=0.68, free=0.022, n=10, layers=1),
-                       braids=[dict(at=(118.0, 0.66), free=0.27, direction=(0.55, -0.45, -0.9), width=0.040,
-                                    forward=0.35),
-                               dict(at=(242.0, 0.66), free=0.27, direction=(-0.55, -0.45, -0.9), width=0.040,
-                                    forward=0.35)]),
+                       braids=[dict(at=(118.0, 0.66), free=0.21, direction=(0.30, -0.60, -0.9), width=0.040,
+                                    forward=0.60),
+                               dict(at=(242.0, 0.66), free=0.21, direction=(-0.30, -0.60, -0.9), width=0.040,
+                                    forward=0.60)]),
     # hair gathered into a bun high on the back of the head
     "bun": dict(fringe=dict(kind="swept", n=6, sweep=0.28, to=0.43), sides=dict(to=0.66, free=0.125, n=1, at=68.0),
                 back=dict(to=0.60, free=0.012, n=10, layers=1), buns=[dict(at=(180.0, 0.25), r=0.046)]),

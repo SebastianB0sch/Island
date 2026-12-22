@@ -94,12 +94,34 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
 - **Long hair and accents.** An accent under-layer reads on short cuts; on long back hair it shows as
   patches - keep the accent to the tail and to short locks at the ears (a long copper side lock shows
   through the back hair as torn patches at the shoulders).
-- **Budget.** A bespoke character is ~175-200k triangles and 13 materials (the regular cast ~50-80k, 9):
-  the double-resolution hair is most of it.
+- **The iris is off limits, the lash line is not.** `hair.EYE_AZ` / `EYE_RING` cap how low a recipe fringe tip
+  may reach at each azimuth. Hand-placed `_fringe` locks follow the same numbers: about ring 0.34-0.40 plus the
+  tip between 12 and 38 deg off centre.
+- **Root upright spikes inside the hair.** A lock combed along the scalp and bent upright shows its cut-off end
+  like a battlement. Upswept spikes (`up > 1`) start below the hair surface and leave it on a slant.
+- **Folds are half geometry, half paint** (`atelier/folds.py`). The same height field moves the shell and is
+  shaded into the atlas. The shell takes only 65 % of it: at full depth the creases under the arms turn the
+  coat's ink outline into a saw.
+- **Straps and badges sit on what is worn, not on the body.** `_over_layers`, `_over_shoulder` and `_on_front`
+  measure the garments already there; a fixed ease buries them in the first deep fold.
+- **An ink hull has to leave the surface where its line ends.** Left lying on the skin it flickers through as
+  small dark marks on the cheeks (`models.add_face_outline` sinks it).
+- **Light cloth gets a light line** (`M_Anime_OutlineCloth`), light hair a warm shadow (`cel.hair_shadow`):
+  near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
+- **Budget.** A bespoke character is ~250-270k triangles including its ink outlines, with 13-14 materials (the
+  regular cast ~90-135k, 9-11). Hair and cloth shells are most of it. There are no LODs in the export: set them
+  up in Unreal before crowding a scene.
 
 ## Still to do for real parity
 
-The template removes the generic look; it does not make a sculpted character. The faces and bodies are the
-VRoid bases', garments are generated shells with painted detail, hair is separate pointed locks, and the
-Unreal cel material does not yet read the extra shading layers. An artist-made model through the replacement
-slot (`Docs/CHARACTER_MODELS.md`) remains the route to full parity.
+The template removes the generic look; it does not make a sculpted character. Known gaps:
+
+- Faces are the VRoid bases' topology, reshaped, smoothed and repainted. There is no per-character sculpt.
+- Garments are generated shells with modelled and painted folds, not hand-modelled pieces. Shoes are still the
+  bases' (the protagonists wear generated boot shafts over them).
+- Poses, hands and expressions come from shared takes.
+- The cel ramps are tuned in the Cycles preview. The Unreal material derives its own shadow colour, so the
+  preview's warm hair shadow and cloth core tone may read differently in engine.
+
+An artist-made model through the replacement slot (`Docs/CHARACTER_MODELS.md`) remains the route to full
+parity.

@@ -181,6 +181,9 @@ class Rig:
         # Locomotion poses are authored around the canonical 1.70 m skeleton; scale vertical
         # targets by the target rig's pelvis height so proportionally taller bases do not crouch.
         self.height_scale = self.joint["pelvis"].z / S.PELVIS
+        # Hand targets follow the legs' scale only as far as the arms can: on a long-legged rig they would
+        # pull the elbows straight (0.4556: the arm length the targets were authored for, at scale 1).
+        self.arm_scale = min(self.height_scale, (self.upperarm + self.lowerarm) / 0.4556)
 
     def pelvis(self, offset, rot):
         pos = self.rest["pelvis"].translation + Vector(offset)
@@ -363,7 +366,7 @@ def _wrist_target(rig, gait, phase, side, shoulder, idle=False):
     # The arms are pendulums driven by the trunk: they swing in opposition to the legs but
     # reach their extremes slightly after the opposite heel strike.
     c = math.cos(2.0 * math.pi * (phase - 0.04))
-    hs = rig.height_scale
+    hs = rig.arm_scale
     if idle or gait.name == "Idle":
         y = 0.010 * math.sin(2.0 * math.pi * phase + (0.6 if s > 0 else 1.7))
         z = shoulder.z - 0.455 * hs
@@ -540,9 +543,9 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
         # pendulum fore and aft that lags the weight shift, and clear of the standing hip
         swing = (0.010 * math.sin(a + (0.6 if s > 0 else 1.7))
                  + 0.006 * math.sin(a * 2.0 + (2.1 if s > 0 else 0.3))) * perf
-        rel = Vector((s * (0.050 + 0.010 * on + 0.004 * inhale) * hs,
+        rel = Vector((s * (0.050 + 0.010 * on + 0.004 * inhale) * rig.arm_scale,
                       (swing - 0.012 * s * transfer * perf) * hs - shoulder.y,
-                      -(0.455 - 0.004 * sigh) * hs))
+                      -(0.455 - 0.004 * sigh) * rig.arm_scale))
         arms[side] = (tuple(rel), (s * 0.10, 0.22, -1.0), 10.0 + 2.0 * math.sin(a * 2.0 + s) * perf)
     return _assemble(rig, IDLE, phase, sway, base, pelvis_rot, feet, upper, idle=True, arms=arms)
 

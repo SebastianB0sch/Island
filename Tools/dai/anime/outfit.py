@@ -1059,7 +1059,7 @@ def tailor(arm, body, entry, key, log=print):
     return t
 
 
-def fix_skin(obj, mat_idx, src_png, dst_png, rig, legs=False, plain_neck=False):
+def fix_skin(obj, mat_idx, src_png, dst_png, rig, legs=False, plain_neck=False, skin=None):
     """Paint the base model's body texture back to bare skin where its painted-on clothing would show with
     the uniform: gloves on the hands (and tights on the legs for skirts). The skin tone is sampled from the
     neck."""
@@ -1074,9 +1074,8 @@ def fix_skin(obj, mat_idx, src_png, dst_png, rig, legs=False, plain_neck=False):
         atomic.save_image(Image.fromarray((img * 255 + 0.5).astype(np.uint8)), dst_png)
         return dst_png
     ref = np.median(img[neck][:, :3], axis=0)
-    if plain_neck:                       # (a base may wear a painted choker there: the cast's own tone instead)
-        from .facepaint import SKIN
-        ref = np.asarray(SKIN, np.float32)
+    if skin is not None:                 # (a base may wear a painted choker there: the known tone instead)
+        ref = np.asarray(skin, np.float32)
     region = mask & (np.abs(pos[..., 0]) > rig.wrist_x - 0.06)
     if legs:
         # (looks in generated garments show the thigh right up to a skirt's hem: painted tights go up to the hip)

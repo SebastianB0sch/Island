@@ -45,7 +45,7 @@ LEARNINGS - what made the difference on the protagonists, checked by check():
     stripes over the whole garment.
   * Preview a runtime-tinted jacket in a dorm colour (it is near white in the build). Preview renders write
     the textures into SourceAssets: restore them (git checkout) or rebuild before committing.
-  * Budget: a bespoke character is ~130-180k triangles and 11-13 materials (the regular cast ~50-80k, 9).
+  * Budget: a bespoke character is ~250-270k triangles, ink outlines included, and 13-14 materials (the regular cast ~90-135k, 9-11).
 """
 
 import numpy as np
@@ -89,129 +89,6 @@ def hair_style(design, cid):
                 tie=h.get("tie"), ombre=h.get("ombre", (0.17, 0.12)), highlight=h.get("sheen_color"),
                 sheen=h.get("sheen", 0.55), seed=h.get("seed", 11), res=h.get("res", 2),
                 min_chain=h.get("min_chain", 0.045), cap=h.get("cap", (0.27, 0.52, 0.72)))
-
-
-# --------------------------------------------------------------------------- face paint
-def _blobs(alpha):
-    """(centre x, centre y, radius x, radius y) of the two iris discs (left / right halves of the sheet)."""
-    h, w = alpha.shape
-    out = []
-    for x0, x1 in ((0, w // 2), (w // 2, w)):
-        a = alpha[:, x0:x1].astype(np.float64)
-        m = a > 24
-        if m.sum() < 16:
-            continue
-        ys, xs = np.nonzero(m)
-        wgt = a[m]
-        cx, cy = float((xs * wgt).sum() / wgt.sum()) + x0, float((ys * wgt).sum() / wgt.sum())
-        out.append((cx, cy, 0.5 * float(np.ptp(xs) + 1), 0.5 * float(np.ptp(ys) + 1)))
-    return out
-
-
-def _sm(t):
-    t = np.clip(t, 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def paint_iris(tex, color, grow=1.10, ring=None):
-    """Layered anime iris over the base sheet's discs: dark top under the lid shadow, the body colour, a bright
-    crescent at the bottom, fine radial fibres, a collarette round the pupil, a soft inner reflection and an
-    ink limbal ring. ring: optional second colour for the outer band (two-tone eyes)."""
-    rgb = tex[..., :3].astype(np.float32) / 255.0
-    alpha = tex[..., 3]
-    h, w = alpha.shape
-    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
-    c = np.asarray(color, np.float32)
-    deep = np.asarray(shade(color, v=0.30, s=1.25, h=-0.03), np.float32)
-    mid = np.asarray(shade(color, v=0.72, s=1.15, h=-0.015), np.float32)
-    bright = np.asarray(shade(color, v=1.30, s=0.80, h=0.02), np.float32)
-    ink = np.asarray(shade(color, v=0.16, s=1.2, h=-0.05), np.float32)
-    new_alpha = np.zeros((h, w), np.float32)
-    for cx, cy, rx, ry in _blobs(alpha):
-        rx, ry = rx * grow, ry * grow
-        dx, dy = (X - cx) / rx, (Y - cy) / ry                # -1..1 over the disc, y down
-        r = np.sqrt(dx * dx + dy * dy)
-        new_alpha = np.maximum(new_alpha, _sm((1.0 - r) / 0.04 + 0.5))
-        inside = r < 1.05
-        ang = np.arctan2(dy, dx)
-        t = _sm((dy + 0.85) / 1.6)
-        col = deep[None, None] * (1 - _sm(t / 0.45))[..., None] + mid[None, None] * _sm(t / 0.45)[..., None]
-        col = col * (1 - _sm((t - 0.45) / 0.35))[..., None] + c[None, None] * _sm((t - 0.45) / 0.35)[..., None]
-        col = col + (bright - col) * (_sm((dy - 0.25) / 0.55) * _sm((0.98 - r) / 0.25))[..., None] * 0.85
-        if ring is not None:
-            col = col + (np.asarray(ring, np.float32) - col) * (_sm((r - 0.62) / 0.14) * 0.75)[..., None]
-        fib = 0.5 + 0.5 * np.sin(ang * 34.0 + 1.3 * np.sin(ang * 7.0))
-        fib = fib ** 6 * _sm((r - 0.34) / 0.15) * _sm((0.92 - r) / 0.18) * (0.35 + 0.65 * _sm((dy + 0.1) / 0.6))
-        col = col + (bright - col) * fib[..., None] * 0.30
-        coll = np.exp(-((r - 0.40) / 0.06) ** 2) * (0.4 + 0.6 * _sm((dy + 0.2) / 0.6))
-        col = col + (bright - col) * coll[..., None] * 0.35
-        rp = np.sqrt(dx * dx + (dy * 0.86) ** 2)
-        col = col + (ink - col) * _sm((0.30 - rp) / 0.04)[..., None]
-        refl = _sm((0.18 - np.abs(np.sqrt((dx + 0.18) ** 2 + (dy - 0.42) ** 2) - 0.30)) / 0.12) * _sm((dy - 0.20) / 0.25)
-        col = col + (np.float32(1.0) - col) * refl[..., None] * 0.22
-        col = col * (1.0 - 0.55 * _sm((-dy - 0.30) / 0.45))[..., None]
-        col = col + (ink - col) * _sm((r - 0.84) / 0.12)[..., None]
-        rgb = np.where(inside[..., None], col, rgb)
-    out = tex.copy()
-    out[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
-    out[..., 3] = (np.clip(new_alpha, 0, 1) * 255 + 0.5).astype(np.uint8)
-    return out
-
-
-def paint_highlight(tex, iris_tex, sparkle=False):
-    """Catch-lights (a large soft one up and out, a small one low and in; sparkle: a third tiny one) on the
-    highlight layer (it shares the iris sheet's layout)."""
-    h, w = tex.shape[:2]
-    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
-    a = np.zeros((h, w), np.float32)
-    for i, (cx, cy, rx, ry) in enumerate(_blobs(iris_tex[..., 3])):
-        out_dir = -1.0 if i == 0 else 1.0                   # towards the outer corner of each eye
-        lights = [(0.34 * out_dir, -0.38, 0.22, 0.17, 1.0), (-0.26 * out_dir, 0.36, 0.09, 0.08, 0.85)]
-        if sparkle:
-            lights.append((0.05 * out_dir, -0.55, 0.05, 0.05, 0.9))
-        for ox, oy, sx, sy, k in lights:
-            d = np.sqrt(((X - (cx + ox * rx)) / (sx * rx)) ** 2 + ((Y - (cy + oy * ry)) / (sy * ry)) ** 2)
-            a = np.maximum(a, _sm((1.0 - d) / 0.25) * k)
-    out = np.zeros_like(tex)
-    out[..., :3] = 255
-    out[..., 3] = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
-    return out
-
-
-def paint_lash(tex, ink, weight=1.0):
-    """Heavier, inked upper lash line (weight 0: the base's own)."""
-    if weight <= 0:
-        return tex
-    from scipy import ndimage
-    out = tex.copy()
-    a = tex[..., 3].astype(np.float32)
-    k = 1 + 2 * int(round(2 * weight))
-    thick = ndimage.grey_dilation(a, size=(k, max(1, k // 2 + 1)))
-    out[..., 3] = np.clip(np.maximum(a, thick * 0.92), 0, 255).astype(np.uint8)
-    out[..., :3] = (np.asarray(ink, np.float32) * 255).astype(np.uint8)
-    return out
-
-
-def repaint_for(design):
-    """models.merge_face_parts hook for a design: its own versions of the base face's sheets."""
-    face = design.get("face", {})
-    hair = design["hair"]
-
-    def repaint(source, tex, sheets):
-        s = source.lower()
-        if "eyeiris" in s:
-            return paint_iris(tex, face["iris"], grow=face.get("grow", 1.10), ring=face.get("iris_ring"))
-        if "eyehighlight" in s:
-            iris = next((v for k, v in sheets.items() if "eyeiris" in k.lower()), None)
-            return paint_highlight(tex, iris, face.get("sparkle", False)) if iris is not None else tex
-        if "faceeyeline" in s:
-            return paint_lash(tex, face.get("lash_ink", shade(hair["color"], v=0.55, s=0.8)), face.get("lash", 1.0))
-        if "facebrow" in s:
-            out = tex.copy()
-            out[..., :3] = (np.asarray(face.get("brows", shade(hair["color"], v=0.9)), np.float32) * 255).astype(np.uint8)
-            return out
-        return tex
-    return repaint
 
 
 # --------------------------------------------------------------------------- the cast entry

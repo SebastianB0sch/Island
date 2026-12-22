@@ -467,10 +467,10 @@ class Hair:
         # samples: close over the skull, where the outline would show corners, wider down the hanging length
         step = (0.011 if self.res > 1 else 0.014) * S
         near = min(L, 0.17 * S)
-        n = max(12, int(round(near / step + (L - near) / (2.2 * step))))
+        n = max(12, int(round(near / step + (L - near) / (3.4 * step))))
         t0, t1 = (0.0, 1.0) if strand is None else (strand["start"], strand["reach"])
         q = np.linspace(0.0, 1.0, 65)
-        cost = np.where(q * L < near, 1.0, 1.0 / 2.2)
+        cost = np.where(q * L < near, 1.0, 1.0 / 3.4)
         cost = np.concatenate([[0.0], np.cumsum(cost[1:])])
         even = np.interp(np.linspace(0.0, cost[-1], 257), cost, q)           # equal cost per sample
         t = np.interp(np.linspace(np.interp(t0, q, cost), np.interp(t1, q, cost), n if strand is None else max(8, int(n * (t1 - t0)))),

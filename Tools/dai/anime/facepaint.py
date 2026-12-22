@@ -31,6 +31,13 @@ FACE_SCALE = 2
 SKIN_SIZE = 2048
 SKIN = (0.992, 0.898, 0.852)                 # the cast's skin tone (sRGB); body sheets are matched to it
 SKIN_SHADE = (0.918, 0.690, 0.655)           # fringe / nose shadow on it
+SKIN_BASE = {"vroid_b": (0.800, 0.595, 0.495)}   # bases with a skin tone of their own: its characters keep it
+
+
+def skin_of(base):
+    """The skin tone (sRGB) of everybody built on a base: the body sheet is shared per base, so face and body
+    both take it from here."""
+    return SKIN_BASE.get(base, SKIN)
 TEX_REL = "Characters"
 
 
@@ -441,8 +448,9 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     hair = entry.get("hair", {}).get("color", (0.3, 0.2, 0.15))
     if "hair" in entry.get("tint", ()):
         hair = (0.45, 0.42, 0.42)
-    skin = np.asarray(p.get("skin", SKIN), np.float32)
-    sh = np.asarray(SKIN_SHADE, np.float32) * skin / np.asarray(SKIN, np.float32)
+    skin = np.asarray(p.get("skin", skin_of(entry.get("model"))), np.float32)
+    tone = skin / np.asarray(SKIN, np.float32)              # the painter's colours are mixed for SKIN: 1 = as is
+    sh = np.asarray(SKIN_SHADE, np.float32) * tone
 
     pos, nrm, mask = _texel_points(face, slots, SKIN_SIZE)
     X, Yy, Z = pos[..., 0], pos[..., 1], pos[..., 2]
@@ -493,7 +501,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     d = np.hypot(X / (0.0052 * k), (Z - (nose[2] - 0.0046 * k)) / (0.0026 * k))
     _mix(img, sh * np.array([0.98, 0.90, 0.88], np.float32), _sm((1.0 - d) / 0.6) * front * 0.55)
     d = np.hypot((X + 0.0010) / (0.0020 * k), (Z - (nose[2] + 0.0016 * k)) / (0.0024 * k))
-    _mix(img, (1.0, 0.975, 0.955), _sm((1.0 - d) / 0.9) * front * 0.55)
+    _mix(img, np.array((1.0, 0.975, 0.955), np.float32) * tone ** 0.6, _sm((1.0 - d) / 0.9) * front * 0.55)
     # mouth: a tapered line that lifts at the corners, a tinted lower lip and its small light
     mw = mw * p.get("mouth_w", 0.92)
     t = np.clip(np.abs(X) / mw, 0, 1.4)
@@ -501,13 +509,15 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     lw = (0.00062 * k) * (1.0 - 0.55 * _sm(t)) * (t < 1.0)
     mouth = zone | (mask & (np.abs(X) < 1.3 * mw) & (np.abs(Z - mz) < 0.012))
     lip = np.asarray(p.get("lips", (0.90, 0.56, 0.54) if female else (0.90, 0.66, 0.62)), np.float32)
+    if "lips" not in p:
+        lip = lip * tone
     dl = np.hypot(X / (0.62 * mw), (Z - (mz - 0.0027 * k)) / (0.0030 * k))
     _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * (0.60 if female else 0.34))
     du = np.hypot(X / (0.70 * mw), (Z - (mz + 0.0012 * k)) / (0.0014 * k))
     _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * (0.45 if female else 0.22))
     if female:
         dg = np.hypot((X + 0.0008) / (0.22 * mw), (Z - (mz - 0.0024 * k)) / (0.0007 * k))
-        _mix(img, (1.0, 0.94, 0.92), _sm((1.0 - dg) / 0.8) * mouth * 0.75)
+        _mix(img, np.array((1.0, 0.94, 0.92), np.float32) * tone ** 0.6, _sm((1.0 - dg) / 0.8) * mouth * 0.75)
     texel = 0.20 / SKIN_SIZE
     _mix(img, (0.42, 0.15, 0.15), np.clip((lw - np.abs(Z - line)) / texel * 0.6 + 0.5, 0, 1) * mouth * (t < 1.0) * 0.92)
     chin = np.hypot(X / (0.45 * mw), (Z - (mz - 0.0085 * k)) / (0.0016 * k))
@@ -518,7 +528,9 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         _mix(img, sh * np.array([0.985, 0.95, 0.99], np.float32), s * 0.80 * _sm((Z - (ez - 0.12 * fh)) / (0.16 * fh)))
     # the scalp under the hair takes the hair's shadow tone: a parting never shows bald skin
     crown = float(co[:, 2].max())
-    scalp = mask & (lum < 0.55) & (Z > ez + 0.25 * (crown - ez))
+    cheek = mask & (front > 0.9) & (np.abs(X) < 1.3 * ex) & (Z < ez - 0.2 * fh)
+    dark = min(0.55, 0.60 * float(np.median(lum[cheek]))) if cheek.any() else 0.55     # relative to the base's skin
+    scalp = mask & (lum < dark) & (Z > ez + 0.25 * (crown - ez))
     sm = ndimage.gaussian_filter(scalp.astype(np.float32), 3.0)
     _mix(img, shade(hair, v=0.55, s=1.1), _sm((sm - 0.35) / 0.4))
     # bleed into the gutter
@@ -556,15 +568,15 @@ def smooth_mesh(face):
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def match_body(rgb):
-    """A base's body skin sheet moved to the cast's SKIN tone: its skin texels become SKIN with a little of their
-    own light and shade; what is not skin (the scalp, painted underwear) stays."""
+def match_body(rgb, skin=SKIN):
+    """A base's body skin sheet moved to the tone its faces are painted in (skin_of): its skin texels become that
+    tone with a little of their own light and shade; what is not skin (the scalp, painted underwear) stays."""
     a = rgb.astype(np.float32) / 255.0
     lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
-    warm = (a[..., 0] > a[..., 2] + 0.03) & (a[..., 0] >= a[..., 1]) & (lum > 0.62)
+    warm = (a[..., 0] > a[..., 2] + 0.03) & (a[..., 0] >= a[..., 1]) & (lum > 0.68 * float(np.dot(skin, (0.299, 0.587, 0.114))))
     if warm.sum() < 1000:
         return rgb
     ref = float(np.median(lum[warm]))
     k = 1.0 + (lum / ref - 1.0) * 0.30
-    out = np.where(warm[..., None], np.asarray(SKIN, np.float32) * np.clip(k, 0.80, 1.008)[..., None], a)
+    out = np.where(warm[..., None], np.asarray(skin, np.float32) * np.clip(k, 0.80, 1.008)[..., None], a)
     return (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)

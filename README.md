@@ -148,10 +148,14 @@ The base supplies the face, body and facial rig; each cast slot then gets its ow
 * **Hair** (`clumphair.py`, `atelier/hair.py`, recipes in `atelier/styles.py`): generated clump hair fitted to
   the base head, from 33 style recipes (long, hime, bob, ponytail, braids, buns, spikes, crest, undercut,
   curly ...) with per-look fringe, parting, ties, accent locks and ombre, on spring-bone chains.
-* **Outfit** (`wardrobe.py`, `atelier/outfit.py`): garments cut from the base body's own cross-sections
+* **Proportions** (`physique.py`): longer legs and slimmer limbs than the samples, applied to mesh and skeleton
+  together.
+* **Outfit** (`wardrobe.py`, `atelier/outfit.py`): garments cut from the base body's own cross-sections, with
+  folds that are modelled and painted from one height field, metal and leather finishes
   (bomber, sweater, vest, blazer, tunic, long coat, suit, sailor blouse, cropped blazer, cardigan, pinafore,
   dress) in the slot's dorm colour; skirts and coats hang from spring chains.
-* **Face and size**: hair and eye colours, a face shape (`chin`, `jaw`, `cheeks`), a resting expression,
+* **Face and size** (`facepaint.py`): enlarged, repainted eyes, painted lips, blush and fringe shadow, hair and
+  eye colours, a face shape (`chin`, `jaw`, `cheeks`), a resting expression,
   glasses, and a real height.
 
 Standing characters play a 12 s idle loop (weight shift, breathing, a look to one side) and blink through the

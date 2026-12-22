@@ -400,10 +400,12 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                 base_png = thirdparty._save_image(img, os.path.join(C.CACHE_DIR, "vrm_tex", tex_cache_key, f"{safe}.png"),
                                                   2048, mode="RGBA", fresh_against=source)
             if base_png and rig is not None and role == "skin" and "body" in mat.name.lower():
+                from .facepaint import skin_of
                 from .outfit import fix_skin
                 worn = bool(entry.get("wear"))
                 base_png = fix_skin(obj, slot_idx, base_png, base_png[:-4] + ("_plain.png" if worn else "_bare.png"),
-                                    rig, legs=bool(entry.get("body", {}).get("female")), plain_neck=worn)
+                                    rig, legs=bool(entry.get("body", {}).get("female")), plain_neck=worn,
+                                    skin=skin_of(entry.get("model")) if worn else None)
             target = recolor.get(role)
             if neutral.get(role):
                 target = (0.94, 0.94, 0.94)
@@ -428,8 +430,9 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                 # or material change, and the previous code kept stale files forever.
                 with Image.open(base_png) as cached:
                     if role == "skin" and "body" in mat.name.lower() and entry.get("wear"):
-                        from .facepaint import match_body
-                        cached = Image.fromarray(match_body(np.asarray(cached.convert("RGB"))))
+                        from .facepaint import match_body, skin_of
+                        cached = Image.fromarray(match_body(np.asarray(cached.convert("RGB")),
+                                                            skin_of(entry.get("model"))))
                     atomic.save_image(cached, dst, optimize=True)
                 name = f"M_Anime_{base}_{safe}"
             else:

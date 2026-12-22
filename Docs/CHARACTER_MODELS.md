@@ -11,10 +11,19 @@ The cast is built in layers:
 3. **Artist-made models**: any slot can be replaced by a model you made, commissioned or licensed
    (`cast_models` in the registry, below).
 
-A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c` for boys), the hair restyle
-preset (`SPIKY`, `NEAT`, `MOP`, `TALL`, `MESSY`, `PUFF`, `LONG`, `BOB`, `TWIN`), hair and iris colours, outfit
-colours, an optional tailored coat, `face_shape` and `expression`. The base outfits, recoloured, look better
-than garments tailored onto the bases, so tailoring is used sparingly.
+A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c` for boys), a clump-hair recipe
+(`atelier/styles.HAIR`), hair and iris colours, `face_shape`, `expression` and the garments it wears
+(`looks.WEAR`). What the build then does to the base, in order:
+
+| Step | Module | What it does |
+|---|---|---|
+| Proportions | `physique.py` | longer slimmer legs and arms, narrower feet, broader boys' shoulders, thinner soles - warps mesh and rest pose together (the head keeps its size), so the takes and spring chains still fit |
+| Face | `facepaint.py` | larger eyes and a small chin as one warp of mesh and morphs, one subdivision step, then painted irises, lashes, lids, nose, lips, blush and the fringe's own shadow on the forehead |
+| Clothes | `wardrobe.py`, `atelier/outfit.py`, `atelier/folds.py` | dense shells with modelled and painted folds, tailoring, metal and leather finishes |
+| Hair | `clumphair.py`, `atelier/hair.py` | locks that split into strands, painted strand lines and highlight ring, tips kept off the irises |
+
+`looks.BASE_HEIGHT` is the height of each *reshaped* base; it gives the slot's runtime scale. The protagonists'
+scales are repeated in `DAStudentCharacter.h` (`HeroScale`, `HeroineScale`): the test suite compares them.
 
 Models from other games are not an option: they are those studios' property.
 
@@ -30,10 +39,10 @@ generic students keep `student_m1` / `f1` / `f2`, so the background students nev
 
 | Part | What is bespoke |
 |---|---|
-| Hair | every lock placed by hand (`bespoke.comb()`): the hero's side-parted fringe with one long lock between the eyes, a lifted piecey crown, flicked sides and a nape tail; the heroine's long layered cut parted the other way, half up with a tail at the crown and long face-framing locks. Blue-black with a copper under-layer, double geometric resolution (`res=2`), a cool highlight ring, spring chains on the short locks |
+| Hair | every lock placed by hand (`bespoke.comb()`): the hero's side-parted fringe with one long lock between the eyes, a lifted piecey crown, flicked sides and a nape tail; the heroine's long layered cut parted the other way, half up at the crown with long face-framing locks. Blue-black with a copper under-layer, double geometric resolution (`res=2`), a cool highlight ring, spring chains on the short locks |
 | Face | `bespoke.repaint_for()` replaces the base face's sheets while they are packed into the face-parts atlas: a layered amber iris (copper-ringed with an extra sparkle on the heroine), catch-lights, an inked lash line, brows in the hair colour; jaw / chin, resting expression, gold hoop earrings |
 | Outfit | a dorm-tinted academy coat with one sleeve (mirrored between the two), a cut-away hem with long tails, a gold card-suit border, a copper lining edge, an ink-rimmed crest and a tailcoat vent at the back - draped
-plumb from the shoulder blades and fitted over everything worn under it (`drape`, `clear`) - over a fitted black high-collar top; a leather strap over the shoulder with a buckle and a card pouch, a belt stack, a thigh strap, fingerless gloves and an armoured duel-disk bracer on the bare forearm. The hero wears tapered trousers, the heroine a pleated skirt and thigh-highs |
+plumb from the shoulder blades and fitted over everything worn under it (`drape`, `clear`) - over a fitted black high-collar top; a leather strap over the shoulder with a buckle and a card pouch, a belt stack, a thigh strap, fingerless gloves, knee boots with buckles and an armoured duel-disk bracer on the bare forearm. The hero wears tapered trousers, the heroine a pleated skirt and thigh-highs |
 
 ![The protagonists](renders/protagonists.jpg)
 

@@ -686,7 +686,9 @@ def _box(name, centre, size, rot_z=0.0):
 # --------------------------------------------------------------------------- garments
 def _with_folds(part, style, field):
     """Push the folds into the shell and hand the same field to its painter."""
-    field.push(part)
+    # (the paint shows the full fold, the shell two thirds of it: at full depth the creases under the arms
+    # turn the coat's outline into a saw)
+    field.push(part, 0.65)
     style = dict(style or {}, relief=field)
     style.pop("creases", None)
     return part, style
@@ -717,6 +719,28 @@ def _over_layers(kit, P, reach, dz=0.012, nth=72):
         r = max(math.hypot(q[0], q[1] - cy), 1e-6)
         out[i, 0] = q[0] * (1.0 + push[i] / r)
         out[i, 1] = cy + (q[1] - cy) * (1.0 + push[i] / r)
+    return out
+
+
+def _over_shoulder(kit, P, reach, tall=1.30):
+    """A run of points crossing the top of a shoulder, laid on the highest garment surface below each of them
+    (straight up from the torso, clear of the neck) instead of bridging through the collar and the neck."""
+    V = np.concatenate([p.v for p in kit.parts if not p.name.startswith(("collar", "strap", "glove", "bracer"))])
+    V = V[V[:, 2] > tall]
+    out = P.copy()
+    sx = np.sign(P[len(P) // 2, 0]) or 1.0
+    u = np.linspace(0.0, 1.0, len(P))
+    mid = np.sin(u * np.pi)
+    out[:, 0] = sx * np.maximum(np.abs(P[:, 0]), (kit.body.neck_r + 0.034) * mid)
+    for i in range(1, len(P) - 1):
+        d = np.hypot(V[:, 0] - out[i, 0], V[:, 1] - out[i, 1])
+        near = d < 0.016
+        if near.any():
+            out[i, 2] = float(np.quantile(V[near, 2], 0.95)) + reach
+    z = out[:, 2].copy()
+    for _ in range(3):
+        z[1:-1] = np.maximum(z[1:-1] * 0.5 + (z[:-2] + z[2:]) * 0.25, z[1:-1] - 0.002)
+    out[:, 2] = z
     return out
 
 
@@ -1151,6 +1175,32 @@ def scarf(kit, color, style=None, tail=0.22):
     kit.skin["torso"] = max(kit.skin["torso"], 1.39)
 
 
+def _on_front(kit, P, gap=0.0016, reach=0.011):
+    """Chest points (K, 3) seated `gap` in front of whatever is worn there, in one plane so that a badge stays
+    flat; where nothing is worn they stay as they are."""
+    parts = [p.v for p in kit.parts if len(p.v) >= 60 and not p.name.startswith(("collar", "sailor", "strap"))
+             or p.name == "emblem"]
+    if not parts:
+        return P
+    V = np.concatenate(parts)
+    V = V[V[:, 1] < kit.body.centre_y(float(np.clip(P[:, 2].mean(), 0.8, 1.40)))]
+    y = np.full(len(P), np.nan)
+    for i, q in enumerate(P):
+        near = np.hypot(V[:, 0] - q[0], V[:, 2] - q[2]) < reach
+        if near.any():
+            y[i] = V[near, 1].min()
+    ok = np.isfinite(y)
+    out = P.copy()
+    if ok.sum() == 1 and len(P) == 1:
+        out[0, 1] = y[0] - gap
+    elif ok.sum() >= 3:
+        A = np.column_stack([P[:, 0], P[:, 2], np.ones(len(P))])
+        k = np.linalg.lstsq(A[ok], y[ok], rcond=None)[0]
+        plane = A @ k
+        out[:, 1] = plane - gap - max(0.0, float((plane[ok] - y[ok]).max()))
+    return out
+
+
 def emblem(kit, color, z=1.27, x=0.062, size=0.016, kind="star", lift=0.024):
     """Small badge on the chest (original geometric marks: star | diamond | disc)."""
     b = kit.body
@@ -1161,7 +1211,7 @@ def emblem(kit, color, z=1.27, x=0.062, size=0.016, kind="star", lift=0.024):
     for ai, ri in zip(a, r):
         px, pz = x + math.cos(ai) * ri, z + math.sin(ai) * ri
         ring0.append((px, b.front_y(pz, px) - lift, pz))
-    ring0 = np.array(ring0)
+    ring0 = _on_front(kit, np.array(ring0))
     p = M.loft("emblem", None, np.array([ring0, ring0 + (0, -0.003, 0)]), closed=True, cap1=True, outline=0.6)
     kit.add(p.weights(M.w_torso), color, "cloth", finish="metal")
 
@@ -1170,7 +1220,7 @@ def buttons(kit, color, z0=1.08, z1=1.30, n=3, x=0.022, r=0.008, double=False):
     b = kit.body
     for z in np.linspace(z0, z1, n):
         for sx in ((1.0, -1.0) if double else (1.0,)):
-            c = np.array([sx * x, b.front_y(z) - 0.017, z])
+            c = _on_front(kit, np.array([[sx * x, b.front_y(z) - 0.017, z]]), 0.0012)[0]
             rings = [M.ring(c + (0, -d, 0), (1, 0, 0), (0, 0, 1), r * k, r * k, 10) for d, k in ((0, 1.0), (0.004, 0.8))]
             p = M.loft("button", None, np.array(rings), closed=True, cap1=True, outline=0.5)
             kit.add(p.weights(M.w_spine), color, "cloth", finish="metal")
@@ -1269,6 +1319,8 @@ def strap(kit, color, path, width=0.024, ease=0.012, thick=0.0035, buckles=(), b
         if pouch is not None:
             pouch = (front_i(pouch[0]) / tot, pouch[1])
     Q = _over_layers(kit, Q, 0.005)                               # it lies on the coat, wherever the coat drapes
+    if over is not None:
+        Q[nf - 1: nf + 11] = _over_shoulder(kit, Q[nf - 1: nf + 11], 0.004)
     st = dict(edge=[(0.10, P.shade(color, v=0.70))], stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)],
               gloss=[("u", 0.125, 0.035, 0.40)])
     st.update(style or {})

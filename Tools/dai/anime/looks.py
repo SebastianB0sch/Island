@@ -38,7 +38,7 @@ YELLOW = (0.95, 0.79, 0.32)
 BLUE = (0.14, 0.28, 0.68)
 PLUM = (0.42, 0.20, 0.44)
 TINT_BASE = (0.92, 0.92, 0.92)
-BASE_HEIGHT = {"vroid_a": 1.617, "vroid_b": 1.578, "vroid_c": 1.787}     # crown height of each base after physique.py (m)
+BASE_HEIGHT = {"vroid_a": 1.617, "vroid_b": 1.555, "vroid_c": 1.778}     # crown height of each base after physique.py (m)
 
 _EYES_BOY = dict(w=0.31, h=0.38, spacing=0.40, z=-0.16, shape="round", lash=0.15)
 _EYES_GIRL = dict(w=0.33, h=0.44, spacing=0.40, z=-0.16, shape="round", lash=0.17, female=True, iris_h=1.0)
@@ -115,6 +115,8 @@ def _fit(wear):
         elif kind == "belt":
             if tops < 2:                             # worn under the jacket
                 p["ease"] = min(p.get("ease", 0.016), 0.013)
+        elif kind == "buttons" and skirted:
+            p["z0"] = max(p.get("z0", 1.08), 1.075)      # none below the cropped hem, on the skirt
         elif kind == "top":
             tops += 1
             if tops == 2 and p.get("ease", 0.010) >= 0.011:
