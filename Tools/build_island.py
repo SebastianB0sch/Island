@@ -13,7 +13,7 @@ Stages (in order):
     audio     synthesised ambience + UI sounds
     layout    location meshes, props, avatar, roads, vegetation scatter,
               layout.json / materials.json / assets.json, minimap
-    cast      anime cast: skeletal SK_Anime_* meshes, A_Anime_* takes (CC0, retargeted), face textures,
+    cast      anime cast: skeletal SK_Anime_* meshes, A_Anime_* takes (solved per skeleton), face textures,
               cast.json; assigns the cast to layout.json's NPC markers
     render    Cycles preview renders of the whole island -> Docs/renders/
 

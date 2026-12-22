@@ -58,7 +58,7 @@ _registry = None
 
 
 REG_DIR = os.path.join(TP_DIR, "registry")
-SECTIONS = ("props", "materials", "textures", "terrain", "hdri", "character", "anime", "anime_models")
+SECTIONS = ("props", "materials", "textures", "terrain", "hdri", "character", "anime_models")
 
 
 def registry():

@@ -45,6 +45,7 @@ out.append('''struct FDAAnimInstanceProxy
 	FVector LastHeadWorld = FVector::ZeroVector;
 	FTransform LastSimComponentToWorld = FTransform::Identity;
 	bool bHaveLastC2W = false;
+	float LastSpringDt = 0.f;
 	int32 StatChains = 0;
 	float StatMaxDeflection = 0.f;''')
 out.append(func("BuildChains"))

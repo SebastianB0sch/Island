@@ -228,6 +228,11 @@ private:
 	float StandAlpha = 0.f;
 	float TuckAlpha = 0.f;
 	float FootDownAlpha = 0.f;
+	/** How fast the rider's posture changes (per second): every move starts and ends gently. */
+	float StandSpeed = 0.f;
+	float TuckSpeed = 0.f;
+	float FootDownSpeed = 0.f;
+	float DriveSpeed = 0.f;
 	bool bFootDownWanted = false;
 	float DriveAlpha = 0.f;
 	float RiderSink = 0.f;

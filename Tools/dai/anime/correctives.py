@@ -181,7 +181,7 @@ def build(obj, arm, log=print):
     faces_all = [tuple(p.vertices) for p in me.polygons]
     verts_of = {g: np.array(sorted({v for fi in f for v in me.polygons[fi].vertices})) for g, f in groups.items()}
     outers = [g for g in groups if g != "skin"]
-    from . import retarget as RT
+    from . import takes as RT
     RT._assign(arm, None)
     arm.data.pose_position = "REST"
     rest, _ = F._evaluated(obj)

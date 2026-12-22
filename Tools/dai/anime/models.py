@@ -16,7 +16,7 @@ an Unreal-ready skeletal mesh:
     generic students get a neutral jacket / hair that Unreal tints at runtime ("JacketTint" /
     "HairTint" slots)
   * an inverted-hull ink outline is added to the body and hair
-  * the retargeted / authored takes are baked onto the model's own skeleton (its proportions)
+  * the takes are baked onto the model's own skeleton (its proportions)
 """
 
 import math

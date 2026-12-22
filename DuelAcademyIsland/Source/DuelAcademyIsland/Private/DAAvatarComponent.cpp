@@ -110,7 +110,8 @@ bool UDAAvatarComponent::SetupCast()
 		return false;
 	}
 	for (const TCHAR* State : { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Jump"), TEXT("Fall"), TEXT("Land"), TEXT("Swim"),
-		TEXT("Tread"), TEXT("Wave"), TEXT("Duel"), TEXT("Sit"), TEXT("Yes"), TEXT("No"), TEXT("Clap"), TEXT("Interact"), TEXT("Talk") })
+		TEXT("Tread"), TEXT("Wave"), TEXT("Duel"), TEXT("Sit"), TEXT("Yes"), TEXT("No"), TEXT("Clap"), TEXT("Interact"), TEXT("Talk"),
+		TEXT("Fidget1"), TEXT("Fidget2"), TEXT("Ride") })
 	{
 		if (UAnimSequence* Seq = LoadCharacterAsset<UAnimSequence>(FString::Printf(TEXT("A_Anime_%s_%s"), *AnimGroup, State)))
 		{
@@ -248,6 +249,7 @@ void UDAAvatarComponent::SetTalking(bool bTalking)
 
 void UDAAvatarComponent::SetLookAt(const FVector& WorldLocation, bool bEnable)
 {
+	bAttending = bEnable;
 	if (UDAAvatarAnimInstance* Inst = SkelComp ? Cast<UDAAvatarAnimInstance>(SkelComp->GetAnimInstance()) : nullptr)
 	{
 		Inst->SetLookAtTarget(WorldLocation, bEnable);
@@ -362,7 +364,34 @@ bool UDAAvatarComponent::PlayGesture(FName State)
 		return false;   // jumping, landing, swimming or dueling
 	}
 	PendingGesture = State;
+	bFidget = false;
 	return true;
+}
+
+void UDAAvatarComponent::UpdateFidget(float DeltaTime, bool bAtRest)
+{
+	if (!bAtRest)
+	{
+		FidgetTimer = -1.f;
+		return;
+	}
+	if (FidgetTimer < 0.f)
+	{
+		FidgetTimer = FMath::FRandRange(7.f, 22.f);
+		return;
+	}
+	FidgetTimer -= DeltaTime;
+	if (FidgetTimer <= 0.f)
+	{
+		FidgetTimer = -1.f;
+		// Fidget1 settles the duel disk on the arm, so it needs one.
+		const FName Wanted = bShowDuelDisk && FMath::FRand() < 0.5f ? FName(TEXT("Fidget1")) : FName(TEXT("Fidget2"));
+		if (FindAnim(Wanted))
+		{
+			PendingGesture = Wanted;
+			bFidget = true;
+		}
+	}
 }
 
 void UDAAvatarComponent::UpdateBodyLean(float DeltaTime, float GroundSpeed)
@@ -396,8 +425,8 @@ void UDAAvatarComponent::UpdateBodyLean(float DeltaTime, float GroundSpeed)
 		// Lean into acceleration, rock back while braking (only during the speed change).
 		TargetForward = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(Accel / 980.f)) * 0.3f, -3.f, 4.f);
 	}
-	LeanSide = FMath::FInterpTo(LeanSide, TargetSide, DeltaTime, 6.f);
-	LeanForward = FMath::FInterpTo(LeanForward, TargetForward, DeltaTime, 5.f);
+	DALiving::Damp(LeanSide, LeanSideSpeed, TargetSide, 0.2f, DeltaTime);
+	DALiving::Damp(LeanForward, LeanForwardSpeed, TargetForward, 0.22f, DeltaTime);
 }
 
 void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool bInAir)
@@ -415,7 +444,11 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 	{
 		bSwimStroke = false;
 	}
-	SwimMoveAlpha = FMath::FInterpTo(SwimMoveAlpha, (!bCanTread || bSwimStroke) ? 1.f : 0.f, DeltaTime, 2.5f);
+	if (DeltaTime > 0.f)
+	{
+		// (the whole body tips over or stands up: it starts and stops with its own weight)
+		DALiving::Damp(SwimMoveAlpha, SwimMoveSpeed, (!bCanTread || bSwimStroke) ? 1.f : 0.f, 0.22f, DeltaTime);
+	}
 
 	UpdateBodyLean(DeltaTime, GroundSpeed);
 	// The anime cast rides with the IK (never the Sit take, even on a frame without targets).
@@ -447,14 +480,38 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 	// (The rider IK puts the pelvis on the seat itself.)
 	RideLift = (RideAlpha > 0.01f && !bRiderIK) ? FMath::FInterpTo(RideLift, LiftTarget, DeltaTime, 14.f) : 0.f;
 	SkelComp->SetRelativeRotation(Body);
+	// Stairs and kerbs: the capsule jumps up a step, the body rises over it (the feet find the step by themselves).
+	float StairLift = 0.f;
+	if (bAnimeCast)
+	{
+		StairLift = StairEase.Update(GetComponentLocation().Z, GroundSpeed, !bInAir && Land01 > 0.9f, DeltaTime)
+			/ FMath::Max(static_cast<float>(GetComponentScale().Z), 0.05f);
+	}
+	const bool bStands = !bInAir && Land01 > 0.9f;
+	if (bLandedNow)
+	{
+		bLandedNow = false;
+	}
+	else if (bStands)
+	{
+		DALiving::Damp(LandDip, LandDipSpeed, 0.f, 0.15f, DeltaTime);
+	}
+	else
+	{
+		LandDip = 0.f;
+		LandDipSpeed = 0.f;
+	}
+	const float Dip = LandDip / FMath::Max(static_cast<float>(GetComponentScale().Z), 0.05f);
 	SkelComp->SetRelativeLocation(Pivot - Body.RotateVector(Pivot) +
-		FVector(0.0, 0.0, 30.0 * SwimAlpha * SwimMoveAlpha + RideLift));
+		FVector(0.0, 0.0, 30.0 * SwimAlpha * SwimMoveAlpha + RideLift + StairLift + Dip));
 
 	if (UDAAvatarAnimInstance* Anim = Cast<UDAAvatarAnimInstance>(SkelComp->GetAnimInstance()))
 	{
+		Anim->SetFeetOnGround(!bInAir && SwimAlpha < 0.1f && RideAlpha < 0.5f);
+		Anim->SetBodyDip(Dip);
 		FDARiderIKTargets IK;
 		const bool bHaveIK = bRiderIK && MakeRiderIK(IK);
-		Anim->SetRider(IK, bHaveIK ? RideBlend : 0.f);
+		Anim->SetRider(IK, bHaveIK ? DALiving::Smooth01(RideBlend) : 0.f);
 	}
 }
 
@@ -493,10 +550,10 @@ namespace
 	constexpr float PelvisAbovePegs = 83.f;
 	/** Standing hips go back over the pegs (cm). */
 	constexpr float StandHipsBack = 6.f;
-	/** Foot put down at a stop: leg reach from the hip joint to the ankle (cm, a hair under the straight 79 cm leg),
+	/** Foot put down at a stop: leg reach from the hip joint to the ankle (cm, a slightly bent 79 cm leg),
 	 *  where the left hip joint sits relative to the pelvis bone, and the ankle above / behind the ball of a
 	 *  tiptoeing foot. A shorter rider slides further off the seat towards the ground, up to MaxFootDownSlide. */
-	constexpr float LegReach = 78.f;
+	constexpr float LegReach = 76.f;
 	const FVector LeftHipFromPelvis(8.8, 0.0, -5.5);
 	const FVector TiptoeAnkleFromBall(0.0, -4.5, 12.5);
 	constexpr float MaxFootDownSlide = 14.f;
@@ -545,7 +602,9 @@ bool UDAAvatarComponent::MakeRiderIK(FDARiderIKTargets& Out) const
 		const double Short = (Ankle - Hip).Size() - LegReach;
 		if (Short > 0.0)
 		{
-			Out.Pelvis += (Ankle - Hip).GetSafeNormal() * (FMath::Min(Short, static_cast<double>(MaxFootDownSlide)) * FootDown);
+			// (the hips lead, so that the leg never hangs from them at full stretch on its way down)
+			const float Lead = DALiving::Smooth01(FootDown * 1.4f);
+			Out.Pelvis += (Ankle - Hip).GetSafeNormal() * (FMath::Min(Short, static_cast<double>(MaxFootDownSlide)) * Lead);
 		}
 	}
 	// Upright-ish cruising, chest down when tucked, "attack position" standing; weight forward on the gas,
@@ -663,6 +722,16 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 	if (bWasInAir && !bInAir)
 	{
 		const float Impact = -LastAirVerticalSpeed;
+		// (only the player's feet are sure to be held on the ground by the foot traces)
+		const APawn* Pawn = Cast<APawn>(GetOwner());
+		if (Impact > 120.f && Pawn && Pawn->IsPlayerControlled())
+		{
+			// the capsule stopped somewhere within this frame: sink by what is left of the fall, then slow down
+			LandDipSpeed = -FMath::Min(Impact, 650.f);
+			const float Fell = static_cast<float>(StairEase.LastZ - GetComponentLocation().Z);
+			LandDip = -FMath::Max(0.f, Impact * DeltaTime - FMath::Max(0.f, Fell));
+			bLandedNow = true;
+		}
 		UAnimSequence* Land = FindAnim(NameLand);
 		if (Land && Impact > LandMinImpact)
 		{
@@ -690,6 +759,13 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 	}
 
 	// ---- gestures ---------------------------------------------------------------------------
+	// Standing about with nothing to do: now and then settle the duel disk, stretch the neck ...
+	UpdateFidget(DeltaTime, GroundSpeed < 5.f && !bInAir && LandTimer <= 0.f && SwimAlpha < 0.05f && RideAlpha < 0.05f
+		&& DuelPoseAlpha < 0.02f && !bSpeaking && !bAttending && ActiveGesture.IsNone() && PendingGesture.IsNone());
+	if (bFidget && !ActiveGesture.IsNone() && (bSpeaking || bAttending))
+	{
+		ActiveGesture = NAME_None;       // somebody turned up: drop it
+	}
 	const bool bBusy = GroundSpeed > 40.f || bInAir || LandTimer > 0.f || SwimAlpha > 0.1f || DuelPoseAlpha > 0.05f;
 	if (!PendingGesture.IsNone())
 	{
@@ -718,11 +794,12 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 	float BlendTime = 0.2f;
 	if (RideAlpha > 0.5f)
 	{
-		// The rider IK poses the idle take onto the seat, bars and pegs; without it (another skeleton) the
-		// Sit take is the closest seated pose.
-		if (!bRiderIK && FindAnim(TEXT("Sit")))
+		// The rider IK poses the body onto the seat, bars and pegs (the Ride take closes the fingers round the
+		// grips and breathes); without it (another skeleton) the Sit take is the closest seated pose.
+		const FName Seated(bRiderIK ? TEXT("Ride") : TEXT("Sit"));
+		if (FindAnim(Seated))
 		{
-			Want = TEXT("Sit");
+			Want = Seated;
 			bLoop = true;
 		}
 	}
@@ -758,7 +835,7 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 		{
 			Want = NameJump;
 			PlayRate = JumpRate;
-			BlendTime = 0.08f;
+			BlendTime = 0.14f;     // (shorter ones fling the hands into the pose)
 		}
 		// Otherwise a short step down: the legs keep walking for the few frames in the air.
 	}
@@ -767,7 +844,7 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 		Want = NameLand;
 		TargetWeight = LandWeight;
 		PlayRate = LandRate;
-		BlendTime = 0.06f;
+		BlendTime = 0.14f;
 	}
 	else if (DuelPoseAlpha > 0.02f && GroundSpeed < 30.f && FindAnim(NameDuel))
 	{
@@ -783,10 +860,11 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 	}
 	else if (bSpeaking && GroundSpeed < 30.f && FindAnim(TEXT("Talk")))
 	{
-		// conversational gesture over the idle (partial weight keeps it natural)
+		// conversational hands, weight shifts and nods; a little of the idle keeps two speakers from matching
 		Want = TEXT("Talk");
 		bLoop = true;
-		TargetWeight = 0.7f;
+		TargetWeight = 0.92f;
+		BlendTime = 0.45f;
 	}
 
 	if (Want != CurrentAction)
@@ -813,6 +891,10 @@ void UDAAvatarComponent::TickNative(float DeltaTime, float GroundSpeed, bool bIn
 		Anim->SetActionWeight(TargetWeight);
 		Anim->SetActionPlayRate(PlayRate);
 	}
+
+	// Jumping, landing and swimming need the head themselves; a gesture, a duel or a chat goes with a look.
+	const bool bFullBody = Want == NameJump || Want == NameFall || Want == NameLand || Want == NameSwim || Want == NameTread;
+	Anim->SetLookScale(bFullBody ? 0.25f : 1.f);
 
 	// While the full-body swim action is showing, keep the base locomotion at a standstill so it
 	// cannot leak through the blend.
@@ -1038,8 +1120,8 @@ void UDAAvatarComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		Velocity = FVector::ZeroVector;
 		bInAir = false;
-		// Getting on: the rider IK eases in over ~0.3 s while the bike pops in under them.
-		RideBlend = FMath::FInterpConstantTo(RideBlend, 1.f, DeltaTime, 1.f / 0.3f);
+		// Getting on: the rider IK eases in over ~0.4 s while the bike pops in under them.
+		RideBlend = FMath::FInterpConstantTo(RideBlend, 1.f, DeltaTime, 1.f / 0.4f);
 	}
 	else
 	{

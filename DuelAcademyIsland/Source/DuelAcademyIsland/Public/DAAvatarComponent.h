@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "DALivingMotion.h"
 #include "DATypes.h"
 #include "DAAvatarComponent.generated.h"
 
@@ -178,6 +179,22 @@ private:
 	/** SetTalking: plays the Talk gesture take while standing. */
 	bool bSpeaking = false;
 
+	/** SetLookAt: somebody has this character's attention (no idle fidgets). */
+	bool bAttending = false;
+
+	/** Idle fidgets: seconds until the next one (< 0: not waiting), and whether the current gesture is one. */
+	float FidgetTimer = -1.f;
+	bool bFidget = false;
+	void UpdateFidget(float DeltaTime, bool bAtRest);
+
+	/** Smooths the capsule's jumps up and down stairs and kerbs. */
+	DALiving::FStairEase StairEase;
+
+	/** Landing: the hips keep the speed of the fall for a moment and sink over the planted feet (cm, cm/s). */
+	float LandDip = 0.f;
+	float LandDipSpeed = 0.f;
+	bool bLandedNow = false;
+
 	bool SetupSkeletal();
 	bool SetupCast();
 	void FinishSkeletal(class USkeletalMesh* Mesh);
@@ -256,6 +273,7 @@ private:
 
 	/** Swimming: 0 = treading water upright, 1 = horizontal crawl (follows the swim speed). */
 	float SwimMoveAlpha = 0.f;
+	float SwimMoveSpeed = 0.f;
 	bool bSwimStroke = false;
 
 	FName PendingGesture = NAME_None;
@@ -265,6 +283,8 @@ private:
 	/** Whole-body lean (deg) into turns and against acceleration, about the feet. */
 	float LeanSide = 0.f;
 	float LeanForward = 0.f;
+	float LeanSideSpeed = 0.f;
+	float LeanForwardSpeed = 0.f;
 	float LastYaw = 0.f;
 	float LastGroundSpeed = 0.f;
 	bool bHasLastYaw = false;

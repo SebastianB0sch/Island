@@ -236,6 +236,8 @@ void ADAStudentNPC::Interact(ADAStudentCharacter* By)
 		Line = TEXT("A Slifer Slacker talking to an Obelisk? How bold. ...Fine, what do you want?");
 		bSnub = true;
 	}
+	// about 14 characters a second, the pace the message is read at
+	SpeakSeconds = FMath::Clamp(Line.Len() / 14.f, 1.6f, 5.6f);
 	if (Avatar)
 	{
 		// Body language while talking: a dismissive head shake for the snub, a nod otherwise.
@@ -359,7 +361,7 @@ void ADAStudentNPC::Tick(float DeltaSeconds)
 	{
 		// anime cast: speak for the first seconds of a conversation, look the player in the eye while
 		// talking or standing close, smile while chatting
-		const bool bSpeaking = bHasTalked && World->GetTimeSeconds() - TalkTime < 3.2f;
+		const bool bSpeaking = bHasTalked && World->GetTimeSeconds() - TalkTime < SpeakSeconds;
 		Avatar->SetTalking(bSpeaking);
 		Avatar->SetEmotion(TEXT("Joy"), bTalking ? 0.25f : 0.f);
 		if (Player)

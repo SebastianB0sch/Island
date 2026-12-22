@@ -5,65 +5,11 @@
   "VroidC": {
    "skeleton_mesh": "SK_Anime_Hero",
    "anims": {
-    "Wave": {
-     "name": "A_Anime_VroidC_Wave",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Wave.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Yes": {
-     "name": "A_Anime_VroidC_Yes",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Yes.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "No": {
-     "name": "A_Anime_VroidC_No",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_No.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Sit": {
-     "name": "A_Anime_VroidC_Sit",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Sit.fbx",
-     "loop": true,
-     "seconds": 8.333
-    },
-    "Clap": {
-     "name": "A_Anime_VroidC_Clap",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Clap.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Interact": {
-     "name": "A_Anime_VroidC_Interact",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Interact.fbx",
-     "loop": false,
-     "seconds": 1.267
-    },
     "Idle": {
      "name": "A_Anime_VroidC_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Idle.fbx",
      "loop": true,
      "seconds": 12.0
-    },
-    "Jump": {
-     "name": "A_Anime_VroidC_Jump",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Jump.fbx",
-     "loop": false,
-     "seconds": 0.5
-    },
-    "Fall": {
-     "name": "A_Anime_VroidC_Fall",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Fall.fbx",
-     "loop": true,
-     "seconds": 1.2
-    },
-    "Land": {
-     "name": "A_Anime_VroidC_Land",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Land.fbx",
-     "loop": false,
-     "seconds": 0.7
     },
     "Walk": {
      "name": "A_Anime_VroidC_Walk",
@@ -77,19 +23,25 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Run.fbx",
      "loop": true,
      "seconds": 0.7,
-     "speed": 419.8
+     "speed": 420.3
     },
-    "Duel": {
-     "name": "A_Anime_VroidC_Duel",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Duel.fbx",
-     "loop": true,
-     "seconds": 4.0
+    "Jump": {
+     "name": "A_Anime_VroidC_Jump",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Jump.fbx",
+     "loop": false,
+     "seconds": 0.5
     },
-    "Talk": {
-     "name": "A_Anime_VroidC_Talk",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Talk.fbx",
+    "Fall": {
+     "name": "A_Anime_VroidC_Fall",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Fall.fbx",
      "loop": true,
-     "seconds": 2.4
+     "seconds": 1.6
+    },
+    "Land": {
+     "name": "A_Anime_VroidC_Land",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Land.fbx",
+     "loop": false,
+     "seconds": 0.9
     },
     "Swim": {
      "name": "A_Anime_VroidC_Swim",
@@ -101,61 +53,73 @@
      "name": "A_Anime_VroidC_Tread",
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Tread.fbx",
      "loop": true,
+     "seconds": 2.4
+    },
+    "Duel": {
+     "name": "A_Anime_VroidC_Duel",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Duel.fbx",
+     "loop": true,
+     "seconds": 8.0
+    },
+    "Talk": {
+     "name": "A_Anime_VroidC_Talk",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Talk.fbx",
+     "loop": true,
+     "seconds": 9.6
+    },
+    "Wave": {
+     "name": "A_Anime_VroidC_Wave",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Wave.fbx",
+     "loop": false,
+     "seconds": 2.7
+    },
+    "Yes": {
+     "name": "A_Anime_VroidC_Yes",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Yes.fbx",
+     "loop": false,
+     "seconds": 1.6
+    },
+    "No": {
+     "name": "A_Anime_VroidC_No",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_No.fbx",
+     "loop": false,
      "seconds": 2.0
     },
-    "Idle_Bastion": {
-     "name": "A_Anime_Bastion_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Bastion_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Clap": {
+     "name": "A_Anime_VroidC_Clap",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Clap.fbx",
+     "loop": false,
+     "seconds": 3.0
     },
-    "Idle_Chazz": {
-     "name": "A_Anime_Chazz_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Chazz_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Interact": {
+     "name": "A_Anime_VroidC_Interact",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Interact.fbx",
+     "loop": false,
+     "seconds": 1.6
     },
-    "Idle_Chumley": {
-     "name": "A_Anime_Chumley_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Chumley_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Fidget1": {
+     "name": "A_Anime_VroidC_Fidget1",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Fidget1.fbx",
+     "loop": false,
+     "seconds": 4.2
     },
-    "Idle_Crowler": {
-     "name": "A_Anime_Crowler_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Crowler_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Fidget2": {
+     "name": "A_Anime_VroidC_Fidget2",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Fidget2.fbx",
+     "loop": false,
+     "seconds": 4.6
     },
-    "Idle_Hero": {
-     "name": "A_Anime_Hero_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Hero_Idle.fbx",
+    "Sit": {
+     "name": "A_Anime_VroidC_Sit",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Sit.fbx",
      "loop": true,
-     "seconds": 12.0
+     "seconds": 8.0
     },
-    "Idle_Jaden": {
-     "name": "A_Anime_Jaden_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Jaden_Idle.fbx",
+    "Ride": {
+     "name": "A_Anime_VroidC_Ride",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Ride.fbx",
      "loop": true,
-     "seconds": 12.0
-    },
-    "Idle_StudentM1": {
-     "name": "A_Anime_StudentM1_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_StudentM1_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
-    },
-    "Idle_Syrus": {
-     "name": "A_Anime_Syrus_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Syrus_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
-    },
-    "Idle_Zane": {
-     "name": "A_Anime_Zane_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Zane_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+     "seconds": 4.0
     }
    },
    "duel_disk": {
@@ -172,47 +136,25 @@
   "VroidA": {
    "skeleton_mesh": "SK_Anime_Alexis",
    "anims": {
-    "Wave": {
-     "name": "A_Anime_VroidA_Wave",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Wave.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Yes": {
-     "name": "A_Anime_VroidA_Yes",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Yes.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "No": {
-     "name": "A_Anime_VroidA_No",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_No.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Sit": {
-     "name": "A_Anime_VroidA_Sit",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Sit.fbx",
-     "loop": true,
-     "seconds": 8.333
-    },
-    "Clap": {
-     "name": "A_Anime_VroidA_Clap",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Clap.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Interact": {
-     "name": "A_Anime_VroidA_Interact",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Interact.fbx",
-     "loop": false,
-     "seconds": 1.267
-    },
     "Idle": {
      "name": "A_Anime_VroidA_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Idle.fbx",
      "loop": true,
      "seconds": 12.0
+    },
+    "Walk": {
+     "name": "A_Anime_VroidA_Walk",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Walk.fbx",
+     "loop": true,
+     "seconds": 0.933,
+     "speed": 150.0
+    },
+    "Run": {
+     "name": "A_Anime_VroidA_Run",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Run.fbx",
+     "loop": true,
+     "seconds": 0.667,
+     "speed": 420.2
     },
     "Jump": {
      "name": "A_Anime_VroidA_Jump",
@@ -224,39 +166,13 @@
      "name": "A_Anime_VroidA_Fall",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Fall.fbx",
      "loop": true,
-     "seconds": 1.2
+     "seconds": 1.6
     },
     "Land": {
      "name": "A_Anime_VroidA_Land",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Land.fbx",
      "loop": false,
-     "seconds": 0.7
-    },
-    "Walk": {
-     "name": "A_Anime_VroidA_Walk",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Walk.fbx",
-     "loop": true,
-     "seconds": 1.0,
-     "speed": 150.0
-    },
-    "Run": {
-     "name": "A_Anime_VroidA_Run",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Run.fbx",
-     "loop": true,
-     "seconds": 0.7,
-     "speed": 420.0
-    },
-    "Duel": {
-     "name": "A_Anime_VroidA_Duel",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Duel.fbx",
-     "loop": true,
-     "seconds": 4.0
-    },
-    "Talk": {
-     "name": "A_Anime_VroidA_Talk",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Talk.fbx",
-     "loop": true,
-     "seconds": 2.4
+     "seconds": 0.9
     },
     "Swim": {
      "name": "A_Anime_VroidA_Swim",
@@ -268,31 +184,73 @@
      "name": "A_Anime_VroidA_Tread",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Tread.fbx",
      "loop": true,
+     "seconds": 2.4
+    },
+    "Duel": {
+     "name": "A_Anime_VroidA_Duel",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Duel.fbx",
+     "loop": true,
+     "seconds": 8.0
+    },
+    "Talk": {
+     "name": "A_Anime_VroidA_Talk",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Talk.fbx",
+     "loop": true,
+     "seconds": 9.6
+    },
+    "Wave": {
+     "name": "A_Anime_VroidA_Wave",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Wave.fbx",
+     "loop": false,
+     "seconds": 2.7
+    },
+    "Yes": {
+     "name": "A_Anime_VroidA_Yes",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Yes.fbx",
+     "loop": false,
+     "seconds": 1.6
+    },
+    "No": {
+     "name": "A_Anime_VroidA_No",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_No.fbx",
+     "loop": false,
      "seconds": 2.0
     },
-    "Idle_Alexis": {
-     "name": "A_Anime_Alexis_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Alexis_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Clap": {
+     "name": "A_Anime_VroidA_Clap",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Clap.fbx",
+     "loop": false,
+     "seconds": 3.0
     },
-    "Idle_Heroine": {
-     "name": "A_Anime_Heroine_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Heroine_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Interact": {
+     "name": "A_Anime_VroidA_Interact",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Interact.fbx",
+     "loop": false,
+     "seconds": 1.6
     },
-    "Idle_Jasmine": {
-     "name": "A_Anime_Jasmine_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Jasmine_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Fidget1": {
+     "name": "A_Anime_VroidA_Fidget1",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Fidget1.fbx",
+     "loop": false,
+     "seconds": 4.2
     },
-    "Idle_StudentF1": {
-     "name": "A_Anime_StudentF1_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_StudentF1_Idle.fbx",
+    "Fidget2": {
+     "name": "A_Anime_VroidA_Fidget2",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Fidget2.fbx",
+     "loop": false,
+     "seconds": 4.6
+    },
+    "Sit": {
+     "name": "A_Anime_VroidA_Sit",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Sit.fbx",
      "loop": true,
-     "seconds": 12.0
+     "seconds": 8.0
+    },
+    "Ride": {
+     "name": "A_Anime_VroidA_Ride",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Ride.fbx",
+     "loop": true,
+     "seconds": 4.0
     }
    },
    "duel_disk": {
@@ -309,47 +267,25 @@
   "VroidB": {
    "skeleton_mesh": "SK_Anime_Mindy",
    "anims": {
-    "Wave": {
-     "name": "A_Anime_VroidB_Wave",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Wave.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Yes": {
-     "name": "A_Anime_VroidB_Yes",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Yes.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "No": {
-     "name": "A_Anime_VroidB_No",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_No.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Sit": {
-     "name": "A_Anime_VroidB_Sit",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Sit.fbx",
-     "loop": true,
-     "seconds": 8.333
-    },
-    "Clap": {
-     "name": "A_Anime_VroidB_Clap",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Clap.fbx",
-     "loop": false,
-     "seconds": 1.667
-    },
-    "Interact": {
-     "name": "A_Anime_VroidB_Interact",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Interact.fbx",
-     "loop": false,
-     "seconds": 1.267
-    },
     "Idle": {
      "name": "A_Anime_VroidB_Idle",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Idle.fbx",
      "loop": true,
      "seconds": 12.0
+    },
+    "Walk": {
+     "name": "A_Anime_VroidB_Walk",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Walk.fbx",
+     "loop": true,
+     "seconds": 0.9,
+     "speed": 150.0
+    },
+    "Run": {
+     "name": "A_Anime_VroidB_Run",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Run.fbx",
+     "loop": true,
+     "seconds": 0.65,
+     "speed": 420.2
     },
     "Jump": {
      "name": "A_Anime_VroidB_Jump",
@@ -361,39 +297,13 @@
      "name": "A_Anime_VroidB_Fall",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Fall.fbx",
      "loop": true,
-     "seconds": 1.2
+     "seconds": 1.6
     },
     "Land": {
      "name": "A_Anime_VroidB_Land",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Land.fbx",
      "loop": false,
-     "seconds": 0.7
-    },
-    "Walk": {
-     "name": "A_Anime_VroidB_Walk",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Walk.fbx",
-     "loop": true,
-     "seconds": 1.0,
-     "speed": 150.0
-    },
-    "Run": {
-     "name": "A_Anime_VroidB_Run",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Run.fbx",
-     "loop": true,
-     "seconds": 0.7,
-     "speed": 419.9
-    },
-    "Duel": {
-     "name": "A_Anime_VroidB_Duel",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Duel.fbx",
-     "loop": true,
-     "seconds": 4.0
-    },
-    "Talk": {
-     "name": "A_Anime_VroidB_Talk",
-     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Talk.fbx",
-     "loop": true,
-     "seconds": 2.4
+     "seconds": 0.9
     },
     "Swim": {
      "name": "A_Anime_VroidB_Swim",
@@ -405,19 +315,73 @@
      "name": "A_Anime_VroidB_Tread",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Tread.fbx",
      "loop": true,
+     "seconds": 2.4
+    },
+    "Duel": {
+     "name": "A_Anime_VroidB_Duel",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Duel.fbx",
+     "loop": true,
+     "seconds": 8.0
+    },
+    "Talk": {
+     "name": "A_Anime_VroidB_Talk",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Talk.fbx",
+     "loop": true,
+     "seconds": 9.6
+    },
+    "Wave": {
+     "name": "A_Anime_VroidB_Wave",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Wave.fbx",
+     "loop": false,
+     "seconds": 2.7
+    },
+    "Yes": {
+     "name": "A_Anime_VroidB_Yes",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Yes.fbx",
+     "loop": false,
+     "seconds": 1.6
+    },
+    "No": {
+     "name": "A_Anime_VroidB_No",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_No.fbx",
+     "loop": false,
      "seconds": 2.0
     },
-    "Idle_Mindy": {
-     "name": "A_Anime_Mindy_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_Mindy_Idle.fbx",
-     "loop": true,
-     "seconds": 12.0
+    "Clap": {
+     "name": "A_Anime_VroidB_Clap",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Clap.fbx",
+     "loop": false,
+     "seconds": 3.0
     },
-    "Idle_StudentF2": {
-     "name": "A_Anime_StudentF2_Idle",
-     "file": "Meshes/Characters/Anime/A_Anime_StudentF2_Idle.fbx",
+    "Interact": {
+     "name": "A_Anime_VroidB_Interact",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Interact.fbx",
+     "loop": false,
+     "seconds": 1.6
+    },
+    "Fidget1": {
+     "name": "A_Anime_VroidB_Fidget1",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Fidget1.fbx",
+     "loop": false,
+     "seconds": 4.2
+    },
+    "Fidget2": {
+     "name": "A_Anime_VroidB_Fidget2",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Fidget2.fbx",
+     "loop": false,
+     "seconds": 4.6
+    },
+    "Sit": {
+     "name": "A_Anime_VroidB_Sit",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Sit.fbx",
      "loop": true,
-     "seconds": 12.0
+     "seconds": 8.0
+    },
+    "Ride": {
+     "name": "A_Anime_VroidB_Ride",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Ride.fbx",
+     "loop": true,
+     "seconds": 4.0
     }
    },
    "duel_disk": {

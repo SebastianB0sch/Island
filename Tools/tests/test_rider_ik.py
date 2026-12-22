@@ -47,6 +47,21 @@ class RiderIKTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn("RIDER OK", run.stdout)
 
+    def test_posture_through_a_ride(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, str(HERE / "rider" / "style.py"), str(MODULE / "Public" / "DAMotorcycleComponent.h"),
+                            str(MODULE / "Private" / "DAMotorcycleComponent.cpp"), os.path.join(tmp, "style_extract.inc")],
+                           check=True, capture_output=True, text=True)
+            Path(tmp, "CoreMinimal.h").write_text('#pragma once\n#include "ue_mock.h"\n', encoding="utf-8")
+            exe = os.path.join(tmp, "test_style")
+            build = subprocess.run([_compiler(), "-std=c++20", "-O1", "-Wall", "-Wextra", "-Wshadow", "-Werror=shadow",
+                                    "-I", tmp, "-I", str(HERE / "springs"), "-I", str(MODULE / "Public"),
+                                    str(HERE / "rider" / "test_style.cpp"), "-o", exe], capture_output=True, text=True)
+            self.assertEqual(build.returncode, 0, build.stderr)
+            run = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("STYLE OK", run.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

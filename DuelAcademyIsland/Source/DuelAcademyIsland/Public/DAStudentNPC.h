@@ -114,6 +114,8 @@ private:
 	float IdleTime = 0.f;
 	float StuckTime = 0.f;
 	float TalkTime = -100.f;
+	/** How long the current line takes to say. */
+	float SpeakSeconds = 3.2f;
 	float GreetTime = -100.f;
 	int32 LineIndex = 0;
 	bool bHasTalked = false;

@@ -1,33 +1,5 @@
 {
-  "_comment": "Animation takes for the anime cast (Tools/dai/anime). Idle, Walk, Run, Jump, Fall, Land, Duel, Swim and Tread are solved on the cast skeleton by Tools/dai/anime/gait.py / build.py (biomechanical foot planting and leg IK); the gestures below are CC0 Quaternius takes retargeted onto the shared anime skeleton, with their legs re-solved so the feet stay planted. 'take' = source action name (after the last '|'); optional 'frames' [first, last], 'speed' (playback multiplier) and 'arm_drop' (degrees: the astronaut's bulky suit holds the arms away from the body). The cast itself is modelled by the project's own generator (Tools/dai/anime/atelier) - no base model is registered by default. 'anime_models': artist-made character models (VRM / glTF / FBX humanoids) dropped in Tools/thirdparty/<pack>/<asset>/ with a SOURCE.txt: {key: {file, female, height (crown height in metres)}}. 'cast_models': {cast slot id or design key: anime_models key} - which slot each artist model replaces. See Docs/CHARACTER_MODELS.md.",
-  "anime": {
-    "A_Anime_Wave": {
-      "file": "quaternius/astronaut/astronaut.glb",
-      "take": "Wave"
-    },
-    "A_Anime_Yes": {
-      "file": "quaternius/astronaut/astronaut.glb",
-      "take": "Yes",
-      "arm_drop": 22
-    },
-    "A_Anime_No": {
-      "file": "quaternius/astronaut/astronaut.glb",
-      "take": "No",
-      "arm_drop": 22
-    },
-    "A_Anime_Sit": {
-      "file": "quaternius/worker/worker.glb",
-      "take": "Man_Sitting"
-    },
-    "A_Anime_Clap": {
-      "file": "quaternius/worker/worker.glb",
-      "take": "Man_Clapping"
-    },
-    "A_Anime_Interact": {
-      "file": "quaternius/adventurer/adventurer.glb",
-      "take": "Interact"
-    }
-  },
+  "_comment": "Character models of the anime cast (Tools/dai/anime). Every animation take is solved on the character's own skeleton by Tools/dai/anime/gait.py and performance.py; none comes from a third-party clip. 'anime_models': artist-made character models (VRM / glTF / FBX humanoids) dropped in Tools/thirdparty/<pack>/<asset>/ with a SOURCE.txt: {key: {file, female, height (crown height in metres)}}. 'cast_models': {cast slot id or design key: anime_models key} - which slot each artist model replaces. See Docs/CHARACTER_MODELS.md.",
   "anime_models": {
     "vroid_a": {
       "file": "vroid/avatar_sample_a/AvatarSample_A.vrm",
