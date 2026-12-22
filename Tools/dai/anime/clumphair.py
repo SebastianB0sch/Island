@@ -303,6 +303,9 @@ def build(arm, meshes, entry, key, log=print):
            ombre=opt.get("ombre", (0.45, 0.30)), seed=opt.get("seed", 3), accent=accent,
            accent2=opt.get("accent2"), contrast=1.1 if tinted else 1.0, sheen=opt.get("sheen", 0.44))
     specs = {mat: dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.45, ring=0.0, base=rel)}
+    if not tinted:
+        from . import cel
+        specs[mat]["shadow"], specs[mat]["shadow2"] = cel.hair_shadow(hair["color"])
     tie_mat = None
     if opt.get("tie") is not None:
         tie_mat = f"M_Anime_{key}_Tie"

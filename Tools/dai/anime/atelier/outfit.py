@@ -494,7 +494,10 @@ def _torso_shell(kit, name, z0, z1, ease, n=44, gap=None, flare=0.0, rows=None, 
         return b.torso_ring(min(z, 1.405), e, theta=th, front=front, back=back) * (1, 1, 0) + (0, 0, z)
 
     rings = []
-    for k, t in enumerate(np.linspace(0.0, 1.0, rows)):
+    # rows close up towards the shoulders, where the shell turns in to the neck
+    ts = np.linspace(0.0, 1.0, rows)
+    ts = 1.0 - (1.0 - ts) ** 1.45 if z1 > 1.30 and z1 - z0 > 0.2 else ts
+    for t in ts:
         z = z0 + (z1 - z0) * t
         g = (gap(z) if callable(gap) else gap) if opened else 0.0
         th = np.linspace(g, 2 * np.pi - g, n) if opened else np.linspace(0.0, 2 * np.pi, n, endpoint=False)
@@ -503,7 +506,7 @@ def _torso_shell(kit, name, z0, z1, ease, n=44, gap=None, flare=0.0, rows=None, 
             continue
         # every column runs from its own hem height to the top: high at the front, z0 at the back
         off = np.abs(((th + np.pi) % (2 * np.pi)) - np.pi)          # 0 front .. pi back
-        zh = hem_front + (z0 - hem_front) * M.smooth((off - 0.95) / 1.25)
+        zh = hem_front + (z0 - hem_front) * M.smooth((off - 1.10) / 1.25)
         zc = zh + (z1 - zh) * t
         row = np.empty((n, 3))
         for c in range(n):
@@ -517,8 +520,8 @@ def _torso_shell(kit, name, z0, z1, ease, n=44, gap=None, flare=0.0, rows=None, 
             if opened else np.linspace(0.0, 2 * np.pi, n, endpoint=False)
         rings = _drape(b, rings, th0, drape, closed=not opened)
     if vent and opened:
-        return _vented(b, name, rings, z0, *vent).weights(M.w_torso)
-    p = M.loft(name, None, rings, closed=not opened, outline=1.0, cap0=cap0 and not opened)
+        return _vented(b, name, rings, z0, *vent, vs=ts).weights(M.w_torso)
+    p = M.loft(name, None, rings, closed=not opened, outline=1.0, cap0=cap0 and not opened, vs=ts)
     return p.weights(M.w_torso)
 
 
@@ -616,7 +619,7 @@ def _clear_inner(kit, rings, clear, dz=0.010, nth=96):
     return R
 
 
-def _vented(b, name, rings, z_hem, z_vent, spread):
+def _vented(b, name, rings, z_hem, z_vent, spread, vs=None):
     """An open shell split down the centre back below z_vent into two tails (a tailcoat's vent): one part of
     two lofts whose UVs stay continuous (u 0..0.5 | 0.5..1), the tails turned apart round the body's centre
     line by up to `spread` rad at the hem - fading over the 5 columns next to the split, so the cut stays
@@ -634,7 +637,7 @@ def _vented(b, name, rings, z_hem, z_vent, spread):
     for cols, sgn, uv in ((slice(0, mid + 1), -1.0, (0.0, 0.5)), (slice(mid, n), 1.0, (0.5, 1.0))):
         t = th[:, cols] + sgn * open_[:, cols] * near[None, cols]
         H = np.stack([r[:, cols] * np.sin(t), cy[:, cols] - r[:, cols] * np.cos(t), z[:, cols]], axis=-1)
-        halves.append(M.loft(name, None, H, closed=False, outline=1.0, uv=(uv[0], uv[1], 0.0, 1.0)))
+        halves.append(M.loft(name, None, H, closed=False, outline=1.0, uv=(uv[0], uv[1], 0.0, 1.0), vs=vs))
     p = M.merge(name, halves)
     p.vent = True
     return p
@@ -687,6 +690,34 @@ def _with_folds(part, style, field):
     style = dict(style or {}, relief=field)
     style.pop("creases", None)
     return part, style
+
+
+def _over_layers(kit, P, reach, dz=0.012, nth=72):
+    """Points (K, 3) on the torso moved outwards until they lie `reach` outside every garment already worn there."""
+    b = kit.body
+    inner = [p.v for p in kit.parts if len(p.v) >= 100 and not getattr(p, "arm_space", p.name.startswith(ARM_PARTS))
+             and not p.name.startswith("collar")]
+    if not inner:
+        return P
+    V = np.concatenate(inner)
+    out = P.copy()
+    cyv = np.interp(V[:, 2], np.linspace(0.8, 1.42, 63), [b.centre_y(q) for q in np.linspace(0.8, 1.42, 63)])
+    rv, tv = np.hypot(V[:, 0], V[:, 1] - cyv), np.arctan2(V[:, 0], -(V[:, 1] - cyv))
+    push = np.zeros(len(P))
+    for i, q in enumerate(P):
+        cy = b.centre_y(min(float(q[2]), 1.42))
+        r, t = math.hypot(q[0], q[1] - cy), math.atan2(q[0], -(q[1] - cy))
+        near = (np.abs(V[:, 2] - q[2]) < dz) & (np.abs((tv - t + np.pi) % (2 * np.pi) - np.pi) < np.pi / nth * 2.5)
+        if near.any() and q[2] < 1.400:
+            push[i] = max(0.0, float(rv[near].max()) + reach - r)
+    for _ in range(4):
+        push = np.maximum(push, np.convolve(np.pad(push, 2, mode="edge"), np.array([1, 2, 3, 2, 1]) / 9.0, mode="valid"))
+    for i, q in enumerate(P):
+        cy = b.centre_y(min(float(q[2]), 1.42))
+        r = max(math.hypot(q[0], q[1] - cy), 1e-6)
+        out[i, 0] = q[0] * (1.0 + push[i] / r)
+        out[i, 1] = cy + (q[1] - cy) * (1.0 + push[i] / r)
+    return out
 
 
 def top(kit, color, hem=0.98, neck=1.392, ease=0.010, sleeves="long", open=0.0, v=0.0, flare=0.0, waist=0.0,
@@ -742,7 +773,7 @@ def top(kit, color, hem=0.98, neck=1.392, ease=0.010, sleeves="long", open=0.0, 
         kit.cover_arms(0.0, 0.155)
 
 
-def skirt(kit, color, waist=1.035, length=0.36, flare=0.55, pleats=14, style=None, ease=0.008, slot="cloth",
+def skirt(kit, color, waist=1.035, length=0.36, flare=0.42, pleats=14, style=None, ease=0.008, slot="cloth",
           thick=0.004, layers=1, under=None):
     b = kit.body
     n = pleats * 4
@@ -864,7 +895,7 @@ def shoes(kit, color, kind="loafer", shaft=0.0, sole=(0.16, 0.14, 0.15), style=N
 
 
 def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), straps=(0.17,), strap=None, buckle=None,
-          flare=0.006, lace=True, peak=0.030):
+          flare=0.010, lace=True, peak=0.030):
     """Boot shafts from inside the shoe up to `top` (tucked-in trousers or stockings end inside them): leather folds
     at the ankle, a turned cuff that rises to a point at the front, buckled straps, a laced front.
     The foot itself is the wearer's shoe - give it the same colour (colors["shoes"])."""
@@ -879,13 +910,18 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
         sh = _leg_shell(kit, f"shaft_{side}", side, z0, top, fit)
         # the top edge: higher at the front (u 0.25)
         u, v = sh.uv[:, 0], sh.uv[:, 1]
-        sh.v[:, 2] += peak * np.cos((u - 0.25) * 2 * np.pi) * M.smooth((v - 0.45) / 0.55)
+        n = int(np.argmax(u >= 1.0 - 1e-9))                         # columns of the shell
+        rise = peak * np.cos((u - 0.25) * 2 * np.pi) * M.smooth((v - 0.45) / 0.55)
+        for i in np.nonzero(np.abs(rise) > 1e-4)[0]:              # (fitted to the leg at the height it ends up at)
+            z = sh.v[i, 2] + rise[i]
+            sh.v[i] = b.leg_ring(z, fit(min(z, top)), n=n, side=s)[int(round(u[i] * n)) % n]
         W = _perim(b.leg_ring(0.25, ease))
         f = F.Folds((W, H), wrap=True, seed=_seed(kit, "boot"), keep=0.02)
         f.rings(0.25, (0.115 - z0) / H, span=0.62, n=3, gap=0.021, amp=0.0040, width=0.011, tilt=0.14)
         f.rings(0.75, (0.125 - z0) / H, span=0.50, n=3, gap=0.022, amp=0.0040, width=0.011, tilt=0.14)
         band = 0.052 / H
         st = dict(dims=(W, H), wrap=True, top=[(0.006 / H, trim), (band, cuff), (0.005 / H, trim)],
+                  hem=[(0.012 / H, cuff), (0.004 / H, trim)],
                   seams=[("u", 0.5, 0.0, 1.0 - band), ("u", 0.0, 0.0, 1.0 - band), ("u", 0.75, 0.0, 1.0)],
                   stitch=[("u", 0.02, 0.0, 1.0 - band), ("u", 0.48, 0.0, 1.0 - band)],
                   shade=dict(bottom=(0.05, 0.35), under=[(1.0 - band - 0.011 / H, 0.016, 0.45)]),
@@ -935,8 +971,8 @@ def collar(kit, color, kind="shirt", style=None, size=1.0, slot="cloth", z=1.398
         p = M.solidify(M.loft("collar", None, np.array(rows), closed=False).weights(M.w_spine), 0.004)
         kit.add(p, color, slot, cells=(2, 1), **(style or dict(dims=(0.5, 0.10))))
     elif kind in ("shirt", "stand"):
-        g = math.radians(16 if kind == "shirt" else 2.0)
-        th = np.linspace(g, 2 * np.pi - g, 38 if kind == "shirt" else 40)
+        g = math.radians(16) if kind == "shirt" else 0.0
+        th = np.linspace(g, 2 * np.pi - g, 38) if kind == "shirt" else np.linspace(0.0, 2 * np.pi, 40, endpoint=False)
         c, s = np.cos(th), np.sin(th)
         rows = []
         if kind == "shirt":
@@ -952,14 +988,19 @@ def collar(kit, color, kind="shirt", style=None, size=1.0, slot="cloth", z=1.398
                 y = -c * rr * 1.08 + b.neck_c(z + dz) - 0.010 * point * k
                 rows.append(np.column_stack([s * rr * (1.0 + 0.10 * point * k), y, zz]))
         else:
-            for dz, dr in ((-0.014, 0.012), (0.000, 0.006), (0.020 * size, 0.004), (0.036 * size, 0.007), (0.039 * size, 0.006)):
+            # the foot runs out under the garment's neckline: skin showed in the corner over the shoulder
+            for zf, ez, up in ((1.372, 0.008, -0.026), (1.388, 0.014, -0.014)):
+                foot = b.torso_ring(zf, ez, theta=th)
+                rows.append(np.column_stack([foot[:, :2], np.full(len(th), z + up)]))
+            for dz, dr in ((-0.006, 0.012), (0.004, 0.006), (0.020 * size, 0.004), (0.036 * size, 0.007), (0.039 * size, 0.006)):
                 rr = r0 + dr
                 y = -c * rr * 1.08 + b.neck_c(z + dz)
                 rows.append(np.column_stack([s * rr, y, np.full(len(th), z + dz)]))
-        p = M.loft("collar", None, np.array(rows), closed=False)
+        p = M.loft("collar", None, np.array(rows), closed=kind == "stand",
+                   vs=np.array([0.0, 0.02, 0.05, 0.25, 0.60, 0.94, 1.0]) if kind == "stand" else None)
         p = M.solidify(p.weights(M.w_spine), 0.003)
         if kind == "stand":
-            style = _tailored(style, dict(dims=(0.36, 0.05), seams=[("v", 0.30, None, None)], stitch=[("v", 0.90, None, None)],
+            style = _tailored(style, dict(dims=(0.36, 0.05), wrap=True, seams=[("v", 0.30, None, None), ("u", 0.0, 0.0, 1.0)], stitch=[("v", 0.90, None, None)],
                                           shade=dict(bottom=(0.016, 0.45))))
         kit.add(p, color, slot, cells=(2, 1) if kind == "stand" else (1, 1), **(style or {}))
     else:
@@ -1227,6 +1268,7 @@ def strap(kit, color, path, width=0.024, ease=0.012, thick=0.0035, buckles=(), b
         buckles = [front_i(f) / tot for f in buckles]
         if pouch is not None:
             pouch = (front_i(pouch[0]) / tot, pouch[1])
+    Q = _over_layers(kit, Q, 0.005)                               # it lies on the coat, wherever the coat drapes
     st = dict(edge=[(0.10, P.shade(color, v=0.70))], stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)],
               gloss=[("u", 0.125, 0.035, 0.40)])
     st.update(style or {})

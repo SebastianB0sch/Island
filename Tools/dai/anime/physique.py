@@ -34,7 +34,7 @@ PHYSIQUE = {"vroid_a": _GIRL, "vroid_b": _GIRL, "vroid_c": _BOY}
 
 
 # chunky trainer soles: (thickness of the base's sole, what is left of it) in metres
-SOLES = {"vroid_c": (0.050, 0.030)}
+SOLES = {"vroid_b": (0.045, 0.022), "vroid_c": (0.050, 0.030)}
 
 
 def _strip(name):

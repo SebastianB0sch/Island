@@ -1074,11 +1074,16 @@ def fix_skin(obj, mat_idx, src_png, dst_png, rig, legs=False, plain_neck=False):
         atomic.save_image(Image.fromarray((img * 255 + 0.5).astype(np.uint8)), dst_png)
         return dst_png
     ref = np.median(img[neck][:, :3], axis=0)
+    if plain_neck:                       # (a base may wear a painted choker there: the cast's own tone instead)
+        from .facepaint import SKIN
+        ref = np.asarray(SKIN, np.float32)
     region = mask & (np.abs(pos[..., 0]) > rig.wrist_x - 0.06)
     if legs:
-        region |= mask & (pos[..., 2] < rig.crotch + 0.03) & (np.abs(pos[..., 0]) < rig.shoulder_x + 0.2)
+        # (looks in generated garments show the thigh right up to a skirt's hem: painted tights go up to the hip)
+        region |= mask & (pos[..., 2] < rig.crotch + (0.12 if plain_neck else 0.03)) & (np.abs(pos[..., 0]) < rig.shoulder_x + 0.2)
     if plain_neck:  # painted-on neckwear (a base model's choker) does not go with a generated collar
-        region |= mask & (pos[..., 2] > rig.neck - 0.015) & (pos[..., 2] < rig.neck + 0.07) & (np.abs(pos[..., 0]) < 0.07)
+        # ... and neither does the painted scalp below the generated hair's nape
+        region |= mask & (pos[..., 2] > rig.neck - 0.015) & (np.abs(pos[..., 0]) < 0.12)
     # Grow the recoloured area a little to cover the seam, but never paint texels
     # that do not belong to the body island (other atlas regions share this texture).
     region = ndimage.binary_dilation(region, iterations=3) & mask

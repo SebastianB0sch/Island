@@ -55,8 +55,8 @@ HAIR = {
                      back=dict(to=0.65, free=0.050, n=11, layers=2, flare=0.20, curl=1.0)),
     # swept-up crest: every spike keeps rising
     "crest": dict(fringe=dict(kind="m", to=0.37, n=5, tip=0.016, spread=1.8),
-                  spikes=dict(n=12, lift=1.5, free=0.080, flare=0.22, up=2.3, gravity=0.30, rings=(0.10, 0.20, 0.30),
-                              lift_decay=0.0),
+                  spikes=dict(n=11, lift=0.55, free=0.112, flare=0.95, up=1.9, gravity=0.07, rings=(0.07, 0.17, 0.28),
+                              start=34.0, width=0.058, curl=0.35),
                   sides=dict(to=0.56, free=0.02, n=2, width=0.034), back=dict(to=0.66, free=0.03, n=11, layers=2)),
     "neat": dict(fringe=dict(kind="swept", to=0.385, n=6, sweep=0.35, tip=0.010),
                  sides=dict(to=0.58, free=0.022, n=2, width=0.034),
@@ -91,10 +91,10 @@ HAIR = {
                      sides=dict(to=0.50, free=0.008, n=2, width=0.034, loft=(0.010, 0.012)),
                      back=dict(to=0.62, free=0.010, n=12, layers=1, loft=(0.012, 0.014))),
     # short curls all over
-    "curly": dict(fringe=dict(kind="m", to=0.345, n=7, tip=0.022, spread=1.8, curl=2.2),
-                  spikes=dict(n=17, lift=0.20, free=0.062, flare=0.85, rings=(0.24, 0.40, 0.56), curl=2.6, wave=0.5,
-                              gravity=0.16, width=0.044),
-                  back=dict(to=0.66, free=0.045, n=11, curl=2.2, flare=0.10, layers=1)),
+    "curly": dict(fringe=dict(kind="m", to=0.345, n=7, tip=0.022, spread=1.8, curl=1.2),
+                  spikes=dict(n=15, lift=0.10, free=0.058, flare=0.60, rings=(0.26, 0.40, 0.53), curl=0.9,
+                              gravity=0.26, width=0.054, start=74.0, side_tame=0.3, symmetric=True),
+                  back=dict(to=0.66, free=0.045, n=11, curl=1.4, flare=0.10, layers=2)),
     # layered shoulder-length cut with flicked ends
     "shag": dict(fringe=dict(kind="curtain", to=0.385, n=7, sweep=0.30, tip=0.018),
                  sides=dict(to=0.64, free=0.115, n=2, curl=0.9, flare=0.10),

@@ -537,6 +537,25 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     return name
 
 
+def smooth_mesh(face):
+    """One Catmull-Clark step on the warped face: the base's jaw, cheek and lid outlines are visibly angular at
+    portrait distance. Weights, UVs and the stored morph deltas are interpolated with it."""
+    import bpy
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    face.select_set(True)
+    bpy.context.view_layer.objects.active = face
+    mod = face.modifiers.new("Smooth", "SUBSURF")
+    mod.subdivision_type = "CATMULL_CLARK"
+    mod.levels = mod.render_levels = 1
+    mod.use_limit_surface = False
+    mod.boundary_smooth = "PRESERVE_CORNERS"
+    mod.uv_smooth = "PRESERVE_BOUNDARIES"
+    while face.modifiers[0].name != mod.name:                 # before the armature
+        bpy.ops.object.modifier_move_up(modifier=mod.name)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def match_body(rgb):
     """A base's body skin sheet moved to the cast's SKIN tone: its skin texels become SKIN with a little of their
     own light and shade; what is not skin (the scalp, painted underwear) stays."""

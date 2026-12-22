@@ -44,7 +44,7 @@ COVER_REACH = 0.05                  # an outer layer this close above a vertex h
 SOFT_LINE_MAT = "M_Anime_OutlineCloth"      # light cloth is inked in a dark plum, not in near-black
 SOFT_LINE_COLOR = (0.27, 0.19, 0.25)
 SOFT_LINE_FROM = 0.36                # luminance from which a cloth counts as light
-SKIN_MARGIN = 0.022                 # covered skin / cloth this close to visible skin / cloth stays
+SKIN_MARGIN = 0.030                 # covered skin / cloth this close to visible skin / cloth stays
 SHOULDER_ROUND = 0.066             # how far (m) the shoulder tips of the torso block are rounded in
 SLEEVE_HEAD = 0.55               # share of the upper arm's weight a sleeve head hands to the clavicle
 KNEE_SMOOTH = 24                    # weight smoothing passes on trouser legs (no sharp fold behind a bent knee)
@@ -382,7 +382,7 @@ class VBody:
         head = 1.0 - float(_smooth((x - S.SHOULDER_X) / 0.08))
         ease = ease * (1.0 + 0.39 * head) + 0.0045 * head            # the sleeve head stands over the shoulder seam
         r = (self.arm(self.xv(x), t) / math.cos(math.pi / n) + ease) * max(cap, 0.12)   # chords clear the arm
-        drop = 0.013 * (1.0 - float(_smooth((x - 0.10) / 0.075)))             # the shoulder slopes below the joint
+        drop = 0.007 * (1.0 - float(_smooth((x - 0.10) / 0.075)))             # the shoulder slopes below the joint
         return np.stack([np.full(n, side * x), -np.cos(t) * r, S.SHOULDER - drop + np.sin(t) * r * squash], axis=1)
 
     def leg_ring(self, z, ease=0.0, n=16, side=1.0, wide=1.0):

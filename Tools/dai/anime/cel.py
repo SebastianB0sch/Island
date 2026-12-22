@@ -67,10 +67,24 @@ def classify(name, spec=None):
     return "cloth"
 
 
+def hair_shadow(color):
+    """(shadow, shadow2) multipliers for a hair colour: dark and cool hair falls into the class's cool shadow; blonde,
+    ginger and brown hair would turn grey in it and keeps a warm one."""
+    r, g, b = [float(c) for c in color[:3]]
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    warm = max(0.0, min(1.0, (r - b) / max(r, 1e-6) * 1.8)) * max(0.0, min(1.0, (lum - 0.12) / 0.25))
+    mix = lambda a, w: tuple(round(x + (y - x) * warm, 4) for x, y in zip(a, w))
+    c = CLASSES["hair"]
+    return mix(c["shadow"], (0.80, 0.58, 0.46)), mix(c["shadow2"], (0.62, 0.38, 0.30))
+
+
 def params(name, spec=None):
     cls = classify(name, spec)
     out = dict(CLASSES[cls])
     out["cel"] = cls
+    for k in ("shadow", "shadow2"):                 # a material's own shadow tint (light hair: hair_shadow)
+        if spec and spec.get(k):
+            out[k] = tuple(spec[k])
     if spec and spec.get("ring") is not None:      # painted highlights (atelier hair): tune the shader ring
         out["spec"] = float(spec["ring"])
     return out

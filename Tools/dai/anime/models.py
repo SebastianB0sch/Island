@@ -635,7 +635,8 @@ def add_face_outline(obj, thickness, log=print):
     dropped = set(drop)
     keep = [f for f in new_faces if f not in dropped]
     for v in new_verts:
-        v.co += v.normal * (thickness * wd[v])
+        # (where the line has faded out the hull dips under the skin: lying on it, it flickers through)
+        v.co += v.normal * (thickness * wd[v] - 0.0016 * max(0.0, 1.0 - wd[v] / 0.30))
     bmesh.ops.reverse_faces(bm, faces=keep)
     mat = _skin_outline_material()
     bmesh.ops.delete(bm, geom=drop, context="FACES")
@@ -769,6 +770,7 @@ def build_model(cid, entry, key_name, log=print):
         from . import clumphair
         face = next(m for m in meshes if m.name.startswith("Face"))
         facepaint.warp(face, entry.get("body", {}).get("female"), **(entry.get("face_shape") or {}))
+        facepaint.smooth_mesh(face)
         clump, hair_mats = clumphair.build(arm, meshes, entry, key, log)
         tailored |= hair_mats
         if rig is not None and entry.get("accessories"):

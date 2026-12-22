@@ -69,23 +69,23 @@ def _mirror_az(locks):
 
 # parted over the left brow; the long middle lock falls between the eyes
 HERO_FRINGE = [
-    _fringe(26.0, 0.375, 0.10, 0.014, 0.060),
-    _fringe(14.0, 0.400, -0.12, 0.020, 0.066, 0.002),
+    _fringe(26.0, 0.335, 0.10, 0.014, 0.060),
+    _fringe(14.0, 0.350, -0.12, 0.020, 0.066, 0.002),
     _fringe(3.0, 0.425, -0.18, 0.026, 0.066),
     # the long lock between the eyes: rooted left of centre, since the fringe's weight carries a lock rooted on
     # the centre line over the inner corner of the right eye
     _fringe(6.0, 0.465, 0.03, 0.030, 0.048, 0.003, forward=0.08),
     # over the right eye the fringe parts into two short points with the eye between them (seen from the
     # side as well: everything there ends above the lid or outside the outer corner)
-    _fringe(-10.0, 0.385, -0.06, 0.010, 0.060, 0.001),
-    _fringe(-36.0, 0.390, -0.04, 0.012, 0.060, 0.003),
+    _fringe(-10.0, 0.360, -0.06, 0.010, 0.060, 0.001),
+    _fringe(-36.0, 0.360, -0.04, 0.012, 0.060, 0.003),
     _fringe(-46.0, 0.440, -0.03, 0.014, 0.056, 0.002, over_eye=True),   # frames the outer corner
-    _fringe(38.0, 0.420, 0.16, 0.020, 0.060, 0.003),
+    _fringe(38.0, 0.375, 0.16, 0.020, 0.060, 0.003),
     _fringe(50.0, 0.490, 0.10, 0.032, 0.054, 0.001, over_eye=True),
-    _strand(10.0, 0.430, -0.10, 0.024),
+    _strand(10.0, 0.385, -0.10, 0.024),
     _strand(-6.0, 0.440, -0.05, 0.026),
     _strand(-41.0, 0.450, -0.06, 0.016),
-    _strand(44.0, 0.460, 0.14, 0.028),
+    _strand(46.0, 0.440, 0.14, 0.028),
 ]
 
 HERO = dict(
@@ -95,7 +95,7 @@ HERO = dict(
                     droop=0.05, up=0.16, width=0.062, curl=0.85, side_tame=0.45, lift_decay=0.40),
         back=dict(to=0.67, free=0.078, n=10, start=108.0, curl=1.15, flare=0.13, layers=2, width=1.55, accent=[0]),
         tails=[dict(at=(180.0, 0.63), n=5, free=0.24, direction=(0.0, 0.40, -0.92), spread=0.014, width=0.040,
-                    gravity=0.40, accent=[1, 3])],
+                    gravity=0.40, accent=[1])],
         ahoge=dict(free=0.065, az=-0.22)),
         locks=HERO_FRINGE + [
             # face-framing locks in front of the ears, the right one longer, both turning in at the tip
@@ -117,7 +117,7 @@ HERO = dict(
 )
 
 SUIT = dict(kind="diamond", n=30, v=0.040, size=0.32, h=0.014, color=GOLD)     # card-suit diamonds along a hem
-CREST = dict(u=0.5, v=0.74, size=0.075, color=GOLD, outline=INK, rim=0.05, alpha=0.95)   # on the back of the coat
+CREST = dict(u=0.5, v=0.72, size=0.062, color=GOLD, outline=INK, rim=0.05, alpha=0.95)   # on the back of the coat
 
 
 def _coat(sleeve, hem, hem_front, waist, flare, open_=18.0, ease=0.020, vent=(0.86, 0.10), clear=0.006):
@@ -135,9 +135,9 @@ def _coat(sleeve, hem, hem_front, waist, flare, open_=18.0, ease=0.020, vent=(0.
 def _strap(side, pouch_col):
     """Leather strap from one shoulder across the chest to the other hip and over the shoulder down the back."""
     s = 1.0 if side == "l" else -1.0
-    return ("strap", dict(color=LEATHER, path=[(1.392, 44.0 * s), (1.33, 24.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s)],
-                          over=[(1.392, 136.0 * s), (1.30, 160.0 * s), (1.15, 205.0 * s), (1.04, 240.0 * s)],
-                          width=0.030, ease=0.030, buckles=(0.38,), buckle=SILVER, pouch=(0.80, pouch_col)))
+    return ("strap", dict(color=LEATHER, path=[(1.392, 44.0 * s), (1.33, 24.0 * s), (1.18, -22.0 * s), (1.04, -62.0 * s), (1.01, -96.0 * s)],
+                          over=[(1.392, 136.0 * s), (1.30, 160.0 * s), (1.15, 205.0 * s), (1.03, 240.0 * s), (1.01, 264.0 * s)],
+                          width=0.030, ease=0.034, buckles=(0.34,), buckle=SILVER, pouch=(0.66, pouch_col)))
 
 
 HERO["wear"] = [
@@ -149,7 +149,7 @@ HERO["wear"] = [
     ("belt", dict(color=shade(LEATHER, v=0.72), z=0.965, width=0.024, buckle=GOLD, ease=0.030, tilt=0.07,
                   pouch=shade(LEATHER, v=0.95))),
     ("legstrap", dict(color=shade(LEATHER, v=0.72), side="r", z=0.72, ease=0.022, buckle=SILVER, pouch=shade(LEATHER, v=0.9), pouch_at=-40.0)),
-    _coat("l", hem=0.50, hem_front=0.95, waist=0.022, flare=0.040),
+    _coat("l", hem=0.50, hem_front=0.95, waist=0.022, flare=0.026),
     ("collar", dict(color=TINT, kind="coat", slot="tint", style=dict(dims=(0.55, 0.12), top=[(0.10, INK), (0.05, GOLD)]))),
     _strap("l", shade(LEATHER, v=0.85)),
     ("gloves", dict(color=INK, cuff=0.555, style=dict(hem=[(0.10, shade(INK, v=1.5))]))),
@@ -163,8 +163,8 @@ HERO["wear"] = [
 
 # --------------------------------------------------------------------------- the heroine
 HEROINE_FRINGE = [dict(lk, s1=lk["s1"] - 0.015, free=lk["free"] * 0.8) for lk in _mirror_az(HERO_FRINGE[:9])] + [
-    _strand(-12.0, 0.440, 0.10, 0.026),
-    _strand(4.0, 0.450, 0.05, 0.028),
+    _strand(-12.0, 0.395, 0.10, 0.026),
+    _strand(4.0, 0.420, 0.05, 0.028),
     _strand(40.0, 0.490, 0.08, 0.030, over_eye=True),
 ]
 
@@ -176,8 +176,8 @@ HEROINE = dict(
         back=dict(to=0.72, free=0.40, n=12, start=100.0, taper=0.18, layers=3, flare=0.05, curl=0.9, wave=0.28,
                   width=1.60),
         # half up: a tail tied high at the back of the crown
-        tails=[dict(at=(180.0, 0.30), n=6, free=0.26, direction=(0.0, 0.75, 0.30), wave=0.25, gravity=0.34,
-                    spread=0.016, width=0.044, accent=[1, 4])],
+        tails=[dict(at=(180.0, 0.36), n=6, free=0.26, direction=(0.0, 0.66, -0.12), wave=0.25, gravity=0.34,
+                    spread=0.012, width=0.044, tie=False)],
         ahoge=dict(free=0.060, az=0.22)),
         locks=HEROINE_FRINGE + [
             # long face-framing locks to the collarbone, turning in
@@ -191,7 +191,7 @@ HEROINE = dict(
             dict(az=84.0, s0=0.06, s1=0.66, free=0.16, loft=(0.012, 0.020), width=0.066, thick=0.26, gravity=0.42,
                  flare=0.05, curl=0.6, forward=0.06, mirror=True, asym=1.05, wave=0.2),
             # (short: a long copper lock shows through the back hair as torn patches at the shoulders)
-            dict(az=94.0, s0=0.06, s1=0.64, free=0.09, loft=(0.012, 0.013), width=0.066, thick=0.26, gravity=0.42,
+            dict(az=80.0, s0=0.06, s1=0.62, free=0.10, loft=(0.010, 0.010), width=0.066, thick=0.26, gravity=0.42,
                  flare=0.03, curl=0.4, forward=0.04, mirror=True, asym=1.05, accent=True),
         ]),
     face=dict(iris=(0.92, 0.62, 0.20), iris_ring=(0.82, 0.32, 0.16), sparkle=True, lash=1.2,
@@ -209,7 +209,7 @@ HEROINE["wear"] = [
     ("belt", dict(color=shade(LEATHER, v=0.72), z=0.985, width=0.022, buckle=GOLD, ease=0.034, tilt=-0.07,
                   pouch=shade(LEATHER, v=0.95))),
     ("legstrap", dict(color=shade(LEATHER, v=0.72), side="l", z=0.665, buckle=SILVER, pouch=shade(LEATHER, v=0.9), pouch_at=-80.0)),
-    _coat("r", hem=0.58, hem_front=1.00, waist=0.020, flare=0.020, open_=16.0, ease=0.024, vent=(0.90, 0.16)),
+    _coat("r", hem=0.58, hem_front=1.00, waist=0.020, flare=0.012, open_=16.0, ease=0.020, vent=(0.90, 0.16)),
     ("collar", dict(color=TINT, kind="coat", slot="tint", size=0.9, style=dict(dims=(0.55, 0.12), top=[(0.10, INK), (0.05, GOLD)]))),
     _strap("r", shade(LEATHER, v=0.85)),
     ("gloves", dict(color=INK, cuff=0.560, style=dict(hem=[(0.10, shade(INK, v=1.5))]))),

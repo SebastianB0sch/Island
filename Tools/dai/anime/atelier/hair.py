@@ -47,6 +47,11 @@ def _lane_u(t, lane):
     return (np.clip(t, 0.0, 1.0) * 0.96 + 0.02 + lane % LANES) * TOP_U / LANES
 
 
+# lowest ring a fringe tip may reach, by azimuth of the tip (degrees from the front)
+EYE_AZ = (0.0, 7.0, 13.0, 36.0, 46.0, 60.0)
+EYE_RING = (0.450, 0.440, 0.405, 0.405, 0.460, 0.62)
+
+
 class Lock:
     """One lock: centre line (K, 3), outward normals (K, 3), widths, where it leaves the head."""
 
@@ -190,6 +195,8 @@ class Hair:
             elif kind == "straight":
                 end = to
             end = end * self._jit(0.025 if kind != "straight" else 0.004)
+            if kind != "straight":                               # a tip may touch the lashes, not cross the iris
+                end = min(end, float(np.interp(abs(np.degrees(a + sw)), EYE_AZ, EYE_RING)))
             arc = 0.090 * (2 * w / max(n - 1, 1))
             lk = self.lock(a, s0, end, free=tip, sweep=sw, loft=(loft[0], loft[1] + 0.0025 * (i % 2)),
                            width=arc * spread, thick=0.24, gravity=0.55, curl=curl, forward=0.25,
@@ -239,6 +246,7 @@ class Hair:
         symmetric: stagger the rows by half a spacing inside the fan instead of turning each row's fan by
         0.21 rad - turned, the lowest row reaches round to -32 deg on one side only and hangs over that eye."""
         a0 = np.radians(start)
+        rise = up > 1.0                                          # upswept: rooted inside the hair, see below
         for row, s1 in enumerate(rings):
             m = max(5, int(n * (0.55 + 0.25 * row)))
             if symmetric:
@@ -249,6 +257,17 @@ class Hair:
             for a in az:
                 rel = abs(((a + np.pi) % (2 * np.pi)) - np.pi)            # 0 front .. pi back
                 sd = side_tame * float(np.exp(-((rel - 0.5 * np.pi) / 0.62) ** 2))
+                if rise:
+                    # a lock combed over the scalp and then bent upright stands on it like a battlement: these
+                    # start below the hair's surface and leave it along a slant between outwards, back and up
+                    s = s1 * self._jit(0.10)
+                    _, nr = self.head.scalp(a, s, 0.0)
+                    d = np.asarray(nr) * flare + np.array([0.0, 0.45 * (1.0 - rel / np.pi), 0.0]) + np.array([0.0, 0.0, lift])
+                    lk = self.lock(a, max(0.01, s - 0.03), s, free=free * self._jit(0.30) * (1.0 + 0.10 * row), n_scalp=3,
+                                   loft=(-0.016, -0.012), width=width * self._jit(0.20), thick=0.42, gravity=gravity,
+                                   flare=0.0, direction=d, curl=curl * self._jit(0.5), up=up, kind="short", sector=a)
+                    lk.accent = self._is_accent(accent, row)
+                    continue
                 lk = self.lock(a, 0.03, s1 * self._jit(0.07), free=free * self._jit(0.28) * (1.0 + 0.25 * row),
                                sweep=self.rng.uniform(-0.16, 0.16), loft=(0.012, 0.021 - 0.003 * min(row, 2)),
                                width=width * self._jit(0.16), thick=0.30,
@@ -258,7 +277,7 @@ class Hair:
                 lk.accent = self._is_accent(accent, row)
 
     def tail(self, at=(180.0, 0.36), n=6, free=0.45, direction=(0.0, 0.7, 0.35), spread=0.020, wave=0.0,
-             curl=0.0, width=0.040, gravity=0.26, flare=0.0, accent=False):
+             curl=0.0, width=0.040, gravity=0.26, flare=0.0, accent=False, tie=True):
         """Tail from a tie on the head (ponytail, twin tail, side tail)."""
         th, s = np.radians(at[0]), at[1]
         base, nrm = self.head.scalp(th, s, 0.010 * self.k)
@@ -277,7 +296,8 @@ class Hair:
             lk.d0 = 0.16
             lk.accent = self._is_accent(accent, i)
             made.append(lk)
-        self.ties.append((base + d * 0.022 * self.k, d, (spread * 0.55 + 0.008) * self.k))
+        if tie:
+            self.ties.append((base + d * 0.022 * self.k, d, (spread * 0.55 + 0.008) * self.k))
         return base, made
 
     def braid(self, at=(180.0, 0.62), free=0.40, direction=(0.0, 0.4, -0.8), width=0.036, bead=0.030, gravity=0.34,
@@ -333,9 +353,13 @@ class Hair:
         return cen
 
     def ahoge(self, free=0.07, az=0.15, accent=False):
-        lk = self.lock(az, 0.02, 0.06, free=free, loft=(0.004, 0.008), width=0.014, thick=0.45, gravity=0.16,
-                       direction=(0.25, -0.35, 1.0), curl=1.6, kind="short")
-        lk.accent = bool(accent)
+        """The stray wisp at the crown: one long hair-thin arc and a shorter one falling the other way."""
+        sg = 1.0 if az >= 0 else -1.0
+        for k, w, dx, dy, dz in ((1.35, 0.0095, 0.55, -0.30, 0.95), (0.80, 0.0075, -0.60, 0.10, 0.75)):
+            lk = self.lock(az * (1.0 if dx > 0 else -2.0), 0.02, 0.06, free=free * k, loft=(0.004, 0.009), width=w, thick=0.40,
+                           gravity=0.42, direction=(sg * dx, dy, dz), curl=0.25, kind="short")
+            lk.accent = bool(accent)
+            lk.splits = 0
 
 
     # ------------------------------------------------------------------ geometry
@@ -440,9 +464,17 @@ class Hair:
         S = self.k
         L = max(lk.arc[-1], 1e-6)
         # even resampling along a slightly relaxed path (the comb's scalp / free parts meet in a kink)
-        n = max(14, int(round(L / (0.011 * S if self.res > 1 else 0.016 * S))))
+        # samples: close over the skull, where the outline would show corners, wider down the hanging length
+        step = (0.011 if self.res > 1 else 0.014) * S
+        near = min(L, 0.17 * S)
+        n = max(12, int(round(near / step + (L - near) / (2.2 * step))))
         t0, t1 = (0.0, 1.0) if strand is None else (strand["start"], strand["reach"])
-        t = np.linspace(t0, t1, n if strand is None else max(8, int(n * (t1 - t0))))
+        q = np.linspace(0.0, 1.0, 65)
+        cost = np.where(q * L < near, 1.0, 1.0 / 2.2)
+        cost = np.concatenate([[0.0], np.cumsum(cost[1:])])
+        even = np.interp(np.linspace(0.0, cost[-1], 257), cost, q)           # equal cost per sample
+        t = np.interp(np.linspace(np.interp(t0, q, cost), np.interp(t1, q, cost), n if strand is None else max(8, int(n * (t1 - t0)))),
+                      np.linspace(0.0, cost[-1], 257), even)
         P, N = lk.p.copy(), lk.n.copy()
         for _ in range(3):
             P[1:-1] = 0.25 * P[:-2] + 0.5 * P[1:-1] + 0.25 * P[2:]
@@ -473,14 +505,14 @@ class Hair:
         w[-1] = W * 0.012
         w = np.maximum(w, W * 0.012)
         th = np.minimum(w * lk.thick * 0.85, 0.0085 * S) * (0.45 + 0.55 * M.smooth(tau / 0.25))
-        m = 7 if self.res > 1 else 5
+        m, mu = (7, 3) if self.res > 1 and strand is None else (5, 2)
         x = np.linspace(-1.0, 1.0, m)
-        xu = np.linspace(1.0, -1.0, 3)                                # the underside is flat: three columns do
+        xu = np.linspace(0.96, -0.96, mu)                             # the underside is flat: a few columns do
         us = np.concatenate([x, xu])
         # a soft ridge a little off centre instead of a round lens: the light breaks along the lock
         top = (1.0 - np.abs(x) ** 2.2) * (1.0 + 0.10 * np.cos(3.0 * np.pi * (x - 0.12)))
         bulge = np.concatenate([top, -0.30 * (1.0 - xu * xu)])
-        cu = np.concatenate([_lane_u((x + 1.0) * 0.5, lane), np.linspace(0.99, 0.83, 3), [0.83]])
+        cu = np.concatenate([_lane_u((x + 1.0) * 0.5, lane), np.linspace(0.99, 0.83, mu), [0.83]])
         half = us[None, :] * w[:, None] * 0.5
         # wrap round the head: the edges follow the curvature (radius ~ the skull's) while the lock lies on it
         depth = half ** 2 / (2.0 * 0.095 * S)
