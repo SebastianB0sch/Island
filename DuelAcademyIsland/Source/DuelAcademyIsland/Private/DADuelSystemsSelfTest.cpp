@@ -292,5 +292,6 @@ namespace DADuelSystemsSelfTest
 		TestBothSeats(Database, Check);
 		TestOpponentAi(Database, Check);
 		TestCardScripts(Database, Check);
+		TestEngineCards(Database, Check);
 	}
 }

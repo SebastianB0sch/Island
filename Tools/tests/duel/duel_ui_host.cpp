@@ -136,6 +136,15 @@ namespace
 				for (const FDuelCard& C : Side.Graveyard) Look(C, false);
 				for (const FDuelCard& C : Side.Banished) Look(C, false);
 			}
+			// A search lists the player's own Deck.
+			if (const FDuelChoiceRequest* Request = Engine.GetPendingChoice())
+			{
+				for (const FDuelChoiceOption& Option : Request->Options)
+				{
+					const FDuelCard* Card = Option.CardUid ? Engine.FindCard(Option.CardUid) : nullptr;
+					if (Card && Card->Owner == EDuelOwner::Player && Card->Controller == EDuelOwner::Player) Known.insert(Upper(Card->Data.Name.S));
+				}
+			}
 			// What a card did in the open is public; what was drawn, Set or picked up face-down is not.
 			for (const FDuelLogEntry& Entry : Engine.GetLog())
 			{

@@ -660,9 +660,9 @@ private:
 	void DrainOpponentChoices();
 
 	// ---- player-directed legacy targeting ----
-	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. */
+	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. bUpTo: fewer, or none, is fine too. */
 	void ChooseCardsFor(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<int32>& Uids,
-		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked);
+		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked, bool bUpTo = false);
 	/** Discards Count cards chosen by Side (the AI keeps its lowest-value heuristic). */
 	void DiscardChosen(EDuelOwner Side, const FDuelCard& Source, int32 Count, const FString& Reason,
 		TFunction<void()> OnDone, int32 KeepUid = 0);
@@ -763,6 +763,8 @@ private:
 	FString CardName(const FDuelCard& Card) const;
 	/** A face-down card of the opponent: the player may see that it is there, not what it is. */
 	static bool IsSecretCard(const FDuelCard& Card);
+	/** True for a card that just left the opponent's hand without being shown. */
+	bool IsFromHiddenHand(const FDuelCard& Card) const;
 	/** The card's name, or "a Set monster" / "a Set card" while it is secret. */
 	FString PublicCardName(const FDuelCard& Card) const;
 	bool IsName(const FDuelCard& Card, const TCHAR* Name) const;
@@ -791,10 +793,21 @@ private:
 	void OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount = 0, bool bFlipSummon = false);
 	void TriggerEndPhaseEffects(EDuelOwner Side);
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
-	void SpecialSummonAttributeFromDeck(EDuelOwner Side, const FString& Attribute, int32 MaxAtk);
+	void SpecialSummonAttributeFromDeck(const FDuelCard& Source, const FString& Attribute, int32 MaxAtk);
+	/** Special Summons a card from the hand or the Deck in Attack Position; a searched Deck is shuffled. */
+	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType);
+	/** Hero Signal answers a monster of this side that fell in battle. */
+	void OfferHeroSignal(EDuelOwner Side);
+	void ActivateHeroSignal(EDuelOwner Side, int32 SignalUid, int32 HeroUid);
+	TArray<int32> ElementalHeroUids(EDuelOwner Side) const;
+	/** Card names a duelist picks from in the Deck, in an order that does not give away the Deck. */
+	void SortByName(TArray<int32>& Uids) const;
+	/** What the engine-coded monsters do to the loser of a battle, whoever attacked. */
+	void AfterBattleKill(int32 KillerUid, const FDuelCard& Fallen);
+	/** Aqua Spirit and Garuda the Wind Spirit turn one face-up monster of Victim. */
+	void OfferPositionChange(const FDuelCard& Source, EDuelOwner Victim);
 	void AddFromDeckToHand(EDuelOwner Side, const FString& Name, int32 Limit = 1);
-	void SpecialSummonElementalHero(EDuelOwner Side);
-	void SpecialSummonHarpieSisters(EDuelOwner Side);
+	void SpecialSummonHarpieSisters(EDuelOwner Side, const FDuelCard& Source);
 
 	// ---- battle ----
 	bool CanAttack(const FDuelCard& Card) const;
@@ -803,6 +816,8 @@ private:
 	void ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFaceDown);
 	void ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 SourceUid, int32 ReceiverCardUid);
 	void AfterAttack(FDuelCard& Attacker);
+	/** The effects a monster has when it is destroyed and sent to the Graveyard. */
+	void ResolveFallenMonster(const FDuelCard& Dead, bool bWasFaceUp);
 	FDuelCard* PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target);
 	bool ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelCard& Attacker, FDuelCard*& Target, EDuelOwner AttackerSide,
 		bool bRevealed = false);
@@ -814,7 +829,7 @@ private:
 	void DestroyAllMonsters(const FString& Reason);
 	void DestroyAllSpellTraps(bool bByEffect);
 	void ReturnSpellTrapToHand(FDuelCard& Spell);
-	void ReturnAllSpellTrapsToHand();
+	void ReturnAllSpellTrapsToHand(int32 KeepUid);
 	void AttachEquip(FDuelCard& Equip, FDuelCard& Target);
 	void CleanupEquips(FDuelCard& Card);
 	void ReturnControl(FDuelCard& Card);

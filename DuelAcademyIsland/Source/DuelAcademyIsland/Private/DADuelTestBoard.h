@@ -160,4 +160,7 @@ namespace DADuelSystemsSelfTest
 
 	/** One question per scripted card (DADuelCardScriptSelfTest.cpp). */
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check);
+
+	/** The same for the cards the engine knows without a script (DADuelEngineCardSelfTest.cpp). */
+	void TestEngineCards(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check);
 }

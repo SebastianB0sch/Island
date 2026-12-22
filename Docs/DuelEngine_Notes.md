@@ -718,3 +718,14 @@ dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand`
 
 - Cost `remove_counter` with `"mode": "side_total"` pays from every face-up card on that side.
 - A Union monster is destroyed when its bearer becomes a Union itself, and it is not offered a move without a free zone.
+
+## Cards the engine knows without a script
+
+`DADuelEngineCardSelfTest.cpp` asks one question per card that is written in the engine itself (rules suite). What it settled:
+
+- `ChooseCardsFor(..., bUpTo = true)` is "you can" / "up to": the player may pick fewer cards or cancel. The AI takes the defaults.
+- A choice from the Deck is listed by name (`SortByName`), never in deck order, and the Deck is shuffled afterwards.
+- `AfterBattleKill` holds what a monster does to the one it beat (Flame Wingman, Inferno, Fenrir) and Yomi Ship; it runs
+  whichever of the two attacked.
+- A Trap that has resolved leaves with `SendResolvedTrap`. `DestroySpellTrap` is for real destruction and triggers effects.
+- `IsFromHiddenHand`: a card the opponent puts from the hand into the Deck is shown face-down.
