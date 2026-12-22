@@ -435,7 +435,7 @@ def _zip(fn, a, b):
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
-             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))):
+             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
