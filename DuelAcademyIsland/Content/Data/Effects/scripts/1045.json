@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "card_id": 1045,
+  "name": "Harpie Lady 1",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card's name is treated as \"Harpie Lady\". As long as this card remains on the field, increase the ATK of all WIND monsters by 300 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1045_gale",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "attribute": "WIND",
+              "face_up": true
+            }
+          },
+          "amount": 300,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card's name is treated as \"Harpie Lady\". As long as this card remains on the field, increase the ATK of all WIND monsters by 300 points."
+    }
+  ]
+}

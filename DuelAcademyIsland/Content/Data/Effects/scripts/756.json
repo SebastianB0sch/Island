@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "card_id": 756,
+  "name": "Decayed Commander",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this monster is Normal Summoned successfully, you can Special Summon 1 \"Zombie Tiger\" from your hand. When this card attacks your opponent's Life Points directly, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "756_call",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "self_hand",
+        "count": 1,
+        "filter": {
+          "name": "Zombie Tiger"
+        }
+      },
+      "source_text": "When this monster is Normal Summoned successfully, you can Special Summon 1 \"Zombie Tiger\" from your hand. When this card attacks your opponent's Life Points directly, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard."
+    },
+    {
+      "id": "756_discard",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "opponent",
+          "mode": "random",
+          "count": 1,
+          "reason": "Decayed Commander"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent",
+        "attack_direct": true
+      },
+      "source_text": "When this monster is Normal Summoned successfully, you can Special Summon 1 \"Zombie Tiger\" from your hand. When this card attacks your opponent's Life Points directly, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard."
+    }
+  ]
+}

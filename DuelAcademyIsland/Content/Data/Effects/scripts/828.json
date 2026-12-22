@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 828,
+  "name": "Ojama Trio",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Special Summon 3 \"Ojama Tokens\" (Beast-Type/LIGHT/2 Stars/ATK 0/DEF 1000) in Defense Position on your opponent's side of the field. The tokens cannot be Tributed for a Tribute Summon. When an \"Ojama Token\" is destroyed, the controller takes 300 points of damage.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "828_tokens",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 3,
+          "player": "opponent",
+          "name": "Ojama Token",
+          "monster_type": "Beast",
+          "attribute": "LIGHT",
+          "level": 2,
+          "atk": 0,
+          "def": 1000,
+          "amount": 300,
+          "mode": "no_tribute_summon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_monster",
+        "count_max": 2
+      },
+      "source_text": "Special Summon 3 \"Ojama Tokens\" (Beast-Type/LIGHT/2 Stars/ATK 0/DEF 1000) in Defense Position on your opponent's side of the field. The tokens cannot be Tributed for a Tribute Summon. When an \"Ojama Token\" is destroyed, the controller takes 300 points of damage."
+    }
+  ]
+}

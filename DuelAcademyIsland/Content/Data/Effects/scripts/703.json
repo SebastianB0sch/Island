@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "card_id": 703,
+  "name": "Bottomless Shifting Sand",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "At the end of your opponent's turn, destroy the face-up monster(s) with the highest ATK on the field. During your own Standby Phase, if you have 4 or less cards in your hand, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "703_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "At the end of your opponent's turn, destroy the face-up monster(s) with the highest ATK on the field. During your own Standby Phase, if you have 4 or less cards in your hand, this card is destroyed."
+    },
+    {
+      "id": "703_sink",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            },
+            "pick": "highest_atk"
+          },
+          "reason": "Bottomless Shifting Sand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "At the end of your opponent's turn, destroy the face-up monster(s) with the highest ATK on the field. During your own Standby Phase, if you have 4 or less cards in your hand, this card is destroyed."
+    },
+    {
+      "id": "703_fade",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Bottomless Shifting Sand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "hand_max": 4
+      },
+      "source_text": "At the end of your opponent's turn, destroy the face-up monster(s) with the highest ATK on the field. During your own Standby Phase, if you have 4 or less cards in your hand, this card is destroyed."
+    }
+  ]
+}

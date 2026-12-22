@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 672,
+  "name": "Kelbek",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Any monster that attacks this card is returned to its owner's hand. Damage calculation is applied normally.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "672_bounce",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$attacker",
+          "reason": "Kelbek"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked"
+      },
+      "source_text": "Any monster that attacks this card is returned to its owner's hand. Damage calculation is applied normally."
+    }
+  ]
+}

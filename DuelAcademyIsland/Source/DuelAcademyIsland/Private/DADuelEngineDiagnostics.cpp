@@ -110,7 +110,7 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 			AddError(FString::Printf(TEXT("%s %s contains a card with no instance uid."), SideName, Zone));
 			return;
 		}
-		if (Card.Data.Id <= 0)
+		if (Card.Data.Id <= 0 && !Card.bToken)
 		{
 			AddError(FString::Printf(TEXT("%s %s uid %d has no card id."), SideName, Zone, Card.Uid));
 		}
@@ -346,7 +346,7 @@ namespace
 			{
 				for (const FDuelCard& Card : Cards)
 				{
-					if (Card.IsValid() && Card.Owner == Owner)
+					if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 					{
 						++Count;
 					}
@@ -359,14 +359,14 @@ namespace
 			CountArray(Side.Extra);
 			for (const FDuelCard& Card : Side.Monsters)
 			{
-				if (Card.IsValid() && Card.Owner == Owner)
+				if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 				{
 					++Count;
 				}
 			}
 			for (const FDuelCard& Card : Side.Spells)
 			{
-				if (Card.IsValid() && Card.Owner == Owner)
+				if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 				{
 					++Count;
 				}

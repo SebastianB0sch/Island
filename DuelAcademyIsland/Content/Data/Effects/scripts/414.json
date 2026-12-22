@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 414,
+  "name": "Robbin' Goblin",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time 1 of your monsters inflicts damage to your opponent's Life Points, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "414_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time 1 of your monsters inflicts damage to your opponent's Life Points, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard."
+    },
+    {
+      "id": "414_steal",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "opponent",
+          "mode": "random",
+          "count": 1,
+          "reason": "Robbin' Goblin"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent",
+        "field_scan": true
+      },
+      "source_text": "Each time 1 of your monsters inflicts damage to your opponent's Life Points, 1 card is randomly selected from your opponent's hand and discarded to the Graveyard."
+    }
+  ]
+}

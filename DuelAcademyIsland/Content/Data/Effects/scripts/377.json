@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 377,
+  "name": "Dark Magic Curtain",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). You can Special Summon 1 \"Dark Magician\" from your Deck at the cost of half your Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "377_call",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "pay_lp",
+          "mode": "half"
+        },
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "attack"
+        },
+        {
+          "op": "shuffle",
+          "player": "self"
+        },
+        {
+          "op": "summon_lock",
+          "player": "self",
+          "mode": "both"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "name": "Dark Magician"
+        }
+      },
+      "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). You can Special Summon 1 \"Dark Magician\" from your Deck at the cost of half your Life Points."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 52,
+  "name": "White Magical Hat",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts damage to your opponent's Life Points, 1 card must be discarded randomly from your opponent's hand to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "52_discard",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "opponent",
+          "mode": "random",
+          "count": 1,
+          "reason": "White Magical Hat"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "When this card inflicts damage to your opponent's Life Points, 1 card must be discarded randomly from your opponent's hand to the Graveyard."
+    }
+  ]
+}

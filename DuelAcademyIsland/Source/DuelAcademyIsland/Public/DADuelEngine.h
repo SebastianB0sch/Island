@@ -68,6 +68,13 @@ struct FDuelCard
 	int32 Counters = 0;
 	/** ATK gained for as long as the card stays on the field (Power Bond). */
 	int32 AtkBonus = 0;
+	/** The zone the card was in before it last moved. */
+	EDuelZone LastZone = EDuelZone::None;
+	/** A Token exists only on the field: it vanishes when it leaves. */
+	bool bToken = false;
+	bool bNoTributeSummon = false;
+	/** Damage to the controller when the Token is destroyed (Ojama Trio). */
+	int32 TokenDamage = 0;
 
 	bool IsValid() const { return Uid > 0; }
 	bool IsMonster() const { return Data.CardType.Contains(TEXT("Monster")); }
@@ -75,6 +82,18 @@ struct FDuelCard
 	bool IsTrap() const { return Data.CardType == TEXT("Trap"); }
 	bool IsFusion() const { return Data.CardType.Contains(TEXT("Fusion")); }
 	bool IsRitual() const { return Data.CardType.Contains(TEXT("Ritual")); }
+};
+
+struct FDuelTokenSpec
+{
+	FString Name;
+	FString MonsterType;
+	FString Attribute;
+	int32 Level = 1;
+	int32 Atk = 0;
+	int32 Def = 0;
+	int32 DestroyDamage = 0;
+	bool bNoTributeSummon = false;
 };
 
 struct FDuelSide
@@ -92,7 +111,10 @@ struct FDuelSide
 	FDuelCard Field;
 	bool bNormalSummoned = false;
 	bool bBattleDamageZeroThisTurn = false;
-	bool bSkipDraw = false;
+	/** Draw Phases this side still has to skip. */
+	int32 SkipDraws = 0;
+	/** Hino-Kagu-Tsuchi: the hand is discarded before the next draw. */
+	bool bDiscardHandNextDraw = false;
 	/** Damage this side takes in its own End Phase (Power Bond). */
 	int32 EndPhaseDamage = 0;
 };
@@ -518,6 +540,7 @@ private:
 	void ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
 	void ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed,
 		int32 TrapUid, bool bNegated, bool bRevealed);
+	void DeclareAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
 	void FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
 	void ResolveKuribohLv10(EDuelOwner DefenderSide, EDuelOwner AttackerSide);
 	void ResetMultiAttackAfterNegation(int32 AttackerUid);
@@ -600,6 +623,8 @@ private:
 	int32 EmptyMonsterZone(EDuelOwner Side) const;
 	int32 EmptySpellZone(EDuelOwner Side) const;
 	int32 CountMonsters(EDuelOwner Side) const;
+	/** Monsters that can be offered for a Tribute Summon (some Tokens cannot). */
+	int32 CountTributes(EDuelOwner Side) const;
 	int32 CountSpells(EDuelOwner Side) const;
 	TArray<FDuelCard*> OwnMonsters(EDuelOwner Side);
 	TArray<FDuelCard*> FaceUpMonsters(EDuelOwner Side);
@@ -662,7 +687,26 @@ private:
 	void CleanupEquips(FDuelCard& Card);
 	void ReturnControl(FDuelCard& Card);
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */
-	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
+	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner = true);
+	/** Both duelists lose Life Points at the same moment, so it can end in a draw. */
+	void InflictDamageToBoth(int32 Amount, const FString& Reason);
+	/** What a card's text says about the ways it may be summoned. */
+	struct FSummonRules
+	{
+		bool bNoNormalSummon = false;
+		bool bNoSpecialSummon = false;
+		bool bNeedsToonWorld = false;
+	};
+	const FSummonRules& GetSummonRules(const FDuelCard& Card) const;
+	mutable TMap<int32, FSummonRules> SummonRulesCache;
+	bool bDrawPhaseDraw = false;
+	bool HasFaceUpCard(EDuelOwner Side, const TCHAR* Name) const;
+	bool HasExodia(EDuelOwner Side) const;
+	void NotifyDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle);
+	void EndBattlePhaseByEffect();
+	void SummonTokens(EDuelOwner Side, const FDuelTokenSpec& Spec, int32 Count);
+	/** Marauding Captain and friends: false when the monster may not be chosen. */
+	bool CanBeAttackTarget(const FDuelCard& Target) const;
 	void InflictBattleDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void GainLp(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void PayLp(EDuelOwner Side, int32 Amount, const FString& Reason);

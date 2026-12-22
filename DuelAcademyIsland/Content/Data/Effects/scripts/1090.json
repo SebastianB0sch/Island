@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 1090,
+  "name": "Poison Fangs",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time a Beast-Type monster inflicts Battle Damage to your opponent's Life Points, inflict 500 points of damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1090_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Each time a Beast-Type monster inflicts Battle Damage to your opponent's Life Points, inflict 500 points of damage to your opponent's Life Points."
+    },
+    {
+      "id": "1090_venom",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Poison Fangs"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent",
+        "field_scan": true,
+        "event_source": {
+          "monster_type": "Beast"
+        }
+      },
+      "source_text": "Each time a Beast-Type monster inflicts Battle Damage to your opponent's Life Points, inflict 500 points of damage to your opponent's Life Points."
+    }
+  ]
+}

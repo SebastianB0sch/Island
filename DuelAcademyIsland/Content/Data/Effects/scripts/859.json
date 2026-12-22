@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 859,
+  "name": "Sasuke Samurai #3",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, your opponent draws cards until his/her hand has 7 cards.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "859_draw",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 7,
+          "mode": "until",
+          "player": "opponent",
+          "reason": "Sasuke Samurai #3"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, your opponent draws cards until his/her hand has 7 cards."
+    }
+  ]
+}

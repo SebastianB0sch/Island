@@ -29,6 +29,7 @@ enum class EDEffectTrigger : uint8
 	OnAttackTarget,
 	OnDamageStep,
 	OnDamageCalculated,
+	OnDamageStepEnd,
 	OnBattleDamage,
 	OnBattleDestroy,
 	OnBattleDestroyByAttacker,
@@ -37,6 +38,10 @@ enum class EDEffectTrigger : uint8
 	OnRemovedFromField,
 	OnPositionChange,
 	OnDraw,
+	OnLpGain,
+	OnDamageTaken,
+	OnSpellActivated,
+	OnTrapActivated,
 	OnStandby,
 	OnMain,
 	OnEnd,
@@ -84,6 +89,8 @@ struct FDEffectEvent
 	bool bByBattle = false;
 	bool bDirectAttack = false;
 	bool bDamageStep = false;
+	/** First card of a draw: "each time you draw a card (or cards)". */
+	bool bFirstOfBatch = true;
 	FString SourceZoneAtEvent;
 	FString CustomContext;
 };
@@ -132,7 +139,11 @@ public:
 	// Event bus (called by the engine and by the self-test).
 	void OnDuelStart();
 	void OnTurnStart(EDuelOwner Side);
-	void OnDraw(EDuelOwner Side, const FDuelCard& Card);
+	void OnDraw(EDuelOwner Side, const FDuelCard& Card, bool bFirstOfBatch = true);
+	void OnLpGained(EDuelOwner Side, int32 Amount);
+	/** Side activated a Spell or Trap Card, whether or not it resolves. */
+	void OnCardActivated(EDuelOwner Side, bool bTrap, const FDuelCard* Card);
+	void OnDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle);
 	void OnStandby(EDuelOwner Side);
 	void OnMain(EDuelOwner Side);
 	void OnBattleStart(EDuelOwner Side);
@@ -148,6 +159,12 @@ public:
 	void OnAttackTarget(FDuelCard& Attacker, FDuelCard* Target);
 	void OnDamageStep(FDuelCard& Attacker, FDuelCard* Target);
 	void OnDamageCalculated(FDuelCard& Attacker, FDuelCard* Target);
+	/**
+	 * End of the Damage Step.  Both battling monsters are passed as they were
+	 * before damage calculation, because either may be gone by now.  Effects
+	 * that last "during the Damage Step only" end here.
+	 */
+	void OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard& Target);
 	void OnBattleDamage(EDuelOwner Receiver, int32 Amount, FDuelCard& Attacker, FDuelCard* Target, bool bDirect);
 	void OnBattleDestroyByAttacker(FDuelCard& Attacker, const FDuelCard& Destroyed);
 	void OnPositionChanged(FDuelCard& Card, EDuelPosition PreviousPosition);
@@ -185,7 +202,9 @@ public:
 	int32 GetAtkModifier(int32 Uid) const;
 	int32 GetDefModifier(int32 Uid) const;
 	int32 GetSpellSpeedOverride(int32 CardId) const;
+	/** Traps are locked for everyone (Jinzo), or for this side only when Side is given. */
 	bool IsTrapActivationLocked() const { return bTrapActivationLocked; }
+	bool IsTrapActivationLocked(EDuelOwner Side) const { return bTrapActivationLocked || TrapLockSides.Contains(static_cast<uint8>(Side)); }
 	bool IsCardActivationLocked(const FDuelCard& Card) const;
 	bool IsTrapEffectNegated() const { return bTrapEffectNegated; }
 	bool IsSpellActivationLocked() const { return bSpellActivationLocked; }
@@ -206,10 +225,29 @@ public:
 	bool IsPositionChangeLocked(const FDuelCard& Card) const;
 	int32 GetMaxAttackers(EDuelOwner Side) const;
 	bool ConsumeAttackNegated();
+	/** Ancient Gears: no Spell or Trap may answer this monster's attack. */
+	bool AreAttackResponsesLocked(int32 AttackerUid) const { return AttackResponseLockUids.Contains(AttackerUid); }
+	/** Eagle Eye: no Trap may answer this monster's Normal Summon. */
+	bool AreSummonResponsesLocked(int32 Uid) const { return SummonResponseLockUids.Contains(Uid); }
+	/** Marauding Captain: false while another effect shields this monster. */
+	bool CanBeAttacked(const FDuelCard& Target) const { return !ShieldedFromAttackUids.Contains(Target.Uid); }
+	/** What the monster's controller has to give up for each attack it declares. */
+	int32 GetAttackLpCost(int32 Uid) const { const int32* Lp = AttackLpCosts.Find(Uid); return Lp ? *Lp : 0; }
+	int32 GetAttackTributeCost(int32 Uid) const { const int32* Count = AttackTributeCosts.Find(Uid); return Count ? *Count : 0; }
+	bool ShouldPreventEffectDamage(EDuelOwner Side) const { return PreventEffectDamageSides.Contains(static_cast<uint8>(Side)); }
+	bool IsControlLocked(int32 Uid) const { return ControlLockUids.Contains(Uid); }
+	/** The monsters this one destroys by battle have their effects negated. */
+	bool NegatesBattleVictims(int32 Uid) const { return NegateVictimUids.Contains(Uid); }
+	bool NegatesFlipVictims(int32 Uid) const { return NegateVictimUids.Contains(Uid) || NegateFlipVictimUids.Contains(Uid); }
+	/** Protector of the Sanctuary: this side draws in its Draw Phase only. */
+	bool IsEffectDrawLocked(EDuelOwner Side) const { return DrawLockSides.Contains(static_cast<uint8>(Side)); }
+	void NegateEffectsInGraveyard(int32 Uid) { NegatedUids.Add(Uid); }
 
 	/** Destruction replacement / destination hooks. */
 	bool ShouldPreventDestruction(const FDuelCard& Card, bool bByBattle, const FString& Reason) const;
 	bool ShouldBanishInsteadOfGrave(const FDuelCard& Card) const;
+	/** Uses up "once per turn, not destroyed by battle" (Gyroid). */
+	void ConsumeBattleProtection(int32 Uid);
 
 	/** Persistence / continuous registration queries used by the engine. */
 	bool ShouldStayOnFieldAfterActivation(const FDuelCard& Card) const;
@@ -275,6 +313,12 @@ private:
 		bool bRequireGraveyardDestination = false;
 	};
 
+	struct FDEffectStats
+	{
+		int32 Atk = 0;
+		int32 Def = 0;
+	};
+
 	struct FDEffectContext
 	{
 		FDEffectScript Script;
@@ -283,6 +327,8 @@ private:
 		EDuelOwner Chooser = EDuelOwner::Player;
 		TArray<int32> TargetUids;
 		TArray<int32> CostUids;
+		/** ATK/DEF the involved monsters had when the effect began to resolve. */
+		TMap<int32, FDEffectStats> Stats;
 		/** Cards already chosen for a cost or operation with its own selector. */
 		struct FStepPick
 		{
@@ -337,6 +383,31 @@ private:
 	TSet<int32> EndBattleDefenseUids;
 	TSet<int32> PreventDestructionUids;
 	TSet<int32> PreventBattleDestructionUids;
+	/** Protected until the current Damage Step ends. */
+	TSet<int32> DamageStepProtectedUids;
+	/** Continuous: survives one battle each turn; Used holds this turn's. */
+	TSet<int32> BattleOncePerTurnUids;
+	TSet<int32> UsedBattleProtectionUids;
+	TSet<int32> AttackResponseLockUids;
+	TSet<int32> SummonResponseLockUids;
+	TSet<int32> ShieldedFromAttackUids;
+	TSet<int32> ControlLockUids;
+	TSet<int32> NegateVictimUids;
+	TSet<int32> NegateFlipVictimUids;
+	/** Continuous: cards that destroy themselves as things stand now. */
+	TSet<int32> SelfDestructUids;
+	/** Monsters that cannot attack up to and including this turn. */
+	TMap<int32, int32> AttackLockUntilTurn;
+	TSet<uint8> DrawLockSides;
+	/** Cards whose own effects stay negated until they are summoned again. */
+	TSet<int32> NegatedUids;
+	TSet<int32> EndPhaseDestroyUids;
+	TMap<int32, int32> AttackLpCosts;
+	TMap<int32, int32> AttackTributeCosts;
+	TSet<uint8> PreventEffectDamageSides;
+	TSet<uint8> TrapLockSides;
+	TSet<uint8> SpellLockSides;
+	TSet<uint8> QuickPlayLockSides;
 	TSet<int32> BanishInsteadOfGraveUids;
 	TSet<int32> SpiritReturnUids;
 	TSet<int32> ContinuousCannotAttackUids;
@@ -359,6 +430,10 @@ private:
 	TSet<uint8> ContinuousNormalSummonLockSides;
 	TSet<uint8> ContinuousSpecialSummonLockSides;
 	int32 LastRandomResult = 0;
+	/** Heads of the last coin toss, or the total of the last die roll. */
+	int32 LastOutcome = 0;
+	/** The card the running script moved last ("$last"). */
+	int32 LastMovedUid = 0;
 	TArray<int32> LastRandomResults;
 	bool bTrapActivationLocked = false;
 	bool bTrapEffectNegated = false;
@@ -391,6 +466,10 @@ private:
 
 	bool EvaluateCondition(const TSharedPtr<FJsonObject>& Condition, const FDuelCard& Subject,
 		const FDuelCard& SourceCard, const FDEffectEvent& Event, bool bContinuousRegistration = false) const;
+	/** The monster Source (or the monster it is equipped to) is battling in this event. */
+	int32 BattleOpponentUid(const FDuelCard& Source, const FDEffectEvent& Event) const;
+	/** The card a "$..." reference stands for; 0 when there is none. */
+	int32 ResolveReference(const FString& Reference, const FDEffectContext& Context) const;
 	bool EvaluateCustomCondition(const FString& Custom, const FDuelCard& Subject,
 		const FDuelCard& SourceCard, const FDEffectEvent& Event) const;
 	bool IsSourceAvailable(const FDEffectScript& Script, const FDuelCard& Source,
@@ -502,6 +581,11 @@ private:
 	void RegisterDestructionReplacement(int32 Uid, const FString& Mode, bool bContinuous);
 
 	void ClearCardState(int32 Uid);
+	/** Clears the marks RecomputeContinuous sets again from the cards in play. */
+	void ResetContinuousMarks();
+	void ProcessSelfDestructs();
+	/** Applies a selector's "pick" (highest_atk) to the cards that passed its filter. */
+	void NarrowPicks(const TSharedPtr<FJsonObject>& Selector, TArray<int32>& Uids) const;
 	void ExpireLingering(EDuelOwner EndingSide, bool bBattlePhaseOnly);
 	void ResetTurnRestrictions();
 	bool HasContinuousStatScript(int32 CardId, EDEffectTrigger Trigger) const;

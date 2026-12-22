@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 95,
+  "name": "Dimensional Warrior",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card Attacks or is attacked, both this card and the opposing monster are removed from play and cannot return during the current Duel.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "95_rift",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$battle_opponent",
+          "reason": "Dimensional Warrior"
+        },
+        {
+          "op": "banish",
+          "target": "$self",
+          "reason": "Dimensional Warrior"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "source_text": "When this card Attacks or is attacked, both this card and the opposing monster are removed from play and cannot return during the current Duel."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "card_id": 350,
+  "name": "Reflect Bounder",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this face-up Attack Position card is attacked by a monster on your opponent's side of the field, before damage calculation is resolved in the Damage Step, this card inflicts damage to your opponent's Life Points equal to the ATK of the attacking monster. Then, after damage calculation is resolved, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "350_reflect",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Reflect Bounder",
+          "mode": "atk",
+          "of": "$attacker"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "face_up": true,
+          "position": "attack"
+        },
+        "custom": "self_attacked"
+      },
+      "source_text": "When this face-up Attack Position card is attacked by a monster on your opponent's side of the field, before damage calculation is resolved in the Damage Step, this card inflicts damage to your opponent's Life Points equal to the ATK of the attacking monster. Then, after damage calculation is resolved, this card is destroyed."
+    },
+    {
+      "id": "350_break",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Reflect Bounder"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "face_up": true,
+          "position": "attack"
+        },
+        "custom": "self_attacked"
+      },
+      "source_text": "When this face-up Attack Position card is attacked by a monster on your opponent's side of the field, before damage calculation is resolved in the Damage Step, this card inflicts damage to your opponent's Life Points equal to the ATK of the attacking monster. Then, after damage calculation is resolved, this card is destroyed."
+    }
+  ]
+}

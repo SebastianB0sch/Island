@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 718,
+  "name": "Coffin Seller",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time your opponent's Monster Cards are sent to the Graveyard, inflict 300 points of Direct Damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "718_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time your opponent's Monster Cards are sent to the Graveyard, inflict 300 points of Direct Damage to your opponent's Life Points."
+    },
+    {
+      "id": "718_toll",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Coffin Seller"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "field_scan": true,
+        "controller": "opponent",
+        "card_type": "Monster"
+      },
+      "source_text": "Each time your opponent's Monster Cards are sent to the Graveyard, inflict 300 points of Direct Damage to your opponent's Life Points."
+    }
+  ]
+}

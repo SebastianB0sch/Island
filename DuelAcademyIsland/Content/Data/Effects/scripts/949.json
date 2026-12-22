@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "card_id": 949,
+  "name": "Archlord Zerato",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by offering 1 face-up \"Warrior of Zera\" on your side of the field as a Tribute while \"The Sanctuary in the Sky\" is on the field. If \"The Sanctuary in the Sky\" is on your side of the field, discard 1 LIGHT Monster Card from your hand to the Graveyard to destroy all monsters on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "949_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "name": "The Sanctuary in the Sky",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Warrior of Zera",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Warrior of Zera",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by offering 1 face-up \"Warrior of Zera\" on your side of the field as a Tribute while \"The Sanctuary in the Sky\" is on the field. If \"The Sanctuary in the Sky\" is on your side of the field, discard 1 LIGHT Monster Card from your hand to the Graveyard to destroy all monsters on your opponent's side of the field."
+    },
+    {
+      "id": "949_judge",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all"
+          },
+          "reason": "Archlord Zerato"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Sanctuary in the Sky",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_hand",
+            "count_filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by offering 1 face-up \"Warrior of Zera\" on your side of the field as a Tribute while \"The Sanctuary in the Sky\" is on the field. If \"The Sanctuary in the Sky\" is on your side of the field, discard 1 LIGHT Monster Card from your hand to the Graveyard to destroy all monsters on your opponent's side of the field."
+    }
+  ]
+}

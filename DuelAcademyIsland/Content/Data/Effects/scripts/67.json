@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 67,
+  "name": "Tainted Wisdom",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is changed from Attack Position to Defense Position, shuffle your own Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "67_shuffle",
+      "trigger": "on_position_change",
+      "operations": [
+        {
+          "op": "shuffle",
+          "player": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "position": "defense"
+          },
+          {
+            "name": "Tainted Wisdom"
+          }
+        ]
+      },
+      "source_text": "When this card is changed from Attack Position to Defense Position, shuffle your own Deck."
+    }
+  ]
+}

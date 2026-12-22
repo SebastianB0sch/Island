@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 953,
+  "name": "The Sanctuary in the Sky",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Battle Damage to the controller of a Fairy-Type monster from a battle involving that Fairy-Type monster becomes 0.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "953_aegis",
+      "trigger": "field_continuous",
+      "operations": [
+        {
+          "op": "battle_damage_zero",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "monster_type": "Fairy",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "face_up": true
+      },
+      "source_text": "Battle Damage to the controller of a Fairy-Type monster from a battle involving that Fairy-Type monster becomes 0."
+    }
+  ]
+}

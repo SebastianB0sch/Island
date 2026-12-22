@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "card_id": 674,
+  "name": "Agido",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is destroyed and sent to the Graveyard as a result of battle, roll a six-sided die. You can Special Summon 1 Fairy-Type monster from your Graveyard whose Level Stars are equal to the number rolled. If the result is 6, you can Special Summon a Level 6 or higher monster.",
+  "notes": [
+    "The best Fairy of the rolled Level is taken."
+  ],
+  "scripts": [
+    {
+      "id": "674_roll",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "monster_type": "Fairy",
+              "card_type": "Monster",
+              "level_is_roll": true
+            }
+          },
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Agido"
+      },
+      "source_text": "When this card is destroyed and sent to the Graveyard as a result of battle, roll a six-sided die. You can Special Summon 1 Fairy-Type monster from your Graveyard whose Level Stars are equal to the number rolled. If the result is 6, you can Special Summon a Level 6 or higher monster."
+    }
+  ]
+}

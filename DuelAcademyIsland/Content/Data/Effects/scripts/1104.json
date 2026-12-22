@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "card_id": 1104,
+  "name": "Red-Eyes Darkness Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 1 \"Red-Eyes B. Dragon\" on your side of the field.  Increase the ATK of this card by 300 points for each Dragon-Type monster in your Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1104_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Red-Eyes B. Dragon"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Red-Eyes B. Dragon"
+            }
+          }
+        }
+      ],
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 1 \"Red-Eyes B. Dragon\" on your side of the field.  Increase the ATK of this card by 300 points for each Dragon-Type monster in your Graveyard."
+    },
+    {
+      "id": "1104_graves",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 300,
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "monster_type": "Dragon"
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 1 \"Red-Eyes B. Dragon\" on your side of the field.  Increase the ATK of this card by 300 points for each Dragon-Type monster in your Graveyard."
+    }
+  ]
+}

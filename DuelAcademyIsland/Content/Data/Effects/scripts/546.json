@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "card_id": 546,
+  "name": "Fairy Box",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time a monster on your opponent's side of the field attacks, toss a coin and call Heads or Tails. If you call it right, the attacking monster's ATK becomes 0 only during the Battle Phase. Pay 500 Life Points during each of your Standby Phases. If you cannot, this card is destroyed.",
+  "notes": [
+    "Heads counts as a correct call.",
+    "An upkeep that would leave 0 Life Points counts as one that cannot be paid."
+  ],
+  "scripts": [
+    {
+      "id": "546_coin",
+      "trigger": "on_attack_declared",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "modify_atk",
+              "target": "$attacker",
+              "amount": 0,
+              "mode": "become"
+            }
+          ]
+        }
+      ],
+      "duration": "until_end_of_battle_phase",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "custom": "attack_declared_against_controller"
+      },
+      "source_text": "Each time a monster on your opponent's side of the field attacks, toss a coin and call Heads or Tails. If you call it right, the attacking monster's ATK becomes 0 only during the Battle Phase. Pay 500 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "546_upkeep_fail",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Fairy Box"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_max": 500
+      },
+      "source_text": "Each time a monster on your opponent's side of the field attacks, toss a coin and call Heads or Tails. If you call it right, the attacking monster's ATK becomes 0 only during the Battle Phase. Pay 500 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "546_upkeep",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "pay_lp",
+          "amount": 500
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_min": 501
+      },
+      "source_text": "Each time a monster on your opponent's side of the field attacks, toss a coin and call Heads or Tails. If you call it right, the attacking monster's ATK becomes 0 only during the Battle Phase. Pay 500 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "546_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time a monster on your opponent's side of the field attacks, toss a coin and call Heads or Tails. If you call it right, the attacking monster's ATK becomes 0 only during the Battle Phase. Pay 500 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    }
+  ]
+}

@@ -169,7 +169,12 @@
         "on_battle_destroy_by_attacker",
         "on_position_change",
         "on_tribute_summon",
-        "inherent_summon"
+        "inherent_summon",
+        "on_damage_step_end",
+        "on_lp_gain",
+        "on_damage_taken",
+        "on_spell_activated",
+        "on_trap_activated"
       ]
     },
     "duration": {
@@ -181,7 +186,8 @@
         "while_face_up",
         "until_leave_field",
         "permanent",
-        "lingering"
+        "lingering",
+        "until_end_of_damage_step"
       ]
     },
     "condition": {
@@ -415,6 +421,31 @@
         },
         "field_scan": {
           "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/condition"
+        },
+        "battle_opponent": {
+          "$ref": "#/$defs/condition"
+        },
+        "event_source": {
+          "$ref": "#/$defs/condition"
+        },
+        "is_self": {
+          "type": "boolean"
+        },
+        "level_is_roll": {
+          "type": "boolean"
+        },
+        "summoned_this_turn": {
+          "type": "boolean"
+        },
+        "monster_deficit_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "opponent_lp_max": {
+          "type": "integer"
         }
       }
     },
@@ -475,6 +506,12 @@
         },
         "reveal": {
           "type": "boolean"
+        },
+        "pick": {
+          "enum": [
+            "highest_atk"
+          ],
+          "description": "Keeps only the best cards among those that pass the filter."
         }
       }
     },
@@ -517,7 +554,10 @@
         "equipped_monster",
         "self_all",
         "opponent_all",
-        "all_cards_and_hands"
+        "all_cards_and_hands",
+        "self_hand_deck_graveyard",
+        "self_field_cards",
+        "opponent_field_cards"
       ]
     },
     "operation": {
@@ -543,7 +583,9 @@
                 "$trigger",
                 "$attacker",
                 "$attack_target",
-                "$equipped"
+                "$equipped",
+                "$battle_opponent",
+                "$last"
               ]
             }
           ]
@@ -685,6 +727,47 @@
           "items": {
             "$ref": "#/$defs/operation"
           }
+        },
+        "of": {
+          "enum": [
+            "$self",
+            "$target",
+            "$cost",
+            "$trigger",
+            "$attacker",
+            "$attack_target",
+            "$equipped",
+            "$battle_opponent",
+            "$last"
+          ],
+          "description": "The card whose stats an atk/def/base_* mode reads."
+        },
+        "if_last": {
+          "$ref": "#/$defs/condition"
+        },
+        "if_roll": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          }
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "atk": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "def": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -754,22 +837,29 @@
       "enum": [
         "add_counter",
         "allow_fusion",
+        "attack_cost",
         "attack_directly",
         "attack_lock",
+        "attack_response_lock",
         "banish",
         "battle_damage_modifier",
         "battle_damage_zero",
         "battle_position_lock",
         "change_position",
         "control",
+        "control_lock",
         "copy",
         "damage",
         "declare_name",
         "destroy",
+        "destroy_at_end",
         "destroy_replace",
         "destruction_replacement",
         "discard",
         "draw",
+        "draw_lock",
+        "effect_damage_zero",
+        "end_battle_phase",
         "equip",
         "excavate",
         "extra_attack",
@@ -787,6 +877,9 @@
         "negate",
         "negate_activation",
         "negate_attack",
+        "negate_battle_victims",
+        "none",
+        "pay_lp",
         "piercing",
         "place_counter",
         "prevent_battle_damage",
@@ -800,15 +893,20 @@
         "ritual",
         "roll_die",
         "search",
+        "self_destruct",
         "send_to_grave",
         "send_to_graveyard",
         "set",
+        "shield_from_attacks",
         "shuffle",
+        "skip_draw",
         "skip_phase",
         "special_summon",
         "spirit_return",
         "summon",
         "summon_lock",
+        "summon_response_lock",
+        "summon_token",
         "take_control",
         "toss_coin",
         "union_equip",

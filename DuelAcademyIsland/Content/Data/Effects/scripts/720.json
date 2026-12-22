@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "card_id": 720,
+  "name": "Lava Golem",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster must be Special Summoned on your opponent's side of the field by offering 2 monsters on your opponent's side of the field as a Tribute. This card inflicts 1000 points of Direct Damage to the Life Points of this card's controller during each of his/her Standby Phases. When you Special Summon this monster, you cannot Normal Summon or Set a monster during the same turn.",
+  "notes": [
+    "Burns whoever controls it."
+  ],
+  "scripts": [
+    {
+      "id": "720_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack",
+          "to": "opponent"
+        },
+        {
+          "op": "summon_lock",
+          "player": "self",
+          "mode": "normal_only"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 2
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "opponent_monster",
+            "count": 2
+          }
+        }
+      ],
+      "source_text": "This monster must be Special Summoned on your opponent's side of the field by offering 2 monsters on your opponent's side of the field as a Tribute. This card inflicts 1000 points of Direct Damage to the Life Points of this card's controller during each of his/her Standby Phases. When you Special Summon this monster, you cannot Normal Summon or Set a monster during the same turn."
+    },
+    {
+      "id": "720_burn",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "self",
+          "reason": "Lava Golem"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self"
+      },
+      "source_text": "This monster must be Special Summoned on your opponent's side of the field by offering 2 monsters on your opponent's side of the field as a Tribute. This card inflicts 1000 points of Direct Damage to the Life Points of this card's controller during each of his/her Standby Phases. When you Special Summon this monster, you cannot Normal Summon or Set a monster during the same turn."
+    }
+  ]
+}

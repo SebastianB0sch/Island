@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "card_id": 999,
+  "name": "Andro Sphinx",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When \"Pyramid of Light\" is on the field, you can pay 500 Life Points to Special Summon this monster from your hand. This card cannot attack during the turn that it is Summoned. This card cannot be Special Summoned from the Graveyard. When a Defense Position monster on your opponent's side of the field is destroyed by this card, inflict damage to your opponent's Life Points equal to half of the ATK of the destroyed monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "999_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "name": "Pyramid of Light",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "lp_min": 501
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 500
+        }
+      ],
+      "source_text": "When \"Pyramid of Light\" is on the field, you can pay 500 Life Points to Special Summon this monster from your hand. This card cannot attack during the turn that it is Summoned. This card cannot be Special Summoned from the Graveyard. When a Defense Position monster on your opponent's side of the field is destroyed by this card, inflict damage to your opponent's Life Points equal to half of the ATK of the destroyed monster."
+    },
+    {
+      "id": "999_slow",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$self",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "summoned_this_turn": true
+      },
+      "source_text": "When \"Pyramid of Light\" is on the field, you can pay 500 Life Points to Special Summon this monster from your hand. This card cannot attack during the turn that it is Summoned. This card cannot be Special Summoned from the Graveyard. When a Defense Position monster on your opponent's side of the field is destroyed by this card, inflict damage to your opponent's Life Points equal to half of the ATK of the destroyed monster."
+    },
+    {
+      "id": "999_burn",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Andro Sphinx",
+          "mode": "base_atk",
+          "of": "$trigger",
+          "divisor": 2
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self",
+        "position": "defense",
+        "controller": "opponent"
+      },
+      "source_text": "When \"Pyramid of Light\" is on the field, you can pay 500 Life Points to Special Summon this monster from your hand. This card cannot attack during the turn that it is Summoned. This card cannot be Special Summoned from the Graveyard. When a Defense Position monster on your opponent's side of the field is destroyed by this card, inflict damage to your opponent's Life Points equal to half of the ATK of the destroyed monster."
+    }
+  ]
+}

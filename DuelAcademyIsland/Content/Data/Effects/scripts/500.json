@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "card_id": 500,
+  "name": "Valkyrion the Magna Warrior",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Special Summoned by offering \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" from your hand or the field as a Tribute.  If \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" exist in the Graveyard, you can offer this card as a Tribute to Special Summon these 3 cards to the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "500_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_all",
+            "count_filter": {
+              "name": "Alpha The Magnet Warrior"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_all",
+            "count_filter": {
+              "name": "Beta The Magnet Warrior"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_all",
+            "count_filter": {
+              "name": "Gamma The Magnet Warrior"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_all",
+            "count": 1,
+            "filter": {
+              "name": "Alpha The Magnet Warrior"
+            }
+          }
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_all",
+            "count": 1,
+            "filter": {
+              "name": "Beta The Magnet Warrior"
+            }
+          }
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_all",
+            "count": 1,
+            "filter": {
+              "name": "Gamma The Magnet Warrior"
+            }
+          }
+        }
+      ],
+      "source_text": "This card can only be Special Summoned by offering \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" from your hand or the field as a Tribute.  If \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" exist in the Graveyard, you can offer this card as a Tribute to Special Summon these 3 cards to the field."
+    },
+    {
+      "id": "500_split",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Alpha The Magnet Warrior"
+            }
+          },
+          "position": "attack"
+        },
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Beta The Magnet Warrior"
+            }
+          },
+          "position": "attack"
+        },
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Gamma The Magnet Warrior"
+            }
+          },
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_max": 3
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Alpha The Magnet Warrior"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Beta The Magnet Warrior"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Gamma The Magnet Warrior"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": "$self"
+        }
+      ],
+      "source_text": "This card can only be Special Summoned by offering \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" from your hand or the field as a Tribute.  If \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" exist in the Graveyard, you can offer this card as a Tribute to Special Summon these 3 cards to the field."
+    }
+  ]
+}

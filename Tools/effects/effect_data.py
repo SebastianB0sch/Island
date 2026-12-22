@@ -30,13 +30,12 @@ MANIFEST_PATH = EFFECTS_DIR / "card_effect_manifest.json"
 CANDIDATES_PATH = EFFECTS_DIR / "fusion_candidates.json"
 TIER1_PATH = EFFECTS_DIR / "tier1_cards.json"
 LEGAL_CARDS_PATH = EFFECTS_DIR / "legal_cards.json"
+ENGINE_PRIVATE = ROOT / "DuelAcademyIsland" / "Source" / "DuelAcademyIsland" / "Private"
+#: Engine sources that resolve cards in C++.  The AI and diagnostics files name
+#: cards too, but naming a card there does not implement it.
 ENGINE_CPP = (
-    ROOT
-    / "DuelAcademyIsland"
-    / "Source"
-    / "DuelAcademyIsland"
-    / "Private"
-    / "DADuelEngine.cpp"
+    ENGINE_PRIVATE / "DADuelEngine.cpp",
+    ENGINE_PRIVATE / "DADuelEngineSummons.cpp",
 )
 
 OPTIONAL_USAGE_DIRS = [
@@ -203,9 +202,9 @@ def engine_name_literals() -> set[str]:
     loose: Tier 0 coverage is only credited when a card also passes the
     vanilla test, so a name literal alone never counts as scripting.
     """
-    if not ENGINE_CPP.exists():
-        return set()
-    source = ENGINE_CPP.read_text(encoding="utf-8", errors="replace")
+    source = "\n".join(
+        path.read_text(encoding="utf-8", errors="replace") for path in ENGINE_CPP if path.exists()
+    )
     return set(re.findall(r'TEXT\("((?:[^"\\]|\\.)*)"\)', source))
 
 

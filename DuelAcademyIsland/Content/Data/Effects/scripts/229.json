@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 229,
+  "name": "The Bistro Butcher",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts damage to your opponent, your opponent must draw 2 cards from his/her Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "229_draw",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "opponent",
+          "reason": "The Bistro Butcher"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "When this card inflicts damage to your opponent, your opponent must draw 2 cards from his/her Deck."
+    }
+  ]
+}

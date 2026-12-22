@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 1085,
+  "name": "Shadowslayer",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If the only cards on your opponent's Monster Card Zones are Defense Position monsters, this card can attack your opponent's Life Points directly.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1085_slip",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 1
+          },
+          {
+            "not": {
+              "count_zone": "opponent_monster",
+              "count_filter": {
+                "position": "attack"
+              },
+              "count_min": 1
+            }
+          }
+        ]
+      },
+      "source_text": "If the only cards on your opponent's Monster Card Zones are Defense Position monsters, this card can attack your opponent's Life Points directly."
+    }
+  ]
+}

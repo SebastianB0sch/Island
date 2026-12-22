@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 298,
+  "name": "House of Adhesive Tape",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If the DEF of a monster summoned by your opponent (excluding Special Summon) is 500 points or less, the monster is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "298_trap",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "House of Adhesive Tape"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "def_max": 500,
+        "face_up": true,
+        "not": {
+          "summon_type": "special"
+        }
+      },
+      "target": {
+        "zone": "trigger_source",
+        "count": 1
+      },
+      "source_text": "If the DEF of a monster summoned by your opponent (excluding Special Summon) is 500 points or less, the monster is destroyed."
+    }
+  ]
+}

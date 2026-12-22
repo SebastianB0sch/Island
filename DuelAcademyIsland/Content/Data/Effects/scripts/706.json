@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 706,
+  "name": "Reckless Greed",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Draw 2 cards from your Deck and skip your next 2 Draw Phases.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "706_draw",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "self",
+          "reason": "Reckless Greed"
+        },
+        {
+          "op": "skip_draw",
+          "player": "self",
+          "count": 2
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Draw 2 cards from your Deck and skip your next 2 Draw Phases."
+    }
+  ]
+}

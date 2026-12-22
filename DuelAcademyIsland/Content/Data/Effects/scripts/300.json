@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 300,
+  "name": "Widespread Ruin",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when your opponent declares an attack. Destroy 1 monster with the highest ATK among your opponent's Attack Position monsters.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "300_blast",
+      "trigger": "on_attack_declared",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Widespread Ruin"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "custom": "attack_declared_against_controller"
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "position": "attack"
+        },
+        "pick": "highest_atk"
+      },
+      "source_text": "You can only activate this card when your opponent declares an attack. Destroy 1 monster with the highest ATK among your opponent's Attack Position monsters."
+    }
+  ]
+}

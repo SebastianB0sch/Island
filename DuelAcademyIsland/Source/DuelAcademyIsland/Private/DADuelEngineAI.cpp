@@ -822,7 +822,7 @@ bool FDuelEngine::AiChooseTributes(EDuelOwner Side, int32 Count, TArray<int32>& 
 	TArray<const FDuelCard*> Candidates;
 	for (const FDuelCard& Monster : SideRef(Side).Monsters)
 	{
-		if (Monster.IsValid()) Candidates.Add(&Monster);
+		if (Monster.IsValid() && !Monster.bNoTributeSummon) Candidates.Add(&Monster);
 	}
 	if (Candidates.Num() < Count)
 	{
@@ -921,7 +921,7 @@ void FDuelEngine::AiPerformNormalSummon(const FAiAction& Action)
 		{
 			CleanupEquips(Tribute);
 			Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("tribute")), *CardName(Tribute)), TEXT("summon"));
-			MoveToGrave(Tribute, TEXT("tribute"), true);
+			MoveToGrave(Tribute, TEXT("tribute summon"), true);
 			if (bWinnerSet)
 			{
 				State.Hand.Add(Copy);
@@ -1286,7 +1286,7 @@ void FDuelEngine::AiPlayBattlePhase()
 			if (bDirect) Consider(nullptr);
 			for (const FDuelCard& Defender : SideRef(Opp).Monsters)
 			{
-				if (Defender.IsValid()) Consider(&Defender);
+				if (Defender.IsValid() && CanBeAttackTarget(Defender)) Consider(&Defender);
 			}
 		}
 		if (BestAttacker == 0)

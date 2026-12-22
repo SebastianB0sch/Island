@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 907,
+  "name": "Mataza the Zapper",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster can attack twice during the same Battle Phase. As long as this card remains face-up on the field, control of this card cannot switch.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "907_twice",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "extra_attack",
+          "target": "$self",
+          "count": 1
+        },
+        {
+          "op": "control_lock",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This monster can attack twice during the same Battle Phase. As long as this card remains face-up on the field, control of this card cannot switch."
+    }
+  ]
+}

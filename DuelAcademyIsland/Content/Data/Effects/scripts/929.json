@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 929,
+  "name": "Inferno Hammer",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card destroys your opponent's monster and sends it to the Graveyard as a result of battle, you can select 1 face-up monster on your opponent's side of the field and flip it into face-down Defense Position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "929_hammer",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "face_down"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self"
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "When this card destroys your opponent's monster and sends it to the Graveyard as a result of battle, you can select 1 face-up monster on your opponent's side of the field and flip it into face-down Defense Position."
+    }
+  ]
+}

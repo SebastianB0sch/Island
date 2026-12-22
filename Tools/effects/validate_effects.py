@@ -57,7 +57,22 @@ CUSTOM_PREDICATES = {
     "inherent_summon",
     "opponent_activation",
     "attack_declared_against_controller",
+    "self_attacking",
+    "self_attacked",
+    "attacker_atk_below_self_def",
+    "damage_to_opponent",
+    "damage_to_self",
+    "lp_gain_by_self",
+    "equipped_dealt_damage",
+    "equipped_to_source",
+    "first_of_draw",
+    "sent_from_hand",
+    "summoned_from_graveyard",
 }
+
+# Fields any operation may carry: they decide whether it runs at all.
+OPERATION_GUARDS = {"if_last", "if_roll"}
+BATTLE_REFERENCES = {"$attacker", "$attack_target", "$battle_opponent", "$trigger"}
 
 # Required/optional fields per operation. The schema owns the full field list;
 # this table owns semantic requirements that JSON Schema cannot express cleanly.
@@ -65,34 +80,52 @@ OP_SPECS: dict[str, dict] = {
     "add_counter": {"required": {"target", "counter", "amount"}, "optional": {"max"}},
     "allow_fusion": {"required": {"fusion_type"}, "optional": {"banish_materials"}},
     "attack_directly": {"required": {"target"}, "optional": {}},
-    "attack_lock": {"required": set(), "optional": {"target", "mode", "player", "amount", "side_wide"}},
+    "attack_lock": {"required": set(), "optional": {"target", "mode", "player", "amount", "count", "side_wide"}},
     "banish": {"required": {"target"}, "optional": {"destination", "reason"}},
     "battle_damage_modifier": {"required": {"target"}, "optional": {"mode", "amount"}},
     "battle_damage_zero": {"required": {"target"}, "optional": {}},
     "battle_position_lock": {"required": {"target"}, "optional": {"mode"}},
-    "change_position": {"required": {"target", "position"}, "optional": {}},
+    "change_position": {"required": {"target", "position"}, "optional": {"mode"}},
+    "attack_cost": {"required": set(), "optional": {"target", "mode", "amount", "count"}},
+    "attack_response_lock": {"required": set(), "optional": {"target"}},
+    "control_lock": {"required": set(), "optional": {"target"}},
+    "draw_lock": {"required": set(), "optional": {"player"}},
+    "destroy_at_end": {"required": {"target"}, "optional": set()},
+    "effect_damage_zero": {"required": set(), "optional": set()},
+    "end_battle_phase": {"required": set(), "optional": set()},
+    "negate_battle_victims": {"required": set(), "optional": {"target", "mode"}},
+    "none": {"required": set(), "optional": set()},
+    "pay_lp": {"required": set(), "optional": {"amount", "mode"}},
+    "self_destruct": {"required": set(), "optional": {"target"}},
+    "shield_from_attacks": {"required": {"target"}, "optional": set()},
+    "skip_draw": {"required": set(), "optional": {"player", "count"}},
+    "summon_response_lock": {"required": set(), "optional": {"target"}},
+    "summon_token": {
+        "required": {"name", "count", "level", "atk", "def", "monster_type", "attribute"},
+        "optional": {"player", "amount", "mode"},
+    },
     "control": {"required": {"target"}, "optional": {"to"}},
     "copy": {"required": {"target"}, "optional": {"name", "card_id"}},
-    "damage": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
+    "damage": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
     "declare_name": {"required": {"name"}, "optional": {}},
     "destroy": {"required": {"target"}, "optional": {"reason"}},
     "destruction_replacement": {"required": {"target"}, "optional": {"mode", "reason"}},
     "destroy_replace": {"required": {"target"}, "optional": {"mode", "reason"}},
-    "discard": {"required": {"target"}, "optional": {"player", "reason"}},
-    "draw": {"required": {"count"}, "optional": {"player", "reason"}},
+    "discard": {"required": set(), "optional": {"target", "player", "mode", "count", "reason"}},
+    "draw": {"required": set(), "optional": {"count", "amount", "mode", "count_zone", "count_zones", "count_filter", "player", "reason"}},
     "equip": {"required": {"target"}, "optional": {}},
     "excavate": {"required": {"count", "target"}, "optional": {"destination", "reveal"}},
     "extra_attack": {"required": {"target"}, "optional": {"count"}},
     "fusion": {"required": set(), "optional": {"fusion_type", "card_id", "banish_materials"}},
-    "gain_lp": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
-    "heal": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
-    "inflict_damage": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
-    "inherent_special_summon": {"required": {"target"}, "optional": {"position"}},
-    "lock_activation": {"required": {"target"}, "optional": {"mode"}},
+    "gain_lp": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
+    "heal": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
+    "inflict_damage": {"required": {"amount"}, "optional": {"player", "reason", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
+    "inherent_special_summon": {"required": {"target"}, "optional": {"position", "to"}},
+    "lock_activation": {"required": set(), "optional": {"target", "mode", "player"}},
     "look_at_deck": {"required": {"count"}, "optional": {"player"}},
     "mill": {"required": {"count"}, "optional": {"player", "reason"}},
-    "modify_atk": {"required": {"target", "amount"}, "optional": {"counter", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
-    "modify_def": {"required": {"target", "amount"}, "optional": {"counter", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor"}},
+    "modify_atk": {"required": {"target", "amount"}, "optional": {"counter", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
+    "modify_def": {"required": {"target", "amount"}, "optional": {"counter", "mode", "count_zone", "count_zones", "count_filter", "multiplier", "divisor", "of"}},
     "must_attack": {"required": set(), "optional": {"target", "mode", "player", "amount", "side_wide"}},
     "negate": {"required": {"target"}, "optional": {"mode"}},
     "negate_activation": {"required": {"target"}, "optional": {"mode"}},
@@ -115,7 +148,7 @@ OP_SPECS: dict[str, dict] = {
     "set": {"required": {"target"}, "optional": {"position"}},
     "shuffle": {"required": set(), "optional": {"player"}},
     "skip_phase": {"required": set(), "optional": {"player", "mode"}},
-    "special_summon": {"required": {"target"}, "optional": {"position"}},
+    "special_summon": {"required": {"target"}, "optional": {"position", "mode"}},
     "spirit_return": {"required": {"target"}, "optional": {}},
     "summon": {"required": {"target"}, "optional": {"position"}},
     "summon_lock": {"required": set(), "optional": {"player", "mode"}},
@@ -136,7 +169,7 @@ COST_SPECS: dict[str, dict] = {
     "return_to_deck": {"required": {"target"}, "optional": {"count"}},
     "reveal": {"required": {"target"}, "optional": {}},
     "mill": {"required": {"count"}, "optional": {"player"}},
-    "remove_counter": {"required": {"target", "counter", "count"}, "optional": {}},
+    "remove_counter": {"required": {"counter", "count"}, "optional": {"target"}},
     "change_position": {"required": {"target", "position"}, "optional": {}},
     "skip_draw": {"required": {}, "optional": {}},
     "destroy_self": {"required": {}, "optional": {}},
@@ -150,10 +183,11 @@ TRIGGER_REFERENCES = {
     "on_flip_summon": {"$trigger"},
     "on_flip": {"$trigger"},
     "on_attack_declared": {"$attacker", "$trigger"},
-    "on_attack_target": {"$attacker", "$attack_target", "$trigger"},
-    "on_damage_step": {"$attacker", "$attack_target", "$trigger"},
-    "on_damage_calculated": {"$attacker", "$attack_target", "$trigger"},
-    "on_battle_damage": {"$attacker", "$attack_target", "$trigger"},
+    "on_attack_target": BATTLE_REFERENCES,
+    "on_damage_step": BATTLE_REFERENCES,
+    "on_damage_calculated": BATTLE_REFERENCES,
+    "on_damage_step_end": BATTLE_REFERENCES,
+    "on_battle_damage": BATTLE_REFERENCES,
     "on_battle_destroy_by_attacker": {"$attacker", "$trigger"},
     "on_sent_to_graveyard": {"$trigger"},
     "on_destroy": {"$trigger"},
@@ -312,7 +346,7 @@ def _check_target(
     known_refs: set[str],
 ) -> None:
     if isinstance(target, str):
-        if target not in {"$self", "$target", "$cost", "$trigger", "$attacker", "$attack_target", "$equipped"}:
+        if target not in {"$self", "$target", "$cost", "$trigger", "$attacker", "$attack_target", "$equipped", "$battle_opponent", "$last"}:
             report.error(location, f"{context}: unknown target reference '{target}'")
         return
     if not isinstance(target, dict):
@@ -356,8 +390,9 @@ def _check_condition(report: Report, location: str, condition) -> None:
             _check_condition(report, f"{location}.{key}[{index}]", child)
     if "not" in condition:
         _check_condition(report, f"{location}.not", condition["not"])
-    if "count_filter" in condition:
-        _check_condition(report, f"{location}.count_filter", condition["count_filter"])
+    for key in ("count_filter", "source", "battle_opponent", "event_source"):
+        if key in condition:
+            _check_condition(report, f"{location}.{key}", condition[key])
 
 
 def _check_operations(
@@ -392,7 +427,7 @@ def _check_operations(
                 op_location,
                 f"operation '{op}' is missing required field(s): {', '.join(sorted(missing))}",
             )
-        allowed = required | optional | {"op", "target", "notes"}
+        allowed = required | optional | OPERATION_GUARDS | {"op", "target", "notes"}
         unknown = set(operation) - allowed
         if unknown:
             report.error(
@@ -405,7 +440,7 @@ def _check_operations(
                 report.error(op_location, "uses $target but the script has no target selector")
             if target == "$cost" and not has_cost:
                 report.error(op_location, "uses $cost but the script has no cost")
-            if target.startswith("$") and target not in {"$self", "$target", "$cost", "$trigger", "$equipped"}.union(
+            if target.startswith("$") and target not in {"$self", "$target", "$cost", "$trigger", "$equipped", "$last"}.union(
                 TRIGGER_REFERENCES.get(trigger, set())
             ):
                 report.error(

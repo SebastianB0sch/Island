@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "card_id": 1057,
+  "name": "Dekoichi the Battlechanted Locomotive",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Draw 1 card. If you have face-up \"Bokoichi the Freightening Car\" card(s) on your side of the field, draw an additional card for each of them.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1057_draw",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Dekoichi the Battlechanted Locomotive"
+        },
+        {
+          "op": "draw",
+          "amount": 1,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Bokoichi the Freightening Car",
+            "face_up": true
+          },
+          "player": "self",
+          "reason": "Dekoichi the Battlechanted Locomotive"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Draw 1 card. If you have face-up \"Bokoichi the Freightening Car\" card(s) on your side of the field, draw an additional card for each of them."
+    }
+  ]
+}

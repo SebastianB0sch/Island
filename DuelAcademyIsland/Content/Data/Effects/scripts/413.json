@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "card_id": 413,
+  "name": "The Unhappy Maiden",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is sent to the Graveyard as a result of battle, the Battle Phase for that turn ends immediately.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "413_end",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "end_battle_phase"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "The Unhappy Maiden"
+      },
+      "source_text": "When this card is sent to the Graveyard as a result of battle, the Battle Phase for that turn ends immediately."
+    }
+  ]
+}

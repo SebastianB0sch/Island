@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 1112,
+  "name": "Ancient Gear Beast",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Special Summoned. The effects of your opponent's Effect Monster that this monster destroys as a result of battle are negated. If this card attacks, your opponent cannot activate any Spell or Trap Cards until the end of the Damage Step.",
+  "notes": [
+    "The Special Summon ban is read from the card text by the engine."
+  ],
+  "scripts": [
+    {
+      "id": "1112_lock",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_response_lock",
+          "target": "$self"
+        },
+        {
+          "op": "negate_battle_victims",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Special Summoned. The effects of your opponent's Effect Monster that this monster destroys as a result of battle are negated. If this card attacks, your opponent cannot activate any Spell or Trap Cards until the end of the Damage Step."
+    }
+  ]
+}

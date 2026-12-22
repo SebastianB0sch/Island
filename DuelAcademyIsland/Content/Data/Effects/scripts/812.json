@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 812,
+  "name": "Shinato, King of a Higher Plane",
+  "card_type": "Ritual Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Shinato's Ark\". You must also offer monsters whose total Level Stars equal 8 or more as a Tribute from the field or your hand. When a Defense Position monster on your opponent's side of the field is destroyed and sent to the Graveyard by this card as a result of battle, inflict damage to your opponent's Life Points equal to the original ATK of the destroyed monster.",
+  "notes": [
+    "Ritual Summoned by the engine with Shinato's Ark."
+  ],
+  "scripts": [
+    {
+      "id": "812_burn",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Shinato, King of a Higher Plane",
+          "mode": "base_atk",
+          "of": "$trigger"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self",
+        "position": "defense",
+        "controller": "opponent"
+      },
+      "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Shinato's Ark\". You must also offer monsters whose total Level Stars equal 8 or more as a Tribute from the field or your hand. When a Defense Position monster on your opponent's side of the field is destroyed and sent to the Graveyard by this card as a result of battle, inflict damage to your opponent's Life Points equal to the original ATK of the destroyed monster."
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "card_id": 463,
+  "name": "Numinous Healer",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when you take damage to your Life Points. Increase your Life Points by 1000 points. In addition, increase your Life Points by 500 points per card if there are additional \"Numinous Healer\" cards in the Graveyard.",
+  "notes": [
+    "Counts copies in both Graveyards."
+  ],
+  "scripts": [
+    {
+      "id": "463_heal",
+      "trigger": "on_damage_taken",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 1000,
+          "player": "self",
+          "reason": "Numinous Healer"
+        },
+        {
+          "op": "gain_lp",
+          "amount": 500,
+          "player": "self",
+          "reason": "Numinous Healer",
+          "mode": "per_card",
+          "count_zone": "graveyard",
+          "count_filter": {
+            "name": "Numinous Healer"
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_self"
+      },
+      "source_text": "You can activate this card when you take damage to your Life Points. Increase your Life Points by 1000 points. In addition, increase your Life Points by 500 points per card if there are additional \"Numinous Healer\" cards in the Graveyard."
+    }
+  ]
+}

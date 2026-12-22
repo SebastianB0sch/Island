@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 1017,
+  "name": "Penumbral Soldier Lady",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card battles with a LIGHT monster, increase the ATK of this card by 1000 points during the Damage Step.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1017_boost",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "attribute": "LIGHT"
+        }
+      },
+      "source_text": "If this card battles with a LIGHT monster, increase the ATK of this card by 1000 points during the Damage Step."
+    }
+  ]
+}
