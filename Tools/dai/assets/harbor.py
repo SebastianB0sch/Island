@@ -3752,7 +3752,7 @@ def _lh_shell(mb, rows, rfun, matfun, inward, seg=72):
     left open: the cells inside LH_DOOR / LH_WINDOWS are skipped."""
     a0d, a1d, dz0, dz1 = LH_DOOR
     rows = _lh_rows(rows)
-    base = len(mb.verts)
+    base, first = len(mb.verts), len(mb.faces)
     for z in rows:
         r = rfun(z)
         for i in range(seg):
@@ -3773,6 +3773,7 @@ def _lh_shell(mb, rows, rfun, matfun, inward, seg=72):
             mb.faces.append(f[::-1] if inward else f)
             mb.face_mats.append(m)
             mb.face_smooth.append(True)
+    mb.wrap_uv(first, base, len(rows), seg, True)
 
 
 def _polar_slab(mb, r0, r1, a0, a1, z, t, top, bot, side, step=10.0, caps=True, outer=False):

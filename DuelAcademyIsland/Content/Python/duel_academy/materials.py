@@ -1080,35 +1080,114 @@ TERRAIN_LAYERS = [
 # How each layer takes over from what lies under it (M_DA_Terrain, M_DA_Road): (height influence k, softness s).
 # With a = saturate((2 w - 1 + (h - h_below) k) / s + 0.5) and s <= 2 (1 - k), a layer is exactly absent at
 # weight 0 and exactly complete at weight 1; in between its own relief decides where it shows first - tufts,
-# stones and ridges break through, joints and hollows fill last - so no two grounds ever cross-fade.
+# stones and ridges break through, joints and hollows fill last - so no two grounds ever cross-fade. a then goes
+# through a smoothstep, so it neither starts nor ends with a kink. The loose grounds use (nearly) the widest
+# softness their k allows; only the paving, whose stones have edges of their own, stays crisp.
+# (Tools/dai/render.py LAYER_BLEND is the same table for the previews.)
 LAYER_BLEND = {
-    "ForestFloor": (0.6, 0.7), "Sand": (0.5, 0.9), "WetSand": (0.4, 1.0), "Ash": (0.5, 0.8),
-    "Rock": (0.7, 0.5), "Dirt": (0.6, 0.6), "Paving": (0.3, 0.35),
+    "ForestFloor": (0.5, 1.0), "Sand": (0.45, 1.1), "WetSand": (0.35, 1.3), "Ash": (0.45, 1.1),
+    "Rock": (0.55, 0.9), "Dirt": (0.5, 0.95), "Paving": (0.3, 0.45),
 }
 BLEND_NOISE = 0.5      # how far the break-up noise shifts a transition (never where a weight is 0 or 1)
 
 
-def _height_blend(g, weight, height, below, name, noise=None, weight_out=""):
+def _smooth01(g, x):
+    """x * x * (3 - 2 x) of a node in 0..1: a ramp without kinks at its ends."""
+    return g.mul(g.mul(x, x), g.sub(g.const(3.0), g.mul(x, g.const(2.0))))
+
+
+def _height_blend(g, weight, height, below, name, noise=None):
     """Blend factor of a layer over the surface below it (see LAYER_BLEND)."""
     k, soft = LAYER_BLEND[name]
-    w = g.sat(weight, weight_out)
+    w = g.sat(weight)
     if noise is not None:
         # w + (n - 0.5) B 4 w (1 - w): shifts the edge, leaves pure areas pure
         bell = g.mul(g.mul(w, g.one_minus(w)), g.const(4.0 * BLEND_NOISE))
         w = g.sat(g.add(w, g.mul(g.sub(noise, g.const(0.5)), bell)))
     rel = g.mul(g.sub(height, below), g.scalar(f"{name}BlendHeight", k))
     x = g.add(g.sub(g.mul(w, g.const(2.0)), g.const(1.0)), rel)
-    return g.sat(g.add(g.div(x, g.scalar(f"{name}BlendSoft", min(soft, 2.0 * (1.0 - k)))), g.const(0.5)))
+    return _smooth01(g, g.sat(g.add(g.div(x, g.scalar(f"{name}BlendSoft", min(soft, 2.0 * (1.0 - k)))), g.const(0.5))))
 
 
-def _terrain_surface(g, uv, info, world_m, road=None):
+def _layer_shares(g, splats):
+    """Splat weights -> what each layer covers of what lies under it: w / (1 - the weights of the layers over
+    it). The layers are laid one over the other, so with the plain weights a spot that is half rock and half
+    forest floor would still show a quarter of the grass at the very bottom: a green line along every edge
+    between two other grounds. splats: {"A": node, "B": node}. Returns {layer: node}."""
+    shares, rest = {}, None
+    for name, splat in reversed(TERRAIN_LAYERS):
+        if splat is None:
+            continue
+        w = g.sat(splats[splat[0]], splat[1])
+        # (nothing left for it = the layers above hide it: what the 8-bit remainder says there does not matter)
+        shares[name] = w if rest is None else g.sat(g.div(w, g.maxn(rest, g.const(0.02))))
+        rest = g.sub(rest if rest is not None else g.const(1.0), w)
+    return shares
+
+
+# Layers that lie on steep ground: also projected from the side (_cliff_layer), or a cliff would show the
+# texture smeared down its face.
+CLIFF_LAYERS = {"Rock"}
+CLIFF_VARIATION_TILES = 0.17      # repeats of the brightness noise on a cliff per repeat of its texture
+
+
+def _terrain_frame(g, sign):
+    """The terrain's tangent frame on whatever mesh is being drawn: (normal, tangent = world +X laid into the
+    surface, bitangent = the direction v grows in). sign: +1 / -1 node, the sign of dv/dy."""
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    x_axis = g.const3((1, 0, 0))
+    tangent = g.one_input(unreal.MaterialExpressionNormalize, g.sub(x_axis, g.mul(vn, g.dot(vn, x_axis))))
+    bitangent = g.mul(g.op(unreal.MaterialExpressionCrossProduct, vn, tangent), sign)
+    return vn, tangent, bitangent
+
+
+def _cliff_layer(g, name, color, normal, tiles, tint, world_m, frame):
+    """Triplanar version of a layer: `color` / `normal` (its samples from above) blended with the same textures
+    projected along world X and Y by the direction the ground faces. Level ground gets the top projection
+    alone. Relief and roughness stay those of the top projection. Returns (color, normal) with the side
+    projections' relief turned into the terrain's tangent frame."""
+    vn, tangent, bitangent = frame
+    # weights: the 4th power of the ground normal's components, scaled to add up to 1
+    sq = g.mul(vn, vn)
+    p = g.mul(sq, sq)
+    w = g.div(p, g.maxn(g.dot(p, g.const3((1, 1, 1))), g.const(1e-4)))
+    wx, wy, wz = g.mask(w, "r"), g.mask(w, "g"), g.mask(w, "b")
+    pos = g.mul(g.node(unreal.MaterialExpressionWorldPosition), g.const(1.0 / (world_m * 100.0)))
+    pos = g.mul(pos, tiles)                                           # texture repeats, like the top projection
+    x, y, down = g.mask(pos, "r"), g.mask(pos, "g"), g.mul(g.mask(pos, "b"), g.const(-1.0))
+    # broad patches of light and dark over a face (a texture repeats every few metres up and along it)
+    broad = g.tex("", T("T_Noise"), S_LIN, g.mul(g.append(g.add(x, y), down), g.const(CLIFF_VARIATION_TILES)),
+                  param=False)
+    shade = g.lerp(g.const(1.0), g.lerp(g.const(0.76), g.const(1.24), broad, "", "", "R"), g.one_minus(wz))
+    col = g.mul(color, wz)
+    nz = g.mul(g.mask(normal, "b", "RGB"), wz)
+    nxy = g.mul(g.mask(normal, "rg", "RGB"), wz)
+    zero = g.const(0.0)
+    for u, weight, facing_x in ((y, wx, True), (x, wy, False)):
+        suv = g.append(u, down)
+        c = g.mul(g.tex("", T(f"T_Terrain_{name}_BC"), S_COL, suv, param=False), tint, "RGB", "")
+        n = g.tex("", T(f"T_Terrain_{name}_N"), S_NRM, suv, param=False)
+        # the relief as a tilt in world space: x along the face (world Y or X), y down (v grows downwards)
+        along, fall = g.mask(n, "r", "RGB"), g.mul(g.mask(n, "g", "RGB"), g.const(-1.0))
+        tilt = g.append(g.append(zero, along) if facing_x else g.append(along, zero), fall)
+        ts = g.append(g.dot(tilt, tangent), g.dot(tilt, bitangent))
+        col = g.add(col, g.mul(c, weight))
+        nxy = g.add(nxy, g.mul(ts, weight))
+        nz = g.add(nz, g.mul(g.mask(n, "b", "RGB"), weight))
+    return g.mul(col, shade), g.append(nxy, nz)
+
+
+def _terrain_surface(g, uv, info, world_m, frame, road=None):
     """The ground at `uv` (island-normalised, the splat maps' layout): colour, normal, roughness.
 
     Eight layers (T_Terrain_<Layer>_BC / _N / _R / _H) chosen by the splat maps and blended by height
     (_height_blend). road = (paving, earth): extra 0..1 coverages laid over the result with the very same
     blend, first the terrain's own Dirt layer (trodden earth: footpaths), then its Paving layer - 0 gives
     the terrain exactly, 1 that layer - which is what M_DA_Road draws on road ribbons, footpaths and bridge
-    decks, so paving, path, verge and ground are one continuous surface."""
+    decks, so paving, path, verge and ground are one continuous surface.
+    frame: _terrain_frame, for the layers that are projected from the side as well (CLIFF_LAYERS).
+    Returns (colour, normal, roughness, brightness): the large-scale brightness variation is applied after the
+    fade to the far colour map (_terrain_finish), so it does not change with distance."""
     splat_a = g.tex("SplatA", T("T_TerrainSplatA"), S_MSK, uv)
     splat_b = g.tex("SplatB", T("T_TerrainSplatB"), S_MSK, uv)
     # large-scale brightness variation breaks up visible tiling
@@ -1120,14 +1199,20 @@ def _terrain_surface(g, uv, info, world_m, road=None):
     fray1 = g.tex("", T("T_Noise"), S_LIN, g.mul(uv, g.const(world_m / 7.0)), param=False)
     fray2 = g.tex("", T("T_Noise"), S_LIN, g.mul(uv, g.const(world_m / 2.6)), param=False)
     fray = g.add(g.mul(fray1, g.const(0.6), "R"), g.mul(fray2, g.const(0.4), "R"))
+    shares = _layer_shares(g, {"A": splat_a, "B": splat_b})
     color = normal = rough = height = None
     n_out, r_out = "RGB", "R"
     paving = dirt = None
     for name, splat in TERRAIN_LAYERS:
         tile_m = float(info.get(name, {}).get("tile_m", 4.0))
-        luv = g.mul(uv, g.scalar(f"{name}Tiles", world_m / tile_m))
-        c = g.mul(g.tex(f"{name}Albedo", T(f"T_Terrain_{name}_BC"), S_COL, luv), g.vector(f"{name}Tint", (1, 1, 1)), "RGB", "")
+        tiles, tint = g.scalar(f"{name}Tiles", world_m / tile_m), g.vector(f"{name}Tint", (1, 1, 1))
+        luv = g.mul(uv, tiles)
+        c = g.mul(g.tex(f"{name}Albedo", T(f"T_Terrain_{name}_BC"), S_COL, luv), tint, "RGB", "")
         n = g.tex(f"{name}Normal", T(f"T_Terrain_{name}_N"), S_NRM, luv)
+        n_in = "RGB"
+        if name in CLIFF_LAYERS:
+            c, n = _cliff_layer(g, name, c, n, tiles, tint, world_m, frame)
+            n_in = ""
         r = g.tex(f"{name}Rough", T(f"T_Terrain_{name}_R"), S_MSK, luv)
         h_tex = T(f"T_Terrain_{name}_H")      # relief; a flat 0.5 without it (plain cross-fade edges)
         h = g.mask(g.tex(f"{name}Height", h_tex, S_MSK, luv), "r") if h_tex is not None else g.const(0.5)
@@ -1138,10 +1223,9 @@ def _terrain_surface(g, uv, info, world_m, road=None):
         if splat is None:
             color, normal, rough, height = c, n, r, h
             continue
-        tex_node = splat_a if splat[0] == "A" else splat_b
-        a = _height_blend(g, tex_node, h, height, name, noise=fray, weight_out=splat[1])
+        a = _height_blend(g, shares[name], h, height, name, noise=fray)
         color = g.lerp(color, c, a)
-        normal = g.lerp(normal, n, a, n_out, "RGB")
+        normal = g.lerp(normal, n, a, n_out, n_in)
         rough = g.lerp(rough, r, a, r_out, "R")
         height = g.lerp(height, h, a)
         n_out, r_out = "", ""
@@ -1156,29 +1240,30 @@ def _terrain_surface(g, uv, info, world_m, road=None):
             normal = g.lerp(normal, n, a, "", "RGB")
             rough = g.lerp(rough, r, a, "", "R")
             height = g.lerp(height, h, a)
-    color = g.mul(color, brightness)
-    return color, normal, rough
+    return color, normal, rough, brightness
 
 
-def _terrain_finish(g, uv, color, normal, rough, mpc, frame=None):
+def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
     """Far-distance macro colour, wet shoreline, water darkening and caustics, then the outputs - shared by
     the terrain and the road material so the two cannot drift apart.
     frame: None = the normal is in the mesh's own tangent space (the terrain: its UVs are the island's);
-    else a +1 / -1 node (the sign of dv/dy) and the normal goes out in world space."""
+    else the _terrain_frame to turn it with, and it goes out in world space."""
     # far distance: blend to the baked colour map so the island reads well from afar
     macro = g.tex("ColorMap", T("T_TerrainColor"), S_COL, uv, clamp=True)
     depth = g.node(unreal.MaterialExpressionPixelDepth)
     far = g.one_input(unreal.MaterialExpressionSaturate, g.mul(g.sub(depth, g.const(12000.0)), g.const(1.0 / 50000.0)))
-    final = g.lerp(color, macro, g.mul(far, g.scalar("MacroBlend", 0.75)), "", "RGB")
+    final = g.lerp(color, macro, g.mul(_smooth01(g, far), g.scalar("MacroBlend", 0.75)), "", "RGB")
+    final = g.mul(final, brightness)
     roughness = g.mul(rough, g.scalar("RoughnessScale", 1.0))
     shore_tex = T("T_WaterShore")
     if shore_tex is not None:
         sh = g.tex("", shore_tex, S_MSK, uv, param=False, clamp=True)
         wet = g.mul(sh, g.scalar("WetStrength", 0.8), "A", "")
         under = g.mask(sh, "b")
-        # wet sand / soil: darker, more saturated, glossy
+        # wet sand / soil: darker, more saturated, glossy. The band runs on under the water and fades out with
+        # depth there, handing over to the submerged tone (never both at once), so the waterline draws no line
         final = g.mul(final, g.lerp(g.const(1.0), g.const(0.62), wet))
-        final = g.mul(final, g.lerp(g.const(1.0), g.scalar("SubmergedDarken", 0.8), under))
+        final = g.mul(final, g.lerp(g.const(1.0), g.scalar("SubmergedDarken", 0.8), g.mul(under, g.one_minus(wet))))
         roughness = g.lerp(roughness, g.const(0.25), wet)
         caustics_tex = T("T_Caustics")
         if caustics_tex is not None:
@@ -1203,13 +1288,9 @@ def _terrain_finish(g, uv, color, normal, rough, mpc, frame=None):
     g.out(final, unreal.MaterialProperty.MP_BASE_COLOR)
     normal = g.lerp(g.const3((0, 0, 1)), normal, g.scalar("NormalStrength", 1.0))
     if frame is not None:
-        # the terrain's tangent frame rebuilt on another mesh (M_DA_Road): tangent = world +X, bitangent =
-        # the direction v grows in, both laid into the surface - the layer normals light a ribbon or a bridge
-        # deck exactly as they light the ground, whatever UVs and rotation that mesh has
-        vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-        x_axis = g.const3((1, 0, 0))
-        tangent = g.one_input(unreal.MaterialExpressionNormalize, g.sub(x_axis, g.mul(vn, g.dot(vn, x_axis))))
-        bitangent = g.mul(g.op(unreal.MaterialExpressionCrossProduct, vn, tangent), frame)
+        # the terrain's tangent frame rebuilt on another mesh (M_DA_Road): the layer normals light a ribbon or
+        # a bridge deck exactly as they light the ground, whatever UVs and rotation that mesh has
+        vn, tangent, bitangent = frame
         ws = g.add(g.add(g.mul(tangent, g.mask(normal, "r")), g.mul(bitangent, g.mask(normal, "g"))),
                    g.mul(vn, g.mask(normal, "b")))
         normal = g.one_input(unreal.MaterialExpressionNormalize, ws)
@@ -1240,8 +1321,10 @@ def build_terrain(mpc=None):
     info, world_m = _terrain_inputs()
     g = Graph("M_DA_Terrain")
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
-    color, normal, rough = _terrain_surface(g, uv, info, world_m)
-    _terrain_finish(g, uv, color, normal, rough, mpc)
+    # MirrorY = 1 for a level built with a mirrored Y axis (only the side projections of cliffs need it here)
+    frame = _terrain_frame(g, g.lerp(g.const(1.0), g.const(-1.0), g.scalar("MirrorY", 0.0)))
+    color, normal, rough, bright = _terrain_surface(g, uv, info, world_m, frame)
+    _terrain_finish(g, uv, color, normal, rough, bright, mpc)
     return g.finish()
 
 
@@ -1268,9 +1351,10 @@ def build_road(mpc=None):
     # earth = G - R: green alone is a footpath; white (a mesh without colours) and the greys of the road
     # ribbons carry none
     earth = g.mul(g.sat(g.sub(vc, vc, "G", "R")), g.scalar("Earth", 1.0))
-    color, normal, rough = _terrain_surface(g, uv, info, world_m, road=(cover, earth))
+    frame = _terrain_frame(g, g.lerp(g.const(1.0), g.const(-1.0), mirror))
+    color, normal, rough, bright = _terrain_surface(g, uv, info, world_m, frame, road=(cover, earth))
     g.settings(tangent_space_normal=False)
-    _terrain_finish(g, uv, color, normal, rough, mpc, frame=g.lerp(g.const(1.0), g.const(-1.0), mirror))
+    _terrain_finish(g, uv, color, normal, rough, bright, mpc, frame=frame)
     return g.finish()
 
 
@@ -1387,8 +1471,9 @@ def mirror_water_instances(palette, instances):
     n = 0
     for name, spec in palette.items():
         mi = instances.get(name) or C.load(f"{C.MAT_DIR}/MI_{name}")
-        if spec.get("kind") == "road" and mi is not None:
-            # M_DA_Road looks the terrain's maps up by world position: mirror that lookup with the level
+        if spec.get("kind") in ("road", "terrain") and mi is not None:
+            # M_DA_Road looks the terrain's maps up by world position: mirror that lookup with the level (and
+            # with it the frame in which both materials light the side projections of cliffs)
             try:
                 MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 1.0)
                 MEL.update_material_instance(mi)
@@ -1524,6 +1609,8 @@ def build_instances(palette, masters):
                 # the terrain's surface with its Paving layer laid on by vertex colour: nothing to tint
                 MEL.set_material_instance_scalar_parameter_value(mi, "Paving", float(spec.get("paving", 1.0)))
                 MEL.set_material_instance_scalar_parameter_value(mi, "Earth", float(spec.get("earth", 1.0)))
+                MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 0.0)
+            elif kind == "terrain":
                 MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 0.0)
             elif kind in ("lava", "beam"):
                 MEL.set_material_instance_vector_parameter_value(mi, "Tint", col)

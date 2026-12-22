@@ -372,6 +372,8 @@ def build_textures(log=print):
 #       replaces T_<DetailName>_D (luminance detail of the photo) and T_<DetailName>_N
 #   "terrain":  {"<Layer>": {"albedo": ..., "normal": ..., "normal_gl": ..., "rough": ..., "tile_m": 4.0,
 #                            "tint": [1, 1, 1]}}
+#       both take "patch": {"axes": "x" / "y" / "xy", "width": 0.2, "feather": 0.055} for a set whose pattern
+#       breaks at its left-right / top-bottom edge: patch_edge sews a strip of the tile's interior over it
 #       -> T_Terrain_<Layer>_BC / _N / _R  (full colour layers for M_DA_Terrain) and _H (relief, for the
 #          height-blended transitions between layers; derived from the normal map)
 TERRAIN_LAYER_NAMES = ["Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt", "Paving"]
@@ -393,10 +395,25 @@ def _load_img(rel, size, mode="RGB"):
             arr = np.asarray(img, dtype=np.float32)
             arr = arr / max(arr.max(), 1.0)
             img = Image.fromarray((arr * 255).astype(np.uint8))
-        img = img.convert(mode)
-        if size and img.size != (size, size):
-            img = img.resize((size, size), Image.LANCZOS)
+        img = _resize_wrapped(img.convert(mode), size)
     return np.asarray(img).astype(np.float32) / 255.0
+
+
+def _resize_wrapped(img, size):
+    """Lanczos resize of a tile: the filter reads across the borders from the opposite side. (Pillow's own
+    resize stops at the image edge, which leaves the first and last rows filtered differently - a faint line
+    at every repeat.)"""
+    if not size or img.size == (size, size):
+        return img
+    a = np.asarray(img)
+    h, w = a.shape[:2]
+    fx, fy = w / size, h / size
+    m = 8                                                      # margin in output pixels, cut off again below
+    mx, my = int(math.ceil(m * fx)), int(math.ceil(m * fy))
+    pad = np.pad(a, ((my, my), (mx, mx)) + ((0, 0),) * (a.ndim - 2), mode="wrap")
+    box = (mx - m * fx, my - m * fy, mx + w + m * fx, my + h + m * fy)
+    out = Image.fromarray(pad).resize((size + 2 * m, size + 2 * m), Image.LANCZOS, box=box)
+    return out.crop((m, m, m + size, m + size))
 
 
 def _dx_normal(arr, gl):
@@ -404,6 +421,158 @@ def _dx_normal(arr, gl):
     if gl:
         arr[..., 1] = 1.0 - arr[..., 1]
     return arr
+
+
+# --------------------------------------------------------------------------- closing and levelling photo tiles
+def seam_ratio(a, axis):
+    """How much a tile jumps across its wrap edge: the mean step between the last and the first line along
+    `axis` over the largest step between any two neighbouring lines inside the tile. <= 1: the edge is no
+    more visible than the texture itself."""
+    b = np.moveaxis(np.asarray(a, np.float32), axis, 0)
+    step = np.abs(b - np.roll(b, 1, axis=0)).reshape(b.shape[0], -1).mean(1)
+    return float(step[0] / max(step[1:].max(), 1e-9))
+
+
+def _cut(cost):
+    """Cheapest path down the rows of `cost` (one column per row, neighbouring rows at most one apart) that
+    starts and ends in the same column, so it closes when the tile repeats."""
+    rows, cols = cost.shape
+
+    def run(c):
+        acc, back = c.copy(), np.zeros((rows, cols), np.int64)
+        for r in range(1, rows):
+            prev = np.pad(acc[r - 1], 1, constant_values=np.inf)
+            three = np.stack([prev[:-2], prev[1:-1], prev[2:]])
+            k = np.argmin(three, axis=0)
+            back[r] = np.arange(cols) + k - 1
+            acc[r] += np.take_along_axis(three, k[None], 0)[0]
+        path = np.empty(rows, np.int64)
+        path[-1] = int(np.argmin(acc[-1]))
+        for r in range(rows - 1, 0, -1):
+            path[r - 1] = back[r, path[r]]
+        return path
+    mid = run(np.concatenate([cost[rows // 2:], cost[:rows // 2]]))[rows // 2]      # where it likes to cross
+    pinned = cost.copy()
+    pinned[0], pinned[-1] = np.inf, np.inf
+    pinned[0, mid], pinned[-1, mid] = cost[0, mid], cost[-1, mid]
+    return run(pinned)
+
+
+def patch_edge(maps, guide, axis, slide=True, width=0.09, feather=0.005):
+    """Covers the wrap edge of a tile whose *pattern* breaks there (ripples that end, tiles cut in half)
+    with a strip of the tile's own interior: the strip that fits best on both sides (searched over every
+    offset of the guide map), sewn in along the cheapest cut, feathered over `feather` tile widths
+    to either side (wide for soft, wavy ground; narrow where stones or tiles have edges). All maps of the
+    set are cut along the same line, so colour, relief and roughness stay registered.
+    slide: the strip may also be shifted along the edge (only when the other axis already wraps)."""
+    def across(a):
+        a = np.asarray(a, np.float32)
+        a = a[..., None] if a.ndim == 2 else a
+        return a if axis == 1 else np.swapaxes(a, 0, 1)
+    shapes = [np.shape(m) for m in maps]
+    work = [across(m) for m in maps]
+    g = across(guide)
+    h, w = g.shape[:2]
+    half = max(int(w * width), 8)
+    core = max(half // 5, 2)                                   # always patch: +-core around the edge
+    # put the edge in the middle: column c0 is the first column of the tile
+    c0 = w // 2
+    g = np.roll(g, c0, axis=1)
+    lap = np.zeros(w, np.float32)
+    lap[c0 - half:c0 - core] = 1.0
+    lap[c0 + core:c0 + half] = 1.0
+    M = np.broadcast_to(lap, (h, w))
+    fm = np.conj(np.fft.fft2(M))
+    own = float((M[..., None] * g * g).sum())
+    power, cross = np.zeros((h, w)), np.zeros((h, w))
+    for c in range(g.shape[2]):
+        power += np.real(np.fft.ifft2(np.fft.fft2(g[..., c] ** 2) * fm))
+        cross += np.real(np.fft.ifft2(np.fft.fft2(g[..., c]) * np.conj(np.fft.fft2(M * g[..., c]))))
+    # difference relative to the contrast of both strips (a plain difference would always favour the blandest
+    # strip of the tile), and the contrasts themselves must match
+    power = np.maximum(power, own * 1e-3)
+    err = (own + power - 2.0 * cross) / (own + power) + 0.1 * np.abs(np.log(power / own))
+    # err[dy, dx]: strip taken from (y + dy, x + dx); it must not contain the edge itself
+    ok = np.zeros(w, bool)
+    ok[2 * half:w - 2 * half] = True
+    err[:, ~ok] = np.inf
+    if not slide:
+        err[1:] = np.inf
+    dy, dx = np.unravel_index(int(np.argmin(err)), err.shape)
+
+    def taken(a):
+        return np.roll(a, (-dy, -dx), axis=(0, 1))
+    diff = ((g - taken(g)) ** 2).sum(-1)
+    left = c0 - half + _cut(diff[:, c0 - half:c0 - core])
+    right = c0 + core + _cut(diff[:, c0 + core:c0 + half])
+    x = np.arange(w)[None, :]
+    soft = max(w * feather, 1.5)
+    if soft > 8.0:                                             # a wide feather follows the cut's general course
+        fy = np.fft.fftfreq(h) * h
+        low = np.exp(-0.5 * (fy * 2.0 * math.pi * soft / h) ** 2)
+        left, right = (np.real(np.fft.ifft(np.fft.fft(p) * low)) for p in (left, right))
+    from_left = 0.5 + (x - left[:, None]) / (2.0 * soft)
+    from_right = 0.5 + (right[:, None] - x) / (2.0 * soft)
+    t = np.clip(np.minimum(from_left, from_right), 0.0, 1.0)
+    t = (t * t * (3.0 - 2.0 * t))[..., None].astype(np.float32)
+    out = []
+    for a, shape in zip(work, shapes):
+        a = np.roll(a, c0, axis=1)
+        a = np.roll(a * (1.0 - t) + taken(a) * t, -c0, axis=1)
+        out.append((a if axis == 1 else np.swapaxes(a, 0, 1)).reshape(shape))
+    return out
+
+
+def renormal(nrm):
+    """Unit length again after filtering a normal map (0..1 encoded)."""
+    n = np.asarray(nrm, np.float32) * 2.0 - 1.0
+    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    return n * 0.5 + 0.5
+
+
+def close_seams(albedo, normal=None, rough=None, axes="", width=0.09, feather=0.005):
+    """Makes a photo set wrap where its pattern breaks at the tile's edge. axes (registry key "patch"): "x" =
+    the left / right edge, "y" = the top / bottom edge, "xy" both, "" = the set already tiles.
+    Returns (albedo, normal, rough); missing maps stay None."""
+    maps = [None if m is None else np.asarray(m, np.float32) for m in (albedo, normal, rough)]
+    have = [i for i in range(3) if maps[i] is not None]
+    todo = [1 if ax == "x" else 0 for ax in axes]
+    for k, ax in enumerate(todo):
+        # fit the strip by relief and tone together, each scaled to its own contrast
+        guide = [maps[1]] if maps[1] is not None else []
+        guide.append(maps[0].mean(-1, keepdims=True) if maps[0].ndim == 3 else maps[0][..., None])
+        guide = np.concatenate([(g - g.mean((0, 1))) / (g.std() + 1e-9) for g in guide], -1)
+        patched = patch_edge([maps[i] for i in have], guide, ax, slide=(1 - ax) not in todo[k + 1:],
+                             width=width, feather=feather)
+        for i, m in zip(have, patched):
+            maps[i] = m
+    if maps[1] is not None and todo:
+        maps[1] = renormal(maps[1])
+    return tuple(None if m is None else np.clip(m, 0.0, 1.0) for m in maps)
+
+
+def level(a, cycles=2.5, amount=0.8):
+    """Evens out the broad light and dark patches of a tile (anything slower than `cycles` per tile), keeping
+    its mean and its detail: those patches are what gives a repeat away on a big wall or a lawn."""
+    x = np.asarray(a, np.float32)
+    y = x[..., None] if x.ndim == 2 else x
+    fy = np.fft.fftfreq(y.shape[0])[:, None] * y.shape[0]
+    fx = np.fft.fftfreq(y.shape[1])[None, :] * y.shape[1]
+    low = np.exp(-0.5 * (fx * fx + fy * fy) / (cycles * cycles))
+    mean = y.mean((0, 1), keepdims=True)
+    broad = np.real(np.fft.ifft2(np.fft.fft2(y, axes=(0, 1)) * low[..., None], axes=(0, 1)))
+    out = y * (mean / np.maximum(broad, mean * 0.25)) ** amount
+    out *= mean / np.maximum(out.mean((0, 1), keepdims=True), 1e-6)
+    return np.clip(out, 0.0, 1.0).reshape(x.shape).astype(np.float32)
+
+
+def linear_mean_srgb(rgb):
+    """The average colour of an sRGB image as the renderer sees it (averaged in linear light, like its own
+    mip maps), back in sRGB. The far-distance colour map is painted with it, so ground does not change tone
+    where the photo layers fade into the map."""
+    x = np.asarray(rgb, np.float64).reshape(-1, 3)
+    lin = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4).mean(0)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
 
 
 def _rough(spec, size):
@@ -419,10 +588,11 @@ def _rough(spec, size):
 
 def photo_detail(spec, size=1024, contrast=0.35):
     """Grayscale detail (mean 0.5) + DX normal from a photo texture set."""
-    alb = _load_img(spec["albedo"], size)
+    alb = level(_load_img(spec["albedo"], size))
+    nrm = _dx_normal(_load_img(spec["normal"], size), spec.get("normal_gl", True)) if spec.get("normal") else None
+    alb, nrm, _ = close_seams(alb, nrm, **spec.get("patch", {}))
     lum = alb[..., 0] * 0.2126 + alb[..., 1] * 0.7152 + alb[..., 2] * 0.0722
     d = detail_from(lum, 0.5, contrast)
-    nrm = _dx_normal(_load_img(spec["normal"], size), spec.get("normal_gl", True)) if spec.get("normal") else None
     return d, nrm
 
 
@@ -449,8 +619,7 @@ def height_from_normal(nrm, size=512):
     lo, hi = np.percentile(hgt, 1.5), np.percentile(hgt, 98.5)
     hgt = np.clip((hgt - lo) / max(hi - lo, 1e-9), 0.0, 1.0)
     img = Image.fromarray((hgt * 255.0 + 0.5).astype(np.uint8), "L")
-    if img.size != (size, size):
-        img = img.resize((size, size), Image.LANCZOS)
+    img = _resize_wrapped(img, size)
     return np.asarray(img).astype(np.float32) / 255.0
 
 
@@ -471,6 +640,7 @@ def build_photo_textures(log=print):
         try:
             if name == "WaterNormal":
                 arr = _dx_normal(_load_img(spec["normal"], 1024), spec.get("normal_gl", True))
+                arr = close_seams(arr, arr, **spec.get("patch", {}))[1]
                 save_rgb(arr, os.path.join(C.OUT_TEXTURES, "T_WaterNormal.png"))
                 n_detail += 1
                 continue
@@ -497,7 +667,8 @@ def build_photo_textures(log=print):
                 bc = _load_img(spec["albedo"], size) * np.array(spec.get("tint", [1, 1, 1]), np.float32)
                 nrm = _dx_normal(_load_img(spec["normal"], size), spec.get("normal_gl", True)) if spec.get("normal") \
                     else np.tile(np.array([0.5, 0.5, 1.0], np.float32), (size, size, 1))
-                rough = _rough(spec, size)
+                bc, nrm, rough = close_seams(level(np.clip(bc, 0.0, 1.0)), nrm, level(_rough(spec, size)),
+                                             **spec.get("patch", {}))
                 source = "photo"
             else:
                 raise KeyError("no photo set")
@@ -510,10 +681,12 @@ def build_photo_textures(log=print):
                 nrm = np.asarray(n_img.convert("RGB")).astype(np.float32) / 255.0
             rough = np.full(d.shape, 0.9, np.float32)
             source = "procedural"
-        atomic.save_image(Image.fromarray((np.clip(bc, 0, 1) * 255).astype(np.uint8), "RGB"), bc_path, quality=92)
+        # full-resolution chroma: with JPEG's default 2 x 2 colour blocks the hue steps at the wrap edge
+        atomic.save_image(Image.fromarray((np.clip(bc, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB"), bc_path,
+                          quality=93, subsampling=0)
         save_rgb(nrm, n_path)
         save_gray(rough, r_path)
-        mean = bc.reshape(-1, 3).mean(0)
+        mean = linear_mean_srgb(bc)
         layer_info[layer] = dict(mean_srgb=[float(x) for x in mean], source=source,
                                  tile_m=float((spec or {}).get("tile_m", TERRAIN_DEFAULT_TILE_M[layer])))
     os.makedirs(C.CACHE_DIR, exist_ok=True)

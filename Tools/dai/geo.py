@@ -6,7 +6,9 @@ transformed by the current transform stack (see `MeshBuilder.at`). Every face
 carries a palette material name; `build()` turns the accumulated data into a
 Blender mesh object with box-projected UVs (1 UV unit = 1 metre) and material
 slots named exactly like the palette entries, which is what the Unreal import
-keys on.
+keys on. Smooth round surfaces with a tiling texture are unrolled instead
+(MeshBuilder.wrap_uv): a projection that switches axis half way round a tower
+would cut the plaster or the bricks along four vertical lines.
 
 Faces are never welded between primitives, so flat-shaded boxes stay crisp and
 smooth surfaces (lathe/cylinder sides) smooth only among themselves.
@@ -16,15 +18,103 @@ import math
 from contextlib import contextmanager
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
-from . import blend
+from . import blend, palette
 
 TAU = math.pi * 2.0
+
+# Detail textures with a direction (courses, boards, ribs, joints): on a dome or a cone they run round it. The
+# others are grain without a direction and are laid over a dome from its top.
+COURSED = {"RoofTiles", "Bricks", "Siding", "Planks", "Corrugated", "FloorTiles", "Paving", "Bark", "Fabric"}
+WRAP_MIN_REPEATS = 0.62      # thinner round things keep the box projection (one repeat would be squeezed)
 
 
 def _v(p):
     return Vector((float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0))
+
+
+class _GridChart:
+    """Lengths along the rows and columns of a grid of points, and the UVs they unroll it to."""
+
+    def __init__(self, pts, closed_u):
+        self.pts, self.closed = pts, closed_u
+        self.nv, self.nu = pts.shape[:2]
+        ring = np.concatenate([pts, pts[:, :1]], 1) if closed_u else pts
+        along = np.linalg.norm(np.diff(ring, axis=1), axis=2)              # length of every step along a row
+        self.row_len = along.sum(1)
+        total = np.maximum(self.row_len[:, None], 1e-9)
+        frac = np.concatenate([np.zeros((self.nv, 1)), np.cumsum(along, 1) / total], 1)
+        weight = self.row_len / max(self.row_len.sum(), 1e-9)
+        self.frac = (frac * weight[:, None]).sum(0)                        # 0 .. 1 along a row
+        self.step = np.linalg.norm(np.diff(pts, axis=0), axis=2)           # row to row, per column
+        self.height = np.concatenate([[0.0], np.cumsum(self.step.mean(1))])
+
+    def unroll(self, idx, tiling, coursed):
+        """Per-corner (u, v) in metres for quads given by point numbers, or None to keep the projection."""
+        p = self.pts.reshape(-1, 3)[idx]
+        n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1])
+        size = np.linalg.norm(n, axis=1)
+        keep = size > 1e-8
+        axis = np.abs(n).argmax(1)
+        if not keep.any() or len(set(axis[keep].tolist())) < 2:
+            return None
+        widest = self.row_len.max()
+        steps = np.diff(self.height)
+        mean = (0.5 * (self.row_len[1:] + self.row_len[:-1]) * steps).sum() / max(steps.sum(), 1e-9)
+        around = 0.5 * (widest + mean)
+        j, i = idx // self.nu, idx % self.nu
+        if self.closed:
+            if around * tiling < WRAP_MIN_REPEATS:
+                return None
+            # the corner after the last column is the end of the ring, not its start
+            i = np.where((i == 0) & (i.max(1, keepdims=True) == self.nu - 1) & (self.nu > 2), self.nu, i)
+        pole = [k for k in (self.nv - 1, 0) if self.row_len[k] < 0.05 * widest]
+        if pole and self.closed and not coursed:
+            # a dome or a boulder: from its top outwards, one chart without a seam
+            k = max(pole, key=lambda r: self.pts[r, :, 2].mean())
+            way = np.concatenate([np.zeros((1, self.nu)), np.cumsum(self.step, 0)])
+            way = np.concatenate([np.abs(way - way[k])] * 2, 1)[:, :self.nu + 1]
+            ang = TAU * self.frac
+            c = self.pts[k].mean(0)
+            uv = np.stack([way[j, i] * np.cos(ang[i]) + c[0], way[j, i] * np.sin(ang[i]) + c[1]], 2)
+            return self._facing(uv)
+        length = around
+        if self.closed:
+            length = max(1.0, round(around * tiling)) / tiling
+        height = self.height
+        rows_closed = np.linalg.norm(self.pts[0] - self.pts[-1], axis=1).max() < 1e-6
+        if rows_closed and height[-1] * tiling >= WRAP_MIN_REPEATS:      # a torus: closed the other way too
+            height = height * (max(1.0, round(height[-1] * tiling)) / tiling / height[-1])
+        a, b = self.frac[i] * length, height[j]
+        # which way did the projection have the pattern? (u, v) of blend.box_uv's axes, face by face
+        s = np.sign(np.take_along_axis(n, axis[:, None], 1))[:, 0]
+        e = np.eye(3)
+        bu = np.where((axis == 0)[:, None], e[1] * s[:, None], np.where((axis == 1)[:, None], -e[0] * s[:, None], e[0]))
+        bv = np.where((axis == 2)[:, None], e[1] * s[:, None], e[2])
+        pu, pv = np.einsum("fcx,fx->fc", p, bu), np.einsum("fcx,fx->fc", p, bv)
+
+        def agree(x, y):                                                  # > 0: they grow the same way
+            return ((x - x.mean(1, keepdims=True)) * (y - y.mean(1, keepdims=True))).sum(1)
+        if np.abs(agree(a, pu)).sum() + np.abs(agree(b, pv)).sum() \
+                < np.abs(agree(b, pu)).sum() + np.abs(agree(a, pv)).sum():
+            a, b = b, a
+        if agree(b, pv).sum() < -1e-9:
+            b = -b
+        uv = self._facing(np.stack([a, b], 2))
+        # start where the projection starts, so a straight wall and the round one it runs into line up
+        k = int(np.argmax(keep))
+        return uv + (np.array([pu[k, 0], pv[k, 0]]) - uv[k, 0])
+
+    @staticmethod
+    def _facing(uv):
+        """Never mirrored: a face that is counter-clockwise from the front is so in its UVs (or the normal map
+        would light the relief from the wrong side)."""
+        d1, d2 = uv[:, 2] - uv[:, 0], uv[:, 3] - uv[:, 1]
+        if (d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() < 0.0:
+            uv = uv * np.array([-1.0, 1.0])
+        return uv
 
 
 class MeshBuilder:
@@ -35,6 +125,7 @@ class MeshBuilder:
         self.face_mats = []    # list[str]
         self.face_smooth = []  # list[bool]
         self.colors = {}       # vertex index -> (r, g, b, a); vertices not listed are white
+        self.uvs = {}          # frozenset(face) -> {vertex index: (u, v)} in metres; others are box-projected
         self._stack = [Matrix.Identity(4)]
 
     # ------------------------------------------------------------------ transforms
@@ -87,7 +178,7 @@ class MeshBuilder:
         """rows: list of rows of points (v-major). Builds quads between consecutive rows."""
         nv = len(rows)
         nu = len(rows[0])
-        base = len(self.verts)
+        base, first = len(self.verts), len(self.faces)
         for row in rows:
             for p in row:
                 self._add_vert(p)
@@ -103,6 +194,36 @@ class MeshBuilder:
                 self.faces.append(f)
                 self.face_mats.append(mat)
                 self.face_smooth.append(smooth)
+        if smooth:
+            self.wrap_uv(first, base, nv, nu, closed_u)
+
+    def wrap_uv(self, first, base, nv, nu, closed_u):
+        """Unrolled UVs (metres) for the smooth grid of nv rows of nu vertices from `base` on, whose faces are
+        self.faces[first:].
+
+        Only for materials with a tiling detail texture, and only where the box projection would change its axis
+        within the grid: everywhere else that projection is seamless and lines up with the flat faces beside
+        it. Lengths follow the surface; round a closed ring they are stretched to a whole number of texture
+        repeats, so the pattern meets itself. The pattern stands the way the projection had it."""
+        groups = {}
+        for k in range(first, len(self.faces)):
+            groups.setdefault(self.face_mats[k], []).append(k)
+        chart = None
+        for mat, members in groups.items():
+            spec = palette.MATERIALS.get(mat, {})
+            detail, tiling = spec.get("detail"), float(spec.get("tiling", 1.0) or 1.0)
+            if not detail:
+                continue
+            if chart is None:
+                chart = _GridChart(np.array([tuple(v) for v in self.verts[base:base + nv * nu]], np.float64)
+                                   .reshape(nv, nu, 3), closed_u)
+            idx = np.array([self.faces[k] for k in members], np.int64) - base
+            corner = chart.unroll(idx, tiling, detail in COURSED)
+            if corner is None:
+                continue
+            for k, uv in zip(members, corner.tolist()):
+                f = self.faces[k]
+                self.uvs[frozenset(f)] = {i: (u, v) for i, (u, v) in zip(f, uv)}
 
     # ------------------------------------------------------------------ boxes
     def box(self, center, size, mat, skip=(), mats=None):
@@ -547,6 +668,8 @@ class MeshBuilder:
                 self.verts.append(self.matrix @ v)
             for f in other.faces:
                 self.faces.append(tuple(i + base for i in f))
+            for f, uv in other.uvs.items():
+                self.uvs[frozenset(i + base for i in f)] = {i + base: c for i, c in uv.items()}
             self.face_mats.extend(other.face_mats)
             self.face_smooth.extend(other.face_smooth)
 
@@ -583,6 +706,14 @@ class MeshBuilder:
             except Exception:  # noqa: BLE001
                 pass
         blend.box_uv(mesh, uv_scale)
+        if self.uvs:
+            data = mesh.uv_layers["UVMap"].data
+            for poly in mesh.polygons:
+                own = self.uvs.get(frozenset(poly.vertices))
+                if own:
+                    for loop, vert in zip(poly.loop_indices, poly.vertices):
+                        u, v = own[vert]
+                        data[loop].uv = (u * uv_scale, v * uv_scale)
         mesh.update()
         obj = bpy.data.objects.new(name, mesh)
         (collection or bpy.context.scene.collection).objects.link(obj)

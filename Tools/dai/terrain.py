@@ -919,6 +919,8 @@ class Terrain:
         return self.forest
 
     # ------------------------------------------------------------------ splat maps
+    SPLAT_SOFT = 1.1                # sigma (texels) of the final smoothing of the layer weights
+
     def splat(self, res=None, log=print):
         res = res or C.SPLAT_RES
         log(f"  splat {res}x{res}")
@@ -926,8 +928,14 @@ class Terrain:
         f = self.field
         H = f(X, Y).astype(np.float32)
         z = res / self.res
-        slope = ndimage.zoom(self.slope, z, order=1)[:res, :res]
-        forest = ndimage.zoom(self.forest, z, order=1)[:res, :res]
+        # the slope of a cliff's edge jumps from one height sample to the next: ease it over a few metres, so
+        # rock runs out into the grass instead of switching to it from texel to texel
+        slope = ndimage.zoom(ndimage.gaussian_filter(self.slope, 1.2), z, order=1)[:res, :res]
+        # the trees stop where a slope gets steep, but their litter does not: it lies on up to the bare rock
+        # (or a rim of grass, brighter than either, would outline every crag in the woods)
+        litter = ndimage.maximum_filter(self.forest, size=int(round(26.0 / (C.WORLD_SIZE / self.res))) | 1)
+        litter = ndimage.gaussian_filter(litter, 2.0) * smoothstep(24.0, 31.0, ndimage.gaussian_filter(self.slope, 1.2))
+        forest = ndimage.zoom(np.maximum(self.forest, litter), z, order=1)[:res, :res]
         d_in = ndimage.zoom(self.d_in, z, order=1)[:res, :res]
         cf = ndimage.zoom(self.cliff_factor, z, order=1)[:res, :res]
         rv = np.hypot(X - C.VOLCANO_CENTER[0], Y - C.VOLCANO_CENTER[1])
@@ -937,11 +945,14 @@ class Terrain:
         n3 = fbm(res, 4.0, 3, seed=C.SEED + 32)
 
         beach_w = lerp(70.0, 6.0, cf)
-        sand = (1.0 - smoothstep(beach_w * 0.6, beach_w * 1.2 + n1 * 10, d_in)) * (1.0 - smoothstep(4.0, 9.0, H))
-        sand = np.maximum(sand, (H < -0.5).astype(np.float32) * 0.9)           # sea floor
+        # (under a cliff the beach is a few metres wide: the noise may not pull its outer edge past the inner one)
+        beach_e = np.maximum(beach_w * 1.2 + n1 * 10, beach_w * 0.6 + 6.0)
+        sand = (1.0 - smoothstep(beach_w * 0.6, beach_e, d_in)) * (1.0 - smoothstep(4.0, 9.0, H))
+        sand = np.maximum(sand, (1.0 - smoothstep(-1.5, 0.3, H)) * 0.9)        # sea floor
         sand = np.maximum(sand, (1.0 - smoothstep(0.98, 1.08, lake_q)) * 0.8)  # lake bed / shore
-        wet = (1.0 - smoothstep(0.2, 1.4, np.abs(H - 0.3))) * smoothstep(-1, 1, beach_w - 20) * (d_in < beach_w * 1.5)
-        rock = smoothstep(31.0 + n2 * 4, 41.0 + n2 * 4, slope)
+        wet = (1.0 - smoothstep(0.2, 1.4, np.abs(H - 0.3))) * smoothstep(-1, 1, beach_w - 20) \
+            * (1.0 - smoothstep(beach_w * 1.1, beach_w * 1.7, d_in))
+        rock = smoothstep(29.0 + n2 * 4, 43.0 + n2 * 4, slope)
         rock = np.maximum(rock, (1.0 - smoothstep(0.9, 1.0, lake_q)) * 0.0)
         ash = (1.0 - smoothstep(170.0, 320.0, rv + n1 * 40.0)) * smoothstep(60.0, 120.0, H)
         ash = np.maximum(ash, (1.0 - smoothstep(130.0, 180.0, rv)) * 1.0)
@@ -1026,32 +1037,42 @@ class Terrain:
         take("WetSand", wet)
         take("ForestFloor", forest_floor * 0.9)
         layers["Grass"] = remaining
+        # no weight goes from nothing to all within one texel (75 cm): what the GPU's bilinear filter makes of
+        # such a step is a row of diamonds. One kernel for every layer, so the weights still add up to 1.
+        for name in layers:
+            layers[name] = ndimage.gaussian_filter(layers[name], self.SPLAT_SOFT, mode="nearest")
         self.splat_layers = layers
         self.splat_res = res
         return layers
 
     # ------------------------------------------------------------------ outputs
     def colour_map(self, res=None):
-        """Baked albedo used for previews / minimap / UE far-distance tint (sRGB float)."""
+        """Baked albedo used for previews / minimap / UE far-distance tint (sRGB float). The layers are mixed
+        in linear light, as the terrain material and the texture filter mix them: the tint the ground fades
+        into with distance is then the average of the ground itself."""
         layers = self.splat_layers
         res = self.splat_res
         col = np.zeros((res, res, 3), np.float32)
         tints = dict(palette.TERRAIN_LAYERS)
-        info_path = os.path.join(C.CACHE_DIR, "terrain_layers.json")
-        if os.path.exists(info_path):
+        # the photo layers' own mean colours: from this machine's textures stage, else the committed ones (a
+        # fresh checkout has no cache; with the palette's stand-in colours the ground would change colour with
+        # distance)
+        info_path = next((p for p in (os.path.join(C.CACHE_DIR, "terrain_layers.json"),
+                                      os.path.join(C.OUT_DATA, "terrain_layers.json")) if os.path.exists(p)), None)
+        if info_path:
             for k, v in jsonio.read_json(info_path).items():
                 tints[k] = tuple(v["mean_srgb"])
         rng_n = fbm(res, 25.0, 3, seed=C.SEED + 40)
         for name, w in layers.items():
-            c = np.array(tints[name], np.float32)
-            col += w[..., None] * c
+            col += w[..., None] * np.array(palette.srgb_to_linear(tints[name]), np.float32)
         # the roads whose stone is a ribbon mesh: on the map (and in the far-distance tint, which the ribbons
         # share with the ground) they are paved like any other
         cover = getattr(self, "road_cover", None)
         if cover is not None:
-            col += (cover * (1.0 - layers["Paving"]))[..., None] * (np.array(tints["Paving"], np.float32) - col)
-        col *= (1.0 + rng_n[..., None] * 0.06)
-        return np.clip(col, 0, 1)
+            col += (cover * (1.0 - layers["Paving"]))[..., None] \
+                * (np.array(palette.srgb_to_linear(tints["Paving"]), np.float32) - col)
+        col = np.clip(col * (1.0 + rng_n[..., None] * 0.1), 0.0, 1.0)
+        return np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1.0 / 2.4) - 0.055).astype(np.float32)
 
     def save_outputs(self, log=print):
         from PIL import Image
@@ -1080,7 +1101,7 @@ class Terrain:
         atomic.save_image(Image.fromarray(A, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatA.png"), optimize=True)
         atomic.save_image(Image.fromarray(B, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatB.png"), optimize=True)
         col = self.colour_map()
-        col_img = Image.fromarray((col * 255).astype(np.uint8), "RGB")
+        col_img = Image.fromarray((col * 255 + 0.5).astype(np.uint8), "RGB")
         atomic.save_image(col_img.resize((2048, 2048), Image.LANCZOS),
                           os.path.join(C.OUT_TEXTURES, "T_TerrainColor.png"), optimize=True)
         self.colour = col

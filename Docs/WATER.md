@@ -49,7 +49,7 @@ Written by the terrain stage, in the terrain's own layout (row 0 = north):
 | Texture | Channels |
 |---|---|
 | `T_WaveMask` (256²) | R = wave amplitude scale. 1 in deep open water, small in the shallows, in coves and in the harbour basin behind the breakwater, 0 at the edge of the terrain domain (the coarse far sea stays flat). The same bytes are in `water.json` for the C++ side. |
-| `T_WaterShore` (2048², RGBA) | R = water depth (0 at the waterline .. 1 at 8 m), G = distance from the shore into the water (1 at 40 m), B = submerged (sea, lake, river, pond), A = wet band on land (1 at the waterline .. 0 four metres up the bank) |
+| `T_WaterShore` (2048², RGBA) | R = water depth (0 at the waterline .. 1 at 8 m), G = distance from the shore into the water (1 at 40 m), B = submerged (sea, lake, river, pond), A = wet band (1 at the waterline, 0 four metres up the bank and 1.2 m down under the water: no edge at the waterline) |
 
 `T_WaterShore` drives the shoreline foam, the depth tint of the water, and - in the terrain material - the
 caustics under shallow water and the dark wet band along every bank and beach.

@@ -69,7 +69,7 @@
   "collision": "none",
   "nanite": true,
   "category": "location",
-  "sig": "8f3f5a90b2195629"
+  "sig": "df4fb940d32f5d9a"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Glass_NoCol.fbx",
@@ -96,7 +96,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "a171b5cda2db4a17"
+  "sig": "ad1799603bbfaa03"
  },
  {
   "file": "Meshes/Locations/plaza/SM_Plaza_NoCol.fbx",
@@ -114,7 +114,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "4007e9629ed7d97e"
+  "sig": "70adb847127cce4a"
  },
  {
   "file": "Meshes/Locations/slifer/SM_Slifer_Dining.fbx",
@@ -132,7 +132,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "d7d5c2cfb0f479a2"
+  "sig": "76f82898ba872666"
  },
  {
   "file": "Meshes/Locations/slifer/SM_Slifer_NoCol.fbx",
@@ -213,7 +213,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "ae7b453f7e58fe37"
+  "sig": "fab60462ab05c4d5"
  },
  {
   "file": "Meshes/Locations/ra/SM_Ra_NoCol.fbx",
@@ -285,7 +285,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "45ecc37383ebe147"
+  "sig": "114f6c2b04dd0af4"
  },
  {
   "file": "Meshes/Locations/obelisk_boys/SM_ObeliskBoys_Gate.fbx",
@@ -384,7 +384,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "4ac297406bd29ca4"
+  "sig": "1eb2f323b5300cec"
  },
  {
   "file": "Meshes/Locations/obelisk_girls/SM_ObeliskGirls_Jetty.fbx",
@@ -402,7 +402,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "ea47c336f0cd017f"
+  "sig": "e2c7e01693afe3de"
  },
  {
   "file": "Meshes/Locations/obelisk_girls/SM_ObeliskGirls_Interior.fbx",
@@ -465,7 +465,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "73cac10353ae36b6"
+  "sig": "4d9e5a5f7393e18c"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Pier.fbx",
@@ -474,7 +474,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "f15783f9073738e9"
+  "sig": "4c103ed82d25df82"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Ferry.fbx",
@@ -483,7 +483,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "60a479b9de8439ec"
+  "sig": "88f1d33a9a2b597b"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Interior.fbx",
@@ -492,7 +492,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "38877c9d9e39d28d"
+  "sig": "32e74f0416df0733"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Interior_NoCol.fbx",
@@ -528,7 +528,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "16ab1d43b4ad06b6"
+  "sig": "90ae6a67b3ed46bb"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Terminal.fbx",
@@ -555,7 +555,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "fde573d458c499e1"
+  "sig": "140b06cf9fdebe64"
  },
  {
   "file": "Meshes/Locations/harbor/SM_Harbor_Blockers.fbx",
@@ -573,7 +573,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "50b048b5a00e0f82"
+  "sig": "7234e9d7d5f5e9e9"
  },
  {
   "file": "Meshes/Locations/lighthouse/SM_Lighthouse_Platform.fbx",
@@ -582,7 +582,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "4664cdbfd3e0f42d"
+  "sig": "1d4e0227f3d94d2b"
  },
  {
   "file": "Meshes/Locations/lighthouse/SM_Lighthouse_NoCol.fbx",
@@ -600,7 +600,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "1755cf2a54783a5c"
+  "sig": "393cd672f26614a2"
  },
  {
   "file": "Meshes/Locations/lighthouse/SM_Lighthouse_Interior_NoCol.fbx",
@@ -609,7 +609,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "233d057f2d24e859"
+  "sig": "3cf0e59836a4c2c2"
  },
  {
   "file": "Meshes/Locations/lighthouse/SM_Lighthouse_Blockers.fbx",
@@ -627,7 +627,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "2b870bcd788148a6"
+  "sig": "b53c226b92c00688"
  },
  {
   "file": "Meshes/Locations/abandoned/SM_Abandoned_Roof.fbx",
@@ -645,7 +645,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "190b05574ef7bc5f"
+  "sig": "533a4960c4d0e274"
  },
  {
   "file": "Meshes/Locations/abandoned/SM_Abandoned_Grounds.fbx",
@@ -654,7 +654,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "7de313ae39ee3219"
+  "sig": "02d99e262a12f29a"
  },
  {
   "file": "Meshes/Locations/abandoned/SM_Abandoned_NoCol.fbx",
@@ -672,7 +672,7 @@
   "collision": "complex",
   "nanite": true,
   "category": "location",
-  "sig": "eef149c77ad60757"
+  "sig": "824ac90e2c1dec88"
  },
  {
   "file": "Meshes/Locations/abandoned/SM_Abandoned_Interior_NoCol.fbx",
@@ -744,7 +744,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "33bee77252c7058b"
+  "sig": "9f724c1b25fa9669"
  },
  {
   "file": "Meshes/Locations/gym/SM_Gym_Annex.fbx",
@@ -753,7 +753,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "cc077dc073437149"
+  "sig": "e29671ede38b87a5"
  },
  {
   "file": "Meshes/Locations/gym/SM_Gym_Annex_NoCol.fbx",
@@ -762,7 +762,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "91c0671f133ba03c"
+  "sig": "edc85c2969f96b47"
  },
  {
   "file": "Meshes/Locations/gym/SM_Gym_Blockers.fbx",
@@ -789,7 +789,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "8a60ed4de142a988"
+  "sig": "283a9bf357488c27"
  },
  {
   "file": "Meshes/Locations/hotsprings/SM_Onsen_Garden.fbx",
@@ -798,7 +798,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "4dbbc1fea8a483a0"
+  "sig": "d84ca8bda7c873a0"
  },
  {
   "file": "Meshes/Locations/hotsprings/SM_Onsen_NoCol.fbx",
@@ -825,7 +825,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "d05aba9822549a7f"
+  "sig": "945fe1f7dea5b0a0"
  },
  {
   "file": "Meshes/Locations/hotsprings/SM_Onsen_Blockers.fbx",
@@ -897,7 +897,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "54e3eac54113c34d"
+  "sig": "b7d81375c986e29f"
  },
  {
   "file": "Meshes/Locations/lake/SM_Lake_LilyPads_NoCol.fbx",
@@ -996,7 +996,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "4b60a28390ecb406"
+  "sig": "046e691c13c568ab"
  },
  {
   "file": "Meshes/Locations/millbrook/SM_Millbrook_Green.fbx",
@@ -1023,7 +1023,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "9fb7085a131bf3db"
+  "sig": "c2f4097b5fee1ae4"
  },
  {
   "file": "Meshes/Locations/millbrook/SM_Millbrook_House1.fbx",
@@ -1104,7 +1104,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "29829c30a1a4546a"
+  "sig": "5bae90123260922d"
  },
  {
   "file": "Meshes/Locations/willow_pond/SM_WillowPond_Square.fbx",
@@ -1212,7 +1212,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "7fb35c3557fd6ed4"
+  "sig": "7d72e67c81ce5459"
  },
  {
   "file": "Meshes/Locations/fishers_cove/SM_FishersCove_Yard.fbx",
@@ -1221,7 +1221,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "eed80e659785f280"
+  "sig": "e2e4c0f0c71913b0"
  },
  {
   "file": "Meshes/Locations/fishers_cove/SM_FishersCove_House1.fbx",
@@ -2130,7 +2130,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "005d4a0748fbfce3"
+  "sig": "9209114d6f34d202"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_academy_classroom_NoCol.fbx",
@@ -2157,7 +2157,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "5102da2073ba3c16"
+  "sig": "c2a21ce3581aad1b"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_academy_test_room_NoCol.fbx",
@@ -2211,7 +2211,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "219a5afd4ff68df5"
+  "sig": "4d13298435b6ffc6"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_academy_chancellor_office_NoCol.fbx",

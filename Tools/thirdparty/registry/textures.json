@@ -8,6 +8,7 @@
    "contrast": 0.22
   },
   "Grunge": {
+   "patch": {"axes": "xy", "width": 0.2, "feather": 0.055},
    "albedo": "polyhaven/textures/white_plaster_02/color.jpg",
    "normal": "polyhaven/textures/white_plaster_02/normal.jpg",
    "normal_gl": true,
@@ -50,6 +51,7 @@
    "contrast": 0.35
   },
   "Corrugated": {
+   "patch": {"axes": "x"},
    "albedo": "polyhaven/textures/corrugated_iron/corrugated_iron_diff_1k.jpg",
    "normal": "polyhaven/textures/corrugated_iron/corrugated_iron_nor_gl_1k.jpg",
    "normal_gl": true,
@@ -74,6 +76,7 @@
    "contrast": 0.4
   },
   "Sand": {
+   "patch": {"axes": "x", "width": 0.2, "feather": 0.055},
    "albedo": "ambientcg/Ground092A/Ground092A_2K-JPG_Color.jpg",
    "normal": "ambientcg/Ground092A/Ground092A_2K-JPG_NormalGL.jpg",
    "normal_gl": true,
@@ -98,6 +101,7 @@
    "contrast": 0.4
   },
   "WaterNormal": {
+   "patch": {"axes": "xy"},
    "normal": "3dtextures/Water_001/Water_001_NORM.jpg",
    "normal_gl": true
   },

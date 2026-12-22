@@ -79,9 +79,11 @@ TERRAIN_SPLAT = [("Grass", None), ("ForestFloor", ("B", 1)), ("Sand", ("A", 0)),
 
 
 # (height influence, softness) per layer: materials.LAYER_BLEND / BLEND_NOISE of the Unreal terrain material
-LAYER_BLEND = {"ForestFloor": (0.6, 0.7), "Sand": (0.5, 0.9), "WetSand": (0.4, 1.0), "Ash": (0.5, 0.8),
-               "Rock": (0.7, 0.5), "Dirt": (0.6, 0.6), "Paving": (0.3, 0.35)}
+LAYER_BLEND = {"ForestFloor": (0.5, 1.0), "Sand": (0.45, 1.1), "WetSand": (0.35, 1.3), "Ash": (0.45, 1.1),
+               "Rock": (0.55, 0.9), "Dirt": (0.5, 0.95), "Paving": (0.3, 0.45)}
 BLEND_NOISE = 0.5
+CLIFF_LAYERS = {"Rock"}          # materials.CLIFF_LAYERS: also projected from the side
+CLIFF_VARIATION_TILES = 0.17
 
 
 def _terrain_material(mat, road=False):
@@ -149,14 +151,75 @@ def _terrain_material(mat, road=False):
     fray = calc("ADD", calc("MULTIPLY", red(image("T_Noise.png", scaled(C.WORLD_SIZE / 7.0), colour=False).outputs["Color"]), 0.6),
                 calc("MULTIPLY", red(image("T_Noise.png", scaled(C.WORLD_SIZE / 2.6), colour=False).outputs["Color"]), 0.4))
 
+    def smooth01(x):
+        return calc("MULTIPLY", calc("MULTIPLY", x, x), calc("SUBTRACT", 3.0, calc("MULTIPLY", x, 2.0)))
+
     def height_blend(weight, h, below, layer):
-        """materials._height_blend: saturate((2 w - 1 + (h - below) k) / s + 0.5), w frayed by noise."""
+        """materials._height_blend: smooth(saturate((2 w - 1 + (h - below) k) / s + 0.5)), w frayed by noise."""
         k, soft = LAYER_BLEND[layer]
         soft = min(soft, 2.0 * (1.0 - k))
         bell = calc("MULTIPLY", calc("MULTIPLY", weight, calc("SUBTRACT", 1.0, weight)), 4.0 * BLEND_NOISE)
         w = calc("ADD", weight, calc("MULTIPLY", calc("SUBTRACT", fray, 0.5), bell), clamp=True)
         x = calc("ADD", calc("SUBTRACT", calc("MULTIPLY", w, 2.0), 1.0), calc("MULTIPLY", calc("SUBTRACT", h, below), k))
-        return calc("ADD", calc("DIVIDE", x, soft), 0.5, clamp=True)
+        return smooth01(calc("ADD", calc("DIVIDE", x, soft), 0.5, clamp=True))
+
+    # ---- the ground's direction, for the layers projected from the side too (materials._cliff_layer)
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+
+    def xyz(vector):
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(vector, sep.inputs[0])
+        return sep.outputs[0], sep.outputs[1], sep.outputs[2]
+
+    def join(x, y, z, node="ShaderNodeCombineXYZ"):
+        com = nt.nodes.new(node)
+        for i, v in enumerate((x, y, z)):
+            if isinstance(v, (int, float)):
+                com.inputs[i].default_value = v
+            else:
+                nt.links.new(v, com.inputs[i])
+        return com.outputs[0]
+
+    def rgb(colour):
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(colour, sep.inputs[0])
+        return sep.outputs[0], sep.outputs[1], sep.outputs[2]
+    gn = [calc("POWER", calc("ABSOLUTE", c), 4.0) for c in xyz(geom.outputs["Normal"])]
+    total = calc("ADD", calc("ADD", gn[0], gn[1]), gn[2])
+    wx, wy, wz = (calc("DIVIDE", c, total) for c in gn)
+    px, py, pz = xyz(geom.outputs["Position"])
+    nx, ny, nz = xyz(geom.outputs["Normal"])
+
+    def cliff_layer(layer, c, n, tile_m):
+        """The layer from above (c, n) blended with its projections along X and Y. The normal stays a colour in
+        the terrain's tangent frame (x = +X, green down = -Y)."""
+        def scaled01(v):
+            return calc("DIVIDE", v, tile_m)
+        col = [calc("MULTIPLY", v, wz) for v in rgb(c)]
+        top = [calc("SUBTRACT", calc("MULTIPLY", v, 2.0), 1.0) for v in rgb(n)]
+        nrm = [calc("MULTIPLY", v, wz) for v in top]
+        for u, weight, facing_x in ((py, wx, True), (px, wy, False)):
+            vec = join(scaled01(u), scaled01(pz), 0.0)
+            cs = rgb(image(f"T_Terrain_{layer}_BC.jpg", vec).outputs["Color"])
+            ns = [calc("SUBTRACT", calc("MULTIPLY", v, 2.0), 1.0)
+                  for v in rgb(image(f"T_Terrain_{layer}_N.png", vec, colour=False).outputs["Color"])]
+            col = [calc("ADD", a, calc("MULTIPLY", b, weight)) for a, b in zip(col, cs)]
+            # tilt in world space: ns[0] along the face, ns[1] down it; on to the tangent (+X laid into the
+            # surface) and the bitangent (-Y laid into it) - to first order in the slope
+            fall = calc("MULTIPLY", ns[1], -1.0)
+            along_n = nx if facing_x else ny
+            up = calc("MULTIPLY", fall, calc("MULTIPLY", along_n, -1.0))        # climbing the face = into it
+            tx = up if facing_x else ns[0]
+            ty = calc("MULTIPLY", ns[0] if facing_x else up, -1.0)
+            nrm = [calc("ADD", a, calc("MULTIPLY", b, weight)) for a, b in zip(nrm, (tx, ty, ns[2]))]
+        nrm = [calc("ADD", calc("MULTIPLY", v, 0.5), 0.5) for v in nrm]
+        along = calc("MULTIPLY", scaled01(calc("SUBTRACT", px, py)), CLIFF_VARIATION_TILES)
+        broad = red(image("T_Noise.png", join(along, calc("MULTIPLY", scaled01(pz), CLIFF_VARIATION_TILES), 0.0),
+                          colour=False).outputs["Color"])
+        shade = calc("ADD", 1.0, calc("MULTIPLY", calc("SUBTRACT", 1.0, wz),
+                                      calc("SUBTRACT", calc("MULTIPLY", broad, 0.48), 0.24)))
+        col = [calc("MULTIPLY", v, shade) for v in col]
+        return join(*col, node="ShaderNodeCombineColor"), join(*nrm, node="ShaderNodeCombineColor")
 
     splat = {}
     for key, fname in (("A", "T_TerrainSplatA.png"), ("B", "T_TerrainSplatB.png")):
@@ -164,6 +227,13 @@ def _terrain_material(mat, road=False):
         sep = nt.nodes.new("ShaderNodeSeparateColor")
         nt.links.new(img.outputs["Color"], sep.inputs[0])
         splat[key] = [sep.outputs[0], sep.outputs[1], sep.outputs[2], img.outputs["Alpha"]]
+    # materials._layer_shares: a layer's weight as a share of what the layers over it leave
+    shares, rest = {}, 1.0
+    for layer, ch in reversed(TERRAIN_SPLAT):
+        if ch is not None:
+            w = splat[ch[0]][ch[1]]
+            shares[layer] = calc("DIVIDE", w, calc("MAXIMUM", rest, 0.02), clamp=True)
+            rest = calc("SUBTRACT", rest, w)
     color = normal = rough = height = None
     paving = dirt = None
     for layer, ch in TERRAIN_SPLAT:
@@ -172,6 +242,8 @@ def _terrain_material(mat, road=False):
         n = image(f"T_Terrain_{layer}_N.png", vec, colour=False).outputs["Color"]
         r = image(f"T_Terrain_{layer}_R.png", vec, colour=False).outputs["Color"]
         h = red(image(f"T_Terrain_{layer}_H.png", vec, colour=False).outputs["Color"])
+        if layer in CLIFF_LAYERS:
+            c, n = cliff_layer(layer, c, n, info.get(layer, {}).get("tile_m", 4.0))
         if layer == "Paving":
             paving = (c, n, r, h)
         if layer == "Dirt":
@@ -179,7 +251,7 @@ def _terrain_material(mat, road=False):
         if ch is None:
             color, normal, rough, height = c, n, r, h
             continue
-        fac = height_blend(splat[ch[0]][ch[1]], h, height, layer)
+        fac = height_blend(shares[layer], h, height, layer)
         color, normal, rough = mix(color, c, fac), mix(normal, n, fac), mix(rough, r, fac)
         height = mix(height, h, fac, "FLOAT")
     if road:
@@ -201,10 +273,24 @@ def _terrain_material(mat, road=False):
     far.inputs["To Max"].default_value = 0.85
     nt.links.new(cam.outputs["View Distance"], far.inputs["Value"])
     macro = image("T_TerrainColor.png", uv_out).outputs["Color"]
-    nt.links.new(mix(color, macro, far.outputs[0]), bsdf.inputs["Base Color"])
-    rm = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(rough, rm.inputs[0])
-    nt.links.new(rm.outputs[0], bsdf.inputs["Roughness"])
+    final = mix(color, macro, smooth01(far.outputs[0]))
+    # broad brightness variation (after the far fade), the wet band along every shore, darker submerged ground
+    vmix = calc("ADD", calc("MULTIPLY", red(image("T_Noise.png", scaled(6.0), colour=False).outputs["Color"]), 0.6),
+                calc("MULTIPLY", red(image("T_Noise.png", scaled(41.0), colour=False).outputs["Color"]), 0.4))
+    shade = calc("ADD", 0.82, calc("MULTIPLY", vmix, 0.33))
+    shore = image("T_WaterShore.png", uv_out, colour=False, alpha=True)
+    wet = calc("MULTIPLY", shore.outputs["Alpha"], 0.8)
+    under = calc("MULTIPLY", rgb(shore.outputs["Color"])[2], calc("SUBTRACT", 1.0, wet))
+    shade = calc("MULTIPLY", shade, calc("SUBTRACT", 1.0, calc("MULTIPLY", wet, 0.38)))
+    shade = calc("MULTIPLY", shade, calc("SUBTRACT", 1.0, calc("MULTIPLY", under, 0.2)))
+    dark = nt.nodes.new("ShaderNodeVectorMath")
+    dark.operation = "SCALE"
+    nt.links.new(final, dark.inputs[0])
+    nt.links.new(shade, dark.inputs["Scale"])
+    nt.links.new(dark.outputs[0], bsdf.inputs["Base Color"])
+    rm = red(rough)
+    nt.links.new(calc("ADD", calc("MULTIPLY", rm, calc("SUBTRACT", 1.0, wet)), calc("MULTIPLY", wet, 0.25)),
+                 bsdf.inputs["Roughness"])
     # the layer normals are DirectX (green down) for Unreal - flip green back for Blender
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(normal, sep.inputs[0])

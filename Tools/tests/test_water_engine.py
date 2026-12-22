@@ -546,7 +546,7 @@ class WaterMaterialTests(unittest.TestCase):
     def test_mirrored_level_mirrors_the_waves_and_the_mask_lookup(self):
         self.project()
         _, instances = self.build()
-        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 2)   # sea + lake
+        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 3)   # sea, lake, terrain
         self.assertCleanBuild()
         ocean = instances["M_Ocean"]
         self.assertEqual(ocean.scalars["MirrorY"], 1.0)

@@ -128,6 +128,7 @@ SHORE_SIZE = 2048
 SHORE_DEPTH_M = 8.0        # T_WaterShore.R = 1 at this depth
 SHORE_DIST_M = 40.0        # T_WaterShore.G = 1 this far out from the waterline
 WET_BAND_M = 4.0           # T_WaterShore.A falls to 0 this far up the bank / beach
+WET_DEPTH_M = 1.2          # ... and at this depth under the water
 EDGE_FADE_M = 220.0        # waves die away towards the edge of the fine ocean grid (flat, coarse sea beyond)
 
 
@@ -173,11 +174,17 @@ def shore_map(h, level, sp):
     d_out, idx = ndimage.distance_transform_edt(~wet, return_indices=True)
     d_out = d_out.astype(np.float32) * sp
     near_level = lv[idx[0], idx[1]]                                              # level of the nearest water
+    # signed distance from the waterline (> 0 in the water), measured from between the last wet and the first
+    # dry cell and eased over a cell or two: the raster's staircase would show in the foam rim and the wet band
+    sd = np.where(wet, d_in - 0.5 * sp, 0.5 * sp - d_out).astype(np.float32)
+    sd = ndimage.gaussian_filter(sd, 1.2, mode="nearest")
     r = depth.astype(np.float32)
-    g = np.clip(d_in / SHORE_DIST_M, 0.0, 1.0)
-    b = ndimage.gaussian_filter(wet.astype(np.float32), 0.8)
-    a = (1.0 - np.clip(d_out / WET_BAND_M, 0.0, 1.0)) * (1.0 - _smoothstep(0.25, 1.1, h - near_level)) * (~wet)
-    a = ndimage.gaussian_filter(a.astype(np.float32), 0.7)
+    g = np.clip(sd / SHORE_DIST_M, 0.0, 1.0) * wet
+    b = _smoothstep(-0.75 * sp, 2.0 * sp, sd)                    # three cells wide, mostly under the water
+    # the wet band fades up the bank, and on into the water with depth: it has no edge at the waterline
+    bank = (1.0 - _smoothstep(0.0, WET_BAND_M, -sd)) * (1.0 - _smoothstep(0.25, 1.1, h - near_level))
+    bed = 1.0 - _smoothstep(0.0, WET_DEPTH_M, lv - h)
+    a = ndimage.gaussian_filter(np.where(wet, bed, bank).astype(np.float32), 1.1, mode="nearest")
     return r, g, b, a
 
 

@@ -19,8 +19,11 @@ island does one ground stop and another begin along a line.
 | A branch runs into the main road's paving; the verge fills the fork | A stone bridge on an earth path: its paving runs out and breaks up |
 | ![Road end](renders/road_end.jpg) | ![Sand and grass](renders/sand_grass.jpg) |
 | Where a road ends on open ground | Behind the beach: sand lies in the hollows before it covers the grass |
+| ![Rock and forest floor](renders/rock_forest.jpg) | ![Cliff](renders/cliff_rock.jpg) |
+| Rock runs out into leaf litter, with no grass between them | A cliff: the rock is projected from the side, not smeared down |
 
-*(Cycles previews with the same blend as the Unreal materials.)*
+*(Cycles previews with the blend of the Unreal materials. The first six are from before the softer blend
+settings, the layer shares and the linear far colours described below.)*
 
 ## Layers blend by height
 
@@ -29,7 +32,8 @@ cross-fade of two photo textures over a few metres reads as a smear, so every la
 `T_Terrain_<Layer>_H` and takes over from what lies under it by height:
 
     w' = w + (noise - 0.5) * 4 B w (1 - w)               noise frays the edge, never a pure area
-    a  = saturate((2 w' - 1 + (h - h_below) k) / s + 0.5)
+    x  = saturate((2 w' - 1 + (h - h_below) k) / s + 0.5)
+    a  = x x (3 - 2 x)                                   eased: no crease where a layer starts or is complete
 
 `w` is the layer's splat weight, `h` its relief at that pixel, `h_below` the relief of what has been blended
 so far, `k` the height influence and `s` the softness (`LAYER_BLEND` in
@@ -42,6 +46,59 @@ The relief maps are not painted. `Tools/dai/textures.py height_from_normal` inte
 in the frequency domain (Frankot-Chellappa, exact for a tileable texture) and damps the longest undulations so
 the blend follows blades, grains and joints rather than metre-wide blotches. They are written by the
 `textures` stage.
+
+### Two grounds meet without a third between them
+
+The layers are laid one over the other, grass at the bottom. With the plain splat weights a spot that is half
+rock and half forest floor would still let a quarter of the grass through, which drew a bright green line along
+every edge between two other grounds. `_layer_shares` turns each weight into its share of what the layers above
+it leave, `w / (1 - sum of the weights above)`: where the splat holds no grass, none shows. `w` in the formula
+above is that share.
+
+### No step within a texel
+
+The weights themselves are smooth. `terrain.py splat` eases the slope before it decides where rock starts,
+keeps every threshold (beach, sea floor, wet sand, rock) a ramp, and runs one small Gaussian (`SPLAT_SOFT`)
+over all layers, so they still add up to 1. No weight changes by more than 0.36 from one texel to the next; it
+used to be up to 1.0 in tens of thousands of places, which a GPU's bilinear filter draws as rows of diamonds
+along cliffs and beaches. Leaf litter runs on up to the rock in the woods, so no crag has a rim of bright grass.
+
+### Cliffs
+
+A terrain texture is projected from above, which smears it down anything steep. The layers in `CLIFF_LAYERS`
+(rock) are therefore also projected along world X and Y and mixed by the direction the ground faces (weights
+`n^4`, normalised). Level ground gets the projection from above alone. Relief and roughness stay those of the
+projection from above. A broad brightness noise, on steep ground only, hides the repeats on a high face.
+
+### Near and far
+
+From 120 m on the layers fade (eased) into `T_TerrainColor`, by 620 m at the latest. That map mixes the
+layers' own mean colours in linear light, so the ground keeps its colour while you walk towards it. The means
+come from the textures stage: its cache, or else the committed `Data/terrain_layers.json`. (The map used to be
+baked with the palette's stand-in colours on a machine without that cache, and woods and volcano changed colour
+with distance.) The large-scale brightness variation is applied after the fade and does not change with it.
+
+### The waterline
+
+`T_WaterShore` is a ramp of a few texels: the wet band runs on under the water and fades with depth while the
+submerged tone takes over, so ground, wet bank and lake bed meet without a line.
+
+## Texture tiles
+
+`Tools/dai/textures.py` checks nothing by eye: `seam_ratio` compares the step across a tile's edge with the
+steepest line inside it. The photo tiles that did not meet themselves (sand, grunge, corrugated sheet, water
+ripples) are sewn up by `patch_edge`: the best matching strip from inside the tile is laid over the edge along
+a path of least difference. Which tiles, how wide and how soft: `"patch"` in `Tools/thirdparty/registry/`.
+`level` takes the broad light and dark blotches out of the photos, which would otherwise show the repeat.
+
+## Round surfaces
+
+Meshes get box-projected UVs, which switch axis at 45 degrees: a tower had four vertical cuts in its plaster.
+`MeshBuilder.wrap_uv` unrolls smooth grids that have a detail texture instead. Round a ring the length is
+stretched to a whole number of repeats; domes and boulders with a texture without courses are laid out from
+their top; courses keep the height they have on the flat wall beside them. Things thinner than about half a
+repeat, untextured ones and flat ones keep the box projection. The UVs are part of a mesh's signature, so the
+layout stage re-exports just the meshes that have such surfaces.
 
 ## Roads are the terrain
 
@@ -88,7 +145,9 @@ ribbon ended in a hard line. Now:
 | Ribbon rim, junction and bridge ends | `Tools/dai/layout.py` `ribbon_line`, `road_runs`, `ribbon_sections`, `road_ribbon` |
 | Vertex colours on meshes | `Tools/dai/geo.py` `MeshBuilder.cquad` / `colors` |
 | Footpath strips | `Tools/dai/strips.py`, `Tools/dai/assets/village.py` `Village.footpaths` |
-| Masters | `materials.py` `_height_blend`, `_terrain_surface`, `_terrain_finish`, `build_terrain`, `build_road` |
+| Seams in tiles | `Tools/dai/textures.py` `close_seams`, `patch_edge`, `level`, `seam_ratio` |
+| UVs of round surfaces | `Tools/dai/geo.py` `MeshBuilder.wrap_uv` |
+| Masters | `materials.py` `_height_blend`, `_cliff_layer`, `_terrain_surface`, `_terrain_finish`, `build_terrain`, `build_road` |
 | Blender preview of both | `Tools/dai/render.py` `_terrain_material` |
 | Checks | `Tools/tests/test_material_transitions.py`, `Tools/alignment_check.py` (ribbon rim, ends) |
 
@@ -111,6 +170,9 @@ ribbon ended in a hard line. Now:
 * **The world-position lookup** assumes the terrain's UVs run with world X and Y the way the water materials'
   island maps do (`MirrorY` is set on the instance for a mirrored level). A road showing the wrong ground
   under its rim means that mapping is off.
-* **Ten more texture samples** in the terrain material (eight relief maps, two noise lookups). They use the
-  shared wrap sampler like the layer textures before them, so the sampler limit should not be reached - but
-  the shader cost of the terrain has not been measured.
+* **Fifteen more texture samples** in the terrain material than before the height blend (eight relief maps, two
+  noise lookups, five for the cliffs). They use the shared wrap sampler like the layer textures before them,
+  so the sampler limit should not be reached - but the shader cost of the terrain has not been measured. If it
+  is too much, empty `CLIFF_LAYERS`.
+* **The side projections** use `VertexNormalWS` and the world position in the terrain material too, and
+  `MirrorY` on its instance for a mirrored level. Rock lit from the wrong side on cliffs means that frame is off.
