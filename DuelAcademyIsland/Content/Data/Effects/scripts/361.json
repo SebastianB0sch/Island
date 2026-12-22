@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "card_id": 361,
+  "name": "Total Defense Shogun",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is summoned (excluding Special Summon), it is placed on the field in Defense Position. This card can attack without being shifted to Attack Position. Damage results are calculated normally.",
+  "notes": [
+    "It uses its ATK when it attacks from Defense Position."
+  ],
+  "scripts": [
+    {
+      "id": "361_kneel",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$self",
+          "position": "defense"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster",
+        "face_up": true
+      },
+      "source_text": "When this card is summoned (excluding Special Summon), it is placed on the field in Defense Position. This card can attack without being shifted to Attack Position. Damage results are calculated normally."
+    },
+    {
+      "id": "361_kneel_flip",
+      "trigger": "on_flip_summon",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$self",
+          "position": "defense"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster",
+        "face_up": true
+      },
+      "source_text": "When this card is summoned (excluding Special Summon), it is placed on the field in Defense Position. This card can attack without being shifted to Attack Position. Damage results are calculated normally."
+    },
+    {
+      "id": "361_stance",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_in_defense"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "When this card is summoned (excluding Special Summon), it is placed on the field in Defense Position. This card can attack without being shifted to Attack Position. Damage results are calculated normally."
+    }
+  ]
+}

@@ -83,7 +83,7 @@ class EffectDataTests(unittest.TestCase):
         self.assertEqual(report.errors, [])
         self.assertEqual(stats["fusion"]["total"], 76)
         self.assertEqual(stats["ritual"]["total"], 22)
-        self.assertEqual(stats["fusion"]["resolved"], 75)
+        self.assertEqual(stats["fusion"]["resolved"], 76)
         self.assertEqual(stats["ritual"]["resolved"], 22)
 
     def test_unknown_operation_is_rejected_by_schema(self) -> None:

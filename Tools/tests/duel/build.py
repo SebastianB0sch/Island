@@ -37,6 +37,7 @@ SOURCES = [
     "DADuelistAI",
     "DAEffectRuntime",
     "DAEffectRuntimeAI",
+    "DAEffectRuntimeSpecials",
     "DAEffectRuntimeSelfTest",
     "DAOpponentSubsystem",
     "DAPuzzleRuntime",

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "card_id": 1163,
+  "name": "Bubble Shuffle",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when there is a face-up \"Elemental Hero Bubbleman\" on the field. Change 1 \"Elemental Hero Bubbleman\" in face-up Attack Position on your side of the field and 1 monster in face-up Attack Position on your opponent's side of the field to Defense Position. Tribute the \"Elemental Hero Bubbleman\" that was changed to Defense Position and Special Summon 1 monster from your hand that includes \"Elemental Hero\" in its card name.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1163_shuffle",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Elemental Hero Bubbleman",
+              "face_up": true,
+              "position": "attack"
+            }
+          },
+          "position": "defense"
+        },
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "defense"
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Elemental Hero Bubbleman",
+              "face_up": true,
+              "position": "defense"
+            }
+          }
+        },
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "name_contains": "Elemental Hero",
+              "card_type": "Monster"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "custom": "can_tribute"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Elemental Hero Bubbleman",
+              "face_up": true,
+              "position": "attack"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_hand",
+            "count_filter": {
+              "name_contains": "Elemental Hero",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "position": "attack"
+        }
+      },
+      "source_text": "You can only activate this card when there is a face-up \"Elemental Hero Bubbleman\" on the field. Change 1 \"Elemental Hero Bubbleman\" in face-up Attack Position on your side of the field and 1 monster in face-up Attack Position on your opponent's side of the field to Defense Position. Tribute the \"Elemental Hero Bubbleman\" that was changed to Defense Position and Special Summon 1 monster from your hand that includes \"Elemental Hero\" in its card name."
+    }
+  ]
+}

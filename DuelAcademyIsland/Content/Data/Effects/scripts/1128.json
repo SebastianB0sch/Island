@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 1128,
+  "name": "Elemental Mistress Doriado",
+  "card_type": "Ritual Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Doriado's Blessing\". The Attribute of this card is also treated as WIND, WATER, FIRE, and EARTH.",
+  "notes": [
+    "The extra Attributes count in every zone, so she can be Tributed or searched as any of them."
+  ],
+  "scripts": [
+    {
+      "id": "1128_elements",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "extra_attributes",
+          "mode": "WIND,WATER,FIRE,EARTH"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Doriado's Blessing\". The Attribute of this card is also treated as WIND, WATER, FIRE, and EARTH."
+    }
+  ]
+}

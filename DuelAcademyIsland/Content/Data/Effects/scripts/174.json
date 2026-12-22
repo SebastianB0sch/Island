@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 174,
+  "name": "Zone Eater",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "A monster attacked by this card will be destroyed at the End Phase of the fifth turn after the attack.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "174_gnaw",
+      "trigger": "on_attack_target",
+      "operations": [
+        {
+          "op": "destroy_at_end",
+          "target": "$attack_target",
+          "count": 5
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {}
+      },
+      "source_text": "A monster attacked by this card will be destroyed at the End Phase of the fifth turn after the attack."
+    }
+  ]
+}

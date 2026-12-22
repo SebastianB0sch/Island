@@ -45,6 +45,8 @@ enum class EDEffectTrigger : uint8
 	OnBanished,
 	OnEquip,
 	OnStandby,
+	/** A monster was Set from the hand; the event card is that monster. */
+	OnSet,
 	OnMain,
 	OnEnd,
 	OnChain,
@@ -149,6 +151,7 @@ public:
 	void OnCardActivated(EDuelOwner Side, bool bTrap, const FDuelCard* Card);
 	void OnDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle);
 	void OnStandby(EDuelOwner Side);
+	void OnMonsterSet(const FDuelCard& Card);
 	void OnMain(EDuelOwner Side);
 	void OnBattleStart(EDuelOwner Side);
 	void OnBattleEnd();
@@ -310,6 +313,20 @@ public:
 	/** Summon and activation locks. */
 	bool IsSummonLocked(EDuelOwner Side, bool bSpecial) const;
 
+	// Rules that face-up cards change for everyone (DAEffectRuntimeSpecials.cpp).
+	/** Attributes a card has besides the printed one, wherever it is. */
+	void GetExtraAttributes(int32 CardId, TArray<FString>& OutAttributes) const;
+	bool IsTributeLocked() const { return bTributeLocked; }
+	bool IsFaceDownSetLocked() const { return bFaceDownSetLocked; }
+	int32 GetHandPlayCost() const { return HandPlayCost; }
+	bool IsHandRevealed(EDuelOwner Side) const;
+	bool CanUseFreshTraps(EDuelOwner Side) const { return TrapHasteSides.Contains(static_cast<uint8>(Side)); }
+	bool CanAttackInDefense(int32 Uid) const { return DefenseAttackUids.Contains(Uid); }
+	/** Gravekeeper's Vassal: what this monster deals in battle is effect damage. */
+	bool DealsEffectDamage(int32 Uid) const { return EffectDamageUids.Contains(Uid); }
+	/** The monster that this one is going to destroy because they fought (Kaminote Blow); called at the end of each battle. */
+	void DestroyDoomedBattlers(const FDuelCard& Attacker, const FDuelCard& Target);
+
 	int32 GetLastRandomResult() const { return LastRandomResult; }
 	const TArray<int32>& GetLastRandomResults() const { return LastRandomResults; }
 	int32 GetCounterCount(int32 Uid, const FString& Counter) const;
@@ -358,6 +375,8 @@ private:
 		/** Where to continue after a player's pick suspended the script. */
 		int32 OperationIndex = 0;
 		bool bCostsPaid = false;
+		/** The other duelist had their chance to negate this monster effect. */
+		bool bNegationOffered = false;
 		/** The card "ref" filters and per_level amounts compare with. */
 		FDuelCard Reference;
 		int32 ReferenceAtk = 0;
@@ -477,6 +496,19 @@ private:
 	bool bSpellEffectsNegated = false;
 	bool bFlipEffectsNegated = false;
 	TArray<int32> LastRandomResults;
+	bool bTributeLocked = false;
+	bool bFaceDownSetLocked = false;
+	bool bTurnPlayerHandRevealed = false;
+	int32 HandPlayCost = 0;
+	TSet<uint8> RevealedHandSides;
+	TSet<uint8> TrapHasteSides;
+	TSet<int32> DefenseAttackUids;
+	TSet<int32> EffectDamageUids;
+	TSet<FString> LockedCardNames;
+	/** Monsters destroyed in the End Phase of a later turn (Zone Eater). */
+	TMap<int32, int32> DelayedDestroys;
+	/** Whoever battles these monsters this turn is destroyed (Kaminote Blow). */
+	TSet<int32> DoomBattlerUids;
 	bool bTrapActivationLocked = false;
 	bool bTrapEffectNegated = false;
 	bool bSpellActivationLocked = false;
@@ -487,6 +519,8 @@ private:
 	bool bDispatchingEvents = false;
 	bool bEventBudgetWarned = false;
 	TArray<FPendingEffectEvent> PendingEvents;
+	/** The branch of a coin or die that ContinueScript has to run step by step. */
+	TArray<TSharedPtr<FJsonObject>> SplicedOperations;
 	TArray<FDeferredResponse> DeferredResponses;
 	/** Set while RunDeferredResponse starts a script the player chose. */
 	bool bForceDeferredStart = false;
@@ -509,6 +543,22 @@ private:
 	/** One entry per special operation that moves whole groups of cards. */
 	/** Puts the looked-at cards back in the order their viewer picks, top card first. */
 	void ArrangeDeckTop(const FDuelCard& Source, EDuelOwner DeckSide, const TArray<int32>& Remaining, const TArray<int32>& Ordered);
+	/** Type and Attribute changes come before everything that reads them. */
+	void ApplyIdentityOverrides(bool bTrapsNegated);
+	/** One operation of a continuous script that changes a rule; false when it is not such an operation. */
+	bool RegisterContinuousRule(const FString& Op, const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context,
+		const FDuelCard& Subject);
+	/** Operations with their own procedure; false when Op is not one of them. */
+	bool ExecuteSpecialOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context);
+	void BecomeMonster(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context);
+	void EquipToAttacker(const FDEffectContext& Context);
+	void RecycleMonsters(const FDuelCard& Source);
+	void RollDiceDuel(const FDuelCard& Source);
+	void RollZoneDie(const FDuelCard& Source);
+	void OfferRevival(const FDuelCard& Source);
+	void LockZones(FDuelCard Source, bool bAnySide, int32 Count, bool bOptional);
+	int32 EstimateSpecialOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation,
+		const FDEffectContext& Context, bool& bOutKnown) const;
 	bool ExecuteDeckOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context);
 	FString TriggerToString(EDEffectTrigger Trigger) const;
 	EDEffectTrigger TriggerFromString(const FString& Value) const;

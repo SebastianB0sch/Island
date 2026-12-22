@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "card_id": 283,
+  "name": "Metalmorph",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target.",
+  "notes": [
+    "Also carries the Summons of Metalzoa and Red-Eyes Black Metal Dragon, whose texts ask for a monster equipped with it."
+  ],
+  "scripts": [
+    {
+      "id": "283_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target."
+    },
+    {
+      "id": "283_plating",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$equipped",
+          "amount": 300,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$equipped",
+          "amount": 300,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "face_up": true
+      },
+      "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target."
+    },
+    {
+      "id": "283_strike",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$equipped",
+          "amount": 0,
+          "mode": "half_atk",
+          "of": "$attack_target"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "face_up": true
+        },
+        "custom": "equipped_is_event_source",
+        "field_scan": true
+      },
+      "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target."
+    },
+    {
+      "id": "283_metalzoa",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "name": "Metalzoa"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "custom": "can_tribute"
+          },
+          {
+            "count_zone": "self_deck",
+            "count_filter": {
+              "name": "Metalzoa"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "equipped_monster",
+            "count": 1,
+            "filter": {
+              "name": "Zoa",
+              "controller": "self"
+            }
+          }
+        }
+      ],
+      "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target."
+    },
+    {
+      "id": "283_black_metal",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "name": "Red-Eyes Black Metal Dragon"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "custom": "can_tribute"
+          },
+          {
+            "count_zone": "self_deck",
+            "count_filter": {
+              "name": "Red-Eyes Black Metal Dragon"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "equipped_monster",
+            "count": 1,
+            "filter": {
+              "name": "Red-Eyes B. Dragon",
+              "controller": "self"
+            }
+          }
+        }
+      ],
+      "source_text": "After activation, this card is used to equip a face-up monster. The monster equipped with this card increases its ATK and DEF by 300 points. When attacking with a monster equipped with this card, you can further increase its ATK by an amount equal to half the ATK of your target."
+    }
+  ]
+}

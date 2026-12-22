@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "card_id": 1001,
+  "name": "Theinen the Great Sphinx",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When both \"Andro Sphinx\" and \"Sphinx Teleia\" are destroyed at the same time, pay 500 Life Points to Special Summon this card. Also, when this card is Special Summoned, you can pay 500 Life Points to increase the ATK of this monster by 3000 points. This effect lasts until the end of the turn you activate this card.",
+  "notes": [
+    "The engine offers the Special Summon from the hand or Deck when both Sphinxes are destroyed together."
+  ],
+  "scripts": [
+    {
+      "id": "1001_wrath",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 3000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "zone": "self_monster"
+          },
+          {
+            "lp_min": 501
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 500
+        }
+      ],
+      "source_text": "When both \"Andro Sphinx\" and \"Sphinx Teleia\" are destroyed at the same time, pay 500 Life Points to Special Summon this card. Also, when this card is Special Summoned, you can pay 500 Life Points to increase the ATK of this monster by 3000 points. This effect lasts until the end of the turn you activate this card."
+    }
+  ]
+}

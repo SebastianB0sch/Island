@@ -212,6 +212,10 @@ FDuelCard FDuelEngine::MakeCard(int32 CardId, EDuelOwner Owner, bool bExtra)
 		Card.Data.Id = CardId;
 		Card.Data.Name = FString::Printf(TEXT("Unknown Card %d"), CardId);
 	}
+	if (EffectRuntime)
+	{
+		EffectRuntime->GetExtraAttributes(CardId, Card.ExtraAttributes);
+	}
 	return Card;
 }
 
@@ -421,8 +425,12 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 	}
 	// Turn-scoped flags expire when the next turn begins, even if the card that
 	// created them belonged to the side that just finished.
-	Player.bBattleDamageZeroThisTurn = false;
-	Opponent.bBattleDamageZeroThisTurn = false;
+	for (EDuelOwner Seat : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		SideRef(Seat).bBattleDamageZeroThisTurn = false;
+		SideRef(Seat).DirectDamageDealt = 0;
+		SideRef(Seat).BattleDamageTaken = 0;
+	}
 	SideRef(Side).bNormalSummoned = false;
 	bBattlePhaseThisTurn = false;
 	AiAttempts.Reset();
@@ -471,7 +479,45 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 		}
 	}
 
-	// Standby Phase triggers.
+	if (SideRef(Side).SkipStandbys > 0)
+	{
+		--SideRef(Side).SkipStandbys;
+		Log(FString::Printf(TEXT("%s the Standby Phase."), *SideDoes(Side, TEXT("skip"))), TEXT("effect"));
+	}
+	else
+	{
+		RunStandbyPhase(Side);
+		if (bWinnerSet)
+		{
+			return;
+		}
+	}
+
+	Phase = EDuelPhase::Main1;
+	if (EffectRuntime)
+	{
+		EffectRuntime->OnMain(Side);
+		if (bWinnerSet)
+		{
+			return;
+		}
+		EffectRuntime->RecomputeContinuous();
+	}
+	// Set Traps that answer the player's own Standby Phase.
+	if (Side == EDuelOwner::Player) OfferOwnTurnResponses();
+}
+
+bool FDuelEngine::ConsumeSkippedTurn(EDuelOwner Side)
+{
+	if (bWinnerSet || SideRef(Side).SkipTurns <= 0) return false;
+	--SideRef(Side).SkipTurns;
+	++TurnNumber;
+	Log(FString::Printf(TEXT("%s the turn."), *SideDoes(Side, TEXT("skip"))), TEXT("turn"));
+	return true;
+}
+
+void FDuelEngine::RunStandbyPhase(EDuelOwner Side)
+{
 	FDuelSide& State = SideRef(Side);
 	for (const FDuelCard& Monster : State.Monsters)
 	{
@@ -549,25 +595,7 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 		}
 	}
 
-	if (EffectRuntime)
-	{
-		EffectRuntime->OnStandby(Side);
-		if (bWinnerSet)
-		{
-			return;
-		}
-	}
-
-	Phase = EDuelPhase::Main1;
-	if (EffectRuntime)
-	{
-		EffectRuntime->OnMain(Side);
-		if (bWinnerSet)
-		{
-			return;
-		}
-		EffectRuntime->RecomputeContinuous();
-	}
+	if (EffectRuntime) EffectRuntime->OnStandby(Side);
 }
 
 void FDuelEngine::Draw(EDuelOwner Side, int32 Count, bool bSilent)
@@ -699,6 +727,12 @@ void FDuelEngine::FinalizePlayerEndPhaseHandoff()
 	}
 	Log(TEXT("Your turn ends."), TEXT("phase"));
 	EmitVisual(EDuelVisualEventType::PhaseChange, EDuelOwner::Player, nullptr, 0, TEXT("END PHASE"));
+	if (ConsumeSkippedTurn(EDuelOwner::Opponent))
+	{
+		StartTurn(EDuelOwner::Player);
+		LastAiMessage = TEXT("Your turn.");
+		return;
+	}
 	bAiTurnPending = true;
 	LastAiMessage = FString::Printf(TEXT("%s is taking their turn."), *OpponentDisplayName);
 }
@@ -910,7 +944,8 @@ void FDuelEngine::RunOpponentTurn()
 				break;
 			}
 			Log(FString::Printf(TEXT("%s ends their turn."), *OpponentDisplayName), TEXT("phase"));
-			StartTurn(EDuelOwner::Player);
+			if (ConsumeSkippedTurn(EDuelOwner::Player)) AiTurnStage = EAiTurnStage::Begin;
+			else StartTurn(EDuelOwner::Player);
 			break;
 
 		default:
@@ -938,7 +973,7 @@ void FDuelEngine::RunOpponentTurn()
 
 void FDuelEngine::BeginNextTurn()
 {
-	StartTurn(Other(ActiveSide));
+	StartTurn(ConsumeSkippedTurn(Other(ActiveSide)) ? ActiveSide : Other(ActiveSide));
 }
 
 void FDuelEngine::EndDuel(EDuelOwner WinnerSide, const FString& Reason)
@@ -1150,9 +1185,13 @@ bool FDuelEngine::RemoveFromZone(FDuelCard& OutCard, int32 Uid)
 	for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
 	{
 		FDuelSide& State = SideRef(Side);
-		auto Left = [&OutCard](EDuelZone Zone)
+		auto Left = [this, &OutCard](EDuelZone Zone)
 		{
 			OutCard.LastZone = Zone;
+			RestorePrintedData(OutCard);
+			OutCard.SummonedBy.Empty();
+			OutCard.BattleDestroyedTurn = -1;
+			OutCard.bFusionMaterial = false;
 			return true;
 		};
 		if (RemoveFromSlots(State.Monsters)) return Left(EDuelZone::Monster);
@@ -1172,11 +1211,34 @@ bool FDuelEngine::RemoveFromZone(FDuelCard& OutCard, int32 Uid)
 	return false;
 }
 
+void FDuelEngine::RestorePrintedData(FDuelCard& Card) const
+{
+	Card.RestoreIdentity();
+	if (Card.bAlteredData)
+	{
+		const FCardRecord* Record = Database ? Database->FindCard(Card.Data.Id) : nullptr;
+		if (Record) Card.Data = *Record;
+		Card.bAlteredData = false;
+		Card.bCannotAttack = false;
+	}
+}
+
+void FDuelEngine::KeepAlteredData(FDuelCard& Card, const FDuelCard& Before) const
+{
+	Card.SummonedBy = Before.SummonedBy;
+	if (!Before.bAlteredData) return;
+	FDuelCard Stats = Before;
+	Stats.RestoreIdentity();
+	Card.Data = Stats.Data;
+	Card.bAlteredData = true;
+	Card.bCannotAttack = Before.bCannotAttack;
+}
+
 bool FDuelEngine::PlaceMonster(EDuelOwner Side, FDuelCard Card, bool bFaceUp, EDuelPosition Position, int32 Zone)
 {
 	FDuelSide& State = SideRef(Side);
 	int32 Index = Zone;
-	if (Index < 0 || Index >= State.Monsters.Num() || State.Monsters[Index].IsValid())
+	if (Index < 0 || Index >= State.Monsters.Num() || State.Monsters[Index].IsValid() || IsZoneLocked(Side, Index))
 	{
 		Index = EmptyMonsterZone(Side);
 	}
@@ -1447,7 +1509,7 @@ int32 FDuelEngine::EmptyMonsterZone(EDuelOwner Side) const
 	const FDuelSide& State = SideRef(Side);
 	for (int32 I = 0; I < State.Monsters.Num(); ++I)
 	{
-		if (!State.Monsters[I].IsValid())
+		if (!State.Monsters[I].IsValid() && !IsZoneLocked(Side, I))
 		{
 			return I;
 		}
@@ -1468,8 +1530,47 @@ int32 FDuelEngine::EmptySpellZone(EDuelOwner Side) const
 	return INDEX_NONE;
 }
 
+bool FDuelEngine::IsZoneLocked(EDuelOwner Side, int32 Zone) const
+{
+	const TArray<int32>& Locks = SideRef(Side).ZoneLocks;
+	const int32 SourceUid = Locks.IsValidIndex(Zone) ? Locks[Zone] : 0;
+	if (SourceUid == 0) return false;
+	const FDuelCard* Source = FindMonster(SourceUid);
+	if (!Source) Source = FindSpellTrap(SourceUid);
+	return Source && Source->bFaceUp;
+}
+
+void FDuelEngine::LockZone(EDuelOwner Side, int32 Zone, int32 SourceUid)
+{
+	FDuelSide& State = SideRef(Side);
+	if (State.ZoneLocks.Num() == 0) State.ZoneLocks.SetNum(State.Monsters.Num());
+	if (State.ZoneLocks.IsValidIndex(Zone)) State.ZoneLocks[Zone] = SourceUid;
+}
+
+bool FDuelEngine::IsTributeLocked() const
+{
+	return EffectRuntime && EffectRuntime->IsTributeLocked();
+}
+
+bool FDuelEngine::IsHandRevealed(EDuelOwner Side) const
+{
+	return EffectRuntime && EffectRuntime->IsHandRevealed(Side);
+}
+
+bool FDuelEngine::MustSetFaceUp() const
+{
+	return EffectRuntime && EffectRuntime->IsFaceDownSetLocked();
+}
+
+bool FDuelEngine::IsSetTooRecently(const FDuelCard& Card) const
+{
+	return Card.SetTurn >= TurnNumber
+		&& !(Card.IsTrap() && EffectRuntime && EffectRuntime->CanUseFreshTraps(Card.Controller));
+}
+
 int32 FDuelEngine::CountTributes(EDuelOwner Side) const
 {
+	if (IsTributeLocked()) return 0;
 	int32 Count = 0;
 	for (const FDuelCard& Card : SideRef(Side).Monsters)
 	{
@@ -1775,11 +1876,7 @@ const FDuelEngine::FSummonRules& FDuelEngine::GetSummonRules(const FDuelCard& Ca
 		Rules.bNoSpecialSummon = bOnlySpecial || Text.Contains(TEXT("This card cannot be Special Summoned."))
 			|| Text.Contains(TEXT("cannot be Special Summoned except"));
 		Rules.bNeedsToonWorld = Text.Contains(TEXT("ummoned unless \"Toon World\""));
-		// Cards whose own way onto the field is not implemented yet stay
-		// playable with a normal Tribute Summon instead of being dead cards.
-		const bool bHasProcedure = EffectRuntime
-			&& EffectRuntime->HasScriptTrigger(Card.Data.Id, EDEffectTrigger::InherentSummon);
-		Rules.bNoNormalSummon = Text.Contains(TEXT("cannot be Normal Summoned")) || (bOnlySpecial && bHasProcedure);
+		Rules.bNoNormalSummon = bOnlySpecial || Text.Contains(TEXT("cannot be Normal Summoned"));
 	}
 	return SummonRulesCache.Add(Card.Data.Id, Rules);
 }
@@ -1942,10 +2039,10 @@ int32 FDuelEngine::EquipAtkBonus(const FDuelCard& Card) const
 				continue;
 			}
 			if (IsName(Spell, TEXT("Black Pendant"))) Bonus += 500;
-			else if (IsName(Spell, TEXT("Burning Spear")) && Card.Data.Attribute == TEXT("FIRE")) Bonus += 400;
-			else if (IsName(Spell, TEXT("Salamandra")) && Card.Data.Attribute == TEXT("FIRE")) Bonus += 700;
-			else if (IsName(Spell, TEXT("Gust Fan")) && Card.Data.Attribute == TEXT("WIND")) Bonus += 400;
-			else if (IsName(Spell, TEXT("Steel Shell")) && Card.Data.Attribute == TEXT("WATER")) Bonus += 400;
+			else if (IsName(Spell, TEXT("Burning Spear")) && Card.HasAttribute(TEXT("FIRE"))) Bonus += 400;
+			else if (IsName(Spell, TEXT("Salamandra")) && Card.HasAttribute(TEXT("FIRE"))) Bonus += 700;
+			else if (IsName(Spell, TEXT("Gust Fan")) && Card.HasAttribute(TEXT("WIND"))) Bonus += 400;
+			else if (IsName(Spell, TEXT("Steel Shell")) && Card.HasAttribute(TEXT("WATER"))) Bonus += 400;
 			else if (IsName(Spell, TEXT("Power of Kaishin")) && Card.Data.MonsterType == TEXT("Aqua")) Bonus += 300;
 			else if (IsName(Spell, TEXT("Cyber Shield")) && (IsHarpieLady(Card) || IsName(Card, TEXT("Harpie Lady Sisters")))) Bonus += 500;
 			else if (IsName(Spell, TEXT("United We Stand")))
@@ -1983,9 +2080,9 @@ int32 FDuelEngine::EquipDefBonus(const FDuelCard& Card) const
 			{
 				continue;
 			}
-			if (IsName(Spell, TEXT("Burning Spear")) && Card.Data.Attribute == TEXT("FIRE")) Bonus -= 200;
-			else if (IsName(Spell, TEXT("Gust Fan")) && Card.Data.Attribute == TEXT("WIND")) Bonus -= 200;
-			else if (IsName(Spell, TEXT("Steel Shell")) && Card.Data.Attribute == TEXT("WATER")) Bonus -= 200;
+			if (IsName(Spell, TEXT("Burning Spear")) && Card.HasAttribute(TEXT("FIRE"))) Bonus -= 200;
+			else if (IsName(Spell, TEXT("Gust Fan")) && Card.HasAttribute(TEXT("WIND"))) Bonus -= 200;
+			else if (IsName(Spell, TEXT("Steel Shell")) && Card.HasAttribute(TEXT("WATER"))) Bonus -= 200;
 			else if (IsName(Spell, TEXT("Power of Kaishin")) && Card.Data.MonsterType == TEXT("Aqua")) Bonus += 300;
 			else if (IsName(Spell, TEXT("United We Stand")))
 			{
@@ -2020,7 +2117,6 @@ void FDuelEngine::ApplyFieldStats(int32& Value, const FDuelCard& Card, bool bAtk
 		return;
 	}
 	const FString& FieldName = Field->Data.Name;
-	const FString& Attribute = Card.Data.Attribute;
 	const FString& Type = Card.Data.MonsterType;
 	const bool bLegacyFieldStats = !EffectRuntime || !EffectRuntime->HasFieldStatScript(Field->Data.Id);
 	if (!bLegacyFieldStats)
@@ -2032,15 +2128,15 @@ void FDuelEngine::ApplyFieldStats(int32& Value, const FDuelCard& Card, bool bAtk
 		if (Type == TEXT("Fish") || Type == TEXT("Sea Serpent") || Type == TEXT("Thunder") || Type == TEXT("Aqua")) Value += 200;
 		if (Type == TEXT("Machine") || Type == TEXT("Pyro")) Value -= 200;
 	}
-	else if (FieldName == TEXT("A Legendary Ocean") && Attribute == TEXT("WATER"))
+	else if (FieldName == TEXT("A Legendary Ocean") && Card.HasAttribute(TEXT("WATER")))
 	{
 		Value += 200;
 	}
-	else if (FieldName == TEXT("Umiiruka") && Attribute == TEXT("WATER"))
+	else if (FieldName == TEXT("Umiiruka") && Card.HasAttribute(TEXT("WATER")))
 	{
 		Value += bAtkStyle ? 500 : -400;
 	}
-	else if (FieldName == TEXT("Rising Air Current") && Attribute == TEXT("WIND"))
+	else if (FieldName == TEXT("Rising Air Current") && Card.HasAttribute(TEXT("WIND")))
 	{
 		Value += bAtkStyle ? 500 : -400;
 	}
@@ -2067,18 +2163,18 @@ int32 FDuelEngine::GetAtk(const FDuelCard& Card) const
 			if (!Source.IsValid() || !Source.bFaceUp) continue;
 			if (IsName(Source, TEXT("Star Boy")))
 			{
-				if (Card.Data.Attribute == TEXT("WATER")) Value += 500;
-				else if (Card.Data.Attribute == TEXT("FIRE")) Value -= 400;
+				if (Card.HasAttribute(TEXT("WATER"))) Value += 500;
+				else if (Card.HasAttribute(TEXT("FIRE"))) Value -= 400;
 			}
 			else if (IsName(Source, TEXT("Bladefly")))
 			{
-				if (Card.Data.Attribute == TEXT("WIND")) Value += 500;
-				else if (Card.Data.Attribute == TEXT("EARTH")) Value -= 400;
+				if (Card.HasAttribute(TEXT("WIND"))) Value += 500;
+				else if (Card.HasAttribute(TEXT("EARTH"))) Value -= 400;
 			}
 			else if (IsName(Source, TEXT("Little Chimera")))
 			{
-				if (Card.Data.Attribute == TEXT("FIRE")) Value += 500;
-				else if (Card.Data.Attribute == TEXT("WATER")) Value -= 400;
+				if (Card.HasAttribute(TEXT("FIRE"))) Value += 500;
+				else if (Card.HasAttribute(TEXT("WATER"))) Value -= 400;
 			}
 			else if (IsName(Source, TEXT("Harpie's Pet Dragon")) && Source.Uid == Card.Uid)
 			{
@@ -2100,7 +2196,7 @@ int32 FDuelEngine::GetAtk(const FDuelCard& Card) const
 					for (const FDuelCard& OtherMonster : SideRef(FireSide).Monsters)
 					{
 						if (OtherMonster.IsValid() && OtherMonster.bFaceUp && OtherMonster.Uid != Source.Uid
-							&& OtherMonster.Data.Attribute == TEXT("FIRE"))
+							&& OtherMonster.HasAttribute(TEXT("FIRE")))
 						{
 							++Fires;
 						}
@@ -2181,7 +2277,7 @@ int32 FDuelEngine::GetEffectiveLevel(const FDuelCard& Card) const
 {
 	int32 Level = Card.Data.Level;
 	const FDuelCard* Field = Player.Field.IsValid() ? &Player.Field : (Opponent.Field.IsValid() ? &Opponent.Field : nullptr);
-	if (Field && Field->bFaceUp && Field->Data.Name == TEXT("A Legendary Ocean") && Card.Data.Attribute == TEXT("WATER"))
+	if (Field && Field->bFaceUp && Field->Data.Name == TEXT("A Legendary Ocean") && Card.HasAttribute(TEXT("WATER")))
 	{
 		Level = FMath::Max(1, Level - 1);
 	}
@@ -2259,7 +2355,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetHandActions(int32 Uid)
 		// Only a Quick-Play Spell can be played from the hand mid-battle.
 		const FDuelCard* QuickCard = Player.Hand.FindByPredicate([Uid](const FDuelCard& C) { return C.Uid == Uid; });
 		if (QuickCard && QuickCard->IsSpell() && QuickCard->Data.Subtype == TEXT("Quick-Play")
-			&& EmptySpellZone(EDuelOwner::Player) != INDEX_NONE
+			&& CanAffordHandPlay(EDuelOwner::Player) && EmptySpellZone(EDuelOwner::Player) != INDEX_NONE
 			&& !(EffectRuntime && EffectRuntime->IsCardActivationLocked(*QuickCard))
 			&& IsActivationLegal(*QuickCard, EDuelTimingWindow::Battle, nullptr)
 			&& HasActivationRequirements(*QuickCard))
@@ -2285,7 +2381,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetHandActions(int32 Uid)
 			break;
 		}
 	}
-	if (!Card)
+	if (!Card || !CanAffordHandPlay(EDuelOwner::Player))
 	{
 		return Actions;
 	}
@@ -2311,9 +2407,10 @@ TArray<FDuelActionInfo> FDuelEngine::GetHandActions(int32 Uid)
 
 				FDuelActionInfo Set;
 				Set.Action = EDuelAction::SetMonster;
+				const TCHAR* SetLabel = MustSetFaceUp() ? TEXT("Summon in Defense") : TEXT("Set Monster");
 				Set.Label = Required > 0
-					? FString::Printf(TEXT("Set Monster (%d tribute)"), Required)
-					: TEXT("Set Monster");
+					? FString::Printf(TEXT("%s (%d tribute)"), SetLabel, Required)
+					: FString(SetLabel);
 				Set.TributeCount = Required;
 				Actions.Add(Set);
 			}
@@ -2440,7 +2537,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetSpellTrapActions(int32 Uid)
 	{
 		return EffectRuntime->GetManualActions(*Card);
 	}
-	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp || Card->SetTurn >= TurnNumber)
+	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp || IsSetTooRecently(*Card))
 	{
 		return Actions;
 	}
@@ -2530,6 +2627,10 @@ bool FDuelEngine::CanNormalSummon(const FDuelCard& Card, TArray<int32>* OutTribu
 	{
 		return false;
 	}
+	if (!CanAffordHandPlay(EDuelOwner::Player))
+	{
+		return false;
+	}
 	const int32 Required = GetTributeCount(Card);
 	const int32 Available = CountTributes(EDuelOwner::Player);
 	const int32 Empty = EmptyMonsterZone(EDuelOwner::Player);
@@ -2577,7 +2678,7 @@ bool FDuelEngine::CanSpecialSummon(const FDuelCard& Card)
 	{
 		return false;
 	}
-	if (EmptyMonsterZone(Side) == INDEX_NONE)
+	if (EmptyMonsterZone(Side) == INDEX_NONE || !CanAffordHandPlay(Side))
 	{
 		return false;
 	}
@@ -2587,28 +2688,28 @@ bool FDuelEngine::CanSpecialSummon(const FDuelCard& Card)
 	}
 	if (IsName(Card, TEXT("Ocean Dragon Lord - Neo-Daedalus")))
 	{
-		return FindMonsterByName(Side, TEXT("Levia-Dragon - Daedalus")) != nullptr;
+		return !IsTributeLocked() && FindMonsterByName(Side, TEXT("Levia-Dragon - Daedalus")) != nullptr;
 	}
 	if (IsName(Card, TEXT("Spirit of Flames")) || IsName(Card, TEXT("Inferno")))
 	{
-		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.Data.Attribute == TEXT("FIRE"); });
+		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.HasAttribute(TEXT("FIRE")); });
 	}
 	if (IsName(Card, TEXT("Aqua Spirit")))
 	{
-		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.Data.Attribute == TEXT("WATER"); });
+		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.HasAttribute(TEXT("WATER")); });
 	}
 	if (IsName(Card, TEXT("Fenrir")))
 	{
 		int32 Count = 0;
 		for (const FDuelCard& C : State.Graveyard)
 		{
-			if (C.IsMonster() && C.Data.Attribute == TEXT("WATER")) ++Count;
+			if (C.IsMonster() && C.HasAttribute(TEXT("WATER"))) ++Count;
 		}
 		return Count >= 2;
 	}
 	if (IsName(Card, TEXT("Garuda the Wind Spirit")) || IsName(Card, TEXT("Silpheed")))
 	{
-		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.Data.Attribute == TEXT("WIND"); });
+		return State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster() && C.HasAttribute(TEXT("WIND")); });
 	}
 	return false;
 }
@@ -2676,7 +2777,7 @@ bool FDuelEngine::SpecialSummonFor(EDuelOwner Side, int32 Uid, FString& OutError
 	TArray<const FDuelCard*> Cheapest;
 	for (const FDuelCard& GraveCard : SideRef(Side).Graveyard)
 	{
-		if (GraveCard.IsMonster() && GraveCard.Data.Attribute == Attribute)
+		if (GraveCard.IsMonster() && GraveCard.HasAttribute(Attribute))
 		{
 			Uids.Add(GraveCard.Uid);
 			Cheapest.Add(&GraveCard);
@@ -2721,6 +2822,7 @@ void FDuelEngine::CompleteSpecialSummon(EDuelOwner Side, int32 Uid)
 		MoveToGrave(Self, TEXT("no monster zone"), false);
 		return;
 	}
+	if (Self.LastZone == EDuelZone::Hand) PayHandPlayCost(Side);
 	if (FDuelCard* Summoned = FindMonster(Uid))
 	{
 		Summoned->bSpecialSummoned = true;
@@ -2889,6 +2991,16 @@ bool FDuelEngine::NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool
 	}
 
 	const int32 Required = GetTributeCount(*HandCard);
+	if (Required > 0 && IsTributeLocked())
+	{
+		OutError = TEXT("No monster can be Tributed right now.");
+		return false;
+	}
+	if (!CanAffordHandPlay(EDuelOwner::Player))
+	{
+		OutError = TEXT("You cannot pay the Life Points this card demands.");
+		return false;
+	}
 	if (bSet && Required == 0 && IsName(*HandCard, TEXT("Swift Gaia the Fierce Knight")))
 	{
 		OutError = TEXT("Without Tributes this monster can only be Summoned face-up.");
@@ -2964,18 +3076,20 @@ bool FDuelEngine::NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool
 	{
 		Log(FString::Printf(TEXT("You %s %s."), bSet ? TEXT("Set") : TEXT("Normal Summon"), *SummonName), TEXT("summon"));
 	}
-	if (!PlaceMonster(EDuelOwner::Player, SelfCard, !bSet, bSet ? EDuelPosition::Defense : EDuelPosition::Attack))
+	const bool bFaceDown = bSet && !MustSetFaceUp();
+	if (!PlaceMonster(EDuelOwner::Player, SelfCard, !bFaceDown, bSet ? EDuelPosition::Defense : EDuelPosition::Attack))
 	{
 		MoveToGrave(SelfCard, TEXT("no monster zone"), false);
 		OutError = TEXT("There was no room for the monster.");
 		return false;
 	}
 	Player.bNormalSummoned = true;
+	PayHandPlayCost(EDuelOwner::Player);
 
-	FDuelCard* Placed = FindMonster(Uid);
+	FDuelCard* Placed = bWinnerSet ? nullptr : FindMonster(Uid);
 	if (Placed)
 	{
-		if (bSet)
+		if (bFaceDown)
 		{
 			FDuelVisualEvent& SetEvent = EmitVisual(EDuelVisualEventType::SetCard, EDuelOwner::Player, Placed, Required, SummonName, true);
 			SetEvent.Zone = FindMonsterZone(EDuelOwner::Player, Uid);
@@ -2986,11 +3100,33 @@ bool FDuelEngine::NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool
 		}
 		if (!bWinnerSet && FindMonster(Uid))
 		{
-			TriggerSummonTraps(*FindMonster(Uid), true);
+			if (bFaceDown) AfterMonsterSet(Uid);
+			else TriggerSummonTraps(*FindMonster(Uid), true);
 		}
 	}
 	CheckWinner();
 	return true;
+}
+
+void FDuelEngine::AfterMonsterSet(int32 Uid)
+{
+	// Setting a monster is not a Summon: only cards that name it may answer.
+	FDuelCard* Card = FindMonster(Uid);
+	if (!Card || !EffectRuntime) return;
+	EffectRuntime->OnMonsterSet(*Card);
+	if (!bWinnerSet && EffectRuntime->GetDeferredResponseCount() > 0) OfferDeferredScriptResponses();
+}
+
+bool FDuelEngine::CanAffordHandPlay(EDuelOwner Side) const
+{
+	const int32 Cost = EffectRuntime ? EffectRuntime->GetHandPlayCost() : 0;
+	return Cost == 0 || SideRef(Side).LP > Cost;
+}
+
+void FDuelEngine::PayHandPlayCost(EDuelOwner Side)
+{
+	const int32 Cost = EffectRuntime ? EffectRuntime->GetHandPlayCost() : 0;
+	if (Cost > 0) PayLp(Side, Cost, TEXT("Chain Energy"));
 }
 
 bool FDuelEngine::CanFlipSummon(const FDuelCard& Card) const
@@ -3144,6 +3280,7 @@ void FDuelEngine::SummonTokens(EDuelOwner Side, const FDuelTokenSpec& Spec, int3
 		Token.Owner = Side;
 		Token.bToken = true;
 		Token.bNoTributeSummon = Spec.bNoTributeSummon;
+		Token.bCannotAttack = Spec.bCannotAttack;
 		Token.TokenDamage = Spec.DestroyDamage;
 		Token.Data.Name = Spec.Name;
 		Token.Data.CardType = TEXT("Normal Monster");
@@ -3176,11 +3313,19 @@ bool FDuelEngine::CanAttack(const FDuelCard& Card) const
 	{
 		return false;
 	}
-	if (!Card.IsValid() || !Card.IsMonster() || !Card.bFaceUp || Card.Position != EDuelPosition::Attack || Card.bHasAttacked)
+	if (!Card.IsValid() || !Card.IsMonster() || !Card.bFaceUp || Card.bHasAttacked)
 	{
 		return false;
 	}
-	if (EffectRuntime && !EffectRuntime->CanCardAttack(Card))
+	if (Card.Position != EDuelPosition::Attack && !(EffectRuntime && EffectRuntime->CanAttackInDefense(Card.Uid)))
+	{
+		return false;
+	}
+	if (Card.bCannotAttack || (EffectRuntime && !EffectRuntime->CanCardAttack(Card)))
+	{
+		return false;
+	}
+	if (IsTributeLocked() && EffectRuntime->GetAttackTributeCost(Card.Uid) > 0)
 	{
 		return false;
 	}
@@ -3319,8 +3464,12 @@ bool FDuelEngine::ExecuteAttack(EDuelOwner AttackerSide, int32 AttackerUid, int3
 
 void FDuelEngine::DeclareAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid)
 {
-	Player.bAttackDamageZero = false;
-	Opponent.bAttackDamageZero = false;
+	for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		SideRef(Side).bAttackDamageZero = false;
+		SideRef(Side).DirectDamageDealt = 0;
+		SideRef(Side).BattleDamageTaken = 0;
+	}
 	const EDuelOwner DefenderSide = Other(AttackerSide);
 	FDuelCard* Attacker = FindMonster(AttackerUid);
 	FDuelCard* Target = TargetUid > 0 ? FindMonster(TargetUid) : nullptr;
@@ -3438,6 +3587,7 @@ void FDuelEngine::ResolveKuribohLv10(EDuelOwner DefenderSide, EDuelOwner Attacke
 		CleanupEquips(Sacrifice);
 		MoveToGrave(Sacrifice, TEXT("tribute"), true);
 	}
+	BeginDestroyGroup();
 	for (int32 Uid : Attackers)
 	{
 		if (bWinnerSet)
@@ -3449,6 +3599,7 @@ void FDuelEngine::ResolveKuribohLv10(EDuelOwner DefenderSide, EDuelOwner Attacke
 			DestroyMonster(*Monster, false, nullptr, false, TEXT("Winged Kuriboh LV10"));
 		}
 	}
+	EndDestroyGroup();
 	if (!bWinnerSet)
 	{
 		InflictDamage(AttackerSide, Burn, TEXT("Winged Kuriboh LV10"));
@@ -3492,7 +3643,8 @@ void FDuelEngine::ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 At
 	if (bPlayerDefendsManually)
 	{
 		// The player's response may have changed the battle.
-		if (!Attacker->bFaceUp || Attacker->Position != EDuelPosition::Attack)
+		if (!Attacker->bFaceUp || (Attacker->Position != EDuelPosition::Attack
+			&& !(EffectRuntime && EffectRuntime->CanAttackInDefense(AttackerUid))))
 		{
 			Log(FString::Printf(TEXT("%s can no longer attack."), *CardName(*Attacker)), TEXT("battle"));
 			return;
@@ -3525,7 +3677,7 @@ void FDuelEngine::ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 At
 	if (!bPlayerDefendsManually)
 	{
 		// Winged Kuriboh LV10 punishes an attack during the opponent's Battle Phase.
-		FDuelCard* Kuriboh = FindMonsterByName(DefenderSide, TEXT("Winged Kuriboh LV10"));
+		FDuelCard* Kuriboh = IsTributeLocked() ? nullptr : FindMonsterByName(DefenderSide, TEXT("Winged Kuriboh LV10"));
 		if (Kuriboh && Kuriboh->bFaceUp)
 		{
 			ResolveKuribohLv10(DefenderSide, AttackerSide);
@@ -3646,11 +3798,14 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 		{
 			Damage = FMath::FloorToInt(Damage * EffectRuntime->GetBattleDamageMultiplier(Attacker->Uid));
 		}
-		Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
+		const bool bAsEffect = EffectRuntime && EffectRuntime->DealsEffectDamage(AttackerUid);
+		if (!bAsEffect) Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
 		Log(FString::Printf(TEXT("%s attacks directly for %d damage."), *AttackerName, Damage), TEXT("damage"));
 		const int32 LpBefore = GetSide(DefenderSide).LP;
-		InflictBattleDamage(DefenderSide, Damage, AttackerName);
-		if (EffectRuntime && !bWinnerSet && GetSide(DefenderSide).LP < LpBefore)
+		if (bAsEffect) InflictDamage(DefenderSide, Damage, AttackerName);
+		else InflictBattleDamage(DefenderSide, Damage, AttackerName);
+		SideRef(AttackerSide).DirectDamageDealt = FMath::Max(0, LpBefore - GetSide(DefenderSide).LP);
+		if (EffectRuntime && !bAsEffect && !bWinnerSet && GetSide(DefenderSide).LP < LpBefore)
 		{
 			if (FDuelCard* StillAttacker = FindMonster(AttackerUid))
 			{
@@ -3665,6 +3820,7 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 			}
 		}
 		CheckWinner();
+		AnswerAttackResult();
 		return;
 	}
 
@@ -3691,14 +3847,28 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 			if (EffectRuntime && !bWinnerSet)
 			{
 				EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
+				EffectRuntime->DestroyDoomedBattlers(AttackerCopy, TargetCopy);
 			}
 			BattleAttackerUid = 0;
 			BattleTargetUid = 0;
 			BattleFlippedUid = 0;
 			CheckWinner();
 			OfferOwnTurnResponses();
+			AnswerAttackResult();
 		});
 	});
+}
+
+void FDuelEngine::AnswerAttackResult()
+{
+	// Cards that answer the damage an attack just did (Inferno Tempest, Sebek's Blessing).
+	if (bWinnerSet || !EffectRuntime || Phase != EDuelPhase::Battle || HasPendingChoiceFor(EDuelOwner::Player)) return;
+	constexpr int32 HeavyDamage = 4000;
+	if (ActiveSide == EDuelOwner::Opponent && Player.BattleDamageTaken >= HeavyDamage)
+	{
+		OpenPhaseResponseWindow(EDuelTimingWindow::Battle, TEXT("You took heavy battle damage."));
+	}
+	if (Opponent.BattleDamageTaken >= HeavyDamage || Opponent.DirectDamageDealt > 0) AiAnswerAttackResult();
 }
 
 void FDuelEngine::OfferOwnTurnResponses()
@@ -3729,7 +3899,7 @@ FDuelCard* FDuelEngine::PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker,
 	FDuelCard* Hero = nullptr;
 	for (FDuelCard& Spell : DefenderSide.Spells)
 	{
-		if (!Spell.IsValid() || Spell.bFaceUp || Spell.SetTurn >= TurnNumber)
+		if (!Spell.IsValid() || Spell.bFaceUp || IsSetTooRecently(Spell))
 		{
 			continue;
 		}
@@ -3774,6 +3944,7 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 				Attackers.Add(Monster.Uid);
 			}
 		}
+		BeginDestroyGroup();
 		for (int32 Uid : Attackers)
 		{
 			if (bWinnerSet)
@@ -3785,6 +3956,7 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 				DestroyMonster(*Monster, false, nullptr, false, TEXT("Mirror Force"));
 			}
 		}
+		EndDestroyGroup();
 		Log(TEXT("Mirror Force destroys all Attack Position monsters."), TEXT("trap"));
 		if (FDuelCard* StillThere = FindSpellTrap(TrapUid))
 		{
@@ -3968,13 +4140,17 @@ void FDuelEngine::ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFac
 	// Five-Headed Dragon cannot be damaged or destroyed by battles with its
 	// protected attributes.  Its controller still takes no battle damage, but
 	// the opposing monster can still be destroyed by F.G.D.
-	const TSet<FString> FgdProtected = { TEXT("EARTH"), TEXT("WATER"), TEXT("FIRE"), TEXT("WIND"), TEXT("DARK") };
-	if (IsName(Attacker, TEXT("F.G.D.")) && FgdProtected.Contains(Target->Data.Attribute))
+	auto IsFgdProof = [](const FDuelCard& Card)
+	{
+		return Card.HasAttribute(TEXT("EARTH")) || Card.HasAttribute(TEXT("WATER")) || Card.HasAttribute(TEXT("FIRE"))
+			|| Card.HasAttribute(TEXT("WIND")) || Card.HasAttribute(TEXT("DARK"));
+	};
+	if (IsName(Attacker, TEXT("F.G.D.")) && IsFgdProof(*Target))
 	{
 		DamageToAttacker = 0;
 		bDestroyAttacker = false;
 	}
-	if (IsName(*Target, TEXT("F.G.D.")) && FgdProtected.Contains(Attacker.Data.Attribute))
+	if (IsName(*Target, TEXT("F.G.D.")) && IsFgdProof(Attacker))
 	{
 		DamageToDefender = 0;
 		bDestroyTarget = false;
@@ -4105,6 +4281,12 @@ void FDuelEngine::ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 Sou
 		}
 		Amount = FMath::FloorToInt(Amount * EffectRuntime->GetBattleDamageMultiplier(SourceUid));
 	}
+	if (EffectRuntime && Amount > 0 && EffectRuntime->DealsEffectDamage(SourceUid))
+	{
+		const FDuelCard* Dealer = FindMonster(SourceUid);
+		InflictDamage(Receiver, Amount, Dealer ? CardName(*Dealer) : FString(TEXT("battle")));
+		return;
+	}
 	Amount = ReplaceBattleDamage(Amount, SourceUid, Receiver);
 	if (Amount <= 0)
 	{
@@ -4212,7 +4394,7 @@ void FDuelEngine::TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon)
 	FDuelCard* Torrential = nullptr;
 	for (FDuelCard& Spell : Defender.Spells)
 	{
-		if (!Spell.IsValid() || Spell.bFaceUp || Spell.SetTurn >= TurnNumber) continue;
+		if (!Spell.IsValid() || Spell.bFaceUp || IsSetTooRecently(Spell)) continue;
 		if (!IsAutomaticTrapTimingAllowed(Spell, EDuelTimingWindow::ResponseToSummon)) continue;
 		if (IsName(Spell, TEXT("Trap Hole"))) TrapHole = &Spell;
 		else if (IsName(Spell, TEXT("Torrential Tribute"))) Torrential = &Spell;
@@ -4275,13 +4457,29 @@ void FDuelEngine::TriggerFlipEffect(FDuelCard& Card, EDuelOwner Side)
 		Log(FString::Printf(TEXT("The Flip Effect of %s is negated."), *Name), TEXT("effect"));
 		return;
 	}
-	EmitVisual(EDuelVisualEventType::Effect, Side, &Card, 0, Name);
-	if (EffectRuntime)
+	if (!bMonsterEffectUncontested)
 	{
-		EffectRuntime->OnFlip(Card);
-		// OnFlip may remove the card; use the captured uid rather than the
-		// reference, whose slot can be cleared or reused.
-		if (bWinnerSet || !FindMonster(CardUid))
+		EmitVisual(EDuelVisualEventType::Effect, Side, &Card, 0, Name);
+		if (EffectRuntime)
+		{
+			EffectRuntime->OnFlip(Card);
+			// OnFlip may remove the card; use the captured uid rather than the
+			// reference, whose slot can be cleared or reused.
+			if (bWinnerSet || !FindMonster(CardUid))
+			{
+				return;
+			}
+		}
+		// Scripted Flip Effects are contested where the script starts.
+		if (EffectRuntime && !EffectRuntime->HasScriptTrigger(Card.Data.Id, EDEffectTrigger::OnFlip) && AiHasFlipEffect(Card)
+			&& OfferMonsterNegation(Card, [this, CardUid, Side](bool bNegated)
+				{
+					FDuelCard* Live = bNegated ? nullptr : FindMonster(CardUid);
+					if (!Live) return;
+					bMonsterEffectUncontested = true;
+					TriggerFlipEffect(*Live, Side);
+					bMonsterEffectUncontested = false;
+				}))
 		{
 			return;
 		}
@@ -4483,7 +4681,7 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 		{
 			for (const FDuelCard& Equip : SideRef(Side).Spells)
 			{
-				if (Equip.IsValid() && Equip.IsMonster() && Equip.EquippedToUid == Uid) ShieldUid = Equip.Uid;
+				if (Equip.IsValid() && Equip.IsMonster() && Equip.EquippedToUid == Uid && Equip.Controller == Dead.Controller) ShieldUid = Equip.Uid;
 			}
 		}
 		if (FDuelCard* Shield = ShieldUid != 0 ? FindSpellTrap(ShieldUid) : nullptr)
@@ -4514,6 +4712,8 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 	{
 		return false;
 	}
+	if (bByBattle) Dead.BattleDestroyedTurn = TurnNumber;
+	if (DestroyGroupDepth > 0) DestroyGroupVictims.Add({ Controller, Dead.Data.Name });
 	CleanupEquips(Dead);
 	if (bWinnerSet)
 	{
@@ -4642,7 +4842,7 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 		int32 HeroSignalUid = 0;
 		for (const FDuelCard& Trap : SideRef(Controller).Spells)
 		{
-			if (Trap.IsValid() && !Trap.bFaceUp && IsName(Trap, TEXT("Hero Signal")) && Trap.SetTurn < TurnNumber)
+			if (Trap.IsValid() && !Trap.bFaceUp && IsName(Trap, TEXT("Hero Signal")) && !IsSetTooRecently(Trap))
 			{
 				HeroSignalUid = Trap.Uid;
 				break;
@@ -4737,7 +4937,7 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 	}
 
 	// Backfire burns the opponent when a FIRE monster on its controller's side dies.
-	if (Dead.Data.Attribute == TEXT("FIRE"))
+	if (Dead.HasAttribute(TEXT("FIRE")))
 	{
 		for (const FDuelCard& Spell : SideRef(Controller).Spells)
 		{
@@ -4812,7 +5012,8 @@ void FDuelEngine::DestroySpellTrap(FDuelCard& Card, bool bByEffect)
 			MoveToBanished(Bearer);
 		}
 	}
-	else if ((Name == TEXT("Premature Burial") || Name == TEXT("Call of the Haunted") || Name == TEXT("Autonomous Action Unit"))
+	else if ((Name == TEXT("Premature Burial") || Name == TEXT("Call of the Haunted") || Name == TEXT("Autonomous Action Unit")
+		|| Name == TEXT("Ninjitsu Art of Transformation"))
 		&& TargetUid != 0)
 	{
 		if (FDuelCard* Target = FindMonster(TargetUid))
@@ -4846,6 +5047,53 @@ void FDuelEngine::DestroySpellTrap(FDuelCard& Card, bool bByEffect)
 	}
 }
 
+void FDuelEngine::EndDestroyGroup()
+{
+	if (--DestroyGroupDepth > 0) return;
+	const TArray<TPair<EDuelOwner, FString>> Victims = DestroyGroupVictims;
+	DestroyGroupVictims.Reset();
+	for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		auto Fell = [&Victims, Side](const TCHAR* Name)
+		{
+			return Victims.ContainsByPredicate([Side, Name](const TPair<EDuelOwner, FString>& Victim)
+			{
+				return Victim.Key == Side && Victim.Value == Name;
+			});
+		};
+		if (!bWinnerSet && Fell(TEXT("Andro Sphinx")) && Fell(TEXT("Sphinx Teleia"))) OfferTheinen(Side);
+	}
+}
+
+void FDuelEngine::OfferTheinen(EDuelOwner Side)
+{
+	const TCHAR* Name = TEXT("Theinen the Great Sphinx");
+	constexpr int32 Cost = 500;
+	const FDuelCard* Theinen = FindMonsterInHand(Side, Name);
+	if (!Theinen) Theinen = FindCardInDeck(Side, Name);
+	if (!Theinen || SideRef(Side).LP <= Cost || EmptyMonsterZone(Side) == INDEX_NONE || !CanBeSpecialSummonedByEffect(*Theinen)) return;
+	const int32 Uid = Theinen->Uid;
+	auto Summon = [this, Side, Uid, Cost](bool bAccept)
+	{
+		if (!bAccept || bWinnerSet || EmptyMonsterZone(Side) == INDEX_NONE) return;
+		PayLp(Side, Cost, TEXT("Theinen the Great Sphinx"));
+		FDuelCard Copy;
+		if (bWinnerSet || !RemoveFromZone(Copy, Uid)) return;
+		const bool bFromDeck = Copy.LastZone == EDuelZone::Deck;
+		if (!PlaceMonster(Side, Copy, true, EDuelPosition::Attack)) return;
+		if (bFromDeck) ShuffleSide(SideRef(Side));
+		FDuelCard* Placed = FindMonster(Uid);
+		Placed->bSpecialSummoned = true;
+		Log(FString::Printf(TEXT("Both Sphinxes have fallen: %s Theinen the Great Sphinx."), *SideDoes(Side, TEXT("Special Summon"))), TEXT("summon"));
+		OnSummon(*Placed, true);
+	};
+	if (Side == EDuelOwner::Player && UsesPlayerResponseWindows())
+	{
+		RequestOptionalTrigger(*Theinen, TEXT("Pay 500 Life Points to Special Summon Theinen the Great Sphinx?"), true, Summon);
+	}
+	else Summon(true);
+}
+
 void FDuelEngine::CleanupEquips(FDuelCard& Card)
 {
 	TArray<int32> EquipUids;
@@ -4853,7 +5101,9 @@ void FDuelEngine::CleanupEquips(FDuelCard& Card)
 	{
 		for (const FDuelCard& Spell : SideRef(Side).Spells)
 		{
-			if (Spell.IsValid() && (Spell.EquippedToUid == Card.Uid || Spell.TiedToUid == Card.Uid))
+			// The art stays behind when the transformed monster is gone.
+			const bool bStays = IsName(Spell, TEXT("Ninjitsu Art of Transformation"));
+			if (Spell.IsValid() && !bStays && (Spell.EquippedToUid == Card.Uid || Spell.TiedToUid == Card.Uid))
 			{
 				EquipUids.Add(Spell.Uid);
 			}
@@ -4882,6 +5132,7 @@ void FDuelEngine::DestroyAllMonsters(const FString& Reason)
 			if (Monster.IsValid()) Uids.Add(Monster.Uid);
 		}
 	}
+	BeginDestroyGroup();
 	for (int32 Uid : Uids)
 	{
 		if (bWinnerSet)
@@ -4893,6 +5144,7 @@ void FDuelEngine::DestroyAllMonsters(const FString& Reason)
 			DestroyMonster(*Monster, false, nullptr, false, Reason);
 		}
 	}
+	EndDestroyGroup();
 }
 
 void FDuelEngine::DestroyAllSpellTraps(bool bByEffect)
@@ -4951,7 +5203,8 @@ void FDuelEngine::ReturnSpellTrapToHand(FDuelCard& Spell)
 			MoveToBanished(Bearer);
 		}
 	}
-	else if ((Name == TEXT("Premature Burial") || Name == TEXT("Call of the Haunted") || Name == TEXT("Autonomous Action Unit"))
+	else if ((Name == TEXT("Premature Burial") || Name == TEXT("Call of the Haunted") || Name == TEXT("Autonomous Action Unit")
+		|| Name == TEXT("Ninjitsu Art of Transformation"))
 		&& TargetUid != 0)
 	{
 		if (FDuelCard* Target = FindMonster(TargetUid))
@@ -4998,11 +5251,13 @@ void FDuelEngine::ReturnControl(FDuelCard& Card)
 	{
 		return;
 	}
+	const FDuelCard Before = Card;
 	FDuelCard Copy;
-	if (!RemoveFromZone(Copy, Card.Uid))
+	if (!RemoveFromZone(Copy, Before.Uid))
 	{
 		return;
 	}
+	if (EmptyMonsterZone(Copy.Owner) != INDEX_NONE) KeepAlteredData(Copy, Before);
 	Copy.Controller = Copy.Owner;
 	if (PlaceMonster(Copy.Owner, Copy, Copy.bFaceUp, Copy.Position))
 	{
@@ -5022,8 +5277,14 @@ bool FDuelEngine::TakeControl(int32 Uid, EDuelOwner Side)
 	{
 		return false;
 	}
+	const FDuelCard Before = *Card;
 	FDuelCard Copy;
-	if (!RemoveFromZone(Copy, Uid) || !PlaceMonster(Side, Copy, Copy.bFaceUp, Copy.Position))
+	if (!RemoveFromZone(Copy, Uid))
+	{
+		return false;
+	}
+	KeepAlteredData(Copy, Before);
+	if (!PlaceMonster(Side, Copy, Copy.bFaceUp, Copy.Position))
 	{
 		return false;
 	}
@@ -5162,6 +5423,7 @@ void FDuelEngine::InflictBattleDamage(EDuelOwner Side, int32 Amount, const FStri
 		Log(FString::Printf(TEXT("%s's battle damage becomes 0."), *SideRef(Side).Name), TEXT("effect"));
 		return;
 	}
+	SideRef(Side).BattleDamageTaken += Amount;
 	const int32 ActualLoss = FMath::Min(SideRef(Side).LP, Amount);
 	if (Side == EDuelOwner::Opponent)
 	{
@@ -5279,7 +5541,7 @@ void FDuelEngine::SpecialSummonAttributeFromDeck(EDuelOwner Side, const FString&
 	}
 	FDuelCard* Candidate = FindMonsterInDeck(Side, [&Attribute, MaxAtk, this](const FDuelCard& Card)
 	{
-		return Card.Data.Attribute == Attribute && Card.Data.Atk <= MaxAtk
+		return Card.HasAttribute(Attribute) && Card.Data.Atk <= MaxAtk
 			&& CanBeSpecialSummonedByEffect(Card);
 	});
 	if (!Candidate)
@@ -5289,7 +5551,7 @@ void FDuelEngine::SpecialSummonAttributeFromDeck(EDuelOwner Side, const FString&
 	// Prefer the strongest legal target rather than the first one in deck order.
 	for (FDuelCard& Card : SideRef(Side).Deck)
 	{
-		if (Card.IsMonster() && Card.Data.Attribute == Attribute && Card.Data.Atk <= MaxAtk
+		if (Card.IsMonster() && Card.HasAttribute(Attribute) && Card.Data.Atk <= MaxAtk
 			&& CanBeSpecialSummonedByEffect(Card) && Card.Data.Atk > Candidate->Data.Atk)
 		{
 			Candidate = &Card;
@@ -5438,9 +5700,9 @@ bool FDuelEngine::IsLegalEquipTarget(const FDuelCard& Card, EDuelOwner Side, con
 		return false;
 	}
 	if (Name == TEXT("Fusion Weapon") && (!Card.IsFusion() || Card.Data.Level > 6)) return false;
-	if ((Name == TEXT("Burning Spear") || Name == TEXT("Salamandra")) && Card.Data.Attribute != TEXT("FIRE")) return false;
-	if (Name == TEXT("Gust Fan") && Card.Data.Attribute != TEXT("WIND")) return false;
-	if (Name == TEXT("Steel Shell") && Card.Data.Attribute != TEXT("WATER")) return false;
+	if ((Name == TEXT("Burning Spear") || Name == TEXT("Salamandra")) && !Card.HasAttribute(TEXT("FIRE"))) return false;
+	if (Name == TEXT("Gust Fan") && !Card.HasAttribute(TEXT("WIND"))) return false;
+	if (Name == TEXT("Steel Shell") && !Card.HasAttribute(TEXT("WATER"))) return false;
 	if (Name == TEXT("Power of Kaishin") && Card.Data.MonsterType != TEXT("Aqua")) return false;
 	if (Name == TEXT("Cyber Shield") && !IsHarpieLady(Card) && !IsName(Card, TEXT("Harpie Lady Sisters"))) return false;
 	return true;
@@ -5595,6 +5857,10 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	{
 		return false;
 	}
+	if (!CanAffordHandPlay(Card.Controller))
+	{
+		return false;
+	}
 	const FString& Name = Card.Data.Name;
 	const bool bFieldSpell = IsFieldSpellCard(Card);
 	if (!bFieldSpell && EmptySpellZone(Card.Controller) == INDEX_NONE)
@@ -5659,7 +5925,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 		int32 Targets = 0;
 		for (const FDuelCard& GraveCard : State.Graveyard)
 		{
-			if (GraveCard.IsMonster() && GraveCard.Data.Attribute == TEXT("WATER") && GraveCard.Data.Atk <= 1500)
+			if (GraveCard.IsMonster() && GraveCard.HasAttribute(TEXT("WATER")) && GraveCard.Data.Atk <= 1500)
 			{
 				++Targets;
 			}
@@ -5696,7 +5962,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 		}
 		// Tributing Winged Kuriboh frees its own Monster Zone, so a full board is
 		// still a legal activation when Kuriboh is the tribute.
-		return HandCostCards >= 2
+		return HandCostCards >= 2 && !(EffectRuntime && EffectRuntime->IsTributeLocked())
 			&& FindMonsterByName(Side, TEXT("Winged Kuriboh")) != nullptr
 			&& (bLv10InHand || FindCardInDeck(Side, TEXT("Winged Kuriboh LV10")) != nullptr);
 	}
@@ -6012,7 +6278,7 @@ void FDuelEngine::ResolveSpell(FDuelCard& Card)
 		TArray<int32> FoundUids;
 		for (const FDuelCard& GraveCard : State.Graveyard)
 		{
-			if (GraveCard.IsMonster() && GraveCard.Data.Attribute == TEXT("WATER") && GraveCard.Data.Atk <= 1500)
+			if (GraveCard.IsMonster() && GraveCard.HasAttribute(TEXT("WATER")) && GraveCard.Data.Atk <= 1500)
 			{
 				FoundUids.Add(GraveCard.Uid);
 			}
@@ -6260,6 +6526,7 @@ bool FDuelEngine::ActivateSpell(int32 Uid, FString& OutError)
 		OutError = TEXT("The card is no longer in your hand.");
 		return false;
 	}
+	PayHandPlayCost(EDuelOwner::Player);
 
 	if (TryCounterSpell(EDuelOwner::Player, EDuelOwner::Opponent, &Copy))
 	{
@@ -6312,13 +6579,11 @@ bool FDuelEngine::SetSpellTrap(int32 Uid, FString& OutError)
 		if (Card.Uid == Uid) { HandCard = &Card; break; }
 	}
 	if (!HandCard || (!HandCard->IsTrap() && !(HandCard->IsSpell() && HandCard->Data.Subtype == TEXT("Quick-Play")))
-		|| EmptySpellZone(EDuelOwner::Player) == INDEX_NONE)
+		|| EmptySpellZone(EDuelOwner::Player) == INDEX_NONE || !CanAffordHandPlay(EDuelOwner::Player))
 	{
 		OutError = TEXT("That card cannot be Set.");
 		return false;
 	}
-	const FString Name = HandCard->Data.Name;
-	(void)Name;
 	FDuelCard Copy;
 	if (!RemoveFromZone(Copy, Uid))
 	{
@@ -6334,7 +6599,7 @@ bool FDuelEngine::SetSpellTrap(int32 Uid, FString& OutError)
 	Log(FString::Printf(TEXT("You Set a card face-down.")), TEXT("set"));
 	FDuelVisualEvent& SetEvent = EmitVisual(EDuelVisualEventType::SetCard, EDuelOwner::Player, &Copy, 0, TEXT("Set Card"), true);
 	SetEvent.Zone = FindSpellZone(EDuelOwner::Player, Uid);
-	Copy.TiedToUid = 0;
+	PayHandPlayCost(EDuelOwner::Player);
 	return true;
 }
 
@@ -6346,7 +6611,7 @@ bool FDuelEngine::ActivateSetTrap(int32 Uid, FString& OutError)
 		return false;
 	}
 	FDuelCard* Trap = FindSpellTrap(Uid);
-	if (!Trap || Trap->Controller != EDuelOwner::Player || Trap->bFaceUp || Trap->SetTurn >= TurnNumber)
+	if (!Trap || Trap->Controller != EDuelOwner::Player || Trap->bFaceUp || IsSetTooRecently(*Trap))
 	{
 		OutError = TEXT("That Trap cannot be activated right now.");
 		return false;
@@ -6407,6 +6672,11 @@ bool FDuelEngine::ActivateQuickPlayFromHand(int32 Uid, FString& OutError)
 		OutError = TEXT("There is no room in your Spell & Trap Zone.");
 		return false;
 	}
+	if (!CanAffordHandPlay(EDuelOwner::Player))
+	{
+		OutError = TEXT("You cannot pay the Life Points this card demands.");
+		return false;
+	}
 	FString Reason;
 	if (!IsActivationLegal(*HandCard, GetCurrentTimingWindow(), &Reason))
 	{
@@ -6435,6 +6705,7 @@ bool FDuelEngine::ActivateQuickPlayFromHand(int32 Uid, FString& OutError)
 		OutError = TEXT("The card is no longer in your hand.");
 		return false;
 	}
+	PayHandPlayCost(EDuelOwner::Player);
 	if (TryCounterSpell(EDuelOwner::Player, EDuelOwner::Opponent, &Copy))
 	{
 		MoveToGrave(Copy, TEXT("countered"), false);
@@ -6478,7 +6749,7 @@ bool FDuelEngine::ActivateSetSpell(int32 Uid, FString& OutError)
 	}
 	FDuelCard* Card = FindSpellTrap(Uid);
 	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp
-		|| Card->SetTurn >= TurnNumber || !Card->IsSpell()
+		|| IsSetTooRecently(*Card) || !Card->IsSpell()
 		|| Card->Data.Subtype != TEXT("Quick-Play"))
 	{
 		OutError = TEXT("That Set card is not an activatable Quick-Play Spell.");
@@ -6611,10 +6882,10 @@ void FDuelEngine::ResolveTrap(FDuelCard& Trap)
 		TArray<int32> Uids;
 		for (const FDuelCard& Monster : SideRef(Side).Monsters)
 		{
-			if (Monster.IsValid() && Monster.Data.Attribute == Attribute) Uids.Add(Monster.Uid);
+			if (Monster.IsValid() && Monster.HasAttribute(Attribute)) Uids.Add(Monster.Uid);
 		}
 		const FString AttributeText = Attribute;
-		const FDuelCard* Best = ChooseMonster(Side, [AttributeText](const FDuelCard& C) { return C.Data.Attribute == AttributeText; }, true);
+		const FDuelCard* Best = ChooseMonster(Side, [AttributeText](const FDuelCard& C) { return C.HasAttribute(AttributeText); }, true);
 		ChooseCardsFor(Side, Source, FString::Printf(TEXT("Choose a %s monster to Tribute for %s."), Attribute, *ArtName),
 			Uids, 1, { Best ? Best->Uid : 0 }, [this, AttributeText, ArtName, Then](const TArray<int32>& Picked)
 			{
@@ -6866,7 +7137,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetMonsterEffectActionsFor(const FDuelCard&
 		{
 			for (const FDuelCard& HandCard : SideRef(Side).Hand)
 			{
-				if (HandCard.IsMonster() && HandCard.Data.Attribute == TEXT("WIND"))
+				if (HandCard.IsMonster() && HandCard.HasAttribute(TEXT("WIND")))
 				{
 					Actions.Add({ EDuelAction::ActivateEffect, TEXT("Discard WIND: bounce Spells/Traps"), 0 });
 					break;
@@ -6892,7 +7163,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetMonsterEffectActionsFor(const FDuelCard&
 	{
 		for (const FDuelCard& Own : SideRef(Side).Monsters)
 		{
-			if (Own.IsValid() && Own.Uid != Card.Uid && Own.Data.Attribute == TEXT("FIRE"))
+			if (Own.IsValid() && !IsTributeLocked() && Own.Uid != Card.Uid && Own.HasAttribute(TEXT("FIRE")))
 			{
 				Actions.Add({ EDuelAction::ActivateEffect, TEXT("Tribute FIRE: 500 damage"), 0 });
 				break;
@@ -7000,6 +7271,17 @@ bool FDuelEngine::ActivateMonsterEffect(int32 Uid, FString& OutError)
 		}
 	};
 	const FDuelCard SourceCopy = *Card;
+	if (!bMonsterEffectUncontested && OfferMonsterNegation(SourceCopy, [this, CardUid](bool bNegated)
+		{
+			if (bNegated || bWinnerSet) return;
+			FString Ignored;
+			bMonsterEffectUncontested = true;
+			ActivateMonsterEffect(CardUid, Ignored);
+			bMonsterEffectUncontested = false;
+		}))
+	{
+		return true;
+	}
 	if (Name == TEXT("Elemental Hero Thunder Giant"))
 	{
 		// Used up when it is activated, so an open question cannot be skipped to use it twice.
@@ -7064,7 +7346,7 @@ bool FDuelEngine::ActivateMonsterEffect(int32 Uid, FString& OutError)
 		TArray<const FDuelCard*> Winds;
 		for (const FDuelCard& HandCard : SideRef(Side).Hand)
 		{
-			if (HandCard.IsMonster() && HandCard.Data.Attribute == TEXT("WIND")) Winds.Add(&HandCard);
+			if (HandCard.IsMonster() && HandCard.HasAttribute(TEXT("WIND"))) Winds.Add(&HandCard);
 		}
 		Winds.Sort([this](const FDuelCard& A, const FDuelCard& B) { return AiCardValue(A) < AiCardValue(B); });
 		TArray<int32> WindUids;
@@ -7147,7 +7429,7 @@ bool FDuelEngine::ActivateMonsterEffect(int32 Uid, FString& OutError)
 		TArray<const FDuelCard*> Fires;
 		for (const FDuelCard& Own : SideRef(Side).Monsters)
 		{
-			if (Own.IsValid() && Own.Uid != CardUid && Own.Data.Attribute == TEXT("FIRE")) Fires.Add(&Own);
+			if (Own.IsValid() && !IsTributeLocked() && Own.Uid != CardUid && Own.HasAttribute(TEXT("FIRE"))) Fires.Add(&Own);
 		}
 		Fires.Sort([this, Side](const FDuelCard& A, const FDuelCard& B) { return AiFieldValue(A, Side) < AiFieldValue(B, Side); });
 		TArray<int32> FireUids;
@@ -7707,7 +7989,7 @@ bool FDuelEngine::HasActivationRequirements(const FDuelCard& Card) const
 	{
 		return State.Monsters.ContainsByPredicate([Attribute](const FDuelCard& C)
 		{
-			return C.IsValid() && C.Data.Attribute == Attribute;
+			return C.IsValid() && C.HasAttribute(Attribute);
 		});
 	};
 	if (IsName(Card, TEXT("Call of the Haunted")))
@@ -7717,6 +7999,10 @@ bool FDuelEngine::HasActivationRequirements(const FDuelCard& Card) const
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
 			});
+	}
+	if (IsTributeLocked() && Card.Data.Name.StartsWith(TEXT("Spiritual ")) && Card.Data.Name.Contains(TEXT(" Art - ")))
+	{
+		return false;
 	}
 	if (IsName(Card, TEXT("Spiritual Fire Art - Kurenai")))
 	{
@@ -7750,7 +8036,7 @@ bool FDuelEngine::HasActivationRequirements(const FDuelCard& Card) const
 
 bool FDuelEngine::CanActivateSetCardInWindow(const FDuelCard& Card, EDuelTimingWindow Window) const
 {
-	if (bWinnerSet || !Card.IsValid() || Card.bFaceUp || Card.SetTurn >= TurnNumber)
+	if (bWinnerSet || !Card.IsValid() || Card.bFaceUp || IsSetTooRecently(Card))
 	{
 		return false;
 	}
@@ -7980,7 +8266,7 @@ bool FDuelEngine::ActivateSetSpellInternal(int32 Uid, FString& OutError)
 bool FDuelEngine::ActivatePlayerSetCard(int32 Uid, FString& OutError)
 {
 	FDuelCard* Card = FindSpellTrap(Uid);
-	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp || Card->SetTurn >= TurnNumber)
+	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp || IsSetTooRecently(*Card))
 	{
 		OutError = TEXT("That Set card cannot be activated right now.");
 		return false;
@@ -8097,7 +8383,7 @@ bool FDuelEngine::OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 Attack
 	{
 		for (const FDuelCard& Card : Player.Spells)
 		{
-			if (!Card.IsValid() || !Card.IsTrap() || Card.bFaceUp || Card.SetTurn >= TurnNumber
+			if (!Card.IsValid() || !Card.IsTrap() || Card.bFaceUp || IsSetTooRecently(Card)
 				|| !IsLegacyAttackTrapName(Card.Data.Name))
 			{
 				continue;
@@ -8120,7 +8406,7 @@ bool FDuelEngine::OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 Attack
 	CollectDeferredScriptResponses(Candidates);
 	if (const FDuelCard* Kuriboh = FindMonsterByName(EDuelOwner::Player, TEXT("Winged Kuriboh LV10")))
 	{
-		if (Kuriboh->bFaceUp && !(EffectRuntime && EffectRuntime->IsMonsterEffectLocked()))
+		if (Kuriboh->bFaceUp && !IsTributeLocked() && !(EffectRuntime && EffectRuntime->IsMonsterEffectLocked()))
 		{
 			FResponseCandidate Candidate;
 			Candidate.Kind = EResponseKind::KuribohLv10;
@@ -8273,7 +8559,7 @@ bool FDuelEngine::OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon
 	{
 		for (const FDuelCard& Card : Player.Spells)
 		{
-			if (!Card.IsValid() || !Card.IsTrap() || Card.bFaceUp || Card.SetTurn >= TurnNumber)
+			if (!Card.IsValid() || !Card.IsTrap() || Card.bFaceUp || IsSetTooRecently(Card))
 			{
 				continue;
 			}
@@ -8806,6 +9092,7 @@ void FDuelEngine::ReviveFromGraveyard(int32 SpellUid, EDuelOwner Side, int32 Tar
 	if (FDuelCard* Placed = FindMonster(TargetUid))
 	{
 		Placed->bSpecialSummoned = true;
+		Placed->SummonedBy = Reason;
 		if (bTieSpell)
 		{
 			if (FDuelCard* Spell = FindSpellTrap(SpellUid))
@@ -9233,7 +9520,7 @@ bool FDuelEngine::ActivateCounterTrapResponse(int32 TrapUid, int32 TargetChainLi
 		OutError = TEXT("That card is not a Counter Trap.");
 		return false;
 	}
-	if (Trap->bFaceUp || Trap->SetTurn >= TurnNumber)
+	if (Trap->bFaceUp || IsSetTooRecently(*Trap))
 	{
 		OutError = TEXT("That Counter Trap cannot be activated yet.");
 		return false;

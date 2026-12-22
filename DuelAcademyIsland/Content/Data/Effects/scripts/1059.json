@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 1059,
+  "name": "Homunculus the Alchemic Being",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can change the Attribute of this monster. This effect can only be used once per turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1059_transmute",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "declare",
+          "mode": "attribute"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "You can change the Attribute of this monster. This effect can only be used once per turn."
+    },
+    {
+      "id": "1059_attribute",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "set_attribute",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "You can change the Attribute of this monster. This effect can only be used once per turn."
+    }
+  ]
+}

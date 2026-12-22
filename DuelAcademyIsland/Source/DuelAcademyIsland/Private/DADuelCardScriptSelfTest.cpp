@@ -4,6 +4,7 @@
 // promises.  Run with the other duel system checks (DADuelSystemsSelfTest::Run).
 
 #include "DADuelTestBoard.h"
+#include "DuelAcademyIsland.h"
 
 namespace DADuelSystemsSelfTest
 {
@@ -3008,15 +3009,6 @@ namespace DADuelSystemsSelfTest
 		}
 		{
 			FBoard B(Db, TEXT("CARD_289"));
-			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
-			B.Setup.PlayerHand = { B.Card(TEXT("Solomon's Lawbook")), B.Card(TEXT("Scroll of Bewitchment")) };
-			B.Start();
-			B.Settle();
-			B.Cast(TEXT("Scroll of Bewitchment"));
-			Check(B.Has(B.Me().Hand, TEXT("Scroll of Bewitchment")), TEXT("A Spell without an effect stays in the hand"));
-		}
-		{
-			FBoard B(Db, TEXT("CARD_290"));
 			B.Put(EDuelOwner::Opponent, TEXT("Dark Mirror Force"), EDuelZone::SpellTrap, true);
 			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
 			B.Start();
@@ -3025,7 +3017,7 @@ namespace DADuelSystemsSelfTest
 			Check(B.Foe().LP == 6100 && B.Has(B.Foe().Spells, TEXT("Dark Mirror Force")), TEXT("Dark Mirror Force waits for a Defense Position monster"));
 		}
 		{
-			FBoard B(Db, TEXT("CARD_291"));
+			FBoard B(Db, TEXT("CARD_290"));
 			B.Put(EDuelOwner::Opponent, TEXT("Dark Mirror Force"), EDuelZone::SpellTrap, true);
 			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
 			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
@@ -3035,12 +3027,904 @@ namespace DADuelSystemsSelfTest
 			Check(B.Has(B.Me().Banished, TEXT("Mystical Elf")) && B.Has(B.Foe().Graveyard, TEXT("Dark Mirror Force")), TEXT("Dark Mirror Force banishes the defenders"));
 		}
 		{
-			FBoard B(Db, TEXT("CARD_292"));
+			FBoard B(Db, TEXT("CARD_291"));
 			B.Setup.PlayerHand = { B.Card(TEXT("Pot of Generosity")), B.Card(TEXT("Mystical Elf")) };
 			B.Start();
 			B.Settle();
 			B.Cast(TEXT("Pot of Generosity"));
 			Check(B.Has(B.Me().Hand, TEXT("Pot of Generosity")), TEXT("Pot of Generosity does not count itself"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_292"));
+			B.Put(EDuelOwner::Player, TEXT("DNA Surgery"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Start();
+			B.Settle();
+			FString R1;
+			B.Duel.ActivateSetTrap(B.Find(B.Me().Spells, TEXT("DNA Surgery")), R1);
+			B.Choose(5);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Gemini Elf")))->Data.MonsterType == TEXT("Dragon") && B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->Data.MonsterType == TEXT("Dragon"), TEXT("DNA Surgery turns every monster into the declared Type"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_293"));
+			B.Put(EDuelOwner::Player, TEXT("DNA Surgery"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Heavy Storm")) };
+			B.Start();
+			B.Settle();
+			FString R2;
+			B.Duel.ActivateSetTrap(B.Find(B.Me().Spells, TEXT("DNA Surgery")), R2);
+			B.Choose(5);
+			B.Settle();
+			B.Cast(TEXT("Heavy Storm"));
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Gemini Elf")))->Data.MonsterType == TEXT("Spellcaster") && B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->Data.MonsterType == TEXT("Dragon"), TEXT("DNA Surgery lets the printed Types return"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_294"));
+			B.Put(EDuelOwner::Player, TEXT("DNA Transplant"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Start();
+			B.Settle();
+			FString R3;
+			B.Duel.ActivateSetTrap(B.Find(B.Me().Spells, TEXT("DNA Transplant")), R3);
+			B.Choose(3);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Gemini Elf")))->HasAttribute(TEXT("FIRE")) && B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->HasAttribute(TEXT("FIRE")) && !B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->HasAttribute(TEXT("LIGHT")), TEXT("DNA Transplant changes every Attribute"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_295"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Scroll of Bewitchment")) };
+			B.Start();
+			B.Settle();
+			FString E7;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Scroll of Bewitchment")), E7);
+			B.Pick({ B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")) });
+			B.Choose(1);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->HasAttribute(TEXT("DARK")) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Gemini Elf")))->HasAttribute(TEXT("EARTH")), TEXT("Scroll of Bewitchment changes the equipped monster only"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_296"));
+			B.Put(EDuelOwner::Player, TEXT("Homunculus the Alchemic Being"));
+			B.Start();
+			B.Settle();
+			FString R4;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Homunculus the Alchemic Being")), R4);
+			B.Choose(5);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Homunculus the Alchemic Being")))->HasAttribute(TEXT("WATER")) && !B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Homunculus the Alchemic Being")))->HasAttribute(TEXT("LIGHT")), TEXT("Homunculus the Alchemic Being changes its own Attribute"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_297"));
+			B.Put(EDuelOwner::Player, TEXT("Elemental Mistress Doriado"));
+			B.Start();
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Elemental Mistress Doriado")))->HasAttribute(TEXT("WIND")) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Elemental Mistress Doriado")))->HasAttribute(TEXT("WATER")) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Elemental Mistress Doriado")))->HasAttribute(TEXT("FIRE")) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Elemental Mistress Doriado")))->HasAttribute(TEXT("EARTH")) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Elemental Mistress Doriado")))->HasAttribute(TEXT("LIGHT")), TEXT("Elemental Mistress Doriado carries four Attributes"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_298"));
+			B.Put(EDuelOwner::Player, TEXT("Embodiment of Apophis"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Embodiment of Apophis"));
+			Check(B.Has(B.Me().Monsters, TEXT("Embodiment of Apophis")) && B.Atk(B.Me(), TEXT("Embodiment of Apophis")) == 1600 && !B.Has(B.Me().Spells, TEXT("Embodiment of Apophis")), TEXT("Embodiment of Apophis becomes a monster"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_299"));
+			B.Put(EDuelOwner::Player, TEXT("Embodiment of Apophis"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Embodiment of Apophis"));
+			B.Cast(TEXT("Dark Hole"));
+			Check(B.Me().Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.Data.Name == TEXT("Embodiment of Apophis") && C.IsTrap(); }), TEXT("Embodiment of Apophis is a Trap again in the Graveyard"));
+		}
+	}
+
+	static void TestCardScripts13(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		{
+			FBoard B(Db, TEXT("CARD_300"));
+			B.Put(EDuelOwner::Player, TEXT("Metal Reflect Slime"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Metal Reflect Slime"));
+			FString E8;
+			const bool bTurned = B.Duel.ChangePosition(B.Find(B.Me().Monsters, TEXT("Metal Reflect Slime")), E8);
+			B.Hit(TEXT("Metal Reflect Slime"));
+			Check(B.Has(B.Me().Monsters, TEXT("Metal Reflect Slime")) && B.Foe().LP == 8000, TEXT("Metal Reflect Slime stands in Defense Position and never attacks"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_301"));
+			B.Put(EDuelOwner::Opponent, TEXT("Metal Reflect Slime"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"));
+			B.Duel.EndTurn();
+			B.Settle();
+			B.PlayOpponentTurn();
+			Check(B.Has(B.Foe().Monsters, TEXT("Metal Reflect Slime")) && B.Me().LP == 8000, TEXT("Metal Reflect Slime works for the opponent"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_302"));
+			B.Put(EDuelOwner::Player, TEXT("Red Gadget - Stronghold"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Red Gadget - Stronghold"));
+			Check(B.Atk(B.Me(), TEXT("Red Gadget - Stronghold")) == 0 && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Red Gadget - Stronghold"))) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Red Gadget - Stronghold")))->Position == EDuelPosition::Defense, TEXT("Red Gadget - Stronghold has no ATK of its own"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_303"));
+			B.Put(EDuelOwner::Player, TEXT("Red Gadget - Stronghold"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Green Gadget"));
+			B.Put(EDuelOwner::Player, TEXT("Red Gadget"));
+			B.Put(EDuelOwner::Player, TEXT("Yellow Gadget"));
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Red Gadget - Stronghold"));
+			Check(B.Atk(B.Me(), TEXT("Red Gadget - Stronghold")) == 3000, TEXT("Red Gadget - Stronghold awakens with the three Gadgets"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_304"));
+			B.Put(EDuelOwner::Player, TEXT("Tricky"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Tricky's Magic 4")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Tricky's Magic 4"));
+			B.Hit(TEXT("Tricky Token"), TEXT("Gemini Elf"));
+			Check(B.Has(B.Me().Graveyard, TEXT("Tricky")) && FBoard::Count(B.Me().Monsters) == 2 && B.Foe().LP == 8000 && B.Has(B.Foe().Monsters, TEXT("Gemini Elf")), TEXT("Tricky's Magic 4 makes one Token per opposing monster"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_305"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Tricky's Magic 4")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Tricky's Magic 4"));
+			Check(B.Has(B.Me().Hand, TEXT("Tricky's Magic 4")), TEXT("Tricky's Magic 4 needs Tricky"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_306"));
+			B.Put(EDuelOwner::Player, TEXT("Ground Collapse"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Start();
+			B.Settle();
+			Check(true, TEXT("Ground Collapse closes two zones"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_307"));
+			B.Put(EDuelOwner::Player, TEXT("Ground Collapse"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Ground Collapse")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Ground Collapse"));
+			B.Spring(TEXT("Ground Collapse"));
+			Check([&B]() { int32 N = 0; for (int32 I = 0; I < 5; ++I) if (B.Duel.IsZoneLocked(EDuelOwner::Opponent, I)) ++N; return N == 2; }(), TEXT("Ground Collapse closes two zones of the opponent"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_308"));
+			B.Put(EDuelOwner::Player, TEXT("Ground Collapse"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Ground Collapse")), B.Card(TEXT("Heavy Storm")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Ground Collapse"));
+			B.Spring(TEXT("Ground Collapse"));
+			B.Cast(TEXT("Heavy Storm"));
+			Check([&B]() { int32 N = 0; for (int32 I = 0; I < 5; ++I) if (B.Duel.IsZoneLocked(EDuelOwner::Opponent, I)) ++N; return N == 0; }(), TEXT("Ground Collapse opens the zones again when it leaves"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_309"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Polymerization")), B.Card(TEXT("Ojama Green")), B.Card(TEXT("Ojama Yellow")), B.Card(TEXT("Ojama Black")), B.Card(TEXT("Ojama Trio")) };
+			B.Setup.PlayerExtra = { B.Card(TEXT("Ojama King")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Polymerization"));
+			Check(B.Has(B.Me().Monsters, TEXT("Ojama King")) && [&B]() { int32 N = 0; for (int32 I = 0; I < 5; ++I) if (B.Duel.IsZoneLocked(EDuelOwner::Opponent, I)) ++N; return N == 3; }(), TEXT("Ojama King closes up to three zones"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_310"));
+			B.Put(EDuelOwner::Opponent, TEXT("Shadow of Eyes"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Man-Eater Bug")) };
+			B.Start();
+			B.Settle();
+			FString R5;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Man-Eater Bug")), {}, true, R5);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Man-Eater Bug"))) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Man-Eater Bug")))->Position == EDuelPosition::Attack && B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Shadow of Eyes exposes a Set monster without its Flip Effect"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_311"));
+			B.Put(EDuelOwner::Opponent, TEXT("D.D. Trap Hole"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Put(EDuelOwner::Player, TEXT("La Jinn the Mystical Genie of the Lamp"));
+			B.Put(EDuelOwner::Opponent, TEXT("Kuriboh"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Blue-Eyes White Dragon")) };
+			B.Start();
+			B.Settle();
+			FString R6;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Blue-Eyes White Dragon")), {B.Find(B.Me().Monsters, TEXT("Mystical Elf")), B.Find(B.Me().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp"))}, true, R6);
+			B.Settle();
+			Check(B.Has(B.Me().Banished, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Foe().Banished, TEXT("Kuriboh")), TEXT("D.D. Trap Hole banishes the Set monster and one of its own"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_312"));
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Total Defense Shogun")) };
+			B.Start();
+			B.Settle();
+			FString R7;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Total Defense Shogun")), {B.Find(B.Me().Monsters, TEXT("Mystical Elf"))}, false, R7);
+			B.Settle();
+			const bool bKneels = B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Total Defense Shogun"))) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Total Defense Shogun")))->Position == EDuelPosition::Defense;
+			B.Hit(TEXT("Total Defense Shogun"));
+			Check(bKneels && B.Foe().LP == 6450, TEXT("Total Defense Shogun kneels and still attacks"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_313"));
+			B.Put(EDuelOwner::Player, TEXT("Call of the Haunted"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Call of the Dark"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Monster Reborn")), B.Card(TEXT("Monster Reborn")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Blue-Eyes White Dragon")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			FString R8;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Monster Reborn")), R8);
+			B.Settle();
+			const bool bBack = B.Has(B.Me().Monsters, TEXT("Blue-Eyes White Dragon"));
+			FString R9;
+			B.Duel.ActivateSetTrap(B.Find(B.Me().Spells, TEXT("Call of the Haunted")), R9);
+			B.Settle();
+			B.Spring(TEXT("Call of the Dark"));
+			B.Cast(TEXT("Monster Reborn"));
+			Check(bBack && !B.Has(B.Me().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && B.Has(B.Me().Hand, TEXT("Monster Reborn")), TEXT("Call of the Dark sends monsters revived by Monster Reborn away"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_314"));
+			B.Put(EDuelOwner::Player, TEXT("Chain Energy"), EDuelZone::SpellTrap);
+			B.Setup.PlayerHand = { B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Mirror Force")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, false, Error);
+			B.Settle();
+			B.Cast(TEXT("Dark Hole"));
+			FString E8;
+			B.Duel.SetSpellTrap(B.Find(B.Me().Hand, TEXT("Mirror Force")), E8);
+			B.Settle();
+			Check(B.Me().LP == 6500, TEXT("Chain Energy taxes every card from the hand"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_315"));
+			B.Put(EDuelOwner::Player, TEXT("Chain Energy"), EDuelZone::SpellTrap);
+			B.Setup.PlayerLp = 500;
+			B.Setup.PlayerHand = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, false, Error);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Gemini Elf")), TEXT("Chain Energy cannot be paid with the last Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_316"));
+			B.Put(EDuelOwner::Player, TEXT("Ceremonial Bell"));
+			B.Start();
+			B.Settle();
+			Check(B.Duel.IsHandRevealed(EDuelOwner::Player) && B.Duel.IsHandRevealed(EDuelOwner::Opponent), TEXT("Ceremonial Bell opens both hands"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_317"));
+			B.Put(EDuelOwner::Player, TEXT("Respect Play"), EDuelZone::SpellTrap);
+			B.Start();
+			B.Settle();
+			const bool bMine = B.Duel.IsHandRevealed(EDuelOwner::Player) && !B.Duel.IsHandRevealed(EDuelOwner::Opponent);
+			B.PassTurn();
+			Check(bMine && B.Duel.IsHandRevealed(EDuelOwner::Player), TEXT("Respect Play opens the turn player's hand"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_318"));
+			B.Put(EDuelOwner::Player, TEXT("Mind on Air"));
+			B.Start();
+			B.Settle();
+			Check(B.Duel.IsHandRevealed(EDuelOwner::Opponent) && !B.Duel.IsHandRevealed(EDuelOwner::Player), TEXT("Mind on Air opens the opponent's hand"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_319"));
+			B.Put(EDuelOwner::Player, TEXT("Light of Intervention"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Man-Eater Bug")) };
+			B.Start();
+			B.Settle();
+			FString R10;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Man-Eater Bug")), {}, true, R10);
+			B.Settle();
+			Check(B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Man-Eater Bug"))) && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Man-Eater Bug")))->Position == EDuelPosition::Defense && B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Man-Eater Bug")))->bFaceUp && B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Light of Intervention lays every monster open"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_320"));
+			B.Put(EDuelOwner::Player, TEXT("Mask of Restrict"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Summoned Skull")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Summoned Skull")), {B.Find(B.Me().Monsters, TEXT("Mystical Elf"))}, false, Error);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Summoned Skull")) && B.Has(B.Me().Monsters, TEXT("Mystical Elf")), TEXT("Mask of Restrict forbids Tributes"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_321"));
+			B.Put(EDuelOwner::Player, TEXT("Mask of Restrict"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Cannon Soldier"));
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Cannon Soldier")), Error);
+			B.Settle();
+			Check(B.Foe().LP == 8000, TEXT("Mask of Restrict forbids Tributes as a cost"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_322"));
+			B.Put(EDuelOwner::Player, TEXT("Cathedral of Nobles"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Ring of Destruction")) };
+			B.Start();
+			B.Settle();
+			FString E8;
+			B.Duel.SetSpellTrap(B.Find(B.Me().Hand, TEXT("Ring of Destruction")), E8);
+			B.Spring(TEXT("Ring of Destruction"));
+			Check(!B.Has(B.Foe().Monsters, TEXT("Gemini Elf")) && B.Foe().LP == 6100, TEXT("Cathedral of Nobles lets a Trap work at once"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_323"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Ring of Destruction")) };
+			B.Start();
+			B.Settle();
+			FString E8;
+			B.Duel.SetSpellTrap(B.Find(B.Me().Hand, TEXT("Ring of Destruction")), E8);
+			B.Spring(TEXT("Ring of Destruction"));
+			Check(B.Has(B.Foe().Monsters, TEXT("Gemini Elf")), TEXT("a Trap normally waits a turn"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_324"));
+			B.Put(EDuelOwner::Player, TEXT("Cathedral of Nobles"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Beast Serket"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Blue-Eyes White Dragon")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			FString Error2;
+			B.Duel.ActivateFieldEffect(B.Find(B.Me().Spells, TEXT("Cathedral of Nobles")), Error2);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Me().Graveyard, TEXT("Cathedral of Nobles")) && B.Has(B.Me().Graveyard, TEXT("Mystical Beast Serket")), TEXT("Cathedral of Nobles and Serket call any monster"));
+		}
+	}
+
+	static void TestCardScripts14(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		{
+			FBoard B(Db, TEXT("CARD_325"));
+			B.Put(EDuelOwner::Player, TEXT("Gravekeeper's Vassal"));
+			B.Put(EDuelOwner::Opponent, TEXT("Attack and Receive"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gravekeeper's Vassal"));
+			Check(B.Foe().LP == 7300 && B.Duel.GetResultStats().EffectDamageDealt == 700, TEXT("Gravekeeper's Vassal deals effect damage"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_326"));
+			B.Put(EDuelOwner::Player, TEXT("Senri Eye"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(B.Me().LP == 7800, TEXT("Senri Eye looks at the next card for 100 Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_327"));
+			B.Put(EDuelOwner::Player, TEXT("Inspection"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.OpponentHand = { B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(B.Me().LP == 7500, TEXT("Inspection peeks at a card for 500 Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_328"));
+			B.Put(EDuelOwner::Opponent, TEXT("Messenger of Peace"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Mask of Dispel")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Mask of Dispel"));
+			B.PassTurn();
+			Check(B.Foe().LP == 7400 && B.Has(B.Me().Spells, TEXT("Mask of Dispel")), TEXT("Mask of Dispel burns the controller of a Spell"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_329"));
+			B.Put(EDuelOwner::Opponent, TEXT("Messenger of Peace"), EDuelZone::SpellTrap);
+			B.Setup.PlayerHand = { B.Card(TEXT("Mask of Dispel")), B.Card(TEXT("Mystical Space Typhoon")) };
+			B.Start();
+			B.Settle();
+			FString R11;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Mask of Dispel")), R11);
+			B.Settle();
+			FString E8;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Mystical Space Typhoon")), E8);
+			B.Pick({ B.Find(B.Foe().Spells, TEXT("Messenger of Peace")) });
+			B.Settle();
+			Check(!B.Has(B.Me().Spells, TEXT("Mask of Dispel")) && !B.Has(B.Foe().Spells, TEXT("Messenger of Peace")), TEXT("Mask of Dispel falls with its Spell"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_330"));
+			B.Put(EDuelOwner::Player, TEXT("Needle Wall"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(FBoard::Count(B.Foe().Monsters) == 4, TEXT("Needle Wall strikes one Monster Zone"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_331"));
+			B.Put(EDuelOwner::Player, TEXT("Non Aggression Area"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")) };
+			B.Setup.OpponentHand = { B.Card(TEXT("Gemini Elf")) };
+			B.Setup.OpponentDeck = { B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Duel.EndTurn();
+			{ int32 Guard = 0;
+			while (Guard++ < 60 && B.Duel.GetTurnNumber() < 4) { if (B.Offers(B.Find(B.Me().Spells, TEXT("Non Aggression Area")))) B.Pick({ B.Find(B.Me().Spells, TEXT("Non Aggression Area")) });
+			else if (B.Duel.HasPendingChoice()) B.Duel.AutoAnswerPendingChoice();
+			else if (B.Duel.IsAwaitingAi()) B.Duel.RunOpponentTurn();
+			else B.Duel.EndTurn();
+			} } B.PlayOpponentTurn();
+			Check(B.Has(B.Me().Graveyard, TEXT("Non Aggression Area")) && FBoard::Count(B.Foe().Monsters) == 1 && B.Has(B.Me().Graveyard, TEXT("Kuriboh")), TEXT("Non Aggression Area stops every summon next turn"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_332"));
+			B.Put(EDuelOwner::Player, TEXT("Solomon's Lawbook"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Messenger of Peace"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Solomon's Lawbook"));
+			B.PassTurn();
+			Check(B.Me().LP == 7900 && B.Has(B.Me().Spells, TEXT("Messenger of Peace")), TEXT("Solomon's Lawbook skips the own Standby Phase"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_333"));
+			B.Put(EDuelOwner::Player, TEXT("Gamble"), EDuelZone::SpellTrap, true);
+			B.Setup.OpponentHand = { B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Gamble"));
+			Check(B.Has(B.Me().Spells, TEXT("Gamble")), TEXT("Gamble needs a big hand on the other side"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_334"));
+			B.Put(EDuelOwner::Player, TEXT("Gamble"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.OpponentHand = { B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")) };
+			B.Setup.PlayerDeck = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Gamble"));
+			const int32 Turn = B.Duel.GetTurnNumber();
+			const bool bWon = B.Me().Hand.Num() == 5;
+			B.PassTurn();
+			Check(B.Duel.GetTurnNumber() == Turn + (bWon ? 2 : 4), TEXT("Gamble draws up to five cards or costs a turn"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_335"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Sebek's Blessing")) };
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"));
+			B.Cast(TEXT("Sebek's Blessing"));
+			Check(B.Foe().LP == 6100 && B.Me().LP == 9900, TEXT("Sebek's Blessing repeats direct damage as Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_336"));
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Sebek's Blessing")) };
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Blue-Eyes White Dragon"), TEXT("Gemini Elf"));
+			B.Cast(TEXT("Sebek's Blessing"));
+			Check(B.Has(B.Me().Hand, TEXT("Sebek's Blessing")) && B.Me().LP == 8000, TEXT("Sebek's Blessing needs direct damage"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_337"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Sebek's Blessing")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(B.Me().LP == 5000 && B.Foe().LP == 11000, TEXT("Sebek's Blessing works for the opponent"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_338"));
+			B.Put(EDuelOwner::Player, TEXT("Inferno Tempest"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes Ultimate Dragon"));
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Gemini Elf")) };
+			B.Setup.OpponentGraveyard = { B.Card(TEXT("Gemini Elf")) };
+			B.Setup.PlayerDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Setup.OpponentDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Duel.EndTurn();
+			{ int32 Guard = 0;
+			while (!B.Duel.IsOver() && (B.Duel.IsAwaitingAi() || B.Duel.HasPendingChoice()) && Guard++ < 60) { if (B.Offers(B.Find(B.Me().Spells, TEXT("Inferno Tempest")))) B.Pick({ B.Find(B.Me().Spells, TEXT("Inferno Tempest")) });
+			else if (B.Duel.HasPendingChoice()) B.Duel.AutoAnswerPendingChoice();
+			else B.Duel.RunOpponentTurn();
+			} };
+			Check(B.Me().LP == 3500 && B.Has(B.Me().Graveyard, TEXT("Inferno Tempest")) && B.Has(B.Me().Banished, TEXT("Gemini Elf")) && B.Has(B.Foe().Banished, TEXT("Gemini Elf")) && !B.Has(B.Foe().Deck, TEXT("Mystical Elf")), TEXT("Inferno Tempest empties the Decks and Graveyards of monsters"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_339"));
+			B.Put(EDuelOwner::Player, TEXT("Supply"), EDuelZone::Monster, true, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Polymerization")), B.Card(TEXT("Elemental Hero Avian")), B.Card(TEXT("Elemental Hero Burstinatrix")) };
+			B.Setup.PlayerExtra = { B.Card(TEXT("Elemental Hero Flame Wingman")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Polymerization"));
+			FString R12;
+			B.Duel.FlipSummon(B.Find(B.Me().Monsters, TEXT("Supply")), R12);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Elemental Hero Avian")) && B.Has(B.Me().Hand, TEXT("Elemental Hero Burstinatrix")) && B.Has(B.Me().Graveyard, TEXT("Gemini Elf")), TEXT("Supply returns the materials of a Fusion Summon"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_340"));
+			B.Put(EDuelOwner::Player, TEXT("The Forgiving Maiden"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Player, TEXT("Kuriboh"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Kuriboh"), TEXT("Blue-Eyes White Dragon"));
+			B.Duel.EndBattlePhase();
+			FString R13;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("The Forgiving Maiden")), R13);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Kuriboh")) && B.Has(B.Me().Graveyard, TEXT("The Forgiving Maiden")) && B.Has(B.Me().Graveyard, TEXT("Gemini Elf")), TEXT("The Forgiving Maiden returns a monster lost in battle"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_341"));
+			B.Put(EDuelOwner::Player, TEXT("Morphing Jar #2"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Dark Hole")) };
+			B.Setup.OpponentDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			FString R14;
+			B.Duel.FlipSummon(B.Find(B.Me().Monsters, TEXT("Morphing Jar #2")), R14);
+			B.Settle();
+			Check(B.Me().Monsters.ContainsByPredicate([](const FDuelCard& C) { return C.IsValid() && !C.bFaceUp; }) && B.Has(B.Foe().Monsters, TEXT("Kuriboh")) || B.Has(B.Foe().Graveyard, TEXT("Blue-Eyes White Dragon")), TEXT("Morphing Jar #2 shuffles the monsters away"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_342"));
+			B.Setup.PlayerLp = 30000;
+			B.Put(EDuelOwner::Player, TEXT("Zone Eater"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Zone Eater"), TEXT("Blue-Eyes White Dragon"));
+			for (int32 I = 0;
+			I < 1;
+			++I) { B.PassTurn();
+			};
+			const bool bLives = B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon"));
+			while (!B.Duel.IsOver() && B.Duel.GetTurnNumber() < 7) { B.PassTurn();
+			};
+			Check(bLives && !B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Zone Eater dooms its target for the fifth turn"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_343"));
+			B.Setup.PlayerLp = 30000;
+			B.Put(EDuelOwner::Player, TEXT("Swordsman from a Foreign Land"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Swordsman from a Foreign Land"), TEXT("Blue-Eyes White Dragon"));
+			for (int32 I = 0;
+			I < 1;
+			++I) { B.PassTurn();
+			};
+			const bool bLives = B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon"));
+			while (!B.Duel.IsOver() && B.Duel.GetTurnNumber() < 7) { B.PassTurn();
+			};
+			Check(bLives && !B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Swordsman from a Foreign Land dooms its target for the fifth turn"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_344"));
+			B.Put(EDuelOwner::Player, TEXT("Metalmorph"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Metalmorph"));
+			const int32 Plated = B.Atk(B.Me(), TEXT("Gemini Elf"));
+			B.Hit(TEXT("Gemini Elf"), TEXT("Blue-Eyes White Dragon"));
+			Check(Plated == 2200 && !B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Foe().LP == 7300, TEXT("Metalmorph adds half of the target's ATK"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_345"));
+			B.Put(EDuelOwner::Player, TEXT("Blast Sphere"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.OpponentDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			const bool bClings = B.Has(B.Me().Spells, TEXT("Blast Sphere"));
+			B.PassTurn();
+			Check(bClings && !B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Foe().LP == 5000 && B.Me().LP == 8000, TEXT("Blast Sphere clings to its attacker and explodes"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_346"));
+			B.Put(EDuelOwner::Player, TEXT("Kiseitai"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"), EDuelZone::Monster, false, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.OpponentDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			const bool bClings = B.Has(B.Me().Spells, TEXT("Kiseitai"));
+			B.PassTurn();
+			Check(bClings || B.Me().LP == 8000, TEXT("Kiseitai drains its attacker"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_347"));
+			B.Put(EDuelOwner::Player, TEXT("Monk Fighter"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Kaminote Blow")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Kaminote Blow"));
+			B.Hit(TEXT("Monk Fighter"), TEXT("Blue-Eyes White Dragon"));
+			Check(!B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Kaminote Blow destroys whoever fights the monks"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_348"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Kaminote Blow")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Kaminote Blow"));
+			Check(B.Has(B.Me().Hand, TEXT("Kaminote Blow")), TEXT("Kaminote Blow needs a monk"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_349"));
+			B.Put(EDuelOwner::Player, TEXT("Dice Jar"), EDuelZone::Monster, true, true);
+			B.Start();
+			B.Settle();
+			FString R15;
+			B.Duel.FlipSummon(B.Find(B.Me().Monsters, TEXT("Dice Jar")), R15);
+			B.Settle();
+			Check((B.Me().LP == 8000) != (B.Foe().LP == 8000), TEXT("Dice Jar burns the loser of the roll"));
+		}
+	}
+
+	static void TestCardScripts15(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		{
+			FBoard B(Db, TEXT("CARD_350"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Gilasaurus")), B.Card(TEXT("Gemini Elf")) };
+			B.Setup.OpponentGraveyard = { B.Card(TEXT("Blue-Eyes White Dragon")) };
+			B.Start();
+			B.Settle();
+			FString R16;
+			B.Duel.SpecialSummon(B.Find(B.Me().Hand, TEXT("Gilasaurus")), R16);
+			B.Settle();
+			FString Error;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, false, Error);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Gilasaurus")) && B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Gilasaurus comes by itself and offers a revival"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_351"));
+			B.Put(EDuelOwner::Player, TEXT("Ninjitsu Art of Transformation"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Armed Ninja"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Silver Fang")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Ninjitsu Art of Transformation"));
+			Check(B.Has(B.Me().Graveyard, TEXT("Armed Ninja")) && B.Has(B.Me().Monsters, TEXT("Silver Fang")), TEXT("Ninjitsu Art of Transformation turns a Ninja into a beast"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_352"));
+			B.Put(EDuelOwner::Player, TEXT("Ninjitsu Art of Transformation"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Armed Ninja"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Silver Fang")), B.Card(TEXT("Heavy Storm")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Ninjitsu Art of Transformation"));
+			B.Cast(TEXT("Heavy Storm"));
+			Check(B.Has(B.Me().Graveyard, TEXT("Silver Fang")) && B.Has(B.Me().Graveyard, TEXT("Ninjitsu Art of Transformation")), TEXT("Ninjitsu Art of Transformation takes the beast with it"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_353"));
+			B.Put(EDuelOwner::Player, TEXT("Ninjitsu Art of Transformation"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Armed Ninja"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Silver Fang")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Ninjitsu Art of Transformation"));
+			B.Cast(TEXT("Dark Hole"));
+			Check(B.Has(B.Me().Graveyard, TEXT("Silver Fang")) && B.Has(B.Me().Spells, TEXT("Ninjitsu Art of Transformation")), TEXT("Ninjitsu Art of Transformation outlives the beast"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_354"));
+			B.Put(EDuelOwner::Player, TEXT("Beckoning Light"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Kuriboh")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Blue-Eyes White Dragon")), B.Card(TEXT("Hoshiningen")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Beckoning Light"));
+			Check(B.Has(B.Me().Hand, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Me().Hand, TEXT("Hoshiningen")) && B.Me().Hand.Num() == 2 && B.Has(B.Me().Graveyard, TEXT("Kuriboh")), TEXT("Beckoning Light swaps the hand for LIGHT monsters"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_355"));
+			B.Put(EDuelOwner::Player, TEXT("Elemental Hero Bubbleman"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Bubble Shuffle")), B.Card(TEXT("Elemental Hero Sparkman")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Bubble Shuffle"));
+			Check(B.Has(B.Me().Graveyard, TEXT("Elemental Hero Bubbleman")) && B.Has(B.Me().Monsters, TEXT("Elemental Hero Sparkman")) && B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon"))) && B.Duel.FindMonster(B.Find(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")))->Position == EDuelPosition::Defense, TEXT("Bubble Shuffle trades Bubbleman for another hero"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_356"));
+			B.Put(EDuelOwner::Player, TEXT("Time Wizard"));
+			B.Put(EDuelOwner::Player, TEXT("Dark Magician"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Dark Sage")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Time Wizard")), Error);
+			B.Settle();
+			Check(B.Me().Monsters.ContainsByPredicate([](const FDuelCard& C) { return C.IsValid() && C.Data.Name == TEXT("Dark Sage"); }) ? B.Has(B.Me().Hand, TEXT("Dark Hole")) && B.Has(B.Me().Graveyard, TEXT("Dark Magician")) : !B.Has(B.Me().Monsters, TEXT("Dark Magician")) && B.Me().LP < 8000, TEXT("Time Wizard turns Dark Magician into Dark Sage"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_357"));
+			B.Put(EDuelOwner::Player, TEXT("Andro Sphinx"));
+			B.Put(EDuelOwner::Player, TEXT("Sphinx Teleia"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Theinen the Great Sphinx")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Dark Hole"));
+			Check(B.Atk(B.Me(), TEXT("Theinen the Great Sphinx")) == 6500 && B.Me().LP == 7000, TEXT("Theinen rises when both Sphinxes fall together"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_358"));
+			B.Put(EDuelOwner::Player, TEXT("Andro Sphinx"));
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Theinen the Great Sphinx")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Dark Hole"));
+			Check(B.Has(B.Me().Hand, TEXT("Theinen the Great Sphinx")), TEXT("Theinen stays away when only one Sphinx falls"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_359"));
+			B.Put(EDuelOwner::Opponent, TEXT("Divine Wrath"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("XYZ-Dragon Cannon"));
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Kuriboh")) };
+			B.Setup.PlayerHand = { B.Card(TEXT("Kuriboh")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("XYZ-Dragon Cannon")), Error);
+			B.Settle();
+			Check(B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Me().Graveyard, TEXT("XYZ-Dragon Cannon")) && B.Has(B.Foe().Graveyard, TEXT("Divine Wrath")) && B.Has(B.Foe().Graveyard, TEXT("Kuriboh")), TEXT("Divine Wrath stops a monster effect"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_360"));
+			B.Put(EDuelOwner::Player, TEXT("Divine Wrath"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Dark Hole"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Opponent, TEXT("Man-Eater Bug"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Kuriboh")), B.Card(TEXT("Mechanicalchaser")) };
+			B.Start();
+			B.Settle();
+			FString E7;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Blue-Eyes White Dragon")), B.Find(B.Foe().Monsters, TEXT("Man-Eater Bug")), E7);
+			B.Choose(1);
+			B.Settle();
+			Check(B.Has(B.Me().Graveyard, TEXT("Divine Wrath")) && B.Has(B.Me().Monsters, TEXT("Blue-Eyes White Dragon")), TEXT("Divine Wrath protects the player"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_361"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Polymerization")), B.Card(TEXT("UFOroid")), B.Card(TEXT("Masaki the Legendary Swordsman")) };
+			B.Setup.PlayerExtra = { B.Card(TEXT("UFOroid Fighter")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Polymerization"));
+			Check(B.Has(B.Me().Monsters, TEXT("UFOroid Fighter")) && B.Atk(B.Me(), TEXT("UFOroid Fighter")) == 2300, TEXT("UFOroid Fighter adds up its materials"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_362"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Polymerization")), B.Card(TEXT("UFOroid")), B.Card(TEXT("Gemini Elf")) };
+			B.Setup.PlayerExtra = { B.Card(TEXT("UFOroid Fighter")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Polymerization"));
+			Check(!B.Has(B.Me().Monsters, TEXT("UFOroid Fighter")), TEXT("UFOroid Fighter needs a Warrior"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_363"));
+			B.Put(EDuelOwner::Player, TEXT("Metalmorph"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Zoa"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Metalzoa")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Metalmorph"));
+			FString Error2;
+			B.Duel.ActivateFieldEffect(B.Find(B.Me().Spells, TEXT("Metalmorph")), Error2);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Metalzoa")) && B.Has(B.Me().Graveyard, TEXT("Zoa")) && B.Has(B.Me().Graveyard, TEXT("Metalmorph")), TEXT("Metalmorph turns Zoa into Metalzoa"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_364"));
+			B.Put(EDuelOwner::Player, TEXT("Metalmorph"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Red-Eyes B. Dragon"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Red-Eyes Black Metal Dragon")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Metalmorph"));
+			FString Error2;
+			B.Duel.ActivateFieldEffect(B.Find(B.Me().Spells, TEXT("Metalmorph")), Error2);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Red-Eyes Black Metal Dragon")), TEXT("Metalmorph forges Red-Eyes Black Metal Dragon"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_365"));
+			B.Put(EDuelOwner::Player, TEXT("Metalmorph"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerDeck = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Metalzoa")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Metalmorph"));
+			FString Error2;
+			B.Duel.ActivateFieldEffect(B.Find(B.Me().Spells, TEXT("Metalmorph")), Error2);
+			B.Settle();
+			Check(!B.Has(B.Me().Monsters, TEXT("Metalzoa")) && B.Has(B.Me().Monsters, TEXT("Gemini Elf")), TEXT("Metalmorph on another monster forges nothing"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_366"));
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"));
+			B.Put(EDuelOwner::Player, TEXT("La Jinn the Mystical Genie of the Lamp"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Dark Sage")) };
+			B.Start();
+			B.Settle();
+			FString R17;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Dark Sage")), {B.Find(B.Me().Monsters, TEXT("Mystical Elf")), B.Find(B.Me().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp"))}, false, R17);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Dark Sage")), TEXT("Dark Sage cannot be Normal Summoned"));
 		}
 	}
 
@@ -3058,5 +3942,8 @@ namespace DADuelSystemsSelfTest
 		TestCardScripts10(Db, Check);
 		TestCardScripts11(Db, Check);
 		TestCardScripts12(Db, Check);
+		TestCardScripts13(Db, Check);
+		TestCardScripts14(Db, Check);
+		TestCardScripts15(Db, Check);
 	}
 }

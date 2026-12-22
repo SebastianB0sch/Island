@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 592,
+  "name": "Scroll of Bewitchment",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 Attribute when you activate this card. Change the Attribute of the equipped monster to the one you select.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "592_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "declare",
+          "mode": "attribute"
+        },
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "Select 1 Attribute when you activate this card. Change the Attribute of the equipped monster to the one you select."
+    },
+    {
+      "id": "592_change",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "set_attribute",
+          "target": "$equipped"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "face_up": true
+      },
+      "source_text": "Select 1 Attribute when you activate this card. Change the Attribute of the equipped monster to the one you select."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 465,
+  "name": "Gamble",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when your opponent's hand has 6 or more cards and your hand contains 2 or less. Toss a coin and call it. If you call it right, draw until your hand has 5 cards. If you call it wrong, skip your next turn.",
+  "notes": [
+    "Heads counts as a correct call."
+  ],
+  "scripts": [
+    {
+      "id": "465_bet",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "draw",
+              "count": 5,
+              "mode": "until",
+              "player": "self"
+            }
+          ],
+          "failure_operations": [
+            {
+              "op": "skip_turn",
+              "player": "self",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "opponent_hand_min": 6,
+        "hand_max": 2
+      },
+      "source_text": "You can activate this card when your opponent's hand has 6 or more cards and your hand contains 2 or less. Toss a coin and call it. If you call it right, draw until your hand has 5 cards. If you call it wrong, skip your next turn."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 606,
+  "name": "Dark Sage",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Special Summoned from your hand or your Deck by offering 1 \"Dark Magician\" on your side of the field as a Tribute when you succeed in the effect of \"Time Wizard\". At that time, select 1 Spell Card from your Deck, add it to your hand, and then shuffle your Deck.",
+  "notes": [
+    "The Special Summon itself is offered by Time Wizard's successful coin toss."
+  ],
+  "scripts": [
+    {
+      "id": "606_study",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "search",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "card_type": "Spell"
+            }
+          },
+          "destination": "self_hand",
+          "reveal": true,
+          "shuffle": true
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "This card can only be Special Summoned from your hand or your Deck by offering 1 \"Dark Magician\" on your side of the field as a Tribute when you succeed in the effect of \"Time Wizard\". At that time, select 1 Spell Card from your Deck, add it to your hand, and then shuffle your Deck."
+    }
+  ]
+}

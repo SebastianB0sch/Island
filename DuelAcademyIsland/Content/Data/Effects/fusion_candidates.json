@@ -4,14 +4,14 @@
   "source": "DuelAcademyIsland/Content/Data/cards.json",
   "summary": {
     "fusion_monsters": 76,
-    "resolved": 75,
-    "unresolved": 1,
-    "engine_ready": 71,
+    "resolved": 76,
+    "unresolved": 0,
+    "engine_ready": 72,
     "by_confidence": {
-      "high": 72,
+      "high": 73,
       "medium": 3,
       "low": 0,
-      "unresolved": 1
+      "unresolved": 0
     }
   },
   "candidates": [
@@ -2011,24 +2011,23 @@
         "Fusion Gate"
       ],
       "name": "UFOroid Fighter",
-      "confidence": "unresolved",
+      "confidence": "high",
       "source": {
         "type": "card_text",
         "card_id": 1156,
         "field": "description",
-        "method": "unresolved",
+        "method": "mixed_materials",
         "override": false
       },
-      "status": "unresolved",
+      "status": "resolved",
       "materialNames": [
         "UFOroid",
         "1 Warrior-Type monster"
       ],
-      "engineReady": false,
-      "notes": [
-        "Mixed specific/generic material slot is not representable by the current engine recipe model: 1 Warrior-Type monster"
-      ],
-      "reason": "Mixed specific/generic material slot is not representable by the current engine recipe model: 1 Warrior-Type monster"
+      "engineReady": true,
+      "notes": [],
+      "materialsType": "Warrior",
+      "anyCount": 1
     },
     {
       "result": 1157,

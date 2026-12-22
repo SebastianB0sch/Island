@@ -76,6 +76,12 @@ CUSTOM_PREDICATES = {
     "attacker_loses_to_defender",
     "ritual_spell",
     "spirit_monster",
+    "free_monster_zone",
+    "two_free_monster_zones",
+    "can_tribute",
+    "tie_broken",
+    "direct_damage_dealt",
+    "heavy_battle_damage",
 }
 
 # Fields any operation may carry: they decide whether it runs at all.
@@ -111,7 +117,7 @@ OP_SPECS: dict[str, dict] = {
     "attack_response_lock": {"required": set(), "optional": {"target"}},
     "control_lock": {"required": set(), "optional": {"target"}},
     "draw_lock": {"required": set(), "optional": {"player"}},
-    "destroy_at_end": {"required": {"target"}, "optional": {"mode"}},
+    "destroy_at_end": {"required": {"target"}, "optional": {"mode", "count"}},
     "effect_damage_zero": {"required": set(), "optional": set()},
     "end_battle_phase": {"required": set(), "optional": set()},
     "negate_battle_victims": {"required": set(), "optional": {"target", "mode"}},
@@ -123,7 +129,7 @@ OP_SPECS: dict[str, dict] = {
     "summon_response_lock": {"required": set(), "optional": {"target"}},
     "summon_token": {
         "required": {"name", "count", "level", "atk", "def", "monster_type", "attribute"},
-        "optional": {"player", "amount", "mode"},
+        "optional": {"player", "amount", "mode", "count_zone"},
     },
     "control": {"required": {"target"}, "optional": {"to"}},
     "copy": {"required": {"target"}, "optional": {"name", "card_id"}},
@@ -177,6 +183,33 @@ OP_SPECS: dict[str, dict] = {
     "toss_coin": {"required": set(), "optional": {"count", "success_min", "success_max", "threshold", "success_operations", "failure_operations"}},
     "union_equip": {"required": {"target"}, "optional": {"position"}},
     "union_unequip": {"required": set(), "optional": {"target", "position"}},
+    # Rules a face-up card changes, and procedures of single cards.
+    "set_type": {"required": {"target"}, "optional": {"monster_type"}},
+    "set_attribute": {"required": {"target"}, "optional": {"attribute"}},
+    "extra_attributes": {"required": {"mode"}, "optional": set()},
+    "attack_in_defense": {"required": set(), "optional": set()},
+    "hand_play_cost": {"required": {"amount"}, "optional": set()},
+    "reveal_hand": {"required": {"player"}, "optional": set()},
+    "no_face_down_monsters": {"required": set(), "optional": set()},
+    "tribute_lock": {"required": set(), "optional": set()},
+    "trap_haste": {"required": set(), "optional": set()},
+    "lock_card": {"required": {"name"}, "optional": set()},
+    "battle_damage_as_effect": {"required": set(), "optional": set()},
+    "equip_to_attacker": {"required": set(), "optional": set()},
+    "skip_turn": {"required": {"player"}, "optional": {"count"}},
+    "peek_hand": {"required": {"player"}, "optional": set()},
+    "recycle_monsters": {"required": set(), "optional": set()},
+    "tie": {"required": {"target"}, "optional": set()},
+    "lock_zones": {"required": {"player", "count"}, "optional": {"optional"}},
+    "become_monster": {
+        "required": {"monster_type", "attribute", "level", "atk", "def"},
+        "optional": {"position", "mode"},
+    },
+    "dice_duel": {"required": set(), "optional": set()},
+    "zone_die": {"required": set(), "optional": set()},
+    "doom_battlers": {"required": set(), "optional": set()},
+    "offer_revival": {"required": set(), "optional": set()},
+    "tribute": {"required": {"target"}, "optional": set()},
 }
 
 COST_SPECS: dict[str, dict] = {
@@ -214,6 +247,7 @@ TRIGGER_REFERENCES = {
     "on_destroy": {"$trigger"},
     "on_battle_destroy": BATTLE_REFERENCES,
     "on_draw": {"$trigger"},
+    "on_set": {"$trigger"},
     "on_position_change": {"$trigger"},
     "on_tribute_summon": {"$trigger"},
     "inherent_summon": {"$trigger"},
@@ -367,7 +401,7 @@ def _check_target(
     known_refs: set[str],
 ) -> None:
     if isinstance(target, str):
-        if target not in {"$self", "$target", "$cost", "$trigger", "$attacker", "$attack_target", "$equipped", "$battle_opponent", "$last", "$event_source"}:
+        if target not in {"$self", "$target", "$cost", "$trigger", "$attacker", "$attack_target", "$equipped", "$battle_opponent", "$last", "$event_source", "$tied"}:
             report.error(location, f"{context}: unknown target reference '{target}'")
         return
     if not isinstance(target, dict):
@@ -461,7 +495,7 @@ def _check_operations(
                 report.error(op_location, "uses $target but the script has no target selector")
             if target == "$cost" and not has_cost:
                 report.error(op_location, "uses $cost but the script has no cost")
-            if target.startswith("$") and target not in {"$self", "$target", "$cost", "$trigger", "$equipped", "$last", "$event_source"}.union(
+            if target.startswith("$") and target not in {"$self", "$target", "$cost", "$trigger", "$equipped", "$last", "$event_source", "$tied"}.union(
                 TRIGGER_REFERENCES.get(trigger, set())
             ):
                 report.error(
@@ -474,7 +508,7 @@ def _check_operations(
             report.error(op_location, f"unknown fusion_type '{operation.get('fusion_type')}'")
         if op in {"draw", "discard", "mill", "inflict_damage", "gain_lp"}:
             player = operation.get("player")
-            if player and player not in {"self", "opponent", "both"}:
+            if player and player not in {"self", "opponent", "both", "tied_controller"}:
                 report.error(op_location, f"unknown player '{player}'")
         branches = [(key, operation.get(key)) for key in ("success_operations", "failure_operations")]
         for option_index, option in enumerate(operation.get("options") or []):

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 542,
+  "name": "Mask of Restrict",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "No matter what the situation, neither player can offer any monster as a Tribute.",
+  "notes": [
+    "Applies to Tribute Summons, Ritual Summons, costs and effects."
+  ],
+  "scripts": [
+    {
+      "id": "542_restrict",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "tribute_lock"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "No matter what the situation, neither player can offer any monster as a Tribute."
+    }
+  ]
+}

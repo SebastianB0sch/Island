@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 743,
+  "name": "Non Aggression Area",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card during your Standby Phase. Discard 1 card from your hand to the Graveyard. Your opponent cannot Normal Summon, Set and/or Special Summon during the next turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "743_truce",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "summon_lock",
+          "player": "opponent",
+          "mode": "both"
+        }
+      ],
+      "duration": "until_end_of_next_turn",
+      "optional": true,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "turn": "self"
+          },
+          {
+            "hand_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "You can only activate this card during your Standby Phase. Discard 1 card from your hand to the Graveyard. Your opponent cannot Normal Summon, Set and/or Special Summon during the next turn."
+    }
+  ]
+}

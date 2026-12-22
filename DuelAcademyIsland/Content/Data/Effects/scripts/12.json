@@ -8,7 +8,8 @@
   "source_text": "Toss a coin and call Heads or Tails. If you call it right, your opponent's monsters on the field are destroyed. If you call it wrong, your own monsters on the field are destroyed and you lose Life Points equal to half the total ATK of the destroyed monsters.  This card can be used only during your own turn, once per turn.",
   "notes": [
     "Heads counts as a correct call.",
-    "The damage is read before the monsters are destroyed."
+    "The damage is read before the monsters are destroyed.",
+    "A correct call lets the controller Tribute a face-up Dark Magician to Special Summon Dark Sage from the hand or Deck."
   ],
   "scripts": [
     {
@@ -28,6 +29,70 @@
                 "count": "all"
               },
               "reason": "Time Wizard"
+            },
+            {
+              "op": "choose",
+              "options": [
+                {
+                  "label": "Tribute Dark Magician for Dark Sage",
+                  "condition": {
+                    "all": [
+                      {
+                        "custom": "can_tribute"
+                      },
+                      {
+                        "count_zone": "self_monster",
+                        "count_filter": {
+                          "name": "Dark Magician",
+                          "face_up": true
+                        },
+                        "count_min": 1
+                      },
+                      {
+                        "count_zone": "self_hand_deck",
+                        "count_filter": {
+                          "name": "Dark Sage"
+                        },
+                        "count_min": 1
+                      }
+                    ]
+                  },
+                  "operations": [
+                    {
+                      "op": "tribute",
+                      "target": {
+                        "zone": "self_monster",
+                        "count": 1,
+                        "filter": {
+                          "name": "Dark Magician",
+                          "face_up": true
+                        }
+                      }
+                    },
+                    {
+                      "op": "special_summon",
+                      "target": {
+                        "zone": "self_hand_deck",
+                        "count": 1,
+                        "filter": {
+                          "name": "Dark Sage"
+                        }
+                      },
+                      "position": "choose",
+                      "to": "self",
+                      "mode": "ignore_summon_conditions"
+                    }
+                  ]
+                },
+                {
+                  "label": "Do not Summon",
+                  "operations": [
+                    {
+                      "op": "none"
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "failure_operations": [

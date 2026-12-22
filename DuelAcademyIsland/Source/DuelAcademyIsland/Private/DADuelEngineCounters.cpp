@@ -73,7 +73,7 @@ bool FDuelEngine::CanCounterWith(const FDuelCard& Card, EDuelOwner Side, const F
 	{
 		if (!Card.bFaceUp || (EffectRuntime && EffectRuntime->IsMonsterEffectLocked())) return false;
 	}
-	else if (Card.bFaceUp || Card.SetTurn >= TurnNumber || (EffectRuntime && EffectRuntime->IsCardActivationLocked(Card)))
+	else if (Card.bFaceUp || IsSetTooRecently(Card) || (EffectRuntime && EffectRuntime->IsCardActivationLocked(Card)))
 	{
 		return false;
 	}
@@ -83,6 +83,7 @@ bool FDuelEngine::CanCounterWith(const FDuelCard& Card, EDuelOwner Side, const F
 	{
 	case ECounterCost::LifePoints: return SideRef(Side).LP > SevenToolsCost;
 	case ECounterCost::Discard: return SideRef(Side).Hand.Num() > 0;
+	case ECounterCost::TributeSelf: return !IsTributeLocked();
 	case ECounterCost::SpellCounters:
 		return EffectRuntime && EffectRuntime->CountSideCounters(Side, TEXT("spell")) >= AntiSpellCounters;
 	default: return true;
@@ -225,6 +226,64 @@ bool FDuelEngine::TryCounterCard(EDuelOwner Defender, const FDuelCard* Activated
 	ActivateCounterCard(Counters[0], Defender, Copy, [&bNegated](bool bResult) { bNegated = bResult; });
 	bAutoAnswerAllChoices = bWasAuto;
 	return bNegated;
+}
+
+bool FDuelEngine::OfferMonsterNegation(const FDuelCard& Source, TFunction<void(bool)> OnDone)
+{
+	if (bWinnerSet || !EffectRuntime || !Source.IsMonster()) return false;
+	const EDuelOwner Side = Other(Source.Controller);
+	const FDuelCard* Trap = SideRef(Side).Spells.FindByPredicate([this](const FDuelCard& Card)
+	{
+		return Card.IsValid() && IsName(Card, TEXT("Divine Wrath")) && !Card.bFaceUp && !IsSetTooRecently(Card)
+			&& !EffectRuntime->IsCardActivationLocked(Card);
+	});
+	if (!Trap || SideRef(Side).Hand.Num() == 0) return false;
+
+	const FDuelCard* Live = FindMonster(Source.Uid);
+	const bool bWorthIt = Live && Live->bFaceUp && (AiRemovalBenefit(Side, *Live) >= 85
+		|| (Side == EDuelOwner::Opponent && SideRef(Side).LP <= AiProfile(Side).HoldTrapLp));
+	const bool bAsk = Side == EDuelOwner::Player && UsesPlayerResponseWindows();
+	if (bAsk ? IsPlayerPassingThisTurn() : !bWorthIt) return false;
+
+	const FDuelCard TrapCopy = *Trap;
+	const FDuelCard Victim = Source;
+	auto Resolve = [this, TrapCopy, Victim, Side, OnDone](bool bCountered)
+	{
+		if (FDuelCard* Done = FindSpellTrap(TrapCopy.Uid)) SendResolvedTrap(Done->Uid);
+		if (bCountered || bWinnerSet)
+		{
+			if (bCountered) Log(TEXT("Divine Wrath is negated."), TEXT("trap"));
+			OnDone(false);
+			return;
+		}
+		Log(FString::Printf(TEXT("Divine Wrath negates the effect of %s."), *CardName(Victim)), TEXT("trap"));
+		if (FDuelCard* Monster = FindMonster(Victim.Uid)) DestroyMonster(*Monster, false, nullptr, false, TEXT("Divine Wrath"));
+		OnDone(true);
+	};
+	auto Activate = [this, TrapCopy, Side, Resolve]()
+	{
+		if (FDuelCard* Set = FindSpellTrap(TrapCopy.Uid)) RevealActivatedTrap(*Set, Side);
+		DiscardChosen(Side, TrapCopy, 1, CardName(TrapCopy), [this, TrapCopy, Side, Resolve]()
+		{
+			if (Side == EDuelOwner::Opponent && UsesPlayerResponseWindows())
+			{
+				OfferResponsesToOpponentTrap(TrapCopy.Uid, [Resolve](bool bNegated, bool) { Resolve(bNegated); });
+				return;
+			}
+			Resolve(TryCounterTrap(Side, Other(Side), FindSpellTrap(TrapCopy.Uid)));
+		});
+	};
+	if (!bAsk)
+	{
+		Activate();
+		return true;
+	}
+	return RequestOptionalTrigger(TrapCopy, FString::Printf(TEXT("%s activates its effect. Discard a card to negate it with Divine Wrath?"),
+		*CardName(Victim)), bWorthIt, [Activate, OnDone](bool bYes)
+		{
+			if (bYes) Activate();
+			else OnDone(false);
+		}) != 0;
 }
 
 void FDuelEngine::DiscardKuriboh(EDuelOwner Side)

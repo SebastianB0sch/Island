@@ -61,7 +61,7 @@ namespace
 			TEXT("Steel Shell"), TEXT("Power of Kaishin"), TEXT("Cyber Shield"), TEXT("United We Stand"),
 			TEXT("Mage Power"), TEXT("Fusion Weapon"), TEXT("Mirror Force"), TEXT("Magic Cylinder"),
 			TEXT("Negate Attack"), TEXT("A Hero Emerges"), TEXT("Trap Hole"), TEXT("Torrential Tribute"),
-			TEXT("Magic Jammer"), TEXT("Seven Tools of the Bandit"), TEXT("Call of the Haunted"), TEXT("Backfire"),
+			TEXT("Magic Jammer"), TEXT("Divine Wrath"), TEXT("Seven Tools of the Bandit"), TEXT("Call of the Haunted"), TEXT("Backfire"),
 			TEXT("Spiritual Fire Art - Kurenai"), TEXT("Spiritual Water Art - Aoi"),
 			TEXT("Spiritual Wind Art - Miyabi"), TEXT("Infinite Cards"), TEXT("Kishido Spirit"),
 		};
@@ -437,7 +437,7 @@ void FDuelEngine::AiCollectSpellActions(TArray<FAiAction>& Out)
 int32 FDuelEngine::AiSetCardBenefit(const FDuelCard& Card)
 {
 	const EDuelOwner Side = Card.Controller;
-	if (!HasCardEffect(Card) || EmptySpellZone(Side) == INDEX_NONE)
+	if (!HasCardEffect(Card) || EmptySpellZone(Side) == INDEX_NONE || !CanAffordHandPlay(Side))
 	{
 		return 0;
 	}
@@ -445,6 +445,8 @@ int32 FDuelEngine::AiSetCardBenefit(const FDuelCard& Card)
 	{
 		// Set Quick-Plays can answer the player's turn.
 		if (Card.Data.Subtype != TEXT("Quick-Play")) return 0;
+		// It answers damage from an own attack, so it belongs in the hand.
+		if (IsName(Card, TEXT("Sebek's Blessing"))) return 0;
 	}
 	else if (!Card.IsTrap())
 	{
@@ -487,6 +489,7 @@ bool FDuelEngine::AiSetSpellTrap(int32 Uid)
 	Log(FString::Printf(TEXT("%s Sets a card face-down."), *SideRef(Side).Name), TEXT("set"));
 	FDuelVisualEvent& SetEvent = EmitVisual(EDuelVisualEventType::SetCard, Side, &Copy, 0, TEXT("Set Card"), true);
 	SetEvent.Zone = FindSpellZone(Side, Uid);
+	PayHandPlayCost(Side);
 	return true;
 }
 
@@ -690,6 +693,7 @@ void FDuelEngine::AiActivateSpellCard(FDuelCard& Card)
 	{
 		return;
 	}
+	if (Copy.LastZone == EDuelZone::Hand) PayHandPlayCost(Side);
 	if (Opp == EDuelOwner::Player && UsesPlayerResponseWindows())
 	{
 		// The Spell is activated on the field first so the player can see it
@@ -825,7 +829,7 @@ bool FDuelEngine::AiChooseTributes(EDuelOwner Side, int32 Count, TArray<int32>& 
 	{
 		if (Monster.IsValid() && !Monster.bNoTributeSummon) Candidates.Add(&Monster);
 	}
-	if (Candidates.Num() < Count)
+	if (Candidates.Num() < Count || (Count > 0 && EffectRuntime && EffectRuntime->IsTributeLocked()))
 	{
 		return false;
 	}
@@ -849,6 +853,7 @@ void FDuelEngine::AiCollectSummonActions(TArray<FAiAction>& Out)
 	const EDuelOwner Side = ActiveSide;
 	const FDuelSide& State = SideRef(Side);
 	const FDuelAiProfile& Profile = AiProfile(Side);
+	if (!CanAffordHandPlay(Side)) return;
 	const bool bRoom = EmptyMonsterZone(Side) != INDEX_NONE;
 	const bool bCanNormal = !State.bNormalSummoned && !(EffectRuntime && EffectRuntime->IsSummonLocked(Side, false));
 
@@ -932,23 +937,25 @@ void FDuelEngine::AiPerformNormalSummon(const FAiAction& Action)
 		}
 	}
 	const int32 Tributes = Action.TributeUids.Num();
-	if (!PlaceMonster(Side, Copy, !Action.bSet, Action.bSet ? EDuelPosition::Defense : EDuelPosition::Attack))
+	const bool bFaceDown = Action.bSet && !MustSetFaceUp();
+	if (!PlaceMonster(Side, Copy, !bFaceDown, Action.bSet ? EDuelPosition::Defense : EDuelPosition::Attack))
 	{
 		MoveToGrave(Copy, TEXT("no monster zone"), false);
 		return;
 	}
 	State.bNormalSummoned = true;
+	PayHandPlayCost(Side);
 	// The name of a Set monster stays hidden from the other side of the table.
-	Log(Action.bSet
+	Log(bFaceDown
 		? FString::Printf(TEXT("%s Sets a monster."), *State.Name)
 		: FString::Printf(TEXT("%s %s Summons %s."), *State.Name, Tributes > 0 ? TEXT("Tribute") : TEXT("Normal"), *Name),
 		TEXT("summon"));
-	FDuelCard* Placed = FindMonster(Uid);
+	FDuelCard* Placed = bWinnerSet ? nullptr : FindMonster(Uid);
 	if (!Placed)
 	{
 		return;
 	}
-	if (Action.bSet)
+	if (bFaceDown)
 	{
 		FDuelVisualEvent& SetEvent = EmitVisual(EDuelVisualEventType::SetCard, Side, Placed, Tributes, TEXT("Set Monster"), true);
 		SetEvent.Zone = FindMonsterZone(Side, Uid);
@@ -959,7 +966,8 @@ void FDuelEngine::AiPerformNormalSummon(const FAiAction& Action)
 	}
 	if (!bWinnerSet)
 	{
-		if (FDuelCard* Live = FindMonster(Uid)) TriggerSummonTraps(*Live, true);
+		if (bFaceDown) AfterMonsterSet(Uid);
+		else if (FDuelCard* Live = FindMonster(Uid)) TriggerSummonTraps(*Live, true);
 	}
 }
 
@@ -1149,7 +1157,7 @@ void FDuelEngine::AiCollectFieldActions(TArray<FAiAction>& Out)
 		{
 			const TCHAR* Attribute = IsName(Trap, TEXT("Spiritual Fire Art - Kurenai")) ? TEXT("FIRE")
 				: (IsName(Trap, TEXT("Spiritual Water Art - Aoi")) ? TEXT("WATER") : TEXT("WIND"));
-			const FDuelCard* Fuel = ChooseMonster(Side, [Attribute](const FDuelCard& C) { return C.Data.Attribute == Attribute; }, true);
+			const FDuelCard* Fuel = ChooseMonster(Side, [Attribute](const FDuelCard& C) { return C.HasAttribute(Attribute); }, true);
 			if (!Fuel) continue;
 			const int32 Cost = AiFieldValue(*Fuel, Side);
 			if (FCString::Strcmp(Attribute, TEXT("FIRE")) == 0)
@@ -1265,9 +1273,10 @@ bool FDuelEngine::AiWantsBattlePhase() const
 	{
 		return false;
 	}
-	return SideRef(ActiveSide).Monsters.ContainsByPredicate([](const FDuelCard& C)
+	return SideRef(ActiveSide).Monsters.ContainsByPredicate([this](const FDuelCard& C)
 	{
-		return C.IsValid() && C.bFaceUp && C.Position == EDuelPosition::Attack;
+		return C.IsValid() && C.bFaceUp && !C.bCannotAttack
+			&& (C.Position == EDuelPosition::Attack || (EffectRuntime && EffectRuntime->CanAttackInDefense(C.Uid)));
 	});
 }
 
@@ -1374,6 +1383,33 @@ void FDuelEngine::AiRespondWithSetCard(EDuelTimingWindow Window)
 	if (FDuelCard* Trap = BestUid != 0 ? FindSpellTrap(BestUid) : nullptr)
 	{
 		ActivateTrapInternal(*Trap, EDuelOwner::Opponent, true);
+	}
+}
+
+void FDuelEngine::AiAnswerAttackResult()
+{
+	// Quick-Plays that need the damage of this very attack: Set ones on either turn, held ones on its own.
+	const EDuelOwner Side = EDuelOwner::Opponent;
+	const FDuelSide& State = SideRef(Side);
+	auto Usable = [this](const FDuelCard& Card)
+	{
+		return Card.IsValid() && (IsName(Card, TEXT("Sebek's Blessing")) || IsName(Card, TEXT("Inferno Tempest")))
+			&& !EffectRuntime->IsCardActivationLocked(Card) && EffectRuntime->CanActivateScriptNow(Card, false)
+			&& EffectRuntime->EstimateActivation(Card, EDEffectTrigger::OnActivate) >= MinimumBenefit;
+	};
+	for (const FDuelCard& Card : State.Spells)
+	{
+		if (Card.bFaceUp || IsSetTooRecently(Card) || !Usable(Card)) continue;
+		FString Ignored;
+		ActivateSetSpellInternal(Card.Uid, Ignored);
+		return;
+	}
+	if (ActiveSide != Side || EmptySpellZone(Side) == INDEX_NONE || !CanAffordHandPlay(Side)) return;
+	for (const FDuelCard& Card : State.Hand)
+	{
+		if (!Usable(Card)) continue;
+		if (FDuelCard* Live = FindCard(Card.Uid)) AiActivateSpellCard(*Live);
+		return;
 	}
 }
 

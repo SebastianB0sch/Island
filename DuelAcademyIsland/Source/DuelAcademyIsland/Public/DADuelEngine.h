@@ -75,6 +75,34 @@ struct FDuelCard
 	bool bNoTributeSummon = false;
 	/** Damage to the controller when the Token is destroyed (Ojama Trio). */
 	int32 TokenDamage = 0;
+	/** Attributes the card has besides its own (Elemental Mistress Doriado). */
+	TArray<FString> ExtraAttributes;
+	/** The printed Type and Attribute while an effect replaces them; empty otherwise. */
+	FString PrintedType;
+	FString PrintedAttribute;
+	/** Data differs from the printed card until it leaves the field (Trap Monsters, UFOroid Fighter). */
+	bool bAlteredData = false;
+	/** This card can never declare an attack (Metal Reflect Slime, Tricky Token). */
+	bool bCannotAttack = false;
+	/** The card whose effect last Special Summoned this monster ("restored with Monster Reborn"). */
+	FString SummonedBy;
+	/** The turn this monster was destroyed by battle, while it lies in the Graveyard. */
+	int32 BattleDestroyedTurn = -1;
+	/** Sent to the Graveyard as Fusion Material (Supply). */
+	bool bFusionMaterial = false;
+
+	/** An Attribute given by an effect replaces every other one. */
+	bool HasAttribute(const FString& Attribute) const
+	{
+		return Data.Attribute == Attribute || (PrintedAttribute.IsEmpty() && ExtraAttributes.Contains(Attribute));
+	}
+	void RestoreIdentity()
+	{
+		if (!PrintedType.IsEmpty()) Data.MonsterType = PrintedType;
+		if (!PrintedAttribute.IsEmpty()) Data.Attribute = PrintedAttribute;
+		PrintedType.Empty();
+		PrintedAttribute.Empty();
+	}
 
 	bool IsValid() const { return Uid > 0; }
 	bool IsMonster() const { return Data.CardType.Contains(TEXT("Monster")); }
@@ -94,6 +122,7 @@ struct FDuelTokenSpec
 	int32 Def = 0;
 	int32 DestroyDamage = 0;
 	bool bNoTributeSummon = false;
+	bool bCannotAttack = false;
 };
 
 struct FDuelSide
@@ -123,6 +152,17 @@ struct FDuelSide
 	int32 WinCountdown = 0;
 	/** Kuriboh: the battle damage of the current attack becomes 0. */
 	bool bAttackDamageZero = false;
+	/** Whole turns and Standby Phases this side still has to skip (Gamble, Solomon's Lawbook). */
+	int32 SkipTurns = 0;
+	int32 SkipStandbys = 0;
+	/** The turn in which this side cannot Summon or Set monsters (Non Aggression Area). */
+	int32 SummonLockTurn = -1;
+	/** Direct damage this side's last attack did, until something else happens (Sebek's Blessing). */
+	int32 DirectDamageDealt = 0;
+	/** Battle damage this side took from the last attack (Inferno Tempest). */
+	int32 BattleDamageTaken = 0;
+	/** Per Monster Zone: the face-up card that keeps it closed, or 0. */
+	TArray<int32> ZoneLocks;
 };
 
 struct FDuelLogEntry
@@ -286,6 +326,17 @@ public:
 	/** Battle damage after an Equip Spell that sets it to a fixed amount. */
 	int32 ReplaceBattleDamage(int32 Amount, int32 SourceUid, EDuelOwner Receiver) const;
 	bool HasUmi(EDuelOwner Side) const;
+	/** Ground Collapse / Ojama King: nothing can be placed in this Monster Zone. */
+	bool IsZoneLocked(EDuelOwner Side, int32 Zone) const;
+	void LockZone(EDuelOwner Side, int32 Zone, int32 SourceUid);
+	/** Mask of Restrict: nobody can Tribute anything. */
+	bool IsTributeLocked() const;
+	/** This side's hand has to be shown to the other duelist. */
+	bool IsHandRevealed(EDuelOwner Side) const;
+	/** Light of Intervention: monsters are Set face-up. */
+	bool MustSetFaceUp() const;
+	/** The card was Set this turn and has to wait for the next one. */
+	bool IsSetTooRecently(const FDuelCard& Card) const;
 
 	TArray<FDuelActionInfo> GetHandActions(int32 Uid);
 	TArray<FDuelActionInfo> GetMonsterActions(int32 Uid);
@@ -640,6 +691,29 @@ private:
 	/** Normalizes a card before it leaves any zone for Hand/Banish/Deck. */
 	void NormalizeOutbound(FDuelCard& Card, bool bFaceUp);
 	bool RemoveFromZone(FDuelCard& OutCard, int32 Uid);
+	/** Undoes everything that changed what the card is while it was on the field. */
+	/** A change of control does not give an altered monster its printed stats back. */
+	void KeepAlteredData(FDuelCard& Card, const FDuelCard& Before) const;
+	/** Chain Energy: what playing or Setting a card from the hand costs. */
+	bool CanAffordHandPlay(EDuelOwner Side) const;
+	void PayHandPlayCost(EDuelOwner Side);
+	void AfterMonsterSet(int32 Uid);
+	void RunStandbyPhase(EDuelOwner Side);
+	/** True when this side has to skip the turn it was about to begin; the turn is counted. */
+	bool ConsumeSkippedTurn(EDuelOwner Side);
+	/** Monsters destroyed between Begin and End fell at the same time (Theinen the Great Sphinx). */
+	void BeginDestroyGroup() { ++DestroyGroupDepth; }
+	void EndDestroyGroup();
+	void OfferTheinen(EDuelOwner Side);
+	/** Divine Wrath: true when the effect of Source waits for, or was settled by, OnDone(bNegated). */
+	bool OfferMonsterNegation(const FDuelCard& Source, TFunction<void(bool)> OnDone);
+	void AnswerAttackResult();
+	void AiAnswerAttackResult();
+	int32 DestroyGroupDepth = 0;
+	TArray<TPair<EDuelOwner, FString>> DestroyGroupVictims;
+	/** The engine's own monster effect is resuming after nobody negated it. */
+	bool bMonsterEffectUncontested = false;
+	void RestorePrintedData(FDuelCard& Card) const;
 	bool PlaceMonster(EDuelOwner Side, FDuelCard Card, bool bFaceUp, EDuelPosition Position, int32 Zone = -1);
 	bool PlaceSpellTrap(EDuelOwner Side, FDuelCard Card, bool bFaceUp, bool bFieldZone = false);
 	void MoveToGrave(FDuelCard Card, const FString& Reason = FString(), bool bFromField = false);

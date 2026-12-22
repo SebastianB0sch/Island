@@ -46,7 +46,7 @@ ENGINE_CARDS = {
     800: "DADuelEngineCounters.cpp", 807: "DADuelEngineCounters.cpp", 844: "DADuelEngineSummons.cpp",
     918: "DADuelEngineSummons.cpp", 927: "DADuelEngineCounters.cpp", 962: "DADuelEngineCounters.cpp",
     1058: "DADuelEngineCounters.cpp", 1142: "DADuelEngineCounters.cpp", 1143: "DADuelEngineCounters.cpp",
-    1159: "DADuelEngineSummons.cpp",
+    1067: "DADuelEngineCounters.cpp", 1156: "DADuelEngineSummons.cpp", 1159: "DADuelEngineSummons.cpp",
 }
 
 OPTIONAL_USAGE_DIRS = [

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "card_id": 607,
+  "name": "Cathedral of Nobles",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The controller of this card can activate Traps on the turn they are set. Additionally, by sending this card and \"Mystical Beast Serket\" to the Graveyard when they are on your Field, you may select one Monster Card from your Hand, Deck, or Fusion Deck and Special Summon it.",
+  "notes": [
+    "The chosen monster is Special Summoned ignoring its Summoning conditions."
+  ],
+  "scripts": [
+    {
+      "id": "607_haste",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "trap_haste"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "The controller of this card can activate Traps on the turn they are set. Additionally, by sending this card and \"Mystical Beast Serket\" to the Graveyard when they are on your Field, you may select one Monster Card from your Hand, Deck, or Fusion Deck and Special Summon it."
+    },
+    {
+      "id": "607_call",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_extra",
+            "count": 1,
+            "filter": {
+              "card_type": "Monster"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Mystical Beast Serket",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Mystical Beast Serket",
+              "face_up": true
+            }
+          }
+        },
+        {
+          "op": "send_to_graveyard",
+          "target": "$self"
+        }
+      ],
+      "source_text": "The controller of this card can activate Traps on the turn they are set. Additionally, by sending this card and \"Mystical Beast Serket\" to the Graveyard when they are on your Field, you may select one Monster Card from your Hand, Deck, or Fusion Deck and Special Summon it."
+    }
+  ]
+}

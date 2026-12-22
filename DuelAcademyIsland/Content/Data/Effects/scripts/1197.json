@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 1197,
+  "name": "D.D. Trap Hole",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when youðó opponent Sets 1 monster in Defense Position. Destroy and remove from play the Set monster and 1 monster on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1197_pit",
+      "trigger": "on_set",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$trigger"
+        },
+        {
+          "op": "banish",
+          "target": "$target"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "card_type": "Monster"
+      },
+      "target": {
+        "zone": "self_monster",
+        "count": 1
+      },
+      "source_text": "You can only activate this card when youðó opponent Sets 1 monster in Defense Position. Destroy and remove from play the Set monster and 1 monster on your side of the field."
+    }
+  ]
+}

@@ -451,6 +451,7 @@ namespace
 		FDuelEngine D(Db, 514);
 		FDuelScenario S = MakeScenario(TEXT("RW_JAR"));
 		S.PlayerField.Add(SetST(591, 0));
+		S.OpponentField.Add(Mon(3, 0));
 		FString E;
 		D.StartScenario(S, E);
 		const int32 Jar = UidIn(D.GetSide(EDuelOwner::Player).Spells, 591);

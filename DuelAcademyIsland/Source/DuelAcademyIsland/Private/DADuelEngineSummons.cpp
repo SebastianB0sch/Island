@@ -15,6 +15,7 @@ namespace
 	const TCHAR* const FusionGateName = TEXT("Fusion Gate");
 	const TCHAR* const ContactFusionName = TEXT("Contact Fusion");
 	const TCHAR* const PowerBondName = TEXT("Power Bond");
+	const TCHAR* const UFOroidFighterName = TEXT("UFOroid Fighter");
 	/** The Attribute a Ritual Spell serves when it is not tied to one monster. */
 	const TCHAR* RitualSpellAttribute(const FString& Name)
 	{
@@ -186,12 +187,18 @@ TArray<FDuelEngine::FFusionOption> FDuelEngine::CollectFusionOptions(EDuelOwner 
 		Option.RecipeIndex = RecipeIndex;
 		Option.ResultUid = Result->Uid;
 		Option.ResultId = Recipe.Result;
-		const int32 Atk = Result->Data.Atk * (FusionType == PowerBondName ? 2 : 1);
+		int32 Atk = Result->Data.Atk;
 		int32 Cost = 0;
+		const bool bSumsMaterials = IsName(*Result, UFOroidFighterName);
 		for (int32 Uid : Option.Materials)
 		{
-			if (const FDuelCard* Material = FindCard(Uid)) Cost += MaterialCost(*Material, Side);
+			if (const FDuelCard* Material = FindCard(Uid))
+			{
+				Cost += MaterialCost(*Material, Side);
+				if (bSumsMaterials) Atk += Material->Data.Atk;
+			}
 		}
+		if (FusionType == PowerBondName) Atk *= 2;
 		Option.Score = 80 + Atk / 9 - Cost / 2;
 		Options.Add(Option);
 	}
@@ -277,6 +284,7 @@ void FDuelEngine::ChooseFusionMaterials(EDuelOwner Side, const FDuelCard& Source
 void FDuelEngine::CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids)
 {
 	TArray<FString> MaterialNames;
+	int32 MaterialAtk = 0;
 	for (int32 Uid : MaterialUids)
 	{
 		const FDuelCard* Material = FindCard(Uid);
@@ -286,6 +294,8 @@ void FDuelEngine::CompleteFusion(EDuelOwner Side, const FString& FusionType, int
 		FDuelCard Copy;
 		if (!RemoveFromZone(Copy, Uid)) continue;
 		if (bOnField) CleanupEquips(Copy);
+		MaterialAtk += Copy.Data.Atk;
+		Copy.bFusionMaterial = true;
 		if (FusionBanishesMaterials(FusionType)) MoveToBanished(Copy);
 		else MoveToGrave(Copy, TEXT("fusion material"), bOnField);
 	}
@@ -296,6 +306,13 @@ void FDuelEngine::CompleteFusion(EDuelOwner Side, const FString& FusionType, int
 	}
 	FDuelCard ResultCard = SideRef(Side).Extra[Index];
 	SideRef(Side).Extra.RemoveAt(Index);
+	if (IsName(ResultCard, UFOroidFighterName))
+	{
+		// Its original stats are whatever went into it, until it leaves the field.
+		ResultCard.Data.Atk = MaterialAtk;
+		ResultCard.Data.Def = MaterialAtk;
+		ResultCard.bAlteredData = true;
+	}
 	const FString Materials = FString::Join(MaterialNames, TEXT(", "));
 	EmitVisual(EDuelVisualEventType::Fusion, Side, &ResultCard, 0, Materials);
 	Log(FString::Printf(TEXT("%s %s using %s."), *SideDoes(Side, TEXT("Fusion Summon")), *CardName(ResultCard), *Materials), TEXT("summon"));
@@ -476,7 +493,7 @@ bool FDuelEngine::PlanRitualTributes(EDuelOwner Side, const FRitualOption& Optio
 TArray<FDuelEngine::FRitualOption> FDuelEngine::CollectRitualOptions(EDuelOwner Side, const FDuelCard& Spell) const
 {
 	TArray<FRitualOption> Options;
-	if (!Database) return Options;
+	if (!Database || IsTributeLocked()) return Options;
 	const TCHAR* const AnyOfAttribute = RitualSpellAttribute(Spell.Data.Name);
 	for (const FDuelCard& Card : SideRef(Side).Hand)
 	{
@@ -485,7 +502,7 @@ TArray<FDuelEngine::FRitualOption> FDuelEngine::CollectRitualOptions(EDuelOwner 
 		Option.MonsterUid = Card.Uid;
 		if (AnyOfAttribute)
 		{
-			if (Card.Data.Attribute != AnyOfAttribute) continue;
+			if (!Card.HasAttribute(AnyOfAttribute)) continue;
 			Option.Levels = Card.Data.Level;
 			Option.bExact = true;
 		}

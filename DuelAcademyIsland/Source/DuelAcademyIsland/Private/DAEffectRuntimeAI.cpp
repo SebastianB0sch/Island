@@ -286,6 +286,13 @@ int32 FDAEffectRuntime::EstimateOperation(const TSharedPtr<FJsonObject>& Operati
 	TArray<int32> Uids;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Uids);
 
+	bool bSpecial = false;
+	const int32 Special = EstimateSpecialOperation(Op, Operation, Context, bSpecial);
+	if (bSpecial) return Special;
+	if (Op == TEXT("draw") && ReadString(Operation, TEXT("mode")) == TEXT("until"))
+	{
+		return bSelf ? 100 * FMath::Max(0, ReadInt(Operation, TEXT("count"), 0) - Own.Hand.Num()) : 0;
+	}
 	if (Op == TEXT("draw"))
 	{
 		const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));

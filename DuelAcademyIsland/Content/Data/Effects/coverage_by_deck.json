@@ -15,52 +15,30 @@
   },
   "summary": {
     "total": 1200,
-    "scripted": 804,
+    "scripted": 854,
     "vanilla": 346,
-    "pending": 50,
+    "pending": 0,
     "unsupported": 0,
     "pending_by_priority": {
-      "story_event_decks": 6,
-      "opponent_decks": 2,
+      "story_event_decks": 0,
+      "opponent_decks": 0,
       "puzzle_decks": 0,
       "starter_decks": 0,
-      "shop_packs": 42,
+      "shop_packs": 0,
       "story_rewards": 0,
       "long_tail": 0
     },
-    "pending_by_reason": {
-      "multi_clause": 12,
-      "runtime_attack_lock": 2,
-      "runtime_battle_graveyard_tracking": 1,
-      "runtime_damage_type": 1,
-      "runtime_declare": 1,
-      "runtime_delayed": 2,
-      "runtime_dynamic_stat": 2,
-      "runtime_equip_stat": 1,
-      "runtime_fusion_procedure": 2,
-      "runtime_hand_reveal": 3,
-      "runtime_inherent_special_summon": 1,
-      "runtime_negate_activation": 1,
-      "runtime_random_outcome": 2,
-      "runtime_removed_from_field": 1,
-      "runtime_special_summon_position": 4,
-      "runtime_standby_side": 8,
-      "runtime_team_stat": 1,
-      "runtime_trap_monster": 1,
-      "runtime_unimplemented_effect": 1,
-      "runtime_zone_choice": 1,
-      "runtime_zone_lock": 2
-    },
+    "pending_by_reason": {},
     "categories": {
       "story_event_decks": {
         "cards": 378,
-        "pending": 6,
-        "covered": 372
+        "pending": 0,
+        "covered": 378
       },
       "opponent_decks": {
         "cards": 434,
-        "pending": 8,
-        "covered": 426
+        "pending": 0,
+        "covered": 434
       },
       "puzzle_decks": {
         "cards": 42,
@@ -74,8 +52,8 @@
       },
       "shop_packs": {
         "cards": 1200,
-        "pending": 50,
-        "covered": 1150
+        "pending": 0,
+        "covered": 1200
       },
       "story_rewards": {
         "cards": 46,
@@ -92,25 +70,16 @@
   "categories": {
     "story_event_decks": {
       "cards": 378,
-      "pending": 6,
-      "covered": 372,
-      "pending_ids": [
-        336,
-        505,
-        558,
-        588,
-        625,
-        1001
-      ],
+      "pending": 0,
+      "covered": 378,
+      "pending_ids": [],
       "items": [
         {
           "id": "alexis_cyber",
           "name": "Alexis Rhodes - Cyber Girl",
           "cards": 44,
-          "pending": 1,
-          "pending_ids": [
-            588
-          ],
+          "pending": 0,
+          "pending_ids": [],
           "source": "Opponents/decks/alexis_cyber.json",
           "events": [
             {
@@ -125,126 +94,6 @@
             }
           ],
           "opponent": "alexis",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "blair_toon",
-          "name": "Blair Flannigan - Toon",
-          "cards": 36,
-          "pending": 1,
-          "pending_ids": [
-            558
-          ],
-          "source": "Opponents/decks/blair_toon.json",
-          "events": [
-            {
-              "event_id": "E25",
-              "title": "The Power of a Maiden's Love",
-              "opponent": "Blair Flannigan"
-            },
-            {
-              "event_id": "E28",
-              "title": "Battle for the Chocolate!",
-              "opponent": "Blair Flannigan"
-            }
-          ],
-          "opponent": "blair",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "chazz_ojama",
-          "name": "Chazz Princeton - Ojama",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            1001
-          ],
-          "source": "Opponents/decks/chazz_ojama.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Chazz Princeton"
-            },
-            {
-              "event_id": "E13",
-              "title": "Battle against Chazz",
-              "opponent": "Chazz Princeton"
-            },
-            {
-              "event_id": "E15",
-              "title": "Chazz Reborn",
-              "opponent": "Chazz Princeton"
-            }
-          ],
-          "opponent": "chazz",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "conklin_dino",
-          "name": "Conklin - Fossil Dinosaur",
-          "cards": 38,
-          "pending": 1,
-          "pending_ids": [
-            625
-          ],
-          "source": "Opponents/decks/conklin_dino.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Conklin"
-            }
-          ],
-          "opponent": "conklin",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "sheppard_year1",
-          "name": "Chancellor Sheppard - Year 1",
-          "cards": 29,
-          "pending": 1,
-          "pending_ids": [
-            505
-          ],
-          "source": "Opponents/decks/sheppard_year1.json",
-          "events": [
-            {
-              "event_id": "E33",
-              "title": "The Duel King",
-              "opponent": "Chancellor Sheppard"
-            }
-          ],
-          "opponent": "sheppard",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "topher_goblin",
-          "name": "Topher - Goblin King",
-          "cards": 38,
-          "pending": 1,
-          "pending_ids": [
-            336
-          ],
-          "source": "Opponents/decks/topher_goblin.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Topher"
-            },
-            {
-              "event_id": "E17",
-              "title": "The Goblin King",
-              "opponent": "Goblin King"
-            }
-          ],
-          "opponent": "topher",
           "category": null,
           "level": null
         },
@@ -285,6 +134,29 @@
           "level": null
         },
         {
+          "id": "blair_toon",
+          "name": "Blair Flannigan - Toon",
+          "cards": 36,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/blair_toon.json",
+          "events": [
+            {
+              "event_id": "E25",
+              "title": "The Power of a Maiden's Love",
+              "opponent": "Blair Flannigan"
+            },
+            {
+              "event_id": "E28",
+              "title": "Battle for the Chocolate!",
+              "opponent": "Blair Flannigan"
+            }
+          ],
+          "opponent": "blair",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "brier_quiz",
           "name": "Brier - Quiz Duelist",
           "cards": 28,
@@ -308,6 +180,34 @@
           "level": null
         },
         {
+          "id": "chazz_ojama",
+          "name": "Chazz Princeton - Ojama",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/chazz_ojama.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Chazz Princeton"
+            },
+            {
+              "event_id": "E13",
+              "title": "Battle against Chazz",
+              "opponent": "Chazz Princeton"
+            },
+            {
+              "event_id": "E15",
+              "title": "Chazz Reborn",
+              "opponent": "Chazz Princeton"
+            }
+          ],
+          "opponent": "chazz",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "chumley_koala",
           "name": "Chumley Huffington - Koala",
           "cards": 31,
@@ -322,6 +222,24 @@
             }
           ],
           "opponent": "chumley",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "conklin_dino",
+          "name": "Conklin - Fossil Dinosaur",
+          "cards": 38,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/conklin_dino.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Conklin"
+            }
+          ],
+          "opponent": "conklin",
           "category": null,
           "level": null
         },
@@ -525,6 +443,24 @@
           "level": null
         },
         {
+          "id": "sheppard_year1",
+          "name": "Chancellor Sheppard - Year 1",
+          "cards": 29,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/sheppard_year1.json",
+          "events": [
+            {
+              "event_id": "E33",
+              "title": "The Duel King",
+              "opponent": "Chancellor Sheppard"
+            }
+          ],
+          "opponent": "sheppard",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "syrus_roids",
           "name": "Syrus Truesdale - Vehicroid",
           "cards": 33,
@@ -539,6 +475,29 @@
             }
           ],
           "opponent": "syrus",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "topher_goblin",
+          "name": "Topher - Goblin King",
+          "cards": 38,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/topher_goblin.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Topher"
+            },
+            {
+              "event_id": "E17",
+              "title": "The Goblin King",
+              "opponent": "Goblin King"
+            }
+          ],
+          "opponent": "topher",
           "category": null,
           "level": null
         },
@@ -587,27 +546,16 @@
     },
     "opponent_decks": {
       "cards": 434,
-      "pending": 8,
-      "covered": 426,
-      "pending_ids": [
-        336,
-        486,
-        505,
-        558,
-        588,
-        625,
-        1001,
-        1033
-      ],
+      "pending": 0,
+      "covered": 434,
+      "pending_ids": [],
       "items": [
         {
           "id": "alexis_cyber",
           "name": "Alexis Rhodes - Cyber Girl",
           "cards": 44,
-          "pending": 1,
-          "pending_ids": [
-            588
-          ],
+          "pending": 0,
+          "pending_ids": [],
           "source": "Opponents/decks/alexis_cyber.json",
           "events": [
             {
@@ -629,189 +577,11 @@
           "id": "alexis_cyber_plus",
           "name": "Alexis Rhodes - Cyber Angel",
           "cards": 44,
-          "pending": 1,
-          "pending_ids": [
-            588
-          ],
+          "pending": 0,
+          "pending_ids": [],
           "source": "Opponents/decks/alexis_cyber_plus.json",
           "events": [],
           "opponent": "alexis",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "blair_toon",
-          "name": "Blair Flannigan - Toon",
-          "cards": 36,
-          "pending": 1,
-          "pending_ids": [
-            558
-          ],
-          "source": "Opponents/decks/blair_toon.json",
-          "events": [
-            {
-              "event_id": "E25",
-              "title": "The Power of a Maiden's Love",
-              "opponent": "Blair Flannigan"
-            },
-            {
-              "event_id": "E28",
-              "title": "Battle for the Chocolate!",
-              "opponent": "Blair Flannigan"
-            }
-          ],
-          "opponent": "blair",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "chazz_ojama",
-          "name": "Chazz Princeton - Ojama",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            1001
-          ],
-          "source": "Opponents/decks/chazz_ojama.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Chazz Princeton"
-            },
-            {
-              "event_id": "E13",
-              "title": "Battle against Chazz",
-              "opponent": "Chazz Princeton"
-            },
-            {
-              "event_id": "E15",
-              "title": "Chazz Reborn",
-              "opponent": "Chazz Princeton"
-            }
-          ],
-          "opponent": "chazz",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "chazz_ojama_plus",
-          "name": "Chazz Princeton - Ojama King",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            1001
-          ],
-          "source": "Opponents/decks/chazz_ojama_plus.json",
-          "events": [],
-          "opponent": "chazz",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "conklin_dino",
-          "name": "Conklin - Fossil Dinosaur",
-          "cards": 38,
-          "pending": 1,
-          "pending_ids": [
-            625
-          ],
-          "source": "Opponents/decks/conklin_dino.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Conklin"
-            }
-          ],
-          "opponent": "conklin",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "crowler_ancient_gear",
-          "name": "Vellian Crowler - Ancient Gear",
-          "cards": 36,
-          "pending": 1,
-          "pending_ids": [
-            1033
-          ],
-          "source": "Opponents/decks/crowler_ancient_gear.json",
-          "events": [],
-          "opponent": "crowler",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "crowler_ancient_gear_plus",
-          "name": "Vellian Crowler - Ultimate Gear",
-          "cards": 36,
-          "pending": 1,
-          "pending_ids": [
-            1033
-          ],
-          "source": "Opponents/decks/crowler_ancient_gear_plus.json",
-          "events": [],
-          "opponent": "crowler",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "mimicry_stall",
-          "name": "Mimicry - Exam Stall",
-          "cards": 25,
-          "pending": 1,
-          "pending_ids": [
-            486
-          ],
-          "source": "Opponents/decks/mimicry_stall.json",
-          "events": [],
-          "opponent": "mimicry",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "sheppard_year1",
-          "name": "Chancellor Sheppard - Year 1",
-          "cards": 29,
-          "pending": 1,
-          "pending_ids": [
-            505
-          ],
-          "source": "Opponents/decks/sheppard_year1.json",
-          "events": [
-            {
-              "event_id": "E33",
-              "title": "The Duel King",
-              "opponent": "Chancellor Sheppard"
-            }
-          ],
-          "opponent": "sheppard",
-          "category": null,
-          "level": null
-        },
-        {
-          "id": "topher_goblin",
-          "name": "Topher - Goblin King",
-          "cards": 38,
-          "pending": 1,
-          "pending_ids": [
-            336
-          ],
-          "source": "Opponents/decks/topher_goblin.json",
-          "events": [
-            {
-              "event_id": "E12",
-              "title": "Pride of the Elite",
-              "opponent": "Topher"
-            },
-            {
-              "event_id": "E17",
-              "title": "The Goblin King",
-              "opponent": "Goblin King"
-            }
-          ],
-          "opponent": "topher",
           "category": null,
           "level": null
         },
@@ -876,6 +646,29 @@
           "level": null
         },
         {
+          "id": "blair_toon",
+          "name": "Blair Flannigan - Toon",
+          "cards": 36,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/blair_toon.json",
+          "events": [
+            {
+              "event_id": "E25",
+              "title": "The Power of a Maiden's Love",
+              "opponent": "Blair Flannigan"
+            },
+            {
+              "event_id": "E28",
+              "title": "Battle for the Chocolate!",
+              "opponent": "Blair Flannigan"
+            }
+          ],
+          "opponent": "blair",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "brier_quiz",
           "name": "Brier - Quiz Duelist",
           "cards": 28,
@@ -899,6 +692,46 @@
           "level": null
         },
         {
+          "id": "chazz_ojama",
+          "name": "Chazz Princeton - Ojama",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/chazz_ojama.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Chazz Princeton"
+            },
+            {
+              "event_id": "E13",
+              "title": "Battle against Chazz",
+              "opponent": "Chazz Princeton"
+            },
+            {
+              "event_id": "E15",
+              "title": "Chazz Reborn",
+              "opponent": "Chazz Princeton"
+            }
+          ],
+          "opponent": "chazz",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "chazz_ojama_plus",
+          "name": "Chazz Princeton - Ojama King",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/chazz_ojama_plus.json",
+          "events": [],
+          "opponent": "chazz",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "chumley_koala",
           "name": "Chumley Huffington - Koala",
           "cards": 31,
@@ -913,6 +746,48 @@
             }
           ],
           "opponent": "chumley",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "conklin_dino",
+          "name": "Conklin - Fossil Dinosaur",
+          "cards": 38,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/conklin_dino.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Conklin"
+            }
+          ],
+          "opponent": "conklin",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "crowler_ancient_gear",
+          "name": "Vellian Crowler - Ancient Gear",
+          "cards": 36,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/crowler_ancient_gear.json",
+          "events": [],
+          "opponent": "crowler",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "crowler_ancient_gear_plus",
+          "name": "Vellian Crowler - Ultimate Gear",
+          "cards": 36,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/crowler_ancient_gear_plus.json",
+          "events": [],
+          "opponent": "crowler",
           "category": null,
           "level": null
         },
@@ -1049,6 +924,18 @@
           "level": null
         },
         {
+          "id": "mimicry_stall",
+          "name": "Mimicry - Exam Stall",
+          "cards": 25,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/mimicry_stall.json",
+          "events": [],
+          "opponent": "mimicry",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "mindy_fairy",
           "name": "Mindy - Fairy",
           "cards": 38,
@@ -1140,6 +1027,24 @@
           "level": null
         },
         {
+          "id": "sheppard_year1",
+          "name": "Chancellor Sheppard - Year 1",
+          "cards": 29,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/sheppard_year1.json",
+          "events": [
+            {
+              "event_id": "E33",
+              "title": "The Duel King",
+              "opponent": "Chancellor Sheppard"
+            }
+          ],
+          "opponent": "sheppard",
+          "category": null,
+          "level": null
+        },
+        {
           "id": "syrus_roids",
           "name": "Syrus Truesdale - Vehicroid",
           "cards": 33,
@@ -1166,6 +1071,29 @@
           "source": "Opponents/decks/syrus_roids_plus.json",
           "events": [],
           "opponent": "syrus",
+          "category": null,
+          "level": null
+        },
+        {
+          "id": "topher_goblin",
+          "name": "Topher - Goblin King",
+          "cards": 38,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Opponents/decks/topher_goblin.json",
+          "events": [
+            {
+              "event_id": "E12",
+              "title": "Pride of the Elite",
+              "opponent": "Topher"
+            },
+            {
+              "event_id": "E17",
+              "title": "The Goblin King",
+              "opponent": "Goblin King"
+            }
+          ],
+          "opponent": "topher",
           "category": null,
           "level": null
         },
@@ -2514,567 +2442,10 @@
     },
     "shop_packs": {
       "cards": 1200,
-      "pending": 50,
-      "covered": 1150,
-      "pending_ids": [
-        174,
-        178,
-        283,
-        336,
-        361,
-        400,
-        435,
-        452,
-        465,
-        466,
-        470,
-        471,
-        478,
-        479,
-        486,
-        498,
-        505,
-        541,
-        542,
-        558,
-        576,
-        588,
-        592,
-        606,
-        607,
-        608,
-        625,
-        626,
-        698,
-        705,
-        732,
-        743,
-        798,
-        809,
-        925,
-        959,
-        960,
-        1001,
-        1002,
-        1014,
-        1018,
-        1033,
-        1036,
-        1059,
-        1067,
-        1128,
-        1132,
-        1156,
-        1163,
-        1197
-      ],
+      "pending": 0,
+      "covered": 1200,
+      "pending_ids": [],
       "items": [
-        {
-          "id": "dorothys_gift",
-          "name": "Dorothy's Gift",
-          "cards": 1200,
-          "pending": 50,
-          "pending_ids": [
-            174,
-            178,
-            283,
-            336,
-            361,
-            400,
-            435,
-            452,
-            465,
-            466,
-            470,
-            471,
-            478,
-            479,
-            486,
-            498,
-            505,
-            541,
-            542,
-            558,
-            576,
-            588,
-            592,
-            606,
-            607,
-            608,
-            625,
-            626,
-            698,
-            705,
-            732,
-            743,
-            798,
-            809,
-            925,
-            959,
-            960,
-            1001,
-            1002,
-            1014,
-            1018,
-            1033,
-            1036,
-            1059,
-            1067,
-            1128,
-            1132,
-            1156,
-            1163,
-            1197
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Special",
-          "level": null
-        },
-        {
-          "id": "continuous_effects",
-          "name": "Continuous Effects",
-          "cards": 80,
-          "pending": 15,
-          "pending_ids": [
-            400,
-            435,
-            466,
-            470,
-            471,
-            478,
-            541,
-            542,
-            576,
-            608,
-            705,
-            798,
-            809,
-            925,
-            959
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Medium",
-          "level": null
-        },
-        {
-          "id": "invitation_to_the_dark",
-          "name": "Invitation to the Dark",
-          "cards": 177,
-          "pending": 5,
-          "pending_ids": [
-            336,
-            361,
-            486,
-            606,
-            1014
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Attribute",
-          "level": null
-        },
-        {
-          "id": "spellcasters_dance",
-          "name": "Spellcaster's Dance",
-          "cards": 91,
-          "pending": 5,
-          "pending_ids": [
-            452,
-            606,
-            732,
-            1014,
-            1128
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Type",
-          "level": null
-        },
-        {
-          "id": "trap_special_2",
-          "name": "Trap Special 2",
-          "cards": 28,
-          "pending": 5,
-          "pending_ids": [
-            283,
-            498,
-            558,
-            1033,
-            1197
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Spell/Trap",
-          "level": null
-        },
-        {
-          "id": "expert_1",
-          "name": "Expert I",
-          "cards": 72,
-          "pending": 4,
-          "pending_ids": [
-            479,
-            625,
-            732,
-            743
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Expert",
-          "level": null
-        },
-        {
-          "id": "expert_4",
-          "name": "Expert IV",
-          "cards": 72,
-          "pending": 4,
-          "pending_ids": [
-            925,
-            959,
-            960,
-            1059
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Expert",
-          "level": null
-        },
-        {
-          "id": "special_ways",
-          "name": "Special Ways",
-          "cards": 53,
-          "pending": 4,
-          "pending_ids": [
-            608,
-            809,
-            1033,
-            1036
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Special",
-          "level": null
-        },
-        {
-          "id": "trap_special_1",
-          "name": "Trap Special 1",
-          "cards": 28,
-          "pending": 4,
-          "pending_ids": [
-            465,
-            743,
-            960,
-            1067
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Spell/Trap",
-          "level": null
-        },
-        {
-          "id": "effect_monsters",
-          "name": "Effect Monsters",
-          "cards": 50,
-          "pending": 3,
-          "pending_ids": [
-            174,
-            178,
-            336
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Medium",
-          "level": null
-        },
-        {
-          "id": "master_fusions",
-          "name": "Master Fusions",
-          "cards": 36,
-          "pending": 3,
-          "pending_ids": [
-            626,
-            1018,
-            1156
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Special",
-          "level": null
-        },
-        {
-          "id": "the_warriors",
-          "name": "The Warriors",
-          "cards": 112,
-          "pending": 3,
-          "pending_ids": [
-            178,
-            361,
-            626
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Type",
-          "level": null
-        },
-        {
-          "id": "basic_4a",
-          "name": "Basic 4-A",
-          "cards": 40,
-          "pending": 2,
-          "pending_ids": [
-            1014,
-            1018
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Basic",
-          "level": null
-        },
-        {
-          "id": "basic_4b",
-          "name": "Basic 4-B",
-          "cards": 40,
-          "pending": 2,
-          "pending_ids": [
-            1128,
-            1132
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Basic",
-          "level": null
-        },
-        {
-          "id": "beasts_in_fight",
-          "name": "Beasts in Fight",
-          "cards": 74,
-          "pending": 2,
-          "pending_ids": [
-            1001,
-            1018
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Type",
-          "level": null
-        },
-        {
-          "id": "expert_2",
-          "name": "Expert II",
-          "cards": 72,
-          "pending": 2,
-          "pending_ids": [
-            607,
-            798
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Expert",
-          "level": null
-        },
-        {
-          "id": "spell_special_1",
-          "name": "Spell Special 1",
-          "cards": 33,
-          "pending": 2,
-          "pending_ids": [
-            505,
-            1132
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Spell/Trap",
-          "level": null
-        },
-        {
-          "id": "spell_special_2",
-          "name": "Spell Special 2",
-          "cards": 33,
-          "pending": 2,
-          "pending_ids": [
-            1002,
-            1036
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Spell/Trap",
-          "level": null
-        },
-        {
-          "id": "the_machines",
-          "name": "The Machines",
-          "cards": 81,
-          "pending": 2,
-          "pending_ids": [
-            283,
-            336
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Type",
-          "level": null
-        },
-        {
-          "id": "basic_1c",
-          "name": "Basic 1-C",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            400
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Basic",
-          "level": null
-        },
-        {
-          "id": "basic_2b",
-          "name": "Basic 2-B",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            465
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Basic",
-          "level": null
-        },
-        {
-          "id": "basic_4c",
-          "name": "Basic 4-C",
-          "cards": 40,
-          "pending": 1,
-          "pending_ids": [
-            1163
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Basic",
-          "level": null
-        },
-        {
-          "id": "equipments",
-          "name": "Equipments",
-          "cards": 55,
-          "pending": 1,
-          "pending_ids": [
-            592
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Medium",
-          "level": null
-        },
-        {
-          "id": "expert_3",
-          "name": "Expert III",
-          "cards": 72,
-          "pending": 1,
-          "pending_ids": [
-            698
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Expert",
-          "level": null
-        },
-        {
-          "id": "fairy_dance",
-          "name": "Fairy Dance",
-          "cards": 49,
-          "pending": 1,
-          "pending_ids": [
-            588
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Type",
-          "level": null
-        },
-        {
-          "id": "live_vehicles",
-          "name": "Live Vehicles",
-          "cards": 12,
-          "pending": 1,
-          "pending_ids": [
-            1156
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Special",
-          "level": null
-        },
-        {
-          "id": "residents_of_the_sea",
-          "name": "Residents of the Sea",
-          "cards": 89,
-          "pending": 1,
-          "pending_ids": [
-            174
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Attribute",
-          "level": null
-        },
-        {
-          "id": "rituals",
-          "name": "Rituals",
-          "cards": 51,
-          "pending": 1,
-          "pending_ids": [
-            1128
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Medium",
-          "level": null
-        },
-        {
-          "id": "the_hero",
-          "name": "The HERO",
-          "cards": 26,
-          "pending": 1,
-          "pending_ids": [
-            1163
-          ],
-          "source": "Shop/packs.json",
-          "events": [],
-          "opponent": null,
-          "category": "Special",
-          "level": null
-        },
         {
           "id": "basic_1a",
           "name": "Basic 1-A",
@@ -3100,8 +2471,32 @@
           "level": null
         },
         {
+          "id": "basic_1c",
+          "name": "Basic 1-C",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Basic",
+          "level": null
+        },
+        {
           "id": "basic_2a",
           "name": "Basic 2-A",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Basic",
+          "level": null
+        },
+        {
+          "id": "basic_2b",
+          "name": "Basic 2-B",
           "cards": 40,
           "pending": 0,
           "pending_ids": [],
@@ -3160,9 +2555,81 @@
           "level": null
         },
         {
+          "id": "basic_4a",
+          "name": "Basic 4-A",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Basic",
+          "level": null
+        },
+        {
+          "id": "basic_4b",
+          "name": "Basic 4-B",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Basic",
+          "level": null
+        },
+        {
+          "id": "basic_4c",
+          "name": "Basic 4-C",
+          "cards": 40,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Basic",
+          "level": null
+        },
+        {
           "id": "be_quick",
           "name": "Be Quick",
           "cards": 19,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Special",
+          "level": null
+        },
+        {
+          "id": "beasts_in_fight",
+          "name": "Beasts in Fight",
+          "cards": 74,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Type",
+          "level": null
+        },
+        {
+          "id": "continuous_effects",
+          "name": "Continuous Effects",
+          "cards": 80,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Medium",
+          "level": null
+        },
+        {
+          "id": "dorothys_gift",
+          "name": "Dorothy's Gift",
+          "cards": 1200,
           "pending": 0,
           "pending_ids": [],
           "source": "Shop/packs.json",
@@ -3184,6 +2651,18 @@
           "level": null
         },
         {
+          "id": "effect_monsters",
+          "name": "Effect Monsters",
+          "cards": 50,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Medium",
+          "level": null
+        },
+        {
           "id": "effect_monsters_special",
           "name": "Effect Monsters Special",
           "cards": 36,
@@ -3193,6 +2672,78 @@
           "events": [],
           "opponent": null,
           "category": "Special",
+          "level": null
+        },
+        {
+          "id": "equipments",
+          "name": "Equipments",
+          "cards": 55,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Medium",
+          "level": null
+        },
+        {
+          "id": "expert_1",
+          "name": "Expert I",
+          "cards": 72,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Expert",
+          "level": null
+        },
+        {
+          "id": "expert_2",
+          "name": "Expert II",
+          "cards": 72,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Expert",
+          "level": null
+        },
+        {
+          "id": "expert_3",
+          "name": "Expert III",
+          "cards": 72,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Expert",
+          "level": null
+        },
+        {
+          "id": "expert_4",
+          "name": "Expert IV",
+          "cards": 72,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Expert",
+          "level": null
+        },
+        {
+          "id": "fairy_dance",
+          "name": "Fairy Dance",
+          "cards": 49,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Type",
           "level": null
         },
         {
@@ -3220,6 +2771,42 @@
           "level": null
         },
         {
+          "id": "invitation_to_the_dark",
+          "name": "Invitation to the Dark",
+          "cards": 177,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Attribute",
+          "level": null
+        },
+        {
+          "id": "live_vehicles",
+          "name": "Live Vehicles",
+          "cards": 12,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Special",
+          "level": null
+        },
+        {
+          "id": "master_fusions",
+          "name": "Master Fusions",
+          "cards": 36,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Special",
+          "level": null
+        },
+        {
           "id": "power_destructions",
           "name": "Power Destructions",
           "cards": 53,
@@ -3241,6 +2828,42 @@
           "events": [],
           "opponent": null,
           "category": "Attribute",
+          "level": null
+        },
+        {
+          "id": "residents_of_the_sea",
+          "name": "Residents of the Sea",
+          "cards": 89,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Attribute",
+          "level": null
+        },
+        {
+          "id": "rituals",
+          "name": "Rituals",
+          "cards": 51,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Medium",
+          "level": null
+        },
+        {
+          "id": "special_ways",
+          "name": "Special Ways",
+          "cards": 53,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Special",
           "level": null
         },
         {
@@ -3268,6 +2891,78 @@
           "level": null
         },
         {
+          "id": "spell_special_1",
+          "name": "Spell Special 1",
+          "cards": 33,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Spell/Trap",
+          "level": null
+        },
+        {
+          "id": "spell_special_2",
+          "name": "Spell Special 2",
+          "cards": 33,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Spell/Trap",
+          "level": null
+        },
+        {
+          "id": "spellcasters_dance",
+          "name": "Spellcaster's Dance",
+          "cards": 91,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Type",
+          "level": null
+        },
+        {
+          "id": "the_hero",
+          "name": "The HERO",
+          "cards": 26,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Special",
+          "level": null
+        },
+        {
+          "id": "the_machines",
+          "name": "The Machines",
+          "cards": 81,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Type",
+          "level": null
+        },
+        {
+          "id": "the_warriors",
+          "name": "The Warriors",
+          "cards": 112,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Type",
+          "level": null
+        },
+        {
           "id": "trap_collection_1",
           "name": "Trap Collection 1",
           "cards": 28,
@@ -3282,6 +2977,30 @@
         {
           "id": "trap_collection_2",
           "name": "Trap Collection 2",
+          "cards": 28,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Spell/Trap",
+          "level": null
+        },
+        {
+          "id": "trap_special_1",
+          "name": "Trap Special 1",
+          "cards": 28,
+          "pending": 0,
+          "pending_ids": [],
+          "source": "Shop/packs.json",
+          "events": [],
+          "opponent": null,
+          "category": "Spell/Trap",
+          "level": null
+        },
+        {
+          "id": "trap_special_2",
+          "name": "Trap Special 2",
           "cards": 28,
           "pending": 0,
           "pending_ids": [],
@@ -3561,871 +3280,5 @@
       "items": []
     }
   },
-  "pending_cards": [
-    {
-      "id": 336,
-      "name": "Blast Sphere",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:topher_goblin",
-        "event:E12",
-        "event:E17",
-        "pack:dorothys_gift",
-        "pack:effect_monsters",
-        "pack:invitation_to_the_dark",
-        "pack:the_machines"
-      ]
-    },
-    {
-      "id": 505,
-      "name": "Sebek's Blessing",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:sheppard_year1",
-        "event:E33",
-        "pack:dorothys_gift",
-        "pack:spell_special_1"
-      ]
-    },
-    {
-      "id": 558,
-      "name": "Shadow of Eyes",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:blair_toon",
-        "event:E25",
-        "event:E28",
-        "pack:dorothys_gift",
-        "pack:trap_special_2"
-      ]
-    },
-    {
-      "id": 588,
-      "name": "The Forgiving Maiden",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "runtime_battle_graveyard_tracking",
-      "pending_reason": "runtime_battle_graveyard_tracking: tracking monsters destroyed earlier in the turn is not implemented",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:alexis_cyber",
-        "deck:alexis_cyber_plus",
-        "event:E19",
-        "event:E28",
-        "pack:dorothys_gift",
-        "pack:fairy_dance"
-      ]
-    },
-    {
-      "id": 625,
-      "name": "Gilasaurus",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "runtime_inherent_special_summon",
-      "pending_reason": "runtime_inherent_special_summon: the engine does not implement this inherent special-summon procedure",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:conklin_dino",
-        "event:E12",
-        "pack:dorothys_gift",
-        "pack:expert_1"
-      ]
-    },
-    {
-      "id": 1001,
-      "name": "Theinen the Great Sphinx",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "story_event_decks",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "story_event_decks",
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:chazz_ojama",
-        "deck:chazz_ojama_plus",
-        "event:E12",
-        "event:E13",
-        "event:E15",
-        "pack:beasts_in_fight",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 486,
-      "name": "Kiseitai",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "opponent_decks",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:mimicry_stall",
-        "pack:dorothys_gift",
-        "pack:invitation_to_the_dark"
-      ]
-    },
-    {
-      "id": 1033,
-      "name": "Red Gadget - Stronghold",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "opponent_decks",
-      "pending_reason_code": "runtime_special_summon_position",
-      "pending_reason": "runtime_special_summon_position: special_summon is fixed to face-up Attack Position",
-      "categories": [
-        "opponent_decks",
-        "shop_packs"
-      ],
-      "labels": [
-        "deck:crowler_ancient_gear",
-        "deck:crowler_ancient_gear_plus",
-        "pack:dorothys_gift",
-        "pack:special_ways",
-        "pack:trap_special_2"
-      ]
-    },
-    {
-      "id": 174,
-      "name": "Zone Eater",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_delayed",
-      "pending_reason": "runtime_delayed: turn-counted / delayed effects are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:effect_monsters",
-        "pack:residents_of_the_sea"
-      ]
-    },
-    {
-      "id": 178,
-      "name": "Swordsman from a Foreign Land",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_delayed",
-      "pending_reason": "runtime_delayed: turn-counted / delayed effects are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:effect_monsters",
-        "pack:the_warriors"
-      ]
-    },
-    {
-      "id": 283,
-      "name": "Metalmorph",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_dynamic_stat",
-      "pending_reason": "runtime_dynamic_stat: ATK/DEF/damage scales with a dynamic count",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:the_machines",
-        "pack:trap_special_2"
-      ]
-    },
-    {
-      "id": 361,
-      "name": "Total Defense Shogun",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_special_summon_position",
-      "pending_reason": "runtime_special_summon_position: special_summon is fixed to face-up Attack Position",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:invitation_to_the_dark",
-        "pack:the_warriors"
-      ]
-    },
-    {
-      "id": 400,
-      "name": "Call of the Dark",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_1c",
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 435,
-      "name": "Chain Energy",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_team_stat",
-      "pending_reason": "runtime_team_stat: continuous changes to other cards / the field are not applied by the runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 452,
-      "name": "Ceremonial Bell",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_hand_reveal",
-      "pending_reason": "runtime_hand_reveal: persistent hand reveal is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:spellcasters_dance"
-      ]
-    },
-    {
-      "id": 465,
-      "name": "Gamble",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_random_outcome",
-      "pending_reason": "runtime_random_outcome: coin/die results are recorded but cannot branch the effect",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_2b",
-        "pack:dorothys_gift",
-        "pack:trap_special_1"
-      ]
-    },
-    {
-      "id": 466,
-      "name": "DNA Surgery",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 470,
-      "name": "Light of Intervention",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 471,
-      "name": "Respect Play",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_hand_reveal",
-      "pending_reason": "runtime_hand_reveal: persistent hand reveal is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 478,
-      "name": "Inspection",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 479,
-      "name": "Morphing Jar #2",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_special_summon_position",
-      "pending_reason": "runtime_special_summon_position: special_summon is fixed to face-up Attack Position",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_1"
-      ]
-    },
-    {
-      "id": 498,
-      "name": "Solomon's Lawbook",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:trap_special_2"
-      ]
-    },
-    {
-      "id": 541,
-      "name": "Mask of Dispel",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 542,
-      "name": "Mask of Restrict",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_unimplemented_effect",
-      "pending_reason": "runtime_unimplemented_effect: the effect needs a trigger/operation combination that is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 576,
-      "name": "Ground Collapse",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_zone_lock",
-      "pending_reason": "runtime_zone_lock: locked Monster/Spell/Trap Zones are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 592,
-      "name": "Scroll of Bewitchment",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_equip_stat",
-      "pending_reason": "runtime_equip_stat: equip stat bonuses are not applied by the runtime (only a hardcoded engine list works)",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:equipments"
-      ]
-    },
-    {
-      "id": 606,
-      "name": "Dark Sage",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_zone_choice",
-      "pending_reason": "runtime_zone_choice: choosing between hand/Deck/Graveyard for the same effect is not expressible",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:invitation_to_the_dark",
-        "pack:spellcasters_dance"
-      ]
-    },
-    {
-      "id": 607,
-      "name": "Cathedral of Nobles",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_2"
-      ]
-    },
-    {
-      "id": 608,
-      "name": "Embodiment of Apophis",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_trap_monster",
-      "pending_reason": "runtime_trap_monster: Trap Cards that become monsters are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift",
-        "pack:special_ways"
-      ]
-    },
-    {
-      "id": 626,
-      "name": "Supply",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_fusion_procedure",
-      "pending_reason": "runtime_fusion_procedure: fusion procedure/material selection is not exposed as a script operation",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:master_fusions",
-        "pack:the_warriors"
-      ]
-    },
-    {
-      "id": 698,
-      "name": "Dice Jar",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_random_outcome",
-      "pending_reason": "runtime_random_outcome: coin/die results are recorded but cannot branch the effect",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_3"
-      ]
-    },
-    {
-      "id": 705,
-      "name": "Needle Wall",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift"
-      ]
-    },
-    {
-      "id": 732,
-      "name": "Gravekeeper's Vassal",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_damage_type",
-      "pending_reason": "runtime_damage_type: changing the damage type is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_1",
-        "pack:spellcasters_dance"
-      ]
-    },
-    {
-      "id": 743,
-      "name": "Non Aggression Area",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_1",
-        "pack:trap_special_1"
-      ]
-    },
-    {
-      "id": 798,
-      "name": "Senri Eye",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_standby_side",
-      "pending_reason": "runtime_standby_side: the runtime cannot gate a Standby trigger to one player's turn",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift",
-        "pack:expert_2"
-      ]
-    },
-    {
-      "id": 809,
-      "name": "Metal Reflect Slime",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_attack_lock",
-      "pending_reason": "runtime_attack_lock: attack-declaration locks are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift",
-        "pack:special_ways"
-      ]
-    },
-    {
-      "id": 925,
-      "name": "DNA Transplant",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_declare",
-      "pending_reason": "runtime_declare: name/Type/Attribute declaration is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift",
-        "pack:expert_4"
-      ]
-    },
-    {
-      "id": 959,
-      "name": "Ninjitsu Art of Transformation",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_removed_from_field",
-      "pending_reason": "runtime_removed_from_field: the leave-field trigger is evaluated after the card leaves its zone and cannot find its source",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:continuous_effects",
-        "pack:dorothys_gift",
-        "pack:expert_4"
-      ]
-    },
-    {
-      "id": 960,
-      "name": "Beckoning Light",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_dynamic_stat",
-      "pending_reason": "runtime_dynamic_stat: ATK/DEF/damage scales with a dynamic count",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_4",
-        "pack:trap_special_1"
-      ]
-    },
-    {
-      "id": 1002,
-      "name": "Inferno Tempest",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:spell_special_2"
-      ]
-    },
-    {
-      "id": 1014,
-      "name": "Mind on Air",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_hand_reveal",
-      "pending_reason": "runtime_hand_reveal: persistent hand reveal is not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_4a",
-        "pack:dorothys_gift",
-        "pack:invitation_to_the_dark",
-        "pack:spellcasters_dance"
-      ]
-    },
-    {
-      "id": 1018,
-      "name": "Ojama King",
-      "type": "Fusion Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_zone_lock",
-      "pending_reason": "runtime_zone_lock: locked Monster/Spell/Trap Zones are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_4a",
-        "pack:beasts_in_fight",
-        "pack:dorothys_gift",
-        "pack:master_fusions"
-      ]
-    },
-    {
-      "id": 1036,
-      "name": "Tricky's Magic 4",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_attack_lock",
-      "pending_reason": "runtime_attack_lock: attack-declaration locks are not implemented",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:special_ways",
-        "pack:spell_special_2"
-      ]
-    },
-    {
-      "id": 1059,
-      "name": "Homunculus the Alchemic Being",
-      "type": "Effect Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:expert_4"
-      ]
-    },
-    {
-      "id": 1067,
-      "name": "Divine Wrath",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_negate_activation",
-      "pending_reason": "runtime_negate_activation: activation/effect negation needs a safe response trigger the runtime does not expose",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:trap_special_1"
-      ]
-    },
-    {
-      "id": 1128,
-      "name": "Elemental Mistress Doriado",
-      "type": "Ritual Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_4b",
-        "pack:dorothys_gift",
-        "pack:rituals",
-        "pack:spellcasters_dance"
-      ]
-    },
-    {
-      "id": 1132,
-      "name": "Kaminote Blow",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_4b",
-        "pack:dorothys_gift",
-        "pack:spell_special_1"
-      ]
-    },
-    {
-      "id": 1156,
-      "name": "UFOroid Fighter",
-      "type": "Fusion Monster",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_fusion_procedure",
-      "pending_reason": "runtime_fusion_procedure: fusion procedure/material selection is not exposed as a script operation",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:live_vehicles",
-        "pack:master_fusions"
-      ]
-    },
-    {
-      "id": 1163,
-      "name": "Bubble Shuffle",
-      "type": "Spell",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "runtime_special_summon_position",
-      "pending_reason": "runtime_special_summon_position: special_summon is fixed to face-up Attack Position",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:basic_4c",
-        "pack:dorothys_gift",
-        "pack:the_hero"
-      ]
-    },
-    {
-      "id": 1197,
-      "name": "D.D. Trap Hole",
-      "type": "Trap",
-      "tier": 2,
-      "priority": "shop_packs",
-      "pending_reason_code": "multi_clause",
-      "pending_reason": "multi_clause: multiple clauses remain; at least one clause is outside the current runtime",
-      "categories": [
-        "shop_packs"
-      ],
-      "labels": [
-        "pack:dorothys_gift",
-        "pack:trap_special_2"
-      ]
-    }
-  ]
+  "pending_cards": []
 }

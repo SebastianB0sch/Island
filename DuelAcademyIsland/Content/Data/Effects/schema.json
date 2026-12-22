@@ -176,7 +176,8 @@
         "on_spell_activated",
         "on_trap_activated",
         "on_banished",
-        "on_equip"
+        "on_equip",
+        "on_set"
       ]
     },
     "duration": {
@@ -496,6 +497,16 @@
         },
         "special_summoned": {
           "type": "boolean"
+        },
+        "summoned_by": {
+          "type": "string",
+          "description": "The card whose effect Special Summoned this monster."
+        },
+        "battle_destroyed_this_turn": {
+          "type": "boolean"
+        },
+        "fusion_material": {
+          "type": "boolean"
         }
       }
     },
@@ -518,6 +529,10 @@
             },
             {
               "const": "all"
+            },
+            {
+              "const": "last",
+              "description": "As many as the previous operation moved."
             },
             {
               "type": "object",
@@ -608,7 +623,9 @@
         "all_cards_and_hands",
         "self_hand_deck_graveyard",
         "self_field_cards",
-        "opponent_field_cards"
+        "opponent_field_cards",
+        "self_hand_deck",
+        "self_hand_deck_extra"
       ]
     },
     "operation": {
@@ -637,7 +654,8 @@
                 "$equipped",
                 "$battle_opponent",
                 "$last",
-                "$event_source"
+                "$event_source",
+                "$tied"
               ]
             }
           ]
@@ -646,7 +664,10 @@
           "enum": [
             "self",
             "opponent",
-            "both"
+            "both",
+            "any",
+            "turn_player",
+            "tied_controller"
           ]
         },
         "amount": {
@@ -791,7 +812,8 @@
             "$equipped",
             "$battle_opponent",
             "$last",
-            "$event_source"
+            "$event_source",
+            "$tied"
           ],
           "description": "The card whose stats an atk/def/base_* mode reads."
         },
@@ -923,14 +945,17 @@
         "allow_fusion",
         "attack_cost",
         "attack_directly",
+        "attack_in_defense",
         "attack_lock",
         "attack_response_lock",
         "banish",
         "banish_all",
+        "battle_damage_as_effect",
         "battle_damage_modifier",
         "battle_damage_zero",
         "battle_phase_lock",
         "battle_position_lock",
+        "become_monster",
         "change_position",
         "choose",
         "control",
@@ -943,21 +968,28 @@
         "destroy_at_end",
         "destroy_replace",
         "destruction_replacement",
+        "dice_duel",
         "discard",
+        "doom_battlers",
         "draw",
         "draw_lock",
         "effect_damage_zero",
         "end_battle_phase",
         "equip",
+        "equip_to_attacker",
         "excavate",
         "excavate_monster",
         "extra_attack",
+        "extra_attributes",
         "fusion",
         "gain_lp",
+        "hand_play_cost",
         "heal",
         "inflict_damage",
         "inherent_special_summon",
         "lock_activation",
+        "lock_card",
+        "lock_zones",
         "look_at_deck",
         "mill",
         "modify_atk",
@@ -968,13 +1000,17 @@
         "negate_activation",
         "negate_attack",
         "negate_battle_victims",
+        "no_face_down_monsters",
         "none",
         "offer_cards",
+        "offer_revival",
         "pay_lp",
+        "peek_hand",
         "piercing",
         "place_counter",
         "place_face_up",
         "prevent_battle_damage",
+        "recycle_monsters",
         "redirect_attack",
         "redirect_battle_damage",
         "remove_counter",
@@ -983,6 +1019,7 @@
         "return_to_extra",
         "return_to_hand",
         "reveal",
+        "reveal_hand",
         "ritual",
         "roll_die",
         "search",
@@ -990,10 +1027,13 @@
         "send_to_grave",
         "send_to_graveyard",
         "set",
+        "set_attribute",
+        "set_type",
         "shield_from_attacks",
         "shuffle",
         "skip_draw",
         "skip_phase",
+        "skip_turn",
         "special_summon",
         "spirit_return",
         "summon",
@@ -1002,11 +1042,16 @@
         "summon_token",
         "swap_deck_and_graveyard",
         "take_control",
+        "tie",
         "toss_coin",
+        "trap_haste",
+        "tribute",
+        "tribute_lock",
         "union_equip",
         "union_unequip",
         "win_countdown",
-        "win_duel"
+        "win_duel",
+        "zone_die"
       ]
     }
   }

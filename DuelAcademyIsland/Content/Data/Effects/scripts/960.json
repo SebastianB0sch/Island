@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 960,
+  "name": "Beckoning Light",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Discard all the cards in your hand to the Graveyard, then select a number of LIGHT monsters from your Graveyard equal to the number of cards you discarded, and add them to your hand.",
+  "notes": [
+    "LIGHT monsters discarded by this effect can be chosen as well."
+  ],
+  "scripts": [
+    {
+      "id": "960_beckon",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "self",
+          "mode": "all"
+        },
+        {
+          "op": "return_to_hand",
+          "target": {
+            "zone": "self_graveyard",
+            "count": "last",
+            "filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "hand_min": 1
+      },
+      "source_text": "Discard all the cards in your hand to the Graveyard, then select a number of LIGHT monsters from your Graveyard equal to the number of cards you discarded, and add them to your hand."
+    }
+  ]
+}

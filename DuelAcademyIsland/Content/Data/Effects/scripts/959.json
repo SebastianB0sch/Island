@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "card_id": 959,
+  "name": "Ninjitsu Art of Transformation",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Activate this card by offering 1 face-up monster on your side of the field that includes \"Ninja\" in its card name as a Tribute. Special Summon 1 Beast-Type, Winged Beast-Type, or Insect-Type monster with a Level equal to or less than the Level of the selected card + 3 from your hand or Deck to your side of the field. When this card is removed from your side of the field, destroy the monster.",
+  "notes": [
+    "The engine destroys the monster when this card leaves the field."
+  ],
+  "scripts": [
+    {
+      "id": "959_transform",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck",
+            "count": 1,
+            "filter": {
+              "ref": "level_plus_3",
+              "card_type": "Monster",
+              "any": [
+                {
+                  "monster_type": "Beast"
+                },
+                {
+                  "monster_type": "Winged Beast"
+                },
+                {
+                  "monster_type": "Insect"
+                }
+              ]
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        },
+        {
+          "op": "tie",
+          "target": "$last"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "custom": "can_tribute"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name_contains": "Ninja",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name_contains": "Ninja",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "source_text": "Activate this card by offering 1 face-up monster on your side of the field that includes \"Ninja\" in its card name as a Tribute. Special Summon 1 Beast-Type, Winged Beast-Type, or Insect-Type monster with a Level equal to or less than the Level of the selected card + 3 from your hand or Deck to your side of the field. When this card is removed from your side of the field, destroy the monster."
+    }
+  ]
+}
