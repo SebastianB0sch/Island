@@ -217,6 +217,30 @@ FDASelfTestReport FDAPuzzleSelfTest::Run(UCardDatabaseSubsystem* Database)
 
 		if (bPass)
 		{
+			// A timed duel asks for more than a turn of ordinary play: letting the
+			// turn pass loses, and past Level 1 the computer opponent does not find
+			// the win from the player's seat either.
+			FDuelScenario Scenario;
+			FDuelEngine Passing(Database, Puzzle.Seed);
+			if (!FDAPuzzleRuntime::BuildScenario(Puzzle, Scenario, Error) || !Passing.StartScenario(Scenario, Error))
+			{
+				Fail(DetailOr(Error, TEXT("the board does not start")));
+			}
+			else
+			{
+				Passing.SetAutoAnswerAllChoices(true);
+				Passing.EndTurn();
+				if (Passing.IsAwaitingAi()) Passing.RunOpponentTurn();
+				if (!Passing.IsOver() || Passing.GetWinner() != EDuelOwner::Opponent) Fail(TEXT("ending the turn does not lose the duel"));
+				if (Puzzle.Level > 1 && FDuelEngine::PlayAiDuel(Database, Scenario, FDuelAiProfile(), FDuelAiProfile()) > 0)
+				{
+					Fail(TEXT("ordinary play solves it"));
+				}
+			}
+		}
+
+		if (bPass)
+		{
 			++Wins;
 			Report.Check(true, FString::Printf(TEXT("%s %s: win in %d step(s), %dms budget"),
 				*Puzzle.Id, *Puzzle.Title, Replay.StepsExecuted, Puzzle.TimeLimitSeconds));

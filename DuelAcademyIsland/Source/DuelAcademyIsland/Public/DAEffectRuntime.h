@@ -178,7 +178,7 @@ public:
 	 * before damage calculation, because either may be gone by now.  Effects
 	 * that last "during the Damage Step only" end here.
 	 */
-	void OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard& Target);
+	void OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard* Target);
 	void OnBattleDamage(EDuelOwner Receiver, int32 Amount, FDuelCard& Attacker, FDuelCard* Target, bool bDirect);
 	void OnBattleDestroyByAttacker(FDuelCard& Attacker, const FDuelCard& Destroyed);
 	void OnPositionChanged(FDuelCard& Card, EDuelPosition PreviousPosition);

@@ -2,39 +2,50 @@
   "schema_version": 1,
   "id": "P095",
   "level": 5,
-  "title": "Piercing L5-1",
-  "template": "piercing",
+  "title": "Let Go",
   "opponent": "mimicry",
-  "seed": 2095,
+  "seed": 1095,
   "turn_limit": 1,
-  "time_limit": 95,
+  "time_limit": 120,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1500,
     "hand": [
-      117,
-      593,
-      594
+      141,
+      516
     ],
     "field": [
       {
-        "card_id": 655,
+        "card_id": 166,
         "position": "attack",
-        "face_up": true
+        "face_up": true,
+        "stolen": true
       }
     ],
-    "spell_traps": [],
+    "spell_traps": [
+      {
+        "card_id": 428,
+        "face_up": true,
+        "set_turn": 0,
+        "attached_to": 0
+      },
+      {
+        "card_id": 664,
+        "face_up": false,
+        "set_turn": 0
+      }
+    ],
     "graveyard": [],
     "deck": [],
     "extra": []
   },
   "opponent_state": {
-    "lp": 2700,
+    "lp": 6900,
     "hand": [],
     "field": [
       {
-        "card_id": 37,
-        "position": "defense",
+        "card_id": 415,
+        "position": "attack",
         "face_up": true
       }
     ],
@@ -45,35 +56,40 @@
   },
   "solution": [
     {
-      "action": "activate_spell",
-      "card_id": 117
+      "action": "set_spell_trap",
+      "card_id": 141
     },
     {
-      "action": "activate_spell",
-      "card_id": 593
-    },
-    {
-      "action": "activate_spell",
-      "card_id": 594
+      "action": "normal_summon",
+      "card_id": 516
     },
     {
       "action": "attack",
-      "attacker_card_id": 655,
-      "target": 37
+      "attacker_card_id": 166,
+      "target": 415
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 664
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 516,
+      "target": "direct"
     }
   ],
   "reward": {
-    "dp": 200,
+    "dp": 260,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'piercing', level 5, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Spear Dragon's built-in piercing damage, boosted by the equipped cards, deals exact battle damage to the Defense Position monster.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_095",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       141,
       166,
@@ -102,6 +118,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

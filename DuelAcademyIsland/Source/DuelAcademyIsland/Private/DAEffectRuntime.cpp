@@ -1551,19 +1551,23 @@ void FDAEffectRuntime::OnDamageCalculated(FDuelCard& Attacker, FDuelCard* Target
 	FireEvent(Event);
 }
 
-void FDAEffectRuntime::OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard& Target)
+void FDAEffectRuntime::OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard* Target)
 {
-	FDEffectEvent Event;
-	Event.Trigger = EDEffectTrigger::OnDamageStepEnd;
-	Event.SourceCard = Attacker;
-	Event.EventCard = Target;
-	Event.SourceController = Attacker.Controller;
-	Event.EventController = Target.Controller;
-	Event.AttackerUid = Attacker.Uid;
-	Event.AttackTargetUid = Target.Uid;
-	Event.bDamageStep = true;
-	Event.Reason = TEXT("end of the damage step");
-	FireEvent(Event);
+	// The effects at the end of the Damage Step all speak of the two monsters that fought.
+	if (Target)
+	{
+		FDEffectEvent Event;
+		Event.Trigger = EDEffectTrigger::OnDamageStepEnd;
+		Event.SourceCard = Attacker;
+		Event.EventCard = *Target;
+		Event.SourceController = Attacker.Controller;
+		Event.EventController = Target->Controller;
+		Event.AttackerUid = Attacker.Uid;
+		Event.AttackTargetUid = Target->Uid;
+		Event.bDamageStep = true;
+		Event.Reason = TEXT("end of the damage step");
+		FireEvent(Event);
+	}
 
 	DamageStepProtectedUids.Reset();
 	for (int32 I = LingeringModifiers.Num() - 1; I >= 0; --I)
@@ -2378,7 +2382,9 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 		else if (CardType != TEXT("Monster") && !Subject.Data.CardType.Contains(CardType)) return false;
 	}
 	const FString Subtype = ReadString(Condition, TEXT("subtype"));
-	if (!Subtype.IsEmpty() && Subject.Data.Subtype != Subtype) return false;
+	if (!Subtype.IsEmpty() && Subject.Data.Subtype != Subtype
+		// The card data files every Ritual Spell under "Normal".
+		&& !(Subtype == TEXT("Ritual") && Engine && Engine->IsRitualSpell(Subject))) return false;
 	const FString Attribute = ReadString(Condition, TEXT("attribute"));
 	if (!Attribute.IsEmpty() && !Subject.HasAttribute(Attribute)) return false;
 	const FString MonsterType = ReadString(Condition, TEXT("monster_type"));
@@ -2629,10 +2635,16 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	}
 	if (Condition->TryGetNumberField(TEXT("opponent_lp_max"), Number)
 		&& Engine && Engine->GetSide(Other(SourceCard.Controller)).LP > Number) return false;
-	if (Condition->TryGetNumberField(TEXT("hand_min"), Number)
-		&& Engine && Engine->GetSide(SourceCard.Controller).Hand.Num() < Number) return false;
-	if (Condition->TryGetNumberField(TEXT("hand_max"), Number)
-		&& Engine && Engine->GetSide(SourceCard.Controller).Hand.Num() > Number) return false;
+	// The hand without the card itself: whether it is played from the hand, was
+	// Set before or is already resolving, the same cards are left to pay with.
+	auto OtherHandCards = [this, &SourceCard]()
+	{
+		int32 Count = 0;
+		for (const FDuelCard& Card : Engine->GetSide(SourceCard.Controller).Hand) Count += Card.Uid != SourceCard.Uid;
+		return Count;
+	};
+	if (Engine && Condition->TryGetNumberField(TEXT("hand_min"), Number) && OtherHandCards() < Number) return false;
+	if (Engine && Condition->TryGetNumberField(TEXT("hand_max"), Number) && OtherHandCards() > Number) return false;
 
 	const FString FieldSpell = ReadString(Condition, TEXT("field_spell"));
 	if (!FieldSpell.IsEmpty() && (!Engine || !Engine->HasField(SourceCard.Controller, *FieldSpell)))
@@ -5844,7 +5856,9 @@ bool FDAEffectRuntime::ApplyContinuousRestriction(const TSharedPtr<FJsonObject>&
 			}
 		}
 	};
-	if (Targets.Num() == 0 || ReadBool(Operation, TEXT("side_wide"), false))
+	// Only an operation that names a side covers a side: a lock on the opponent's
+	// monsters reaches nobody while they control none.
+	if (Operation->HasField(TEXT("player")) || ReadBool(Operation, TEXT("side_wide"), false))
 	{
 		if (Player == TEXT("both")) { ApplySide(EDuelOwner::Player); ApplySide(EDuelOwner::Opponent); }
 		else if (Player == TEXT("opponent")) ApplySide(Other(Card.Controller));

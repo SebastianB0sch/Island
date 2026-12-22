@@ -95,7 +95,8 @@
           "attribute": "EARTH",
           "level": 1,
           "atk": 800,
-          "def": 800
+          "def": 800,
+          "position": "choose"
         }
       ],
       "duration": "instant",

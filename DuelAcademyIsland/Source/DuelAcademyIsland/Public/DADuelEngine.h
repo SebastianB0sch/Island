@@ -343,7 +343,7 @@ public:
 	bool IsHandRevealed(EDuelOwner Side) const;
 	/** Light of Intervention: monsters are Set face-up. */
 	bool MustSetFaceUp() const;
-	/** The card was Set this turn and has to wait for the next one. */
+	/** The card was Set this turn and has to wait for the next one; a Spell that is no Quick-Play never does. */
 	bool IsSetTooRecently(const FDuelCard& Card) const;
 
 	TArray<FDuelActionInfo> GetHandActions(int32 Uid);

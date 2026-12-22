@@ -185,8 +185,9 @@ additive and does not replace those checks.
 
 Quick-Play support added in this pass:
 
-- `SetSpellTrap` now accepts Quick-Play Spells, and `GetHandActions` offers a
-  "Set Quick-Play" action.
+- `SetSpellTrap` accepts Traps and every Spell except Field Spells, and `GetHandActions` offers it. A Set Normal,
+  Continuous, Equip or Ritual Spell can be activated in a Main Phase of its controller's turn, also in the turn it was
+  Set (`ActivateSetSpell`); a Set Quick-Play Spell and a Trap wait until the next turn.
 - `ActivateQuickPlayFromHand(Uid, Error)` activates a Quick-Play Spell from the
   hand during Main 1, Main 2 or Battle (timing check applies).
 - `ActivateSetSpell(Uid, Error)` activates a face-down Quick-Play Spell on the
@@ -304,6 +305,11 @@ from fixed data:
 - Objective counters: battle damage, battle-destroyed monsters, Fusion/Ritual/
   Special Summons, Spells/Traps activated. `CheckWinner` also calls
   `IsScenarioObjectiveComplete`; completing the objective wins the scenario.
+- Objective `win_this_turn` (timed duels) is lost the moment the last allowed player turn ends. Before, the
+  opponent's next draw from an empty Deck ended the duel, and passing the turn "won" every timed duel.
+- `bStartInMainPhase` opens the scenario in Main Phase 1 without a Draw or Standby Phase, so nothing changes the
+  board first. `FDuelScenarioCard` also takes `bStolen` (owned by the other duelist), `bSpecialSummoned` and
+  `AttachedTo` (the monster zone an Equip Spell or Snatch Steal is attached to).
 - `Surrender()` ends the duel with the opponent as the winner (player-facing
   surrender).
 
@@ -499,9 +505,10 @@ known card ids, Fusion-only Extra entries, and at least one legal win condition
 (attack-capable monster, Exodia/alternate-win card, or a damage Spell/Trap).
 
 Puzzle files are fixed scenarios, so the 40–60 construction rule does not apply.
-Each `Data/Puzzles/P*.json` is checked for known ids, copy/banlist limits, Extra
-size, and a legal player win condition, then actually constructed through
-`StartScenario` and checked with the same state invariants.
+Each `Data/Puzzles/P*.json` is checked for known ids, three copies per duelist and
+Extra size, then actually constructed through `StartScenario` and checked with the
+same state invariants. The banned list does not apply: the original's solutions use
+forbidden cards such as Dark Hole. A failed deck or puzzle fails the self-test.
 
 The report is one `[DeckLegality] PASS|FAIL <id> ...` line per constructed deck
 and one `[PuzzleLegality] PASS|FAIL <file>` line per puzzle. A06/A07 data is
@@ -603,6 +610,16 @@ of action, and thresholds for attacking Set monsters, Tribute Summons, saving
 removal and holding Traps. In free duels `ResolveDeckFor` picks the duelist's
 strongest deck unlocked by the player's wins.
 
+Before its first attack the AI plans the whole Battle Phase (`AiPlanAttacks`, off for difficulty 1): it tries the orders
+in which its monsters can attack and keeps the one that wins or leaves the best board, so it trades a monster when the
+next attack then wins. Set monsters are attacked with an ATK of `attack_into_set_atk` or more.
+
+`duel_runner ... arena [N] [trait=value]` measures such a choice: both sides play the shipped decks with the shipped AI,
+one side with the changed trait, each deal twice with the sides swapped, and it prints the win rate with its error. A
+change that does not beat 50% there is not an improvement. Measured: refusing to attack Set monsters below 1900 ATK
+wins 47.6% (+/- 1.0) against the shipped 1200, difficulty 1 wins 46.6%. Planning alone is worth nothing measurable in
+the average duel (49.8% without it); it is there for the turns in which the win is on the board.
+
 ## Gate 3 effect-runtime follow-up (A04)
 
 Additive runtime primitives now cover generic Equip/Field/team stat scripts,
@@ -650,7 +667,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **194/194**, rules **860/860**, duel smoke **1,000
+Expected: effect runtime **194/194**, rules **884/884**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a
@@ -717,6 +734,11 @@ minutes; the test suite uses a small N, which only looks for broken rules. An ef
 dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand` list. Continuous effects are not counted.
 
 - Cost `remove_counter` with `"mode": "side_total"` pays from every face-up card on that side.
+- Conditions `hand_min` / `hand_max` count the hand **without** the card itself, whether it is played from the hand, was
+  Set before or is already resolving.
+- A continuous `attack_lock` covers a whole side only when it names one (`player` or `side_wide`). One with a target
+  reaches nobody when there is no such monster: Swords of Revealing Light used to bind its own side then.
+- The filter subtype `Ritual` matches every Spell with a ritual recipe; the card data files them under "Normal".
 - A Union monster is destroyed when its bearer becomes a Union itself, and it is not offered a move without a free zone.
 
 ## Cards the engine knows without a script

@@ -416,6 +416,13 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 			return;
 		}
 	}
+	else if (bScenarioActive && ActiveScenario.TurnLimit > 0 && ScenarioPlayerTurns >= ActiveScenario.TurnLimit
+		&& ActiveScenario.Objective == TEXT("win_this_turn"))
+	{
+		// "Win this turn" is over once the turn is: an opponent who has no card left to draw is no win.
+		EndDuel(EDuelOwner::Opponent, TEXT("The turn limit was reached."));
+		return;
+	}
 	if (EffectRuntime)
 	{
 		EffectRuntime->OnTurnStart(Side);
@@ -453,7 +460,12 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 		TurnNumber), TEXT("turn"));
 	EmitVisual(EDuelVisualEventType::TurnStart, Side, nullptr, TurnNumber, SideRef(Side).Name);
 
-	if (SideRef(Side).SkipDraws > 0)
+	const bool bOpensInMainPhase = bScenarioActive && ActiveScenario.bStartInMainPhase && TurnNumber == 1;
+	if (bOpensInMainPhase)
+	{
+		SideRef(Side).SkipDraws = 0;
+	}
+	else if (SideRef(Side).SkipDraws > 0)
 	{
 		--SideRef(Side).SkipDraws;
 		Log(FString::Printf(TEXT("%s %s the Draw Phase."),
@@ -480,12 +492,12 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 		}
 	}
 
-	if (SideRef(Side).SkipStandbys > 0)
+	if (!bOpensInMainPhase && SideRef(Side).SkipStandbys > 0)
 	{
 		--SideRef(Side).SkipStandbys;
 		Log(FString::Printf(TEXT("%s the Standby Phase."), *SideDoes(Side, TEXT("skip"))), TEXT("effect"));
 	}
-	else
+	else if (!bOpensInMainPhase)
 	{
 		RunStandbyPhase(Side);
 		if (bWinnerSet)
@@ -1574,7 +1586,7 @@ bool FDuelEngine::MustSetFaceUp() const
 
 bool FDuelEngine::IsSetTooRecently(const FDuelCard& Card) const
 {
-	return Card.SetTurn >= TurnNumber
+	return Card.SetTurn >= TurnNumber && (!Card.IsSpell() || Card.Data.Subtype == TEXT("Quick-Play"))
 		&& !(Card.IsTrap() && EffectRuntime && EffectRuntime->CanUseFreshTraps(Card.Controller));
 }
 
@@ -2474,11 +2486,11 @@ TArray<FDuelActionInfo> FDuelEngine::GetHandActions(int32 Uid)
 			Activate.Label = IsFieldSpellCard(*Card) ? TEXT("Activate Field Spell") : TEXT("Activate");
 			Actions.Add(Activate);
 		}
-		if (Card->Data.Subtype == TEXT("Quick-Play") && EmptySpellZone(EDuelOwner::Player) != INDEX_NONE)
+		if (!IsFieldSpellCard(*Card) && EmptySpellZone(EDuelOwner::Player) != INDEX_NONE)
 		{
 			FDuelActionInfo Set;
 			Set.Action = EDuelAction::SetSpellTrap;
-			Set.Label = TEXT("Set Quick-Play");
+			Set.Label = Card->Data.Subtype == TEXT("Quick-Play") ? TEXT("Set Quick-Play") : TEXT("Set Spell");
 			Actions.Add(Set);
 		}
 	}
@@ -2575,7 +2587,8 @@ TArray<FDuelActionInfo> FDuelEngine::GetSpellTrapActions(int32 Uid)
 	{
 		return Actions;
 	}
-	if (!CanActivateSetCardInWindow(*Card, GetCurrentTimingWindow()))
+	const bool bSlowSpell = Card->IsSpell() && Card->Data.Subtype != TEXT("Quick-Play");
+	if (bSlowSpell ? !CanActivateSpellCard(*Card) : !CanActivateSetCardInWindow(*Card, GetCurrentTimingWindow()))
 	{
 		return Actions;
 	}
@@ -2583,7 +2596,7 @@ TArray<FDuelActionInfo> FDuelEngine::GetSpellTrapActions(int32 Uid)
 	if (Card->IsSpell())
 	{
 		Action.Action = EDuelAction::ActivateSpell;
-		Action.Label = TEXT("Activate Quick-Play");
+		Action.Label = bSlowSpell ? TEXT("Activate Spell") : TEXT("Activate Quick-Play");
 	}
 	else
 	{
@@ -3895,11 +3908,19 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 	}
 	if (!Target)
 	{
+		// A direct attack has a Damage Step too (Injection Fairy Lily).
+		const FDuelCard DirectAttacker = *Attacker;
 		BattleAttackerUid = AttackerUid;
-		RunDamageStepWindow(AttackerSide, 0, [this, AttackerSide, AttackerUid]()
+		if (EffectRuntime) EffectRuntime->OnDamageStep(*Attacker, nullptr);
+		ContinueAfterPlayerChoices([this, AttackerSide, AttackerUid, DirectAttacker]()
 		{
-			ResolveDirectAttack(AttackerSide, AttackerUid);
-			BattleAttackerUid = 0;
+			if (bWinnerSet) return;
+			RunDamageStepWindow(AttackerSide, 0, [this, AttackerSide, AttackerUid, DirectAttacker]()
+			{
+				ResolveDirectAttack(AttackerSide, AttackerUid);
+				if (EffectRuntime && !bWinnerSet) EffectRuntime->OnDamageStepEnd(DirectAttacker, nullptr);
+				BattleAttackerUid = 0;
+			});
 		});
 		return;
 	}
@@ -3928,7 +3949,7 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 				if (bGoesOn) ResolveBattle(AttackerUid, TargetUid, bWasFaceDown);
 				if (EffectRuntime && !bWinnerSet)
 				{
-					EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
+					EffectRuntime->OnDamageStepEnd(AttackerCopy, &TargetCopy);
 					EffectRuntime->DestroyDoomedBattlers(AttackerCopy, TargetCopy);
 				}
 				BattleAttackerUid = 0;
@@ -3957,7 +3978,8 @@ void FDuelEngine::AnswerAttackResult()
 void FDuelEngine::OfferOwnTurnResponses()
 {
 	// During the opponent's turn the AI loop offers these between its steps.
-	if (bWinnerSet || ActiveSide != EDuelOwner::Player || !EffectRuntime || EffectRuntime->GetDeferredResponseCount() == 0)
+	if (bWinnerSet || ActiveSide != EDuelOwner::Player || !EffectRuntime
+		|| (EffectRuntime->GetDeferredResponseCount() == 0 && !HasPendingChoice()))
 	{
 		return;
 	}
@@ -5932,19 +5954,20 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	const FDuelSide& State = SideRef(Card.Controller);
 	const bool bInHand = State.Hand.ContainsByPredicate([&Card](const FDuelCard& C) { return C.Uid == Card.Uid; });
-	if (!bInHand)
+	// A Spell that was Set first needs no zone and pays nothing for leaving the hand.
+	const bool bSet = !bInHand && !Card.bFaceUp
+		&& State.Spells.ContainsByPredicate([&Card](const FDuelCard& C) { return C.IsValid() && C.Uid == Card.Uid; });
+	if ((!bInHand && !bSet) || (bInHand && !CanAffordHandPlay(Card.Controller)))
 	{
 		return false;
 	}
-	if (!CanAffordHandPlay(Card.Controller))
-	{
-		return false;
-	}
+	/** The hand without this card. */
+	const int32 OtherHandCards = State.Hand.Num() - (bInHand ? 1 : 0);
 	// Chain Energy is paid first, so the card's own cost has to be payable from what is left.
-	const int32 PlayCost = EffectRuntime ? EffectRuntime->GetHandPlayCost() : 0;
+	const int32 PlayCost = EffectRuntime && bInHand ? EffectRuntime->GetHandPlayCost() : 0;
 	const FString& Name = Card.Data.Name;
 	const bool bFieldSpell = IsFieldSpellCard(Card);
-	if (!bFieldSpell && EmptySpellZone(Card.Controller) == INDEX_NONE)
+	if (bInHand && !bFieldSpell && EmptySpellZone(Card.Controller) == INDEX_NONE)
 	{
 		return false;
 	}
@@ -5966,7 +5989,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Tribute to the Doomed"))
 	{
-		return State.Hand.Num() > 1 && CountMonsters(Side) + CountMonsters(Opp) > 0;
+		return OtherHandCards > 0 && CountMonsters(Side) + CountMonsters(Opp) > 0;
 	}
 	if (Name == TEXT("Book of Moon"))
 	{
@@ -5974,7 +5997,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Monster Reincarnation"))
 	{
-		return State.Hand.Num() > 1
+		return OtherHandCards > 0
 			&& State.Graveyard.ContainsByPredicate([](const FDuelCard& C) { return C.IsMonster(); });
 	}
 	if (Name == TEXT("Premature Burial"))
@@ -5987,7 +6010,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Snatch Steal"))
 	{
-		return EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
+		return EmptyMonsterZone(Side) != INDEX_NONE
 			&& ChooseMonster(Opp, [this](const FDuelCard& C)
 			{
 				return C.bFaceUp && !(EffectRuntime && EffectRuntime->IsControlLocked(C.Uid));
@@ -5995,7 +6018,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Autonomous Action Unit"))
 	{
-		return State.LP >= 1500 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
+		return State.LP >= 1500 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE
 			&& SideRef(Opp).Graveyard.ContainsByPredicate([this](const FDuelCard& C)
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
@@ -6031,12 +6054,12 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Special Hurricane"))
 	{
-		return State.Hand.Num() > 1;
+		return OtherHandCards > 0;
 	}
 	if (Name == TEXT("Transcendent Wings"))
 	{
 		const bool bLv10InHand = FindMonsterInHand(Side, TEXT("Winged Kuriboh LV10")) != nullptr;
-		int32 HandCostCards = 0;
+		int32 HandCostCards = bInHand ? 0 : 1;
 		for (const FDuelCard& HandCard : State.Hand)
 		{
 			if (!bLv10InHand || !IsName(HandCard, TEXT("Winged Kuriboh LV10"))) ++HandCostCards;
@@ -6070,7 +6093,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Card Destruction"))
 	{
-		return State.Hand.Num() > 1 || SideRef(Opp).Hand.Num() > 0;
+		return OtherHandCards > 0 || SideRef(Opp).Hand.Num() > 0;
 	}
 	if (Name == TEXT("Sparks"))
 	{
@@ -6665,7 +6688,7 @@ bool FDuelEngine::SetSpellTrap(int32 Uid, FString& OutError)
 	{
 		if (Card.Uid == Uid) { HandCard = &Card; break; }
 	}
-	if (!HandCard || (!HandCard->IsTrap() && !(HandCard->IsSpell() && HandCard->Data.Subtype == TEXT("Quick-Play")))
+	if (!HandCard || (!HandCard->IsTrap() && (!HandCard->IsSpell() || IsFieldSpellCard(*HandCard)))
 		|| EmptySpellZone(EDuelOwner::Player) == INDEX_NONE || !CanAffordHandPlay(EDuelOwner::Player))
 	{
 		OutError = TEXT("That card cannot be Set.");
@@ -6730,7 +6753,9 @@ bool FDuelEngine::ActivateSetTrap(int32 Uid, FString& OutError)
 			: CardName(*Trap) + TEXT(" has no effect in this game yet.");
 		return false;
 	}
-	return ActivateTrapInternal(*Trap, EDuelOwner::Player, false);
+	const bool bActivated = ActivateTrapInternal(*Trap, EDuelOwner::Player, false);
+	if (bActivated) OfferOwnTurnResponses();
+	return bActivated;
 }
 
 bool FDuelEngine::ActivateQuickPlayFromHand(int32 Uid, FString& OutError)
@@ -6824,6 +6849,7 @@ bool FDuelEngine::ActivateQuickPlayFromHand(int32 Uid, FString& OutError)
 	// Same rationale as ActivateSpell: a one-shot Quick-Play still resolves to
 	// the Graveyard when its effect ends the duel.
 	CleanupResolvedChainCard(Uid);
+	OfferOwnTurnResponses();
 	return true;
 }
 
@@ -6831,16 +6857,26 @@ bool FDuelEngine::ActivateSetSpell(int32 Uid, FString& OutError)
 {
 	if (!CanPlayerAct() || (!IsMainPhase() && Phase != EDuelPhase::Battle))
 	{
-		OutError = TEXT("A Set Quick-Play Spell cannot be activated right now.");
+		OutError = TEXT("A Set Spell cannot be activated right now.");
 		return false;
 	}
 	FDuelCard* Card = FindSpellTrap(Uid);
 	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp
-		|| IsSetTooRecently(*Card) || !Card->IsSpell()
-		|| Card->Data.Subtype != TEXT("Quick-Play"))
+		|| IsSetTooRecently(*Card) || !Card->IsSpell())
 	{
-		OutError = TEXT("That Set card is not an activatable Quick-Play Spell.");
+		OutError = TEXT("That Set card is not a Spell you can activate.");
 		return false;
+	}
+	if (Card->Data.Subtype != TEXT("Quick-Play"))
+	{
+		if (!CanActivateSpellCard(*Card))
+		{
+			OutError = TEXT("That Spell cannot be activated right now.");
+			return false;
+		}
+		const bool bNormalActivated = ActivateSetSpellInternal(Uid, OutError);
+		if (bNormalActivated) OfferOwnTurnResponses();
+		return bNormalActivated;
 	}
 	FString Reason;
 	if (!IsActivationLegal(*Card, GetCurrentTimingWindow(), &Reason))
@@ -6858,7 +6894,9 @@ bool FDuelEngine::ActivateSetSpell(int32 Uid, FString& OutError)
 		OutError = TEXT("That Quick-Play Spell has no legal target right now.");
 		return false;
 	}
-	return ActivateSetSpellInternal(Uid, OutError);
+	const bool bActivated = ActivateSetSpellInternal(Uid, OutError);
+	if (bActivated) OfferOwnTurnResponses();
+	return bActivated;
 }
 
 bool FDuelEngine::ActivateTrapInternal(FDuelCard& Trap, EDuelOwner Side, bool bAutomatic)
@@ -7314,13 +7352,15 @@ bool FDuelEngine::ActivateMonsterEffect(int32 Uid, FString& OutError)
 			}
 			if (Available.Num() == 1 || ActiveSide != EDuelOwner::Player)
 			{
-				return EffectRuntime->ActivateManualScript(Uid, Available[Best], OutError);
+				const bool bActivated = EffectRuntime->ActivateManualScript(Uid, Available[Best], OutError);
+				if (bActivated) OfferOwnTurnResponses();
+				return bActivated;
 			}
 			RequestOption(ActiveSide, *Origin, FString::Printf(TEXT("Which effect of %s?"), *CardName(*Origin)), Labels, Best,
 				[this, Uid, Available](int32 Index)
 				{
 					FString Ignored;
-					EffectRuntime->ActivateManualScript(Uid, Available[Index], Ignored);
+					if (EffectRuntime->ActivateManualScript(Uid, Available[Index], Ignored)) OfferOwnTurnResponses();
 				});
 			return true;
 		}
@@ -7925,6 +7965,8 @@ bool FDuelEngine::AnswerChoice(int32 RequestId, const TArray<int32>& InOptionIds
 	RunDeferredContinuations();
 	DrainOpponentChoices();
 	FlushPendingActivationCleanup();
+	// The answer may have completed Exodia or emptied somebody's Life Points.
+	if (Request.Side == EDuelOwner::Player && !bAutoAnswerAllChoices && !HasPendingChoice()) CheckWinner();
 	// A handoff deferred behind a player prompt continues once the queue is
 	// clear (D2); the resolver above may have queued follow-up questions.
 	ContinueDeferredPlayerHandoff();
@@ -7975,6 +8017,7 @@ bool FDuelEngine::CancelChoice(int32 RequestId, FString& OutError)
 	RunDeferredContinuations();
 	DrainOpponentChoices();
 	FlushPendingActivationCleanup();
+	if (Request.Side == EDuelOwner::Player && !bAutoAnswerAllChoices && !HasPendingChoice()) CheckWinner();
 	ContinueDeferredPlayerHandoff();
 	return true;
 }
@@ -10100,19 +10143,39 @@ bool FDuelEngine::SetupScenarioSide(EDuelOwner Side, const FDuelScenario& Scenar
 		}
 		if (Spec.Zone == EDuelZone::Monster)
 		{
-			FDuelCard Card = MakeCard(Spec.CardId, Side, false);
+			FDuelCard Card = MakeCard(Spec.CardId, Spec.bStolen ? Other(Side) : Side, false);
 			const EDuelPosition Position = (Spec.bDefense || Spec.bFaceDown) ? EDuelPosition::Defense : EDuelPosition::Attack;
 			if (!PlaceMonster(Side, Card, !Spec.bFaceDown, Position, Spec.ZoneIndex))
 			{
 				OutError = FString::Printf(TEXT("Scenario monster %d could not be placed."), Spec.CardId);
 				return false;
 			}
+			if (State.Monsters.IsValidIndex(Spec.ZoneIndex)) State.Monsters[Spec.ZoneIndex].bSpecialSummoned = Spec.bSpecialSummoned;
 		}
 		else if (Spec.Zone == EDuelZone::SpellTrap)
 		{
 			FDuelCard Card = MakeCard(Spec.CardId, Side, false);
-			if (Spec.ZoneIndex >= 0 && Spec.ZoneIndex < State.Spells.Num())
+			if (IsFieldSpellCard(Card))
 			{
+				if (!PlaceSpellTrap(Side, Card, !Spec.bFaceDown, true))
+				{
+					OutError = FString::Printf(TEXT("Scenario Field Spell %d could not be placed."), Spec.CardId);
+					return false;
+				}
+			}
+			else if (Spec.ZoneIndex >= 0 && Spec.ZoneIndex < State.Spells.Num())
+			{
+				if (Spec.AttachedTo != INDEX_NONE)
+				{
+					if (!State.Monsters.IsValidIndex(Spec.AttachedTo) || !State.Monsters[Spec.AttachedTo].IsValid())
+					{
+						OutError = FString::Printf(TEXT("Scenario card %d is attached to an empty zone."), Spec.CardId);
+						return false;
+					}
+					Card.EquippedToUid = Card.IsTrap() ? 0 : State.Monsters[Spec.AttachedTo].Uid;
+					// What revived the monster also keeps it there; a plain Equip Spell only sits on it.
+					if (State.Monsters[Spec.AttachedTo].bSpecialSummoned) Card.TiedToUid = State.Monsters[Spec.AttachedTo].Uid;
+				}
 				if (State.Spells[Spec.ZoneIndex].IsValid())
 				{
 					OutError = FString::Printf(TEXT("Scenario Spell/Trap zone %d is already occupied."), Spec.ZoneIndex);

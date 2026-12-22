@@ -175,6 +175,7 @@ namespace
 		for (const FDuelScenarioCard& Spec : Authored)
 		{
 			const TArray<FDuelCard>& Zones = Spec.Zone == EDuelZone::Monster ? Side.Monsters : Side.Spells;
+			if (Spec.Zone == EDuelZone::SpellTrap && Side.Field.IsValid() && Side.Field.Data.Id == Spec.CardId) continue;
 			if (!Zones.IsValidIndex(Spec.ZoneIndex) || !Zones[Spec.ZoneIndex].IsValid())
 			{
 				OutError = FString::Printf(TEXT("%s card %d is missing from zone %d."),
@@ -251,6 +252,8 @@ namespace
 				const FString Position = PuzzleReadString(Entry, TEXT("position")).ToLower();
 				Card.bDefense = Position == TEXT("defense");
 				Card.bFaceDown = !PuzzleReadBool(Entry, TEXT("face_up"), true);
+				Card.bStolen = PuzzleReadBool(Entry, TEXT("stolen"), false);
+				Card.bSpecialSummoned = PuzzleReadBool(Entry, TEXT("special_summoned"), false);
 				if (Card.CardId <= 0 || Card.ZoneIndex >= 5 || (!Position.IsEmpty() && Position != TEXT("attack") && Position != TEXT("defense")))
 				{
 					OutError = FString::Printf(TEXT("%s.field entry is invalid (card %d, position '%s')."),
@@ -283,6 +286,7 @@ namespace
 				Card.Zone = EDuelZone::SpellTrap;
 				Card.ZoneIndex = ZoneIndex++;
 				Card.bFaceDown = !PuzzleReadBool(Entry, TEXT("face_up"), false);
+				Card.AttachedTo = PuzzleReadInt(Entry, TEXT("attached_to"), INDEX_NONE);
 				if (Card.CardId <= 0 || Card.ZoneIndex >= 5)
 				{
 					OutError = FString::Printf(TEXT("%s.spell_traps entry is invalid (card %d)."), Label, Card.CardId);
@@ -360,7 +364,29 @@ namespace
 					return false;
 				}
 			}
+			Step.AttackerName = PuzzleReadString(StepObject, TEXT("attacker_name"));
+			Step.TargetName = PuzzleReadString(StepObject, TEXT("target_name"));
+			const TArray<TSharedPtr<FJsonValue>>* Answers = nullptr;
+			if (StepObject->TryGetArrayField(TEXT("choose"), Answers) && Answers)
+			{
+				for (const TSharedPtr<FJsonValue>& Answer : *Answers)
+				{
+					const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+					if (!Answer.IsValid() || !Answer->TryGetArray(Items) || !Items || Items->Num() == 0)
+					{
+						OutError = TEXT("solution step choose must hold non-empty arrays.");
+						return false;
+					}
+					TArray<FString>& Wanted = Step.Choose.AddDefaulted_GetRef();
+					for (const TSharedPtr<FJsonValue>& Item : *Items) Wanted.Add(Item->AsString());
+				}
+			}
 			const bool bNeedsCard = Step.Action == TEXT("normal_summon")
+				|| Step.Action == TEXT("special_summon")
+				|| Step.Action == TEXT("flip_summon")
+				|| Step.Action == TEXT("set_monster")
+				|| Step.Action == TEXT("activate_effect")
+				|| Step.Action == TEXT("contact_fusion")
 				|| Step.Action == TEXT("activate_spell")
 				|| Step.Action == TEXT("set_spell_trap")
 				|| Step.Action == TEXT("activate_trap")
@@ -370,7 +396,7 @@ namespace
 				OutError = FString::Printf(TEXT("solution step action '%s' has no card_id."), *Step.Action);
 				return false;
 			}
-			if (Step.Action == TEXT("attack") && Step.AttackerCardId <= 0)
+			if (Step.Action == TEXT("attack") && Step.AttackerCardId <= 0 && Step.AttackerName.IsEmpty())
 			{
 				OutError = TEXT("solution attack step has no attacker_card_id.");
 				return false;
@@ -400,19 +426,15 @@ namespace
 	}
 
 	int32 PuzzleFindMonsterUid(const FDuelEngine& Engine, EDuelOwner Side, int32 CardId,
-		bool bRequireUnattacked = false, bool bRequireFaceUpAttack = false)
+		bool bRequireAttacker = false, const FString& Name = FString())
 	{
 		for (const FDuelCard& Card : Engine.GetSide(Side).Monsters)
 		{
-			if (!Card.IsValid() || Card.Data.Id != CardId)
+			if (!Card.IsValid() || (Name.IsEmpty() ? Card.Data.Id != CardId : Card.Data.Name != Name))
 			{
 				continue;
 			}
-			if (bRequireFaceUpAttack && (!Card.bFaceUp || Card.Position != EDuelPosition::Attack))
-			{
-				continue;
-			}
-			if (bRequireUnattacked && Card.bHasAttacked)
+			if (bRequireAttacker && Engine.GetAttackTargets(Card.Uid).Num() == 0)
 			{
 				continue;
 			}
@@ -433,8 +455,31 @@ namespace
 		return 0;
 	}
 
-	bool PuzzleAutoAnswerChoices(FDuelEngine& Duel, int32 StepIndex, FString& OutError)
+	/** The options that give this answer; empty when the question does not offer all of it. */
+	TArray<int32> PuzzleMatchAnswer(const FDuelEngine& Duel, const FDuelChoiceRequest& Request, const TArray<FString>& Wanted)
 	{
+		TArray<int32> Ids;
+		for (const FString& Item : Wanted)
+		{
+			const bool bFoe = Item.StartsWith(TEXT("foe:"));
+			const FString Text = bFoe ? Item.RightChop(4) : Item;
+			const int32 CardId = Text.IsNumeric() ? FCString::Atoi(*Text) : 0;
+			const FDuelChoiceOption* Match = Request.Options.FindByPredicate([&](const FDuelChoiceOption& Option)
+			{
+				if (!Option.IsEnabled() || Ids.Contains(Option.Id)) return false;
+				if (CardId <= 0) return Option.Label.Contains(Text);
+				const FDuelCard* Card = Option.CardUid > 0 ? Duel.FindCard(Option.CardUid) : nullptr;
+				return Card && Card->Data.Id == CardId && (!bFoe || Card->Controller == EDuelOwner::Opponent);
+			});
+			if (!Match) return TArray<int32>();
+			Ids.Add(Match->Id);
+		}
+		return Ids.Num() >= Request.MinSelections && Ids.Num() <= FMath::Max(1, Request.MaxSelections) ? Ids : TArray<int32>();
+	}
+
+	bool PuzzleAutoAnswerChoices(FDuelEngine& Duel, int32 StepIndex, const TArray<TArray<FString>>& Answers, FString& OutError)
+	{
+		TArray<TArray<FString>> Left = Answers;
 		// Choices can chain (an answered trigger may enqueue another request).
 		// Drain the queue rather than assuming exactly one pending choice.
 		constexpr int32 MaxResolvedChoices = 64;
@@ -442,7 +487,15 @@ namespace
 		while (Duel.HasPendingChoice())
 		{
 			FString ChoiceError;
-			if (!Duel.AutoAnswerPendingChoice(&ChoiceError))
+			const FDuelChoiceRequest Request = *Duel.GetPendingChoice();
+			TArray<int32> Ids;
+			for (int32 I = 0; I < Left.Num() && Ids.Num() == 0; ++I)
+			{
+				Ids = PuzzleMatchAnswer(Duel, Request, Left[I]);
+				if (Ids.Num() > 0) Left.RemoveAt(I);
+			}
+			if (Ids.Num() == 0) Ids = PuzzleMatchAnswer(Duel, Request, { TEXT("Attack Position") });
+			if (Ids.Num() > 0 ? !Duel.AnswerChoice(Request.RequestId, Ids, ChoiceError) : !Duel.AutoAnswerPendingChoice(&ChoiceError))
 			{
 				OutError = StepIndex >= 0
 					? FString::Printf(TEXT("step %d could not resolve a choice: %s"), StepIndex, *ChoiceError)
@@ -470,18 +523,20 @@ namespace
 			if (Duel.GetPhase() != EDuelPhase::Battle)
 			{
 				Duel.EnterBattlePhase();
+				// The opponent may answer the start of the Battle Phase.
+				if (!PuzzleAutoAnswerChoices(Duel, StepIndex, Step.Choose, OutError)) return false;
 			}
-			const int32 AttackerUid = PuzzleFindMonsterUid(Duel, EDuelOwner::Player, Step.AttackerCardId, true, true);
+			const int32 AttackerUid = PuzzleFindMonsterUid(Duel, EDuelOwner::Player, Step.AttackerCardId, true, Step.AttackerName);
 			if (AttackerUid == 0)
 			{
-				OutError = FString::Printf(TEXT("step %d: attacker card %d is not a face-up, unused Attack Position monster."),
+				OutError = FString::Printf(TEXT("step %d: attacker card %d cannot attack."),
 					StepIndex, Step.AttackerCardId);
 				return false;
 			}
 			int32 TargetUid = 0;
-			if (!Step.bTargetDirect && Step.TargetCardId != 0)
+			if (!Step.bTargetDirect && (Step.TargetCardId != 0 || !Step.TargetName.IsEmpty()))
 			{
-				TargetUid = PuzzleFindMonsterUid(Duel, EDuelOwner::Opponent, Step.TargetCardId);
+				TargetUid = PuzzleFindMonsterUid(Duel, EDuelOwner::Opponent, Step.TargetCardId, false, Step.TargetName);
 				if (TargetUid == 0)
 				{
 					OutError = FString::Printf(TEXT("step %d: attack target card %d is not on the opponent's field."),
@@ -499,7 +554,7 @@ namespace
 			return true;
 		}
 
-		if (Step.Action == TEXT("normal_summon"))
+		if (Step.Action == TEXT("normal_summon") || Step.Action == TEXT("set_monster"))
 		{
 			const int32 SummonUid = PuzzleFindHandUid(Duel, EDuelOwner::Player, Step.CardId);
 			if (SummonUid == 0)
@@ -529,7 +584,7 @@ namespace
 				Used.Add(TributeUid);
 				TributeUids.Add(TributeUid);
 			}
-			if (!Duel.NormalSummon(SummonUid, TributeUids, false, OutError))
+			if (!Duel.NormalSummon(SummonUid, TributeUids, Step.Action == TEXT("set_monster"), OutError))
 			{
 				OutError = FString::Printf(TEXT("step %d summon failed: %s"), StepIndex, *OutError);
 				return false;
@@ -541,13 +596,19 @@ namespace
 
 		if (Step.Action == TEXT("activate_spell"))
 		{
-			const int32 Uid = PuzzleFindHandUid(Duel, EDuelOwner::Player, Step.CardId);
+			int32 Uid = PuzzleFindHandUid(Duel, EDuelOwner::Player, Step.CardId);
+			if (Uid == 0)
+			{
+				// A Set Quick-Play Spell.
+				Uid = PuzzleFindSpellTrapUid(Duel, EDuelOwner::Player, Step.CardId, true);
+				if (Uid != 0 && Duel.ActivateSetSpell(Uid, OutError)) return true;
+			}
 			if (Uid == 0)
 			{
 				OutError = FString::Printf(TEXT("step %d: spell card %d is not in hand."), StepIndex, Step.CardId);
 				return false;
 			}
-			if (!Duel.ActivateSpell(Uid, OutError))
+			if (!(Duel.GetPhase() == EDuelPhase::Battle ? Duel.ActivateQuickPlayFromHand(Uid, OutError) : Duel.ActivateSpell(Uid, OutError)))
 			{
 				OutError = FString::Printf(TEXT("step %d spell activation failed: %s"), StepIndex, *OutError);
 				return false;
@@ -592,7 +653,7 @@ namespace
 
 		if (Step.Action == TEXT("change_position"))
 		{
-			const int32 Uid = PuzzleFindMonsterUid(Duel, EDuelOwner::Player, Step.CardId, false, false);
+			const int32 Uid = PuzzleFindMonsterUid(Duel, EDuelOwner::Player, Step.CardId);
 			if (Uid == 0)
 			{
 				OutError = FString::Printf(TEXT("step %d: position-change card %d is not on the player's field."),
@@ -617,6 +678,47 @@ namespace
 			return true;
 		}
 
+		if (Step.Action == TEXT("main_phase_2"))
+		{
+			Duel.EndBattlePhase();
+			return true;
+		}
+
+		if (Step.Action == TEXT("special_summon") || Step.Action == TEXT("flip_summon")
+			|| Step.Action == TEXT("activate_effect") || Step.Action == TEXT("contact_fusion"))
+		{
+			// The first copy that can do it: on the field, face-up among the Spells, in the hand or the Graveyard.
+			TArray<int32> Candidates;
+			const FDuelSide& Side = Duel.GetSide(EDuelOwner::Player);
+			auto Consider = [&Candidates, &Step](const TArray<FDuelCard>& Cards)
+			{
+				for (const FDuelCard& Card : Cards) if (Card.IsValid() && Card.Data.Id == Step.CardId) Candidates.Add(Card.Uid);
+			};
+			if (Step.Action == TEXT("special_summon")) Consider(Side.Hand);
+			else
+			{
+				Consider(Side.Monsters);
+				Consider(Side.Spells);
+				if (Side.Field.IsValid() && Side.Field.Data.Id == Step.CardId) Candidates.Add(Side.Field.Uid);
+				Consider(Side.Hand);
+				Consider(Side.Graveyard);
+			}
+			FString Reason = TEXT("the card is not there");
+			for (const int32 Uid : Candidates)
+			{
+				if (Step.Action == TEXT("special_summon") ? Duel.SpecialSummon(Uid, Reason)
+					: Step.Action == TEXT("flip_summon") ? Duel.FlipSummon(Uid, Reason)
+					: Step.Action == TEXT("contact_fusion") ? Duel.ContactFusion(Uid, Reason)
+					: Duel.ActivateMonsterEffect(Uid, Reason))
+				{
+					OutResult.StepLog.Add(FString::Printf(TEXT("%s card=%d"), *Step.Action, Step.CardId));
+					return true;
+				}
+			}
+			OutError = FString::Printf(TEXT("step %d %s of card %d failed: %s"), StepIndex, *Step.Action, Step.CardId, *Reason);
+			return false;
+		}
+
 		OutError = FString::Printf(TEXT("step %d uses unsupported action '%s'."), StepIndex, *Step.Action);
 		return false;
 	}
@@ -636,7 +738,7 @@ namespace
 
 	int32 PuzzleCountSpellTraps(const FDuelSide& Side)
 	{
-		return PuzzleCountValid(Side.Spells);
+		return PuzzleCountValid(Side.Spells) + (Side.Field.IsValid() ? 1 : 0);
 	}
 }
 
@@ -819,6 +921,7 @@ bool FDAPuzzleRuntime::BuildScenario(const FDAPuzzleDefinition& Puzzle, FDuelSce
 	OutScenario.TimeLimitSeconds = static_cast<float>(Puzzle.TimeLimitSeconds);
 	OutScenario.bPlayerGoesFirst = true;
 	OutScenario.bDrawOnFirstTurn = false;
+	OutScenario.bStartInMainPhase = true;
 	OutScenario.Seed = Puzzle.Seed;
 	return true;
 }
@@ -851,8 +954,13 @@ bool FDAPuzzleRuntime::Replay(UCardDatabaseSubsystem* Database, const FDAPuzzleD
 	}
 
 	FDuelEngine Duel(Database, Puzzle.Seed);
-	Duel.SetAutoAnswerAllChoices(true);
-	Duel.SetLegacyAutomaticTraps(true);
+	struct FKeepLog
+	{
+		const FDuelEngine& Duel;
+		FDAPuzzleReplayResult& Result;
+		~FKeepLog() { for (const FDuelLogEntry& Entry : Duel.GetLog()) Result.DuelLog.Add(Entry.Message); }
+	} KeepLog{ Duel, OutResult };
+	// Played the way the player plays it: every question is asked, and no Trap goes off by itself.
 	if (!Duel.StartScenario(Scenario, OutError))
 	{
 		return Fail(FString::Printf(TEXT("start failed: %s"), *OutError));
@@ -934,7 +1042,7 @@ bool FDAPuzzleRuntime::Replay(UCardDatabaseSubsystem* Database, const FDAPuzzleD
 		{
 			return Fail(OutError);
 		}
-		if (!PuzzleAutoAnswerChoices(Duel, StepIndex, OutError))
+		if (!PuzzleAutoAnswerChoices(Duel, StepIndex, Puzzle.Solution[StepIndex].Choose, OutError))
 		{
 			return Fail(OutError);
 		}
@@ -952,7 +1060,7 @@ bool FDAPuzzleRuntime::Replay(UCardDatabaseSubsystem* Database, const FDAPuzzleD
 		}
 	}
 
-	if (!PuzzleAutoAnswerChoices(Duel, INDEX_NONE, OutError))
+	if (!PuzzleAutoAnswerChoices(Duel, INDEX_NONE, TArray<TArray<FString>>(), OutError))
 	{
 		return Fail(OutError);
 	}

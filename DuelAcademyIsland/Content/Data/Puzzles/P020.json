@@ -2,56 +2,81 @@
   "schema_version": 1,
   "id": "P020",
   "level": 1,
-  "title": "Borrowed Dragon",
+  "title": "King of Bones",
   "opponent": "mimicry",
   "seed": 1020,
   "turn_limit": 1,
-  "time_limit": 60,
+  "time_limit": 45,
   "objective": "win_this_turn",
   "player": {
-    "lp": 3000,
+    "lp": 1000,
     "hand": [
-      766
+      375,
+      1126,
+      19
     ],
-    "field": [],
+    "field": [
+      {
+        "card_id": 1126,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
     "spell_traps": [],
     "graveyard": [],
-    "deck": [],
+    "deck": [
+      397,
+      19
+    ],
     "extra": []
   },
   "opponent_state": {
     "lp": 3000,
     "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [
-      1
+    "field": [
+      {
+        "card_id": 166,
+        "position": "attack",
+        "face_up": true
+      }
     ],
+    "spell_traps": [],
+    "graveyard": [],
     "deck": [],
     "extra": []
   },
   "solution": [
     {
       "action": "activate_spell",
-      "card_id": 766
+      "card_id": 375
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 397,
+      "choose": [
+        [
+          "foe:166"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_card_id": 1126,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 160,
+    "dp": 100,
     "cards": []
   },
+  "engine_ready": true,
   "confidence": "medium",
-  "source": "Engine-ready authored setup/solution for this pass; canonical A01 solution is in canon_reference. No decoded GBA fixed-board table was available when this script was authored.",
-  "notes": "Autonomous Action Unit pays 1500 LP and revives the opponent's Blue-Eyes under the player's control.",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_020",
-    "setup_status": "unknown in A01; this pass ships an engine-ready authored setup",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       19,
       166,
@@ -77,7 +102,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution is recorded for traceability. The fixed board, time limit and reward below are authored and may need revision when A01 publishes the original setup."
-  },
-  "engine_ready": true
+    "note": "The solution is the original's; the board, time limit and reward are not."
+  }
 }

@@ -290,11 +290,12 @@ bool FDAPuzzleRuntimeLoaderTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("BuildScenario rejects an out-of-range field zone"),
 		FDAPuzzleRuntime::BuildScenario(Invalid, Scenario, Error));
 	Invalid = Puzzles[0];
-	if (Invalid.PlayerField.Num() > 0)
 	{
-		Invalid.PlayerField[0].ZoneIndex = 0;
-		FDuelScenarioCard Duplicate = Invalid.PlayerField[0];
-		Invalid.PlayerField.Add(Duplicate);
+		FDuelScenarioCard Card;
+		Card.CardId = 1;
+		Card.Zone = EDuelZone::Monster;
+		Card.ZoneIndex = 0;
+		Invalid.PlayerField = { Card, Card };
 	}
 	TestFalse(TEXT("BuildScenario rejects duplicate field zones"),
 		FDAPuzzleRuntime::BuildScenario(Invalid, Scenario, Error));
@@ -349,7 +350,7 @@ bool FDAPuzzleRuntimeLoaderTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("target error names the field"), Error.Contains(TEXT("target")));
 
 	TestTrue(TEXT("zero LP fixture writes"),
-		WriteFixture(TEXT("P904.json"), BaseText.Replace(TEXT("\"lp\": 8000"), TEXT("\"lp\": 0"))));
+		WriteFixture(TEXT("P904.json"), BaseText.Replace(TEXT("\"lp\": 2000"), TEXT("\"lp\": 0"))));
 	Error.Reset();
 	TestFalse(TEXT("zero life totals are rejected"),
 		FDAPuzzleRuntime::LoadPuzzleFile(FPaths::Combine(TempDir, TEXT("P904.json")), Malformed, Error));

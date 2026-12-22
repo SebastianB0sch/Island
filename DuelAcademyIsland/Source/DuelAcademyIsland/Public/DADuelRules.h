@@ -263,6 +263,11 @@ struct FDuelScenarioCard
 	int32 ZoneIndex = INDEX_NONE;
 	bool bFaceDown = false;
 	bool bDefense = false;
+	/** A face-up Spell or Trap: the zone of the monster it is equipped to, or keeps on the field. */
+	int32 AttachedTo = INDEX_NONE;
+	/** The other duelist owns this card; its controller only took it. */
+	bool bStolen = false;
+	bool bSpecialSummoned = false;
 };
 
 /**
@@ -294,6 +299,8 @@ struct FDuelScenario
 	float TimeLimitSeconds = 0.f;
 	bool bPlayerGoesFirst = true;
 	bool bDrawOnFirstTurn = false;
+	/** A timed duel opens in the Main Phase, on exactly the board it describes. */
+	bool bStartInMainPhase = false;
 	int32 Seed = 0;
 
 	// Practical-exam objective counters (0 = not required).

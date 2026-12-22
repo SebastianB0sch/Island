@@ -120,7 +120,9 @@ void FDuelEngine::CollectSlotCandidates(EDuelOwner Side, const FString& FusionTy
 	};
 	for (const FDuelCard& Card : State.Monsters)
 	{
-		if (!bContact || Card.bFaceUp) Consider(Card, OnField);
+		// The original's own puzzle 68 fuses an X-Head Cannon that The Shallow
+		// Grave has just brought back face-down, so face-down monsters count.
+		Consider(Card, OnField);
 	}
 	if (FusionUsesHand(FusionType)) for (const FDuelCard& Card : State.Hand) Consider(Card, Elsewhere);
 	const bool bGraveOpen = !FusionBanishesMaterials(FusionType) || !EffectRuntime || !EffectRuntime->IsGraveBanishLocked(Side);

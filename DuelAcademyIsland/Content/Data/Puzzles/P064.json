@@ -2,26 +2,33 @@
   "schema_version": 1,
   "id": "P064",
   "level": 4,
-  "title": "Tribute Summon L4-2",
-  "template": "tribute_summon",
+  "title": "Deadly Orchid",
   "opponent": "mimicry",
-  "seed": 2064,
+  "seed": 1064,
   "turn_limit": 1,
-  "time_limit": 75,
+  "time_limit": 90,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      1111
+      759,
+      760,
+      477
     ],
+    "field": [],
+    "spell_traps": [],
+    "graveyard": [
+      225
+    ],
+    "deck": [],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 3700,
+    "hand": [],
     "field": [
       {
-        "card_id": 2,
-        "position": "attack",
-        "face_up": true
-      },
-      {
-        "card_id": 165,
+        "card_id": 865,
         "position": "attack",
         "face_up": true
       }
@@ -31,42 +38,82 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 3000,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
       "action": "normal_summon",
-      "card_id": 1111,
-      "tribute_card_ids": [
-        2,
-        165
+      "card_id": 759,
+      "choose": [
+        [
+          "760"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 760
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 477,
+      "choose": [
+        [
+          "225"
+        ]
       ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1111,
+      "attacker_card_id": 759,
+      "target": 865
+    },
+    {
+      "action": "attack",
+      "attacker_name": "Wicked Plant Token",
       "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 225,
+      "target": "direct"
+    },
+    {
+      "action": "main_phase_2"
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225,
+      "choose": [
+        [
+          "759"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225,
+      "choose": [
+        [
+          "Token"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225
     }
   ],
   "reward": {
-    "dp": 180,
+    "dp": 220,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'tribute_summon', level 4, variant 2. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Tribute Mystical Elf, La Jinn the Mystical Genie of the Lamp for Ancient Gear Golem, then attack for exactly 3000.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_064",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       225,
       477,
@@ -96,6 +143,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

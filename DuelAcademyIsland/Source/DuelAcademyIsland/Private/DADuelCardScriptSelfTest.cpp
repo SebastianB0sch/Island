@@ -3202,12 +3202,10 @@ namespace DADuelSystemsSelfTest
 		}
 		{
 			FBoard B(Db, TEXT("CARD_307"));
-			B.Put(EDuelOwner::Player, TEXT("Ground Collapse"), EDuelZone::SpellTrap, true);
 			B.Setup.PlayerHand = { B.Card(TEXT("Ground Collapse")) };
 			B.Start();
 			B.Settle();
 			B.Cast(TEXT("Ground Collapse"));
-			B.Spring(TEXT("Ground Collapse"));
 			Check([&B]() { int32 N = 0; for (int32 I = 0; I < 5; ++I) if (B.Duel.IsZoneLocked(EDuelOwner::Opponent, I)) ++N; return N == 2; }(), TEXT("Ground Collapse closes two zones of the opponent"));
 		}
 		{

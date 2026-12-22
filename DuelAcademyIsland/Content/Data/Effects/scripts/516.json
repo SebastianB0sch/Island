@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This card's effect can be activated only during the Damage Step of either player's turn. Pay 2000 Life Points to increase the ATK of this monster by 3000 points only during the Damage Step.",
   "notes": [
-    "Offered in the Damage Step of either player's turn when it battles a monster."
+    "Offered in the Damage Step of either player's turn when it attacks or is attacked, a direct attack included."
   ],
   "scripts": [
     {
@@ -26,7 +26,14 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
-        "battle_opponent": {}
+        "any": [
+          {
+            "custom": "self_attacking"
+          },
+          {
+            "custom": "self_attacked"
+          }
+        ]
       },
       "cost": [
         {

@@ -2,27 +2,58 @@
   "schema_version": 1,
   "id": "P100",
   "level": 5,
-  "title": "Special Summon L5-2",
-  "template": "special_summon",
+  "title": "After the Flood",
   "opponent": "mimicry",
-  "seed": 2100,
+  "seed": 1100,
   "turn_limit": 1,
-  "time_limit": 90,
+  "time_limit": 120,
   "objective": "win_this_turn",
   "player": {
-    "lp": 3000,
+    "lp": 1000,
     "hand": [
-      766
+      762,
+      385
     ],
     "field": [
       {
-        "card_id": 40,
+        "card_id": 928,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
+    "spell_traps": [
+      {
+        "card_id": 547,
+        "face_up": false,
+        "set_turn": 0
+      },
+      {
+        "card_id": 497,
+        "face_up": false,
+        "set_turn": 0
+      }
+    ],
+    "graveyard": [],
+    "deck": [],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 4700,
+    "hand": [],
+    "field": [
+      {
+        "card_id": 166,
         "position": "attack",
         "face_up": true
       },
       {
-        "card_id": 234,
+        "card_id": 1019,
         "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 159,
+        "position": "defense",
         "face_up": true
       }
     ],
@@ -31,50 +62,60 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 7300,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [
-      1
-    ],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 762,
+      "tribute_card_ids": [
+        928
+      ],
+      "choose": [
+        [
+          "547"
+        ]
+      ]
+    },
+    {
       "action": "activate_spell",
-      "card_id": 766
+      "card_id": 385,
+      "choose": [
+        [
+          "928"
+        ]
+      ]
+    },
+    {
+      "action": "activate_trap",
+      "card_id": 497,
+      "choose": [
+        [
+          "762"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_card_id": 928,
       "target": "direct"
     },
     {
       "action": "attack",
-      "attacker_card_id": 40,
-      "target": "direct"
-    },
-    {
-      "action": "attack",
-      "attacker_card_id": 234,
+      "attacker_card_id": 762,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 200,
+    "dp": 260,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'special_summon', level 5, variant 2. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Premature Burial / Autonomous Action Unit revives a monster, then all available attackers deal exact damage.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_100",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       385,
       497,
@@ -102,6 +143,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

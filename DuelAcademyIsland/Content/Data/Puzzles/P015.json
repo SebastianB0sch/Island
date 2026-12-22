@@ -2,21 +2,38 @@
   "schema_version": 1,
   "id": "P015",
   "level": 1,
-  "title": "Mage Power",
+  "title": "The Sword Unbound",
   "opponent": "mimicry",
   "seed": 1015,
   "turn_limit": 1,
-  "time_limit": 60,
+  "time_limit": 45,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      403,
-      594
+      526,
+      1092,
+      545
     ],
+    "field": [],
+    "spell_traps": [],
+    "graveyard": [],
+    "deck": [
+      1084
+    ],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 1350,
+    "hand": [],
     "field": [
       {
-        "card_id": 1109,
+        "card_id": 513,
+        "position": "defense",
+        "face_up": true
+      },
+      {
+        "card_id": 316,
         "position": "attack",
         "face_up": true
       }
@@ -26,41 +43,45 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 2500,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
-      "action": "set_spell_trap",
-      "card_id": 403
+      "action": "normal_summon",
+      "card_id": 526
     },
     {
       "action": "activate_spell",
-      "card_id": 594
+      "card_id": 1092
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 545,
+      "choose": [
+        [
+          "1084"
+        ],
+        [
+          "foe:513"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1109,
-      "target": "direct"
+      "attacker_card_id": 1084,
+      "target": 316
     }
   ],
   "reward": {
-    "dp": 140,
+    "dp": 100,
     "cards": []
   },
+  "engine_ready": true,
   "confidence": "medium",
-  "source": "Engine-ready authored setup/solution for this pass; canonical A01 solution is in canon_reference. No decoded GBA fixed-board table was available when this script was authored. P015 uses a Trap for the Set step because the current A04 SetSpellTrap API only accepts Traps and Quick-Play Spells.",
-  "notes": "Set Seven Tools of the Bandit, then Mage Power counts two own Spell/Trap Cards: 1600 + 1000 = 2600. The Set card is deliberately a Trap so the authored set_spell_trap action is legal in the engine.",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_015",
-    "setup_status": "unknown in A01; this pass ships an engine-ready authored setup",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       316,
       513,
@@ -89,7 +110,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution is recorded for traceability. The fixed board, time limit and reward below are authored and may need revision when A01 publishes the original setup."
-  },
-  "engine_ready": true
+    "note": "The solution is the original's; the board, time limit and reward are not."
+  }
 }
