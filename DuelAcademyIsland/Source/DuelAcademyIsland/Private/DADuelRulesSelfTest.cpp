@@ -2,6 +2,7 @@
 
 #include "DADuelEngine.h"
 #include "DADuelResponseSelfTest.h"
+#include "DADuelSystemsSelfTest.h"
 #include "DADuelistAI.h"
 #include "DACardRecords.h"
 #include "DuelAcademyIsland.h"
@@ -872,6 +873,10 @@ FDuelRulesSelfTestReport FDuelRulesSelfTest::Run(UCardDatabaseSubsystem* Databas
 	// ---- player response windows / player-chosen targets ------------------
 	{
 		DADuelResponseSelfTest::Run(Database, [&Report](bool bPassed, const FString& Name)
+		{
+			Report.Check(bPassed, Name);
+		});
+		DADuelSystemsSelfTest::Run(Database, [&Report](bool bPassed, const FString& Name)
 		{
 			Report.Check(bPassed, Name);
 		});

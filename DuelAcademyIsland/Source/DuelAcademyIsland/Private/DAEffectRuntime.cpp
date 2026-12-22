@@ -3652,7 +3652,7 @@ bool FDAEffectRuntime::ExecuteControl(const TSharedPtr<FJsonObject>& Operation, 
 bool FDAEffectRuntime::ExecuteFusion(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError)
 {
 	const FString FusionType = ReadString(Operation, TEXT("fusion_type"), TEXT("Polymerization"));
-	if (!Engine->PerformFusion(FusionType))
+	if (!Engine->PerformFusionFor(Context.SourceCard.Controller, Context.SourceCard, FusionType))
 	{
 		OutError = FString::Printf(TEXT("fusion '%s' failed"), *FusionType);
 		return false;
@@ -3714,36 +3714,7 @@ bool FDAEffectRuntime::ExecuteRitual(const TSharedPtr<FJsonObject>& Operation, c
 		OutError = TEXT("ritual tribute levels are too low");
 		return false;
 	}
-	const int32 RitualUid = RitualMonster->Uid;
-	for (int32 Uid : Tributes)
-	{
-		const FDuelCard* Tribute = Engine->FindCard(Uid);
-		const bool bFromField = Tribute && IsFieldZoneString(ZoneStringOf(*Tribute));
-		FDuelCard Copy;
-		if (Engine->RemoveFromZone(Copy, Uid))
-		{
-			Engine->CleanupEquips(Copy);
-			Engine->MoveToGrave(Copy, TEXT("ritual tribute"), bFromField);
-		}
-	}
-	FDuelCard Copy;
-	if (!Engine->RemoveFromZone(Copy, RitualUid))
-	{
-		OutError = TEXT("ritual monster left the hand");
-		return false;
-	}
-	if (!Engine->PlaceMonster(Context.SourceCard.Controller, Copy, true, EDuelPosition::Attack))
-	{
-		Engine->MoveToGrave(Copy, TEXT("no monster zone"), false);
-		OutError = TEXT("ritual summon had no room");
-		return false;
-	}
-	if (FDuelCard* Placed = Engine->FindMonster(RitualUid))
-	{
-		Placed->bSpecialSummoned = true;
-		Engine->OnSummon(*Placed, true, 0);
-		OnRitualSummon(*Placed);
-	}
+	Engine->CompleteRitual(Context.SourceCard.Controller, RitualMonster->Uid, Tributes);
 	return true;
 }
 

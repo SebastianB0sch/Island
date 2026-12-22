@@ -54,8 +54,8 @@ namespace
 			TEXT("Book of Moon"), TEXT("Premature Burial"), TEXT("Snatch Steal"), TEXT("Autonomous Action Unit"),
 			TEXT("Monster Reincarnation"), TEXT("Salvage"), TEXT("Nobleman of Extermination"),
 			TEXT("Special Hurricane"), TEXT("Transcendent Wings"), TEXT("Elegant Egotist"),
-			TEXT("Incandescent Ordeal"), TEXT("Sparks"), TEXT("Polymerization"), TEXT("Miracle Fusion"),
-			TEXT("Dragon's Mirror"), TEXT("Umi"), TEXT("A Legendary Ocean"), TEXT("Umiiruka"),
+			TEXT("Sparks"), TEXT("Polymerization"), TEXT("Miracle Fusion"),
+			TEXT("Dragon's Mirror"), TEXT("Power Bond"), TEXT("Umi"), TEXT("A Legendary Ocean"), TEXT("Umiiruka"),
 			TEXT("Rising Air Current"), TEXT("Harpies' Hunting Ground"), TEXT("Skyscraper"),
 			TEXT("Black Pendant"), TEXT("Burning Spear"), TEXT("Salamandra"), TEXT("Gust Fan"),
 			TEXT("Steel Shell"), TEXT("Power of Kaishin"), TEXT("Cyber Shield"), TEXT("United We Stand"),
@@ -87,11 +87,6 @@ namespace
 			TEXT("Monster Reborn"), TEXT("Change of Heart"), TEXT("Harpie's Feather Duster"),
 		};
 		return Names.Contains(Name);
-	}
-
-	bool IsFusionSpell(const FString& Name)
-	{
-		return Name == TEXT("Polymerization") || Name == TEXT("Miracle Fusion") || Name == TEXT("Dragon's Mirror");
 	}
 
 	int32 AttemptKey(int32 Uid, int32 Kind)
@@ -134,7 +129,7 @@ bool FDuelEngine::HasCardEffect(const FDuelCard& Card) const
 	{
 		return true;
 	}
-	return EngineSpellTrapNames().Contains(Card.Data.Name)
+	return EngineSpellTrapNames().Contains(Card.Data.Name) || IsRitualSpell(Card)
 		|| (EffectRuntime && EffectRuntime->HasScript(Card.Data.Id));
 }
 
@@ -176,7 +171,7 @@ int32 FDuelEngine::AiCardValue(const FDuelCard& Card) const
 	const FString& Name = Card.Data.Name;
 	Value += 90;
 	if (IsPowerCard(Name)) Value += 80;
-	if (IsFusionSpell(Name)) Value += FindFusionOption(Side, Name, nullptr, nullptr) ? 60 : -20;
+	if (IsFusionSpellName(Name)) Value += FindFusionOption(Side, Name, nullptr, nullptr) ? 60 : -20;
 	if (Card.Data.Subtype == TEXT("Equip")) Value -= 15;
 	if (Name == TEXT("Sparks")) Value -= 60;
 	if (IsFieldSpellCard(Card) && SideRef(Side).Field.IsValid() && SideRef(Side).Field.Data.Name == Name) Value -= 70;
@@ -356,6 +351,15 @@ bool FDuelEngine::AiPerform(const FAiAction& Action)
 			return ActivateTrapInternal(*Trap, Side, false);
 		}
 		return false;
+	case EAiActionKind::FieldFusion:
+		return UseFusionGateFor(Side, Action.Uid, Error);
+	case EAiActionKind::ContactFusion:
+		if (const FDuelCard* Material = FindMonster(Action.Uid))
+		{
+			const FDuelCard Copy = *Material;
+			return PerformFusionFor(Side, Copy, TEXT("Contact Fusion"));
+		}
+		return false;
 	case EAiActionKind::SetCard:
 		return AiSetSpellTrap(Action.Uid);
 	default:
@@ -397,7 +401,7 @@ void FDuelEngine::AiCollectSpellActions(TArray<FAiAction>& Out)
 				else if (Name == TEXT("Salvage") || Name == TEXT("Monster Reincarnation")) Action.Score += SearchDeck;
 				else if (Name == TEXT("Fissure") || Name == TEXT("Tribute to the Doomed") || Name == TEXT("Snatch Steal")
 					|| Name == TEXT("Special Hurricane") || Name == TEXT("Book of Moon")) Action.Score += RemoveMonsters;
-				else if (IsFusionSpell(Name) || Name == TEXT("Incandescent Ordeal") || Name == TEXT("Elegant Egotist")) Action.Score += BigSummons;
+				else if (IsFusionSpellName(Name) || IsRitualSpell(Card) || Name == TEXT("Elegant Egotist")) Action.Score += BigSummons;
 				else if (Name == TEXT("Premature Burial") || Name == TEXT("Autonomous Action Unit") || Name == TEXT("Transcendent Wings")) Action.Score += Revive;
 				else if (Name == TEXT("Sparks") || Name == TEXT("Card Destruction")) Action.Score += BurnAndHeal;
 				else if (IsFieldSpellCard(Card)) Action.Score += SummonFromHand + 60;
@@ -485,6 +489,25 @@ bool FDuelEngine::AiSetSpellTrap(int32 Uid)
 	return true;
 }
 
+int32 FDuelEngine::AiFusionBenefit(EDuelOwner Side, const FString& FusionType) const
+{
+	const TArray<FFusionOption> Options = CollectFusionOptions(Side, FusionType);
+	if (Options.Num() == 0)
+	{
+		return 0;
+	}
+	const FDuelCard* Result = FindCard(Options[0].ResultUid);
+	int32 Value = Options[0].Score + Scaled(60, AiWeight(Side, TEXT("fusion"), 0.3f) - 0.3f);
+	if (FusionType == TEXT("Power Bond") && Result)
+	{
+		// The recoil has to be survivable, or not matter any more.
+		const bool bLethal = Phase == EDuelPhase::Main1 && IsBattlePhaseAllowed() && CountMonsters(Other(Side)) == 0
+			&& Result->Data.Atk * 2 >= SideRef(Other(Side)).LP;
+		if (!bLethal) Value -= Result->Data.Atk >= SideRef(Side).LP ? 1000 : Result->Data.Atk / 20;
+	}
+	return Value;
+}
+
 int32 FDuelEngine::AiFieldSpellBenefit(const FDuelCard& Card)
 {
 	const EDuelOwner Side = Card.Controller;
@@ -516,7 +539,7 @@ int32 FDuelEngine::AiFieldSpellBenefit(const FDuelCard& Card)
 
 	int32 Value = (After - Before) / 8 + AiTasteBonus(Card);
 	// Fields with a rule instead of a stat change (Skyscraper, Fusion Gate, ...).
-	if (After == Before) Value += 25;
+	if (After == Before) Value += Card.Data.Name == TEXT("Fusion Gate") && State.Extra.Num() > 0 ? 70 : 25;
 	if (EnemyField.IsValid()) Value += 40;
 	if (OwnField.IsValid()) Value -= 40;
 	return Scaled(Value, 0.4f + 0.8f * AiWeight(Side, TEXT("field_spell"), 0.7f));
@@ -576,21 +599,10 @@ int32 FDuelEngine::AiSpellBenefit(const FDuelCard& Card)
 			? CountSpells(Opp) * 60 - CountSpells(Side) * 25 - 70 : 0;
 	}
 	if (Name == TEXT("Nobleman of Extermination")) return 60;
-	if (IsFusionSpell(Name))
+	if (IsFusionSpellName(Name))
 	{
-		int32 ResultId = 0;
-		TArray<int32> Materials;
-		if (!FindFusionOption(Side, Name, &ResultId, &Materials)) return 0;
-		const FDuelCard* Result = State.Extra.FindByPredicate([ResultId](const FDuelCard& C) { return C.Data.Id == ResultId; });
-		if (!Result) return 0;
-		int32 Cost = 0;
-		for (int32 Uid : Materials)
-		{
-			if (const FDuelCard* OnField = FindMonster(Uid)) Cost += AiFieldValue(*OnField, Side);
-			else if (State.Hand.ContainsByPredicate([Uid](const FDuelCard& C) { return C.Uid == Uid; })) Cost += 55;
-			else Cost += 15;
-		}
-		return Scaled(40 + Result->Data.Atk / 9 + 40, 0.7f + 0.6f * Profile.Weight(TEXT("fusion"), 0.3f)) - Cost / 2 + Taste;
+		const int32 Benefit = AiFusionBenefit(Side, Name);
+		return Benefit > 0 ? Benefit + Taste : 0;
 	}
 	if (Name == TEXT("Fissure"))
 	{
@@ -637,7 +649,11 @@ int32 FDuelEngine::AiSpellBenefit(const FDuelCard& Card)
 		for (const FDuelCard& Monster : State.Monsters) if (Monster.IsValid() && Monster.bSpecialSummoned) Net -= AiFieldValue(Monster, Side);
 		return Net;
 	}
-	if (Name == TEXT("Incandescent Ordeal")) return 60 + Scaled(80, Profile.Weight(TEXT("ritual"), 0.2f));
+	if (IsRitualSpell(Card))
+	{
+		const TArray<FRitualOption> Options = CollectRitualOptions(Side, Card);
+		return Options.Num() > 0 ? Options[0].Score + Scaled(80, Profile.Weight(TEXT("ritual"), 0.2f)) + Taste : 0;
+	}
 	if (Name == TEXT("Transcendent Wings")) return AiBestAtk(Opp, true) > AiBestAtk(Side, false) ? 60 : 0;
 	if (Name == TEXT("Elegant Egotist")) return 130;
 	if (Card.Data.Subtype == TEXT("Equip"))
@@ -1055,6 +1071,35 @@ void FDuelEngine::AiCollectFieldActions(TArray<FAiAction>& Out)
 				Action.Score = Reposition;
 				Out.Add(Action);
 			}
+		}
+	}
+
+	for (const FDuelCard* Gate : { &SideRef(Side).Field, &SideRef(Opp).Field })
+	{
+		const int32 Benefit = Gate->IsValid() && CanUseFusionGate(*Gate, Side) ? AiFusionBenefit(Side, TEXT("Fusion Gate")) : 0;
+		if (Benefit >= MinimumBenefit)
+		{
+			FAiAction Action;
+			Action.Uid = Gate->Uid;
+			Action.Kind = EAiActionKind::FieldFusion;
+			Action.Score = BigSummons + Benefit;
+			Out.Add(Action);
+		}
+	}
+	const int32 ContactBenefit = AiFusionBenefit(Side, TEXT("Contact Fusion"));
+	if (ContactBenefit >= MinimumBenefit)
+	{
+		const FDuelCard* Material = SideRef(Side).Monsters.FindByPredicate([this, Side](const FDuelCard& C)
+		{
+			return C.IsValid() && CanContactFuseWith(C, Side);
+		});
+		if (Material)
+		{
+			FAiAction Action;
+			Action.Uid = Material->Uid;
+			Action.Kind = EAiActionKind::ContactFusion;
+			Action.Score = BigSummons + ContactBenefit;
+			Out.Add(Action);
 		}
 	}
 

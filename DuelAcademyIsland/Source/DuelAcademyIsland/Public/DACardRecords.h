@@ -97,9 +97,25 @@ struct FFusionRecipeDef
 	int32 AnyCount = 0;
 };
 
+USTRUCT(BlueprintType)
+struct FRitualRecipeDef
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Ritual")
+	int32 Monster = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Ritual")
+	int32 RitualSpell = 0;
+
+	/** Total Level of the Tributes, at least. */
+	UPROPERTY(BlueprintReadOnly, Category = "Ritual")
+	int32 LevelRequirement = 0;
+};
+
 /**
  * Loads the JSON card database that ships in Content/Data: the full card list,
- * the starter deck lists and the fusion recipes. Everything is plain JSON so
+ * the starter deck lists and the fusion and ritual recipes. Everything is plain JSON so
  * the data can be edited without reimporting Unreal assets.
  */
 UCLASS()
@@ -126,6 +142,7 @@ public:
 	const TMap<int32, FCardRecord>& GetCards() const { return CardsById; }
 	const TArray<FStarterDeckDef>& GetDecks() const { return Decks; }
 	const TArray<FFusionRecipeDef>& GetFusions() const { return Fusions; }
+	const TArray<FRitualRecipeDef>& GetRituals() const { return Rituals; }
 	int32 GetCardCount() const { return CardsById.Num(); }
 	bool IsLoaded() const { return bLoaded; }
 	const FString& GetLoadError() const { return LoadError; }
@@ -134,12 +151,14 @@ private:
 	void LoadCards(const FString& Path);
 	void LoadDecks(const FString& Path);
 	void LoadFusions(const FString& Path);
+	void LoadRituals(const FString& Path);
 
 	TMap<int32, FCardRecord> CardsById;
 	TArray<FStarterDeckDef> Decks;
 	/** Non-starter decks registered by A07; FindDeck resolves these but GetDecks() does not expose them as starters. */
 	TArray<FStarterDeckDef> RegisteredDecks;
 	TArray<FFusionRecipeDef> Fusions;
+	TArray<FRitualRecipeDef> Rituals;
 	bool bLoaded = false;
 	FString LoadError;
 };

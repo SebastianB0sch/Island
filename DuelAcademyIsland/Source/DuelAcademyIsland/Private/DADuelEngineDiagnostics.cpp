@@ -909,6 +909,13 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 					break;
 				}
 				Duel.EndBattlePhase();
+				Duel.AiPlayMainPhase();
+				AnswerPending();
+				FlushChain();
+				if (Duel.IsOver())
+				{
+					break;
+				}
 				ObservePhase();
 				// EndTurn routes the hand limit and the End-Phase effects
 				// through FinishPlayerTurn like a player-driven duel.
@@ -1144,6 +1151,10 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 						Candidates.Add({ EDuelAction::ActivateTrap, Card.Uid, 0, true });
 					}
 				}
+				if (Duel.Player.Field.IsValid() && Duel.GetSpellTrapActions(Duel.Player.Field.Uid).Num() > 0)
+				{
+					Candidates.Add({ EDuelAction::ActivateEffect, Duel.Player.Field.Uid, 0, true });
+				}
 				for (const FDuelCard& Card : Duel.Player.Monsters)
 				{
 					if (!Card.IsValid())
@@ -1182,7 +1193,11 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 				case EDuelAction::SetSpellTrap: Duel.SetSpellTrap(Chosen.Uid, ActionError); break;
 				case EDuelAction::FlipSummon: Duel.FlipSummon(Chosen.Uid, ActionError); break;
 				case EDuelAction::ChangePosition: Duel.ChangePosition(Chosen.Uid, ActionError); break;
-				case EDuelAction::ActivateEffect: Duel.ActivateMonsterEffect(Chosen.Uid, ActionError); break;
+				case EDuelAction::ActivateEffect:
+					if (Chosen.bSetCard) Duel.ActivateFieldEffect(Chosen.Uid, ActionError);
+					else Duel.ActivateMonsterEffect(Chosen.Uid, ActionError);
+					break;
+				case EDuelAction::ContactFusion: Duel.ContactFusion(Chosen.Uid, ActionError); break;
 				case EDuelAction::ActivateTrap: Duel.ActivateSetTrap(Chosen.Uid, ActionError); break;
 				default: break;
 				}

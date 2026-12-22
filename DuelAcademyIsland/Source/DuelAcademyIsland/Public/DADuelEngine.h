@@ -34,7 +34,8 @@ enum class EDuelAction : uint8
 	FlipSummon,
 	ChangePosition,
 	ActivateEffect,
-	ActivateTrap
+	ActivateTrap,
+	ContactFusion
 };
 
 struct FDuelActionInfo
@@ -65,6 +66,8 @@ struct FDuelCard
 	int32 EquippedToUid = 0;
 	int32 TiedToUid = 0;
 	int32 Counters = 0;
+	/** ATK gained for as long as the card stays on the field (Power Bond). */
+	int32 AtkBonus = 0;
 
 	bool IsValid() const { return Uid > 0; }
 	bool IsMonster() const { return Data.CardType.Contains(TEXT("Monster")); }
@@ -90,6 +93,8 @@ struct FDuelSide
 	bool bNormalSummoned = false;
 	bool bBattleDamageZeroThisTurn = false;
 	bool bSkipDraw = false;
+	/** Damage this side takes in its own End Phase (Power Bond). */
+	int32 EndPhaseDamage = 0;
 };
 
 struct FDuelLogEntry
@@ -268,6 +273,10 @@ public:
 	bool FlipSummon(int32 Uid, FString& OutError);
 	bool ChangePosition(int32 Uid, FString& OutError);
 	bool ActivateMonsterEffect(int32 Uid, FString& OutError);
+	/** Uses a face-up Field Spell that offers an action (Fusion Gate). */
+	bool ActivateFieldEffect(int32 Uid, FString& OutError);
+	/** Fuses by banishing the materials from the field (XYZ-Dragon Cannon). */
+	bool ContactFusion(int32 MaterialUid, FString& OutError);
 	bool Attack(int32 AttackerUid, int32 TargetUid, FString& OutError);
 	bool ExecuteAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, FString& OutError);
 
@@ -670,9 +679,50 @@ private:
 	/** Activated is the card being answered; the AI weighs its worth (null = always counter). */
 	bool TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
 	bool TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
-	bool ActivateRitual();
 	bool PerformFusion(const FString& FusionType);
 	bool FindFusionOption(EDuelOwner Side, const FString& FusionType, int32* OutResult, TArray<int32>* OutMaterialUids) const;
+	TArray<int32> ThunderGiantTargets(const FDuelCard& Giant) const;
+	struct FFusionOption
+	{
+		int32 RecipeIndex = 0;
+		int32 ResultUid = 0;
+		int32 ResultId = 0;
+		/** The cheapest legal materials. */
+		TArray<int32> Materials;
+		int32 Score = 0;
+	};
+	struct FRitualOption
+	{
+		int32 MonsterUid = 0;
+		int32 Levels = 0;
+		/** Contract with the Abyss: the Levels have to match exactly. */
+		bool bExact = false;
+		int32 Score = 0;
+	};
+	static bool IsFusionSpellName(const FString& Name);
+	bool IsRitualSpell(const FDuelCard& Card) const;
+	/** What it hurts Side to give this card up. */
+	int32 MaterialCost(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Best option first. */
+	TArray<FFusionOption> CollectFusionOptions(EDuelOwner Side, const FString& FusionType) const;
+	bool FindFusionMaterials(EDuelOwner Side, const FString& FusionType, int32 RecipeIndex, TArray<int32>& OutUids) const;
+	void CollectSlotCandidates(EDuelOwner Side, const FString& FusionType, int32 RecipeIndex, int32 SlotIndex,
+		const TArray<int32>& Picked, TArray<int32>& OutUids, int32& OutCount) const;
+	bool PerformFusionFor(EDuelOwner Side, const FDuelCard& Source, const FString& FusionType);
+	void ChooseFusionMaterials(EDuelOwner Side, const FDuelCard& Source, const FString& FusionType,
+		const FFusionOption& Option, const TArray<int32>& Picked);
+	void CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids);
+	void PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual);
+	bool CanUseFusionGate(const FDuelCard& Card, EDuelOwner Side) const;
+	bool UseFusionGateFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanContactFuseWith(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Best option first; only monsters whose Tributes are available. */
+	TArray<FRitualOption> CollectRitualOptions(EDuelOwner Side, const FDuelCard& Spell) const;
+	/** The cheapest Tributes that complete Picked; empty when Picked is already enough. */
+	bool PlanRitualTributes(EDuelOwner Side, const FRitualOption& Option, const TArray<int32>& Picked, TArray<int32>& OutUids) const;
+	bool PerformRitualFor(EDuelOwner Side, const FDuelCard& Spell);
+	void ChooseRitualTributes(EDuelOwner Side, const FDuelCard& Spell, const FRitualOption& Option, const TArray<int32>& Picked);
+	void CompleteRitual(EDuelOwner Side, int32 MonsterUid, const TArray<int32>& TributeUids);
 	bool HasEquipTarget(EDuelOwner Side, const FString& Name) const;
 	FDuelCard* ChooseEquipTarget(EDuelOwner Side, const FString& Name);
 	TArray<FDuelActionInfo> GetMonsterEffectActionsFor(const FDuelCard& Card);
@@ -691,7 +741,9 @@ private:
 		MonsterEffect,
 		SetCard,
 		SetTrap,
-		ChangePosition
+		ChangePosition,
+		FieldFusion,
+		ContactFusion
 	};
 	struct FAiAction
 	{
@@ -734,6 +786,8 @@ private:
 	int32 AiLowestHandValue(EDuelOwner Side, int32 ExceptUid) const;
 	int32 AiSpellBenefit(const FDuelCard& Card);
 	int32 AiFieldSpellBenefit(const FDuelCard& Card);
+	/** Worth of the best Fusion Summon of this kind, 0 when there is none. */
+	int32 AiFusionBenefit(EDuelOwner Side, const FString& FusionType) const;
 	int32 AiMonsterEffectBenefit(const FDuelCard& Card);
 	int32 AiSetCardBenefit(const FDuelCard& Card);
 	int32 AiRemovalBenefit(EDuelOwner Side, const FDuelCard& Target) const;

@@ -2697,6 +2697,14 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	{
 		bOk = DuelEngine->ActivateMonsterEffect(Value, Error);
 	}
+	else if (Action == TEXT("fieldeffect"))
+	{
+		bOk = DuelEngine->ActivateFieldEffect(Value, Error);
+	}
+	else if (Action == TEXT("contactfusion"))
+	{
+		bOk = DuelEngine->ContactFusion(Value, Error);
+	}
 	else if (Action == TEXT("attack"))
 	{
 		if (DuelSelectedUid == 0)
@@ -4250,6 +4258,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 					if (Action.Action == EDuelAction::FlipSummon) DrawAction(Action.Label, TEXT("flip"), DuelSelectedUid);
 					else if (Action.Action == EDuelAction::ChangePosition) DrawAction(Action.Label, TEXT("position"), DuelSelectedUid);
 					else if (Action.Action == EDuelAction::ActivateEffect) DrawAction(Action.Label, TEXT("effect"), DuelSelectedUid);
+					else if (Action.Action == EDuelAction::ContactFusion) DrawAction(Action.Label, TEXT("contactfusion"), DuelSelectedUid);
 				}
 			}
 			else if ((Selected->IsTrap() || Selected->IsSpell()) && DuelEngine->FindSpellTrap(DuelSelectedUid))
@@ -4258,7 +4267,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 				const TArray<FDuelActionInfo> SetActions = DuelEngine->GetSpellTrapActions(DuelSelectedUid);
 				for (const FDuelActionInfo& Action : SetActions)
 				{
-					DrawAction(Action.Label, TEXT("activatetrap"), DuelSelectedUid);
+					DrawAction(Action.Label, Action.Action == EDuelAction::ActivateEffect ? TEXT("fieldeffect") : TEXT("activatetrap"), DuelSelectedUid);
 				}
 				if (SetActions.Num() == 0 && !Selected->bFaceUp)
 				{
