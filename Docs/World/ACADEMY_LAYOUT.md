@@ -113,6 +113,8 @@ the windows (`win_pitch` and the axis constants above `WIN` in `academy.py`).
 
 `academy_check.py --only facade` checks these axes in about a second (it is part of the full run too).
 
+The six academy meshes this changes, `layout.json` and `assets.json` are regenerated.
+
 Left as is: on the pavilions' upper storeys two partitions (y -24.1 and -2.9), and one in the wings' (x 62.1),
 still end behind a window. Moving them means laying out the classrooms either side again.
 
