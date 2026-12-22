@@ -161,6 +161,8 @@ public:
 	void OnFusionSummon(FDuelCard& Card);
 	void OnRitualSummon(FDuelCard& Card);
 	void OnActivate(FDuelCard& Card);
+	/** What activating Card costs, for an activation that was negated. */
+	void PayNegatedCosts(const FDuelCard& Card);
 	void OnChain(const FDuelChainLink& Link);
 	void OnAttackDeclared(FDuelCard& Attacker, FDuelCard* Target);
 	void OnAttackTarget(FDuelCard& Attacker, FDuelCard* Target);
@@ -380,6 +382,8 @@ private:
 		/** Where to continue after a player's pick suspended the script. */
 		int32 OperationIndex = 0;
 		bool bCostsPaid = false;
+		/** The activation was negated: the costs are still paid, nothing else happens. */
+		bool bCostsOnly = false;
 		/** The other duelist had their chance to negate this monster effect. */
 		bool bNegationOffered = false;
 		/** The card "ref" filters and per_level amounts compare with. */

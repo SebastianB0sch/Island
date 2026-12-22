@@ -225,7 +225,73 @@ bool FDuelEngine::TryCounterCard(EDuelOwner Defender, const FDuelCard* Activated
 	bAutoAnswerAllChoices = true;
 	ActivateCounterCard(Counters[0], Defender, Copy, [&bNegated](bool bResult) { bNegated = bResult; });
 	bAutoAnswerAllChoices = bWasAuto;
+	if (bNegated) PayNegatedCosts(Copy);
 	return bNegated;
+}
+
+void FDuelEngine::PayNegatedCosts(const FDuelCard& Activated)
+{
+	if (bWinnerSet) return;
+	struct FEngineCost
+	{
+		const TCHAR* Name;
+		int32 Lp;
+		int32 Discards;
+		/** The monster to Tribute: one of this Attribute, or the one with this name. */
+		const TCHAR* TributeAttribute;
+		const TCHAR* TributeName;
+	};
+	// The cards whose effect, and so whose cost, is written in the engine; every other cost is in the card's script.
+	static const FEngineCost EngineCosts[] = {
+		{ TEXT("Premature Burial"), 800, 0, nullptr, nullptr },
+		{ TEXT("Autonomous Action Unit"), 1500, 0, nullptr, nullptr },
+		{ TEXT("Tribute to the Doomed"), 0, 1, nullptr, nullptr },
+		{ TEXT("Monster Reincarnation"), 0, 1, nullptr, nullptr },
+		{ TEXT("Special Hurricane"), 0, 1, nullptr, nullptr },
+		{ TEXT("Transcendent Wings"), 0, 2, nullptr, TEXT("Winged Kuriboh") },
+		{ TEXT("Spiritual Fire Art - Kurenai"), 0, 0, TEXT("FIRE"), nullptr },
+		{ TEXT("Spiritual Water Art - Aoi"), 0, 0, TEXT("WATER"), nullptr },
+		{ TEXT("Spiritual Wind Art - Miyabi"), 0, 0, TEXT("WIND"), nullptr },
+	};
+	const EDuelOwner Side = Activated.Controller;
+	for (const FEngineCost& Cost : EngineCosts)
+	{
+		if (Activated.Data.Name != Cost.Name) continue;
+		if (Cost.Lp > 0) PayLp(Side, Cost.Lp, Activated.Data.Name);
+		TArray<int32> Tributes;
+		int32 Cheapest = 0;
+		for (const FDuelCard& Monster : SideRef(Side).Monsters)
+		{
+			if (!Monster.IsValid() || !((Cost.TributeAttribute && Monster.HasAttribute(Cost.TributeAttribute))
+				|| (Cost.TributeName && Monster.bFaceUp && IsName(Monster, Cost.TributeName)))) continue;
+			const FDuelCard* Best = FindMonster(Cheapest);
+			if (!Best || MaterialCost(Monster, Side) < MaterialCost(*Best, Side)) Cheapest = Monster.Uid;
+			Tributes.Add(Monster.Uid);
+		}
+		const auto Discard = [this, Side, Activated, Count = Cost.Discards]()
+		{
+			if (Count > 0 && !bWinnerSet) DiscardChosen(Side, Activated, Count, Activated.Data.Name, nullptr);
+		};
+		if (Tributes.Num() == 0)
+		{
+			Discard();
+			return;
+		}
+		ChooseCardsFor(Side, Activated, FString::Printf(TEXT("Choose a monster to Tribute for %s."), *Activated.Data.Name),
+			Tributes, 1, { Cheapest }, [this, Discard](const TArray<int32>& Picked)
+			{
+				FDuelCard Tribute;
+				if (Picked.Num() > 0 && FindMonster(Picked[0]) && RemoveFromZone(Tribute, Picked[0]))
+				{
+					CleanupEquips(Tribute);
+					Log(FString::Printf(TEXT("%s is Tributed."), *CardName(Tribute)), TEXT("effect"));
+					MoveToGrave(Tribute, TEXT("tribute"), true);
+				}
+				Discard();
+			});
+		return;
+	}
+	if (EffectRuntime) EffectRuntime->PayNegatedCosts(Activated);
 }
 
 bool FDuelEngine::OfferMonsterNegation(const FDuelCard& Source, TFunction<void(bool)> OnDone)

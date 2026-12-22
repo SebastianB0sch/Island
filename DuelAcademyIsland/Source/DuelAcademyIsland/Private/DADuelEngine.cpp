@@ -6244,23 +6244,10 @@ void FDuelEngine::ResolveSpell(FDuelCard& Card)
 			{ Best ? Best->Uid : 0 }, [this, Side, SourceUid](const TArray<int32>& Picked)
 			{
 				const int32 TargetUid = Picked.Num() > 0 ? Picked[0] : 0;
-				FDuelCard Copy;
-				if (TargetUid == 0 || !FindMonster(TargetUid) || !RemoveFromZone(Copy, TargetUid))
+				FDuelCard* Spell = FindSpellTrap(SourceUid);
+				if (TargetUid != 0 && Spell && TakeControl(TargetUid, Side))
 				{
-					return;
-				}
-				CleanupEquips(Copy);
-				if (PlaceMonster(Side, Copy, true, Copy.Position))
-				{
-					if (FDuelCard* Spell = FindSpellTrap(SourceUid))
-					{
-						Spell->EquippedToUid = TargetUid;
-					}
-					Log(FString::Printf(TEXT("Snatch Steal takes control of %s."), *CardName(Copy)), TEXT("spell"));
-				}
-				else
-				{
-					MoveToGrave(Copy, TEXT("no monster zone"), true);
+					Spell->EquippedToUid = TargetUid;
 				}
 			});
 	}
@@ -8727,8 +8714,9 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterTrap)
 					{
-						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [OnDone](bool bNegated)
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [this, OnDone, Activated](bool bNegated)
 						{
+							if (bNegated) PayNegatedCosts(Activated);
 							if (OnDone) OnDone(bNegated, true);
 						});
 						return;
@@ -8787,7 +8775,11 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterSpell)
 					{
-						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, OnDone);
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [this, OnDone, Activated](bool bNegated)
+						{
+							if (bNegated) PayNegatedCosts(Activated);
+							if (OnDone) OnDone(bNegated);
+						});
 						return;
 					}
 					ActivateResponseCandidate(Picked);

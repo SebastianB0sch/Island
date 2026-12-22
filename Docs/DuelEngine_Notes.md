@@ -688,3 +688,16 @@ rematch can turn a story loss into a win; a win stands.
 than its button, a duel stops moving, a result is recorded other than once, or a secret card is named or shown. With
 DIR it writes frames, and `Tools/tests/duel/render_frame.py` draws them as PNGs. Fonts are a stand-in for the engine's
 Roboto, so spacing is close but not exact.
+
+## Costs of negated cards, and what counts as a monster
+
+- A cost is paid for the activation. When a Spell or Trap is negated, `FDuelEngine::PayNegatedCosts` charges it anyway
+  and asks the player what to discard or Tribute. Costs of cards written in the engine are in its table; every other
+  cost comes from the card's `on_activate` script. A new engine-written card with a cost needs a row there.
+  A card that is not negated still pays when it resolves.
+- Level, ATK and DEF filters never match a Spell or Trap, and `special_summon` skips cards that are not monsters
+  ("Gravekeeper's" also names a Spell).
+- Anything that moves a monster between the two sides goes through `TakeControl` / `ReturnControl`: they keep a Trap
+  Monster a monster, its Equip Cards, and what it already did this turn.
+- `duel_runner ... stress N` with `DUEL_SHIM_VERBOSE=1` prints the last log lines before a broken rule. Rare faults need
+  thousands of duels: use `stress 6000` or more after a change to how cards move.

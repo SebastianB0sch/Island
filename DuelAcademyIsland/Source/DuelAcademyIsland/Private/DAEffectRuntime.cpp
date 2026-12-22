@@ -1424,6 +1424,29 @@ void FDAEffectRuntime::OnRitualSummon(FDuelCard& Card)
 	RecomputeContinuous();
 }
 
+void FDAEffectRuntime::PayNegatedCosts(const FDuelCard& Card)
+{
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	if (!Engine || Engine->bWinnerSet || !Scripts) return;
+	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::OnActivate);
+	for (const FDEffectScript& Script : *Scripts)
+	{
+		if (Script.Trigger != EDEffectTrigger::OnActivate || Script.Costs.Num() == 0) continue;
+		FDEffectContext Context;
+		Context.Script = Script;
+		Context.SourceCard = Card;
+		Context.Event = Event;
+		Context.Chooser = Card.Controller;
+		Context.bCostsOnly = true;
+		FString Error;
+		bool bPayable = true;
+		for (const TSharedPtr<FJsonObject>& Cost : Script.Costs) bPayable &= CanPayCost(Cost, Context, Error);
+		if (!bPayable) continue;
+		ContinueScript(Context);
+		return;
+	}
+}
+
 void FDAEffectRuntime::OnActivate(FDuelCard& Card)
 {
 	FDEffectEvent Event;
@@ -2464,6 +2487,14 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 		return Engine && Engine->FindMonster(Subject.Uid) ? Engine->GetDef(Subject) : Subject.Data.Def;
 	};
 
+	// Only a monster has a Level, ATK or DEF: "1500 ATK or less" never means a Spell or Trap.
+	if (!Subject.IsMonster())
+	{
+		for (const TCHAR* Key : { TEXT("level_min"), TEXT("level_max"), TEXT("atk_min"), TEXT("atk_max"), TEXT("def_min"), TEXT("def_max") })
+		{
+			if (Condition->HasField(Key)) return false;
+		}
+	}
 	if (Condition->TryGetNumberField(TEXT("level_min"), Number) && EffectiveLevel() < Number) return false;
 	if (Condition->TryGetNumberField(TEXT("level_max"), Number) && EffectiveLevel() > Number) return false;
 	if (Condition->TryGetNumberField(TEXT("atk_min"), Number) && EffectiveAtk() < Number) return false;
@@ -3259,7 +3290,8 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 		if (!PayCosts(Context, Error))
 		{
 			++FailedScripts;
-			Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
+			Engine->Log(FString::Printf(TEXT("The cost of %s cannot be paid any more."), *CardName(Context.SourceCard)), TEXT("effect"));
+			Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("debug"));
 			bExecuting = bPreviousExecuting;
 			if (!bPreviousExecuting && !bDispatchingEvents)
 			{
@@ -3269,6 +3301,15 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 		}
 		Context.bCostsPaid = true;
 		MarkUsed(Context.Script, Context.SourceCard);
+	}
+	if (Context.bCostsOnly)
+	{
+		bExecuting = bPreviousExecuting;
+		if (!bPreviousExecuting && !bDispatchingEvents)
+		{
+			DrainPendingEvents();
+		}
+		return;
 	}
 	if (!Context.bNegationOffered && Context.OperationIndex == 0 && Context.SourceCard.IsMonster()
 		&& Context.Script.Trigger != EDEffectTrigger::InherentSummon)
@@ -3359,7 +3400,7 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 	else
 	{
 		++FailedScripts;
-		Engine->Log(FString::Printf(TEXT("Effect %s failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
+		Engine->Log(FString::Printf(TEXT("Effect %s failed: %s"), *Context.Script.Id, *Error), TEXT("debug"));
 	}
 	bExecuting = true;
 	FinishScript(Context);
@@ -4366,7 +4407,7 @@ bool FDAEffectRuntime::ExecuteSummon(const TSharedPtr<FJsonObject>& Operation, c
 	for (int32 Uid : Targets)
 	{
 		FDuelCard* Card = Engine->FindCard(Uid);
-		if (!Card)
+		if (!Card || !Card->IsMonster())
 		{
 			continue;
 		}

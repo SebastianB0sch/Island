@@ -1154,6 +1154,11 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 				++InvariantFailures;
 				UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d turn %d: %s"),
 					Game, Duel.GetTurnNumber(), *Errors[0]);
+				// What led up to it, latest line first.
+				for (int32 I = Duel.GetLog().Num() - 1, Shown = 0; I >= 0 && Shown < 14; --I, ++Shown)
+				{
+					UE_LOG(LogDuelAcademyIsland, Warning, TEXT("    %s"), *Duel.GetLog()[I].Message);
+				}
 			}
 		};
 
