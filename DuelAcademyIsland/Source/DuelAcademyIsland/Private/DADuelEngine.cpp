@@ -5886,6 +5886,8 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	{
 		return false;
 	}
+	// Chain Energy is paid first, so the card's own cost has to be payable from what is left.
+	const int32 PlayCost = EffectRuntime ? EffectRuntime->GetHandPlayCost() : 0;
 	const FString& Name = Card.Data.Name;
 	const bool bFieldSpell = IsFieldSpellCard(Card);
 	if (!bFieldSpell && EmptySpellZone(Card.Controller) == INDEX_NONE)
@@ -5923,7 +5925,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Premature Burial"))
 	{
-		return State.LP > 800 && EmptyMonsterZone(Side) != INDEX_NONE
+		return State.LP > 800 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE
 			&& State.Graveyard.ContainsByPredicate([this](const FDuelCard& C)
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
@@ -5939,7 +5941,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Autonomous Action Unit"))
 	{
-		return State.LP >= 1500 && EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
+		return State.LP >= 1500 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
 			&& SideRef(Opp).Graveyard.ContainsByPredicate([this](const FDuelCard& C)
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
@@ -6244,23 +6246,10 @@ void FDuelEngine::ResolveSpell(FDuelCard& Card)
 			{ Best ? Best->Uid : 0 }, [this, Side, SourceUid](const TArray<int32>& Picked)
 			{
 				const int32 TargetUid = Picked.Num() > 0 ? Picked[0] : 0;
-				FDuelCard Copy;
-				if (TargetUid == 0 || !FindMonster(TargetUid) || !RemoveFromZone(Copy, TargetUid))
+				FDuelCard* Spell = FindSpellTrap(SourceUid);
+				if (TargetUid != 0 && Spell && TakeControl(TargetUid, Side))
 				{
-					return;
-				}
-				CleanupEquips(Copy);
-				if (PlaceMonster(Side, Copy, true, Copy.Position))
-				{
-					if (FDuelCard* Spell = FindSpellTrap(SourceUid))
-					{
-						Spell->EquippedToUid = TargetUid;
-					}
-					Log(FString::Printf(TEXT("Snatch Steal takes control of %s."), *CardName(Copy)), TEXT("spell"));
-				}
-				else
-				{
-					MoveToGrave(Copy, TEXT("no monster zone"), true);
+					Spell->EquippedToUid = TargetUid;
 				}
 			});
 	}
@@ -8714,6 +8703,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 		if (Candidates.Num() > 0)
 		{
 			RevealActivatedTrap(*Trap, TrapSide);
+			if (EffectRuntime) EffectRuntime->PayActivationCosts(*Trap, true);
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(TrapSide).Name, *CardName(*Trap));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToTrap, Prompt, TrapUid, Candidates,
@@ -8727,8 +8717,9 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterTrap)
 					{
-						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [OnDone](bool bNegated)
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [this, OnDone, Activated](bool bNegated)
 						{
+							if (bNegated) PayNegatedCosts(Activated);
 							if (OnDone) OnDone(bNegated, true);
 						});
 						return;
@@ -8774,6 +8765,7 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 		CollectSetCardResponses(EDuelTimingWindow::ResponseToActivation, Candidates, SpellUid);
 		if (Candidates.Num() > 0)
 		{
+			if (EffectRuntime) EffectRuntime->PayActivationCosts(*Spell, true);
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(Caster).Name, *CardName(*Spell));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToActivation, Prompt, SpellUid, Candidates,
@@ -8787,7 +8779,11 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterSpell)
 					{
-						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, OnDone);
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [this, OnDone, Activated](bool bNegated)
+						{
+							if (bNegated) PayNegatedCosts(Activated);
+							if (OnDone) OnDone(bNegated);
+						});
 						return;
 					}
 					ActivateResponseCandidate(Picked);

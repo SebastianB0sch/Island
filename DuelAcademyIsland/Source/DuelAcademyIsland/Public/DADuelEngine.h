@@ -645,6 +645,8 @@ private:
 	void AddCounterCandidates(const FDuelCard& Activated, EResponseKind Kind, TArray<FResponseCandidate>& OutCandidates) const;
 	/** Pays for the counter and negates; OnDone(true) once the activation is negated. */
 	void ActivateCounterCard(int32 CounterUid, EDuelOwner Side, const FDuelCard& Activated, TFunction<void(bool)> OnDone);
+	/** A cost is paid for the activation, so a negated Spell or Trap costs its controller as much as a resolved one. */
+	void PayNegatedCosts(const FDuelCard& Activated);
 	bool TryCounterCard(EDuelOwner Defender, const FDuelCard* Activated);
 	void DiscardKuriboh(EDuelOwner Side);
 	bool OpenPhaseResponseWindow(EDuelTimingWindow Window, const FString& Prompt);

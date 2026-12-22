@@ -4053,6 +4053,128 @@ namespace DADuelSystemsSelfTest
 		}
 	}
 
+	/** Costs of negated cards, and which cards count as monsters. */
+	static void TestCardScripts17(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		{
+			FBoard B(Db, TEXT("CARD_376"));
+			B.Put(EDuelOwner::Opponent, TEXT("Magic Jammer"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.OpponentLp = 500;
+			B.Setup.OpponentHand = { B.Card(TEXT("Mystical Elf")) };
+			B.Setup.PlayerHand = { B.Card(TEXT("Lightning Vortex")), B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Baby Dragon")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Lightning Vortex")), Error);
+			const bool bAsked = B.Offers(B.Find(B.Me().Hand, TEXT("Baby Dragon")));
+			B.Pick({ B.Find(B.Me().Hand, TEXT("Baby Dragon")) });
+			B.Settle();
+			Check(bAsked && B.Has(B.Foe().Monsters, TEXT("Blue-Eyes White Dragon")) && B.Has(B.Me().Graveyard, TEXT("Lightning Vortex"))
+				&& B.Has(B.Me().Graveyard, TEXT("Baby Dragon")) && B.Has(B.Me().Hand, TEXT("Gemini Elf")), TEXT("a negated Spell still costs the discard its player chooses"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_377"));
+			B.Put(EDuelOwner::Opponent, TEXT("Magic Jammer"), EDuelZone::SpellTrap, true);
+			B.Setup.OpponentLp = 500;
+			B.Setup.OpponentHand = { B.Card(TEXT("Mystical Elf")) };
+			B.Setup.PlayerHand = { B.Card(TEXT("Premature Burial")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Premature Burial"));
+			Check(B.Me().LP == 7200 && FBoard::Count(B.Me().Monsters) == 0 && B.Has(B.Me().Graveyard, TEXT("Premature Burial")),
+				TEXT("a negated Premature Burial still costs 800 Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_378"));
+			B.Put(EDuelOwner::Opponent, TEXT("Seven Tools of the Bandit"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Spiritual Fire Art - Kurenai"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Baby Dragon"));
+			B.Put(EDuelOwner::Player, TEXT("Ultimate Baseball Kid"));
+			B.Setup.OpponentLp = 1200;
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Spiritual Fire Art - Kurenai"));
+			Check(B.Foe().LP == 200 && B.Has(B.Me().Graveyard, TEXT("Ultimate Baseball Kid")) && B.Has(B.Me().Monsters, TEXT("Baby Dragon")),
+				TEXT("a negated Spiritual Art still costs the Tribute"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_379"));
+			B.Put(EDuelOwner::Player, TEXT("Embodiment of Apophis"), EDuelZone::SpellTrap, true);
+			B.Setup.OpponentHand = { B.Card(TEXT("Snatch Steal")) };
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Embodiment of Apophis"));
+			B.PassTurn();
+			Check(B.Has(B.Foe().Monsters, TEXT("Embodiment of Apophis")) && B.Atk(B.Foe(), TEXT("Embodiment of Apophis")) == 1600,
+				TEXT("a stolen Trap Monster stays a monster"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_380"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Snatch Steal")), B.Card(TEXT("Axe of Despair")), B.Card(TEXT("Mystical Space Typhoon")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Snatch Steal"));
+			B.Cast(TEXT("Axe of Despair"));
+			const bool bTaken = B.Atk(B.Me(), TEXT("Gemini Elf")) == 2900;
+			FString Error;
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Mystical Space Typhoon")), Error);
+			B.Pick({ B.Find(B.Me().Spells, TEXT("Snatch Steal")) });
+			B.Settle();
+			Check(bTaken && B.Has(B.Foe().Monsters, TEXT("Gemini Elf")), TEXT("a stolen monster goes home when Snatch Steal is destroyed"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_381"));
+			B.Put(EDuelOwner::Player, TEXT("Gravekeeper's Spy"), EDuelZone::Monster, true, true);
+			B.Setup.PlayerDeck = { B.Card(TEXT("Gravekeeper's Servant")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.FlipSummon(B.Find(B.Me().Monsters, TEXT("Gravekeeper's Spy")), Error);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Gravekeeper's Spy")) && FBoard::Count(B.Me().Monsters) == 1, TEXT("Gravekeeper's Spy cannot summon a Spell Card"));
+		}
+		for (const int32 Lp : { 2400, 2600 })
+		{
+			FBoard B(Db, TEXT("CARD_382"));
+			B.Put(EDuelOwner::Opponent, TEXT("Chain Energy"), EDuelZone::SpellTrap);
+			B.Setup.PlayerLp = Lp;
+			B.Setup.PlayerHand = { B.Card(TEXT("Final Countdown")) };
+			B.Start();
+			B.Settle();
+			const bool bDone = B.Cast(TEXT("Final Countdown"));
+			Check(bDone == (Lp == 2600) && B.Me().LP == (Lp == 2600 ? 100 : 2400), TEXT("a cost must be payable on top of Chain Energy"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_383"));
+			B.Put(EDuelOwner::Player, TEXT("Spiritual Fire Art - Kurenai"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Ultimate Baseball Kid"));
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Put(EDuelOwner::Player, TEXT("Summoned Skull"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Lightning Vortex")), B.Card(TEXT("Baby Dragon")), B.Card(TEXT("Baby Dragon")) };
+			B.Start();
+			B.Settle();
+			const int32 Trap = B.Find(B.Me().Spells, TEXT("Spiritual Fire Art - Kurenai"));
+			B.Duel.EndTurn();
+			bool bAnswered = false;
+			int32 Paid = 0;
+			for (int32 Guard = 0; Guard < 80 && !B.Duel.IsOver() && (B.Duel.IsAwaitingAi() || B.Duel.HasPendingChoice()); ++Guard)
+			{
+				if (!B.Duel.HasPendingChoice()) B.Duel.RunOpponentTurn();
+				else if (!bAnswered && B.Has(B.Foe().Spells, TEXT("Lightning Vortex")) && B.Offers(Trap))
+				{
+					bAnswered = true;
+					Paid = B.Foe().Graveyard.Num();
+					B.Pick({ Trap });
+				}
+				else B.Duel.AutoAnswerPendingChoice();
+			}
+			Check(bAnswered && Paid == 1 && B.Has(B.Foe().Graveyard, TEXT("Lightning Vortex")), TEXT("the opponent pays for a Spell before it is answered"));
+		}
+	}
+
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
 	{
 		TestCardScripts1(Db, Check);
@@ -4071,5 +4193,6 @@ namespace DADuelSystemsSelfTest
 		TestCardScripts14(Db, Check);
 		TestCardScripts15(Db, Check);
 		TestCardScripts16(Db, Check);
+		TestCardScripts17(Db, Check);
 	}
 }

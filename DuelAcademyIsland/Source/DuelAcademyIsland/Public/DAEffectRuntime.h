@@ -161,6 +161,11 @@ public:
 	void OnFusionSummon(FDuelCard& Card);
 	void OnRitualSummon(FDuelCard& Card);
 	void OnActivate(FDuelCard& Card);
+	/**
+	 * Pays what activating Card costs, before its effect resolves: for a negated activation, or (bKeep) for one the
+	 * other duelist may still answer.  A kept payment is used when the card resolves, so nothing is paid twice.
+	 */
+	void PayActivationCosts(const FDuelCard& Card, bool bKeep);
 	void OnChain(const FDuelChainLink& Link);
 	void OnAttackDeclared(FDuelCard& Attacker, FDuelCard* Target);
 	void OnAttackTarget(FDuelCard& Attacker, FDuelCard* Target);
@@ -380,6 +385,10 @@ private:
 		/** Where to continue after a player's pick suspended the script. */
 		int32 OperationIndex = 0;
 		bool bCostsPaid = false;
+		/** The activation was negated: the costs are still paid, nothing else happens. */
+		bool bCostsOnly = false;
+		/** With bCostsOnly: remember the payment for when the card resolves. */
+		bool bKeepPayment = false;
 		/** The other duelist had their chance to negate this monster effect. */
 		bool bNegationOffered = false;
 		/** The card "ref" filters and per_level amounts compare with. */
@@ -413,6 +422,8 @@ private:
 	TMap<int32, int32> ContinuousAtkModifiers;
 	TMap<int32, int32> ContinuousDefModifiers;
 	TSet<FString> UsedThisTurn;
+	/** Costs already paid for activations that are still waiting for an answer, by card. */
+	TMap<int32, FDEffectContext> PaidActivations;
 	TSet<FString> UsedThisDuel;
 	TSet<FString> AllowedFusionTypes;
 	TSet<int32> RedirectBattleDamageUids;

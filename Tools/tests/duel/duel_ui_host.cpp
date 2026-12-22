@@ -261,6 +261,28 @@ namespace
 			return Ui.DuelMode == EDuelUiMode::Duel;
 		}
 
+		/** The opponent picks up a Set card the player is looking at; true once it happened. */
+		bool PickUpSelectedCard()
+		{
+			FDuelEngine& Engine = *Ui.DuelEngine;
+			if (!Engine.IsPlayerTurn() || Engine.HasPendingChoice() || Ui.IsDuelPresentationActive() || Ui.IsDuelTributeMode()) return false;
+			const FDuelSide& Side = Engine.GetSide(EDuelOwner::Opponent);
+			for (const TArray<FDuelCard>* Zone : { &Side.Spells, &Side.Monsters })
+			{
+				for (const FDuelCard& Card : *Zone)
+				{
+					FDuelCard Copy;
+					if (!Card.IsValid() || Card.bFaceUp || Card.Owner != EDuelOwner::Opponent) continue;
+					Ui.DuelSelectedUid = Card.Uid;
+					Step();
+					if (Engine.RemoveFromZone(Copy, Ui.DuelSelectedUid)) Engine.MoveToHand(Copy);
+					Step();
+					return true;
+				}
+			}
+			return false;
+		}
+
 		/** Plays the open board to its result screen. */
 		bool PlayBoard(const std::string& Name)
 		{
@@ -270,6 +292,7 @@ namespace
 			PublicLog.clear();
 			std::string Before;
 			int32 Idle = 0;
+			bool bPickedUp = false;
 			for (int32 Frame = 0; Ui.DuelMode == EDuelUiMode::Duel; ++Frame)
 			{
 				const FDuelEngine& Engine = *Ui.DuelEngine;
@@ -283,6 +306,7 @@ namespace
 					return false;
 				}
 				SaveInteresting();
+				if (!bPickedUp) bPickedUp = PickUpSelectedCard();
 				const int32 Dice = Random.RandHelper(100);
 				if (Dice < 40) Step();
 				else if (Dice < 50) Press(EKeys::SpaceBar);
