@@ -348,6 +348,8 @@ public:
 
 	int32 GetPromptCount() const { return PromptCount; }
 	int32 GetExecutedScriptCount() const { return ExecutedScripts; }
+	/** The effects that ran to their end in this duel. */
+	const TSet<FString>& GetExecutedScriptIds() const { return ExecutedScriptIds; }
 	int32 GetFailedScriptCount() const { return FailedScripts; }
 	void ResetTestStats();
 
@@ -543,6 +545,7 @@ private:
 	int32 PromptCount = 0;
 	int32 ExecutedScripts = 0;
 	int32 FailedScripts = 0;
+	TSet<FString> ExecutedScriptIds;
 
 	FString ScriptKey(int32 SourceUid, const FDEffectScript& Script) const;
 	int32 FireEventInternal(const FDEffectEvent& Event, bool bRequireGraveyardDestination);

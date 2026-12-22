@@ -911,6 +911,7 @@ void FDAEffectRuntime::ResetForNewDuel()
 	PromptCount = 0;
 	ExecutedScripts = 0;
 	FailedScripts = 0;
+	ExecutedScriptIds.Reset();
 }
 
 void FDAEffectRuntime::ResetContinuousMarks()
@@ -946,6 +947,7 @@ void FDAEffectRuntime::ResetTestStats()
 	PromptCount = 0;
 	ExecutedScripts = 0;
 	FailedScripts = 0;
+	ExecutedScriptIds.Reset();
 }
 
 int32 FDAEffectRuntime::GetLoadedScriptCount() const
@@ -2935,6 +2937,9 @@ bool FDAEffectRuntime::CanBegin(const FDEffectScript& Script, const FDuelCard& S
 	if (!ResolveScriptTarget(Script, SourceCard, Event, Targets, Candidates, bPrompt, Chooser, Min, Max, Prompt)) return false;
 	// "All monsters" of none is nothing to do: the card stays where it is.
 	if (Candidates.Num() == 0 && Script.Target.IsValid() && !ReadBool(Script.Target, TEXT("optional"), false)) return false;
+	// A Union monster needs a zone to move to; without one it would be lost.
+	if (ScriptHasOperation(Script, TEXT("union_equip")) && Engine->EmptySpellZone(SourceCard.Controller) == INDEX_NONE) return false;
+	if (ScriptHasOperation(Script, TEXT("union_unequip")) && Engine->EmptyMonsterZone(SourceCard.Controller) == INDEX_NONE) return false;
 	FDEffectContext Context;
 	Context.Script = Script;
 	Context.SourceCard = SourceCard;
@@ -3416,6 +3421,7 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 	if (bSucceeded)
 	{
 		++ExecutedScripts;
+		ExecutedScriptIds.Add(Context.Script.Id);
 	}
 	else
 	{
@@ -3788,7 +3794,10 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	{
 		const FString Counter = ReadString(Cost, TEXT("counter"), TEXT("spell"));
 		const int32 Uid = Targets.Num() > 0 ? Targets[0] : Context.SourceCard.Uid;
-		if (GetCounterCount(Uid, Counter) < FMath::Max(1, Count))
+		// "side_total": from anywhere on this side of the field, not from one card.
+		const int32 Available = ReadString(Cost, TEXT("mode")) == TEXT("side_total")
+			? CountSideCounters(Context.SourceCard.Controller, Counter) : GetCounterCount(Uid, Counter);
+		if (Available < FMath::Max(1, Count))
 		{
 			OutError = TEXT("not enough counters");
 			return false;
@@ -3944,7 +3953,8 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 		{
 			const FString Counter = ReadString(Cost, TEXT("counter"), TEXT("spell"));
 			const int32 Uid = Targets.Num() > 0 ? Targets[0] : Context.SourceCard.Uid;
-			RemoveCounter(Uid, Counter, FMath::Max(1, Count));
+			if (ReadString(Cost, TEXT("mode")) == TEXT("side_total")) SpendSideCounters(Context.SourceCard.Controller, Counter, FMath::Max(1, Count));
+			else RemoveCounter(Uid, Counter, FMath::Max(1, Count));
 		}
 		else if (Op == TEXT("change_position"))
 		{
@@ -5359,8 +5369,11 @@ bool FDAEffectRuntime::ExecuteUnionEquip(const TSharedPtr<FJsonObject>& Operatio
 			return false;
 		}
 		const int32 SourceUid = Source->Uid;
+		// Whatever this monster wore itself has nothing left to hold on to.
+		Engine->CleanupEquips(*Source);
+		Target = Engine->FindMonster(TargetUid);
 		FDuelCard Copy;
-		if (!Engine->RemoveFromZone(Copy, SourceUid))
+		if (!Target || !Engine->RemoveFromZone(Copy, SourceUid))
 		{
 			OutError = TEXT("union source left the field");
 			return false;

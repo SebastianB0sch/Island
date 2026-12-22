@@ -381,7 +381,8 @@ public:
 	 * bRandomDecks both decks are drawn from the whole card pool, so every
 	 * scripted card meets every other one sooner or later.
 	 */
-	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false);
+	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false,
+		TFunction<void(int32 Game, FRandomStream& Rng, FDuelScenario& Setup)> Deal = nullptr, TFunction<void(const FDuelEngine& Duel)> OnFinished = nullptr);
 
 	// -----------------------------------------------------------------------
 	// Choices / targeting (additive; no pending choice means legacy auto-play)

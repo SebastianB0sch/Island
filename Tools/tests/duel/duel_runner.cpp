@@ -1,6 +1,6 @@
 // Command-line host for the shipped duel engine; see build.py.
 //
-//   duel_runner --content <Content dir> rules | effects | puzzles | exams | economy | automation | selftest [N] | interactive [N] | stress [N] | ui [N] [frame dir]
+//   duel_runner --content <Content dir> rules | effects | puzzles | exams | economy | automation | selftest [N] | interactive [N] | stress [N] | coverage [N] [card id] | ui [N] [frame dir]
 
 #include "DADuelEngine.h"
 #include "DACalendarSubsystem.h"
@@ -30,6 +30,7 @@ template <class T> T* Start(FSubsystemCollectionBase& Collection)
 }
 
 int RunDuelUi(int32 Games, const char* FrameDir);
+int RunCoverage(UCardDatabaseSubsystem* Database, int32 Games, int32 OnlyCard);
 
 void StartCampus(FSubsystemCollectionBase& Collection)
 {
@@ -130,6 +131,7 @@ int main(int Argc, char** Argv)
 	if (Suite == "automation") return RunAutomation();
 	if (Suite == "selftest") return Text(FDuelEngine::RunSelfTest(&Database, N > 0 ? N : 200));
 	if (Suite == "interactive") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100));
+	if (Suite == "coverage") return RunCoverage(&Database, N > 0 ? N : 300, Args.size() > 4 ? std::atoi(Args[4].c_str()) : 0);
 	if (Suite == "stress") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100, true));
 	std::fprintf(stderr, "unknown suite '%s'\n", Suite.c_str());
 	return 2;

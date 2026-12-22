@@ -1056,7 +1056,8 @@ namespace
 	}
 }
 
-FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks)
+FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks,
+	TFunction<void(int32, FRandomStream&, FDuelScenario&)> Deal, TFunction<void(const FDuelEngine&)> OnFinished)
 {
 	if (!Database)
 	{
@@ -1076,7 +1077,7 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 	{
 		FDuelEngine Duel(Database, 9000 + Game * 13);
 		FRandomStream Rng(777 + Game);
-		if (bRandomDecks)
+		if (bRandomDecks || Deal)
 		{
 			FDuelScenario Setup;
 			Setup.Id = TEXT("random_decks");
@@ -1084,8 +1085,15 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 			Setup.Mode = TEXT("duel");
 			Setup.bDrawOnFirstTurn = true;
 			Setup.Seed = 9000 + Game * 13;
-			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.PlayerDeck, Setup.PlayerExtra, Setup.PlayerHand);
-			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.OpponentDeck, Setup.OpponentExtra, Setup.OpponentHand);
+			if (Deal)
+			{
+				Deal(Game, Rng, Setup);
+			}
+			else
+			{
+				BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.PlayerDeck, Setup.PlayerExtra, Setup.PlayerHand);
+				BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.OpponentDeck, Setup.OpponentExtra, Setup.OpponentHand);
+			}
 			FString StartError;
 			if (!Duel.StartScenario(Setup, StartError))
 			{
@@ -1205,9 +1213,10 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 				}
 				for (const FDuelCard& Card : Duel.Player.Spells)
 				{
-					if (Card.IsValid() && Duel.GetSpellTrapActions(Card.Uid).Num() > 0)
+					const TArray<FDuelActionInfo> Offered = Card.IsValid() ? Duel.GetSpellTrapActions(Card.Uid) : TArray<FDuelActionInfo>();
+					if (Offered.Num() > 0)
 					{
-						Candidates.Add({ EDuelAction::ActivateTrap, Card.Uid, 0, true });
+						Candidates.Add({ Offered[0].Action == EDuelAction::ActivateEffect ? EDuelAction::ActivateEffect : EDuelAction::ActivateTrap, Card.Uid, 0, true });
 					}
 				}
 				if (Duel.Player.Field.IsValid() && Duel.GetSpellTrapActions(Duel.Player.Field.Uid).Num() > 0)
@@ -1335,6 +1344,7 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 		{
 			UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d: still running at turn %d."), Game, Duel.GetTurnNumber());
 		}
+		if (OnFinished) OnFinished(Duel);
 		if (Duel.EffectRuntime.IsValid())
 		{
 			ScriptsRun += Duel.EffectRuntime->GetExecutedScriptCount();

@@ -60,6 +60,10 @@ class DuelEngineTests(unittest.TestCase):
         """Whole duels, puzzles and practical exams through the shipped duel screen, by a scripted mouse and keyboard."""
         self.play("ui", "60")
 
+    def test_every_card_effect(self):
+        """Each scripted card, dealt with the cards it needs. "coverage 1500" also demands that every effect runs."""
+        self.play("coverage", "4")
+
     def test_ai_duels_finish(self):
         self.play("selftest", "300")
 

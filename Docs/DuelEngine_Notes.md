@@ -706,3 +706,15 @@ Roboto, so spacing is close but not exact.
   thousands of duels: use `stress 6000` or more after a change to how cards move.
 - The card detail follows the selected card only while the player can see it: `FDADuelUI::GetDuelSelectedCard` drops a
   selection that went into a Deck or the opponent's hidden hand. Read the selection through it, never with `FindCard`.
+
+## Does every card effect run?
+
+`duel_runner ... coverage N [card id]` (Tools/tests/duel/duel_coverage.cpp) deals each scripted card together with the
+cards and Types its text names and plays up to N random duels until each of its effects has run. A card that can never
+be activated breaks no rule, so no other test notices it: this one found that no cost could take Spell Counters from the
+whole field (Mega Ton Magical Cannon, Miracle Restoring). `coverage 1500` demands that every effect runs and takes some
+minutes; the test suite uses a small N, which only looks for broken rules. An effect whose condition is too steep to be
+dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand` list. Continuous effects are not counted.
+
+- Cost `remove_counter` with `"mode": "side_total"` pays from every face-up card on that side.
+- A Union monster is destroyed when its bearer becomes a Union itself, and it is not offered a move without a free zone.
