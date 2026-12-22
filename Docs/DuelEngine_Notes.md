@@ -715,6 +715,17 @@ The `ui` suite also plays the documented solution of every timed duel with click
 100, a smaller run every tenth). A step without a button fails it, so what the rules allow and what the screen offers stay
 the same.
 
+### Last full pass (2026-12-22, headless, without Unreal)
+
+| Suite | Result |
+| --- | --- |
+| `rules` / `effects` / `puzzles` / `exams` / `economy` | 886 / 194 / 105 / 104 / 512 checks, 0 failed |
+| `coverage 1500` | 784 effects of 609 cards, 0 never ran, 0 batches with a broken rule |
+| `stress 5000`, `interactive 1500`, `selftest 2000` | 0 stalls, 0 broken rules, decks 37/37, timed duels 100/100 |
+| `replay` | 100 of 100 timed duels won by their documented solution |
+| `ui 200` | 200 duels and 100 exam duels finished; 100 of 100 timed duels solved with clicks |
+| address and undefined-behaviour sanitizer, shorter runs of the same suites | no report |
+
 ## Costs of negated cards, and what counts as a monster
 
 - A cost is paid for the activation. When a Spell or Trap is negated, `FDuelEngine::PayNegatedCosts` charges it anyway
