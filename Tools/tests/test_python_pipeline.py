@@ -535,6 +535,14 @@ class AtelierCastTests(unittest.TestCase):
         for clump in style["clumps"]:
             self.assertGreaterEqual(len(clump["pts"]), 2)
             self.assertGreater(clump["w"], 0.0)
+        paint = style["paint"]
+        z = np.linspace(paint["ring_z"] - 0.06, paint["ring_z"] + 0.06, 121)
+        P = np.stack([np.zeros_like(z), np.full_like(z, -0.1), z], axis=1)[:, None]
+        tile = sculpthair.paint_tile(P, np.zeros((121, 1)), np.full((121, 1), 0.4), np.full((121, 1), 0.2), None, paint)
+        self.assertEqual(tile.shape, (121, 1, 4))                         # alpha carries the highlight band
+        self.assertTrue(np.all(np.diff(tile[:, 0, 3]) >= -1e-6))         # one crossing: no second ring elsewhere
+        self.assertLess(tile[0, 0, 3], 0.2)
+        self.assertGreater(tile[-1, 0, 3], 0.8)
 
     def test_looks_wear_clump_hair_recipes(self) -> None:
         from dai.anime import looks

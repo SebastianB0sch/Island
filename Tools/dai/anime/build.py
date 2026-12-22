@@ -547,6 +547,49 @@ def _cel_nodes(nt, color, p):
     return out
 
 
+def _view_ring(nt, src, field, ring):
+    """The hair's angel ring as the camera sees it (M_DA_Cel does the same in Unreal): `field` is the band
+    coordinate baked by sculpthair; the lit band slides up as the camera rises and fades where the surface
+    turns away from it."""
+    def math(op, a, b=None):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def step(x, lo, hi):
+        n = nt.nodes.new("ShaderNodeMapRange")
+        n.clamp = True
+        nt.links.new(x, n.inputs["Value"])
+        n.inputs["From Min"].default_value, n.inputs["From Max"].default_value = lo, hi
+        return n.outputs["Result"]
+
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    up = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Incoming"], up.inputs[0])                 # towards the camera
+    facing = nt.nodes.new("ShaderNodeVectorMath")
+    facing.operation = "DOT_PRODUCT"
+    nt.links.new(geo.outputs["Normal"], facing.inputs[0])
+    nt.links.new(geo.outputs["Incoming"], facing.inputs[1])
+    shift = math("MINIMUM", math("MAXIMUM", math("MULTIPLY", up.outputs["Z"], ring["shift"]), -2.5), 2.5)
+    d = math("ABSOLUTE", math("SUBTRACT", math("DIVIDE", math("SUBTRACT", field, 0.5), ring["unit"]), shift))
+    seen = step(math("ABSOLUTE", facing.outputs["Value"]), 0.10, 0.65)
+    for colour, lo, hi, amount in ((ring["color"], 1.15, 0.85, 0.90), (ring["core"], 0.45, 0.10, 0.90)):
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        nt.links.new(math("MULTIPLY", math("MULTIPLY", step(d, lo, hi), seen), amount), mix.inputs["Factor"])
+        nt.links.new(src, mix.inputs["A"])
+        mix.inputs["B"].default_value = (*palette.srgb_to_linear(colour), 1.0)
+        src = mix.outputs["Result"]
+    return src
+
+
 def preview_material(name):
     """Toon look for Blender previews: banded diffuse + flat fill light, inverted-hull ink lines."""
     mat = bpy.data.materials.get(name)
@@ -584,6 +627,9 @@ def preview_material(name):
         tex.image = bpy.data.images.load(img_path, check_existing=True)
         src = tex.outputs["Color"]
     alpha = tex.outputs["Alpha"] if tex is not None and spec.get("masked") else None
+    if tex is not None and spec.get("ring_view"):
+        tex.image.alpha_mode = "CHANNEL_PACKED"        # alpha is data, not coverage
+        src = _view_ring(nt, src, tex.outputs["Alpha"], spec["ring_view"])
     shaded = _cel_nodes(nt, src, CEL.params(name, spec))
     em = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(shaded, em.inputs["Color"])

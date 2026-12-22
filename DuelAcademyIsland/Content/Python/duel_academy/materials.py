@@ -965,6 +965,26 @@ def _smooth_band(g, x, lo, hi):
     return g.one_input(unreal.MaterialExpressionSaturate, g.mul(g.sub(x, g.const(lo)), g.const(1.0 / (hi - lo))))
 
 
+def _view_ring(g, base, col):
+    """Sculpted hair's angel ring (build._view_ring in the Blender previews): BaseTex alpha holds the band
+    coordinate; the lit band slides up as the camera rises and fades where the surface turns away. Off
+    (HairRingView 0) on every other material, whose alpha means something else."""
+    n = g.node(unreal.MaterialExpressionVertexNormalWS)
+    v = g.node(unreal.MaterialExpressionCameraVectorWS)
+    up = g.one_input(unreal.MaterialExpressionComponentMask, v, "", r=False, g=False, b=True, a=False)
+    lo = g.op(unreal.MaterialExpressionMax, g.mul(up, g.scalar("HairRingShift", 5.0)), g.const(-2.5))
+    shift = g.op(unreal.MaterialExpressionMin, lo, g.const(2.5))
+    field = g.mul(g.sub(base, g.const(0.5), "A"), g.scalar("HairRingScale", 1.0 / 0.12))
+    d = g.one_input(unreal.MaterialExpressionAbs, g.sub(field, shift))
+    seen = _smooth_band(g, g.one_input(unreal.MaterialExpressionAbs, g.op(unreal.MaterialExpressionDotProduct, n, v)),
+                        0.10, 0.65)
+    on = g.mul(seen, g.scalar("HairRingView", 0.0))
+    col = g.lerp(col, g.vector("HairRingColor", (0.15, 0.30, 0.82)), g.mul(g.mul(_smooth_band(g, d, 1.15, 0.85), on),
+                                                                           g.const(0.9)))
+    return g.lerp(col, g.vector("HairRingCore", (0.60, 0.79, 1.0)), g.mul(g.mul(_smooth_band(g, d, 0.45, 0.10), on),
+                                                                          g.const(0.9)))
+
+
 def build_cel(name, mpc, masked=False):
     """Anime cast master (see the module docstring and Tools/dai/anime/cel.py)."""
     g = Graph(name)
@@ -973,6 +993,7 @@ def build_cel(name, mpc, masked=False):
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
     col = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
+    col = _view_ring(g, base, col)
     g.out(col, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_SPECULAR)
     g.out(g.const(1.0), unreal.MaterialProperty.MP_ROUGHNESS)
@@ -1489,6 +1510,13 @@ def build_instances(palette, masters):
                 # flat parts (eyes, brows, mouth) glow a little more so the post-process never darkens them
                 fill = 0.35 if spec.get("cel") == "flat" else 0.08
                 MEL.set_material_instance_scalar_parameter_value(mi, "Fill", fill)
+                ring = spec.get("ring_view")
+                if ring:
+                    MEL.set_material_instance_scalar_parameter_value(mi, "HairRingView", 1.0)
+                    MEL.set_material_instance_scalar_parameter_value(mi, "HairRingShift", float(ring["shift"]))
+                    MEL.set_material_instance_scalar_parameter_value(mi, "HairRingScale", 1.0 / float(ring["unit"]))
+                    for key, param in (("color_linear", "HairRingColor"), ("core_linear", "HairRingCore")):
+                        MEL.set_material_instance_vector_parameter_value(mi, param, C.lc(ring[key]))
                 if spec.get("base"):
                     tex = T(spec["base"])
                     if tex:

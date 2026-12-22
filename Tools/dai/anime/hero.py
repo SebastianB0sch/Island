@@ -178,8 +178,8 @@ HEROINE_SCULPT = [
     _c(-58, 0.34, [(-66, 0.122, 1.420), (-60, 0.112, 1.315), (-52, 0.108, 1.245), (-52, 0.124, 1.170),
                    (-58, 0.138, 1.120)], 0.050, t=0.012, tips=[(0.60, -0.022, 0.0, 0.42), (0.72, 0.014, 0.010, 0.30)]),
     # -- sides: over the ears, then swept back behind the shoulders (the arms stay clear)
-    _c(72, 0.34, [(80, 0.122, 1.420), (86, 0.122, 1.330), (100, 0.124, 1.255), (122, 0.150, 1.205),
-                  (132, 0.182, 1.195)], 0.072, tips=[(0.68, -0.012, 0.012, 0.36)], mirror=True, twist=0.4),
+    _c(72, 0.34, [(80, 0.122, 1.420), (86, 0.122, 1.330), (98, 0.122, 1.265), (112, 0.136, 1.180),
+                  (120, 0.150, 1.095)], 0.072, tips=[(0.68, -0.012, 0.012, 0.36)], mirror=True, twist=0.4),
     _c(88, 0.32, [(98, 0.128, 1.420), (110, 0.126, 1.310), (130, 0.140, 1.200), (142, 0.168, 1.100),
                   (140, 0.196, 1.060)], 0.082, tips=[(0.66, 0.016, 0.004, 0.36)], mirror=True, twist=0.3),
     # -- crown: broad clumps from the parting that close the dome
@@ -191,10 +191,10 @@ HEROINE_SCULPT = [
 # -- the long back: an inner copper layer under an outer layer, past the waist. Every clump runs an S (in at the
 # nape, out over the shoulder blades, in at the waist, flicked out at the end) and the ends stream a little to
 # her left, so the mass reads as one movement instead of a curtain
-for _az, _z, _end in ((128, 0.990, 118), (152, 0.905, 140), (180, 0.875, 166), (-152, 0.930, -168),
-                      (-128, 1.005, -146)):
+for _az, _z, _end in ((128, 1.040, 118), (152, 0.965, 140), (180, 0.935, 166), (-152, 0.985, -168),
+                      (-128, 1.020, -140)):
     HEROINE_SCULPT.append(_c(_az, 0.52, [(_az, 0.116, 1.330), (_az, 0.134, 1.205), (_az, 0.150, 1.085),
-                                         ((_az + _end) / 2, 0.146, _z + 0.075), (_end, 0.188, _z)], 0.100,
+                                         ((_az + _end) / 2, 0.146, _z + 0.075), (_end, 0.162, _z)], 0.100,
                              t=0.012, inner=True, taper=0.46, tips=[(0.66, 0.034, -0.004, 0.40)], line=0.8))
 for _az, _z, _end, _r, _w, _flip in ((142, 0.985, 128, 0.215, 0.092, 1), (165, 0.900, 148, 0.222, 0.104, -1),
                                      (-166, 0.880, 172, 0.205, 0.112, 1), (-142, 0.945, -162, 0.218, 0.096, -1),
@@ -202,7 +202,7 @@ for _az, _z, _end, _r, _w, _flip in ((142, 0.985, 128, 0.215, 0.092, 1), (165, 0
     HEROINE_SCULPT.append(_c(_az, 0.46, [(_az, 0.134, 1.350), (_az - 4 * _flip, 0.146, 1.235),
                                          (_az + 3 * _flip, 0.168, 1.125), (_az, 0.160, _z + 0.085),
                                          ((_az + _end) / 2 + (180 if abs(_az - _end) > 180 else 0), 0.180, _z + 0.012),
-                                         (_end, _r, _z + 0.030)], _w, t=0.014, root=0.10,
+                                         (_end, _r - 0.030, _z)], _w, t=0.014, root=0.10,
                              tips=[(0.62, -0.022 * _flip, 0.006, 0.40), (0.76, 0.013 * _flip, -0.004, 0.26)],
                              twist=0.22 * _flip))
 # -- half up: a tail tied at the back of the crown, falling over the long hair

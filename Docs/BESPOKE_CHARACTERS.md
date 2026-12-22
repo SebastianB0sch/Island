@@ -73,9 +73,11 @@ What the build does with it:
 - **One atlas, painted in head space.** Every clump has its own tile, painted from each texel's 3D position, so
   the angel ring and the colour grade run unbroken across clumps. Overlap shade is ray cast and painted in.
 - **Fringe shadow.** Ray cast onto the forehead, into a face texture of the character's own.
+- **A highlight that follows the camera.** The atlas alpha holds the angel ring as a band coordinate, not paint.
+  The shader (`build._view_ring` in the previews, `materials._view_ring` in `M_DA_Cel`) slides the lit band up as
+  the camera rises and fades it where the surface turns away. The Unreal half has not been run in an editor yet.
 
-The paint is baked: the highlight does not move with the camera. Heights are absolute, on the base the style was
-made for (`vroid_a`), so another base needs its own points.
+Heights are absolute, on the base the style was made for (`vroid_a`), so another base needs its own points.
 
 ## Learnings
 

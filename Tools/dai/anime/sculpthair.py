@@ -29,6 +29,7 @@ from .atelier import mesh as M
 TEX_REL = "Characters"
 ATLAS = 2048
 AXIS_Y = 0.008                     # the head's vertical axis, metres behind the model's origin
+RING_UNIT = 0.12                   # alpha 0.5 = the ring's centre line, 0.5 +- RING_UNIT = its jagged edges
 
 
 def _sm(a, b, x):
@@ -79,7 +80,7 @@ class Sculpt(HR.Hair):
         th = np.radians(az + ((lead - az + 180) % 360 - 180) * 0.35 * k ** 2)
         scalp, _ = head.scalp(th, ss, loft[0] + (loft[1] - loft[0]) * _sm(0, 1, k))
         ctrl = list(scalp) + [cyl(*p) for p in pts]
-        n = 44
+        n = 60
         path = _catmull(ctrl, n)
         arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
         scalp_len = float(np.sum(np.linalg.norm(np.diff(scalp, axis=0), axis=1)))
@@ -90,6 +91,8 @@ class Sculpt(HR.Hair):
             for _ in range(5):
                 path[f:-1] = 0.25 * path[f - 1:-2] + 0.5 * path[f:-1] + 0.25 * path[f + 1:]
             path[f:] = self.body.push_out(path[f:], 0.014)
+            for _ in range(12):                      # the collision must not leave a kink behind
+                path[f:-1] = 0.25 * path[f - 1:-2] + 0.5 * path[f:-1] + 0.25 * path[f + 1:]
         for i in range(f, n):
             path[i] = head.keep_out(path[i], 0.008)
         nrm = path - np.array([0.0, AXIS_Y, 0.0])
@@ -108,6 +111,8 @@ class Sculpt(HR.Hair):
         self.locks.append(lk)
         # secondary tips: narrow points that part from the clump and end on their own
         for start, out, drop, share in tips:
+            out = float(np.clip(out, -0.28 * w, 0.28 * w))       # further out it reads as a loose shard
+            drop = float(np.clip(drop, -0.004, 0.008))
             i0 = int(start * (n - 1))
             m = 24
             d = arc[i0] + np.linspace(0.0, 1.0, m) * (arc[-1] - arc[i0])
@@ -191,7 +196,7 @@ def bow(head, mat, at, lift, size):
         side = _unit(np.cross(tan, n))
         nn = _unit(np.cross(side, tan))
         rings = np.stack([path + side * w[:, None] * a + nn * b
-                          for a, b in ((-0.5, 0.0), (0.0, 0.0016), (0.5, 0.0), (0.0, -0.0010))], axis=1)
+                          for a, b in ((-0.5, 0.0), (0.0, 0.0032), (0.5, 0.0), (0.0, -0.0022))], axis=1)
         p = M.loft("bow", mat, rings, closed=True, cap0=True, cap1=True, outline=0.45)
         p.uv[:] = 0.5
         return p.rigid("head")
@@ -290,7 +295,7 @@ def _noise_az(az, seed, n):
 
 
 def paint_tile(P, occ, U, tau, lk, paint):
-    """RGB (H, W, 3) of one clump's tile. P: texel positions (H, W, 3); occ: occlusion (H, W); U: the sheet
+    """RGBA (H, W, 4; alpha: the highlight band, see RING_UNIT) of one clump's tile. P: texel positions (H, W, 3); occ: occlusion (H, W); U: the sheet
     coordinate across the clump (< 0.8 its outer face); tau: 0 root .. 1 tip."""
     H, W = occ.shape
     z = P[..., 2].astype(np.float32)
@@ -300,6 +305,7 @@ def paint_tile(P, occ, U, tau, lk, paint):
     top, mid, low = paint["root"], paint["mid"], paint["tip"]
     img = np.empty((H, W, 3), np.float32)
     img[:] = np.asarray(top, np.float32)
+    o = occ.astype(np.float32)
     img = _mix(img, mid, _sm(paint["z_mid"] + 0.06, paint["z_mid"] - 0.06, z))
     img = _mix(img, low, _sm(paint["z_tip"] + 0.09, paint["z_tip"] - 0.09, z))
     outer = U < 0.80
@@ -322,33 +328,27 @@ def paint_tile(P, occ, U, tau, lk, paint):
         img = _mix(img, paint["shadow"], np.exp(-((T - 0.67) / 0.030) ** 2) * outer * _sm(0.04, 0.18, tau) * 0.55)
         img = _mix(img, paint["strand_light"], np.exp(-((T - 0.40) / 0.022) ** 2) * outer * _sm(0.2, 0.5, tau) * 0.20)
         # the tips catch the light
-        img = _mix(img, paint["glow"], _sm(0.72, 1.0, tau) * 0.55)
+        img = _mix(img, paint["glow"], _sm(0.72, 1.0, tau) * (0.18 + 0.40 * _sm(1.36, 1.22, z)))
     # painted shade: where other clumps lie over this one (two crisp steps, as cel shading wants them)
-    o = occ.astype(np.float32)
     img = _mix(img, paint["shadow"], _sm(0.34, 0.42, o) * 0.55)
     img = _mix(img, paint["shadow"], _sm(0.62, 0.72, o) * 0.45)
     # root shade under the parting
     img = _mix(img, paint["shadow"], _sm(0.10, 0.0, tau) * 0.6)
-    # the angel ring: one jagged band round the head, a function of the head's own space, so it crosses every
-    # clump in one line
-    centre = paint["ring_z"] + 0.010 * np.cos(np.radians(az)) * 0.6 + 0.0035 * np.sin(np.radians(az) * 5.0)
-    up = 0.004 + 0.016 * _noise_az(az, 5, 46)
-    down = 0.004 + 0.026 * _noise_az(az, 9, 38)
+    # the angel ring: not paint but a field in alpha. One jagged band round the head in the head's own space, so
+    # it crosses every clump in one line; the shader lights it where the camera sees it (ring_view)
+    centre = paint["ring_z"] + 0.006 * np.cos(np.radians(az)) + 0.0035 * np.sin(np.radians(az) * 5.0)
+    shade = (1.0 - 0.75 * _sm(0.35, 0.65, o)) * (1.0 - 0.85 * _sm(0.80, 0.95, _noise_az(az, 21, 17)))
+    up = (0.004 + 0.005 * _noise_az(az, 5, 44)) * shade + 0.0004
+    down = (0.005 + 0.011 * _noise_az(az, 9, 38)) * shade + 0.0004
     dz = z - centre
-    ring = _sm(-down - 0.0012, -down + 0.0012, dz) * _sm(up + 0.0012, up - 0.0012, dz)
-    ring *= outer * (1.0 - 0.75 * _sm(0.35, 0.65, o))
-    gaps = 1.0 - 0.85 * _sm(0.80, 0.95, _noise_az(az, 21, 17))
-    ring = ring * gaps
-    img = _mix(img, paint["ring"], ring * 0.88)
-    core = np.exp(-(dz / 0.0030) ** 2) * ring
-    img = _mix(img, paint["ring_core"], core * 0.9)
+    band = np.clip(0.5 + RING_UNIT * dz / np.where(dz > 0, up, down), 0.0, 1.0)
     # a second, thinner reflection below it
     dz2 = z - (centre - 0.046)
     thin = np.exp(-(dz2 / (0.0022 + 0.0040 * _noise_az(az, 13, 60))) ** 2) * outer * (1.0 - _sm(0.3, 0.6, o))
     img = _mix(img, paint["ring"], thin * 0.30)
     # the underside of a clump is in its own shade
     img = _mix(img, paint["shadow"], (~outer) * 0.55)
-    return img
+    return np.dstack([img, band.astype(np.float32)])
 
 
 def bake(parts, paint, path, log=print):
@@ -360,8 +360,8 @@ def bake(parts, paint, path, log=print):
     rows = int(np.ceil(n / cols))
     tw, th = ATLAS // cols, ATLAS // rows
     pad = 3
-    atlas = np.zeros((ATLAS, ATLAS, 3), np.float32)
-    atlas[:] = np.asarray(paint["root"], np.float32)
+    atlas = np.zeros((ATLAS, ATLAS, 4), np.float32)
+    atlas[..., :3] = np.asarray(paint["root"], np.float32)
     for i, (p, oc) in enumerate(zip(parts, occ)):
         R, Cn = p._grid
         P = p.v[:R * Cn].reshape(R, Cn, 3)
@@ -393,7 +393,7 @@ def bake(parts, paint, path, log=print):
     out = (np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     from .. import atomic
-    atomic.save_image(Image.fromarray(out, "RGB"), path, optimize=True)
+    atomic.save_image(Image.fromarray(out, "RGBA"), path, optimize=True)
     log(f"  sculpt hair: {n} tiles ({cols} x {rows}) baked")
 
 
@@ -466,7 +466,10 @@ def build(arm, meshes, entry, key, style, head, torso, log=print):
     rel = f"{TEX_REL}/{key}/T_Anime_{key}_Hair"
     paint = style["paint"]
     palette.register({
-        mat: dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.45, ring=0.0, base=rel),
+        mat: dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.45, ring=0.0, base=rel,
+                  ring_view=dict(color=list(paint["ring"]), core=list(paint["ring_core"]), shift=5.0, unit=RING_UNIT,
+                                 color_linear=list(palette.srgb_to_linear(paint["ring"])),
+                                 core_linear=list(palette.srgb_to_linear(paint["ring_core"])))),
         tie_mat: dict(kind="toon", color=tuple(style["tie"]), rough=0.7, fill=0.45, cel="cloth"),
         line_mat: dict(kind="outline", color=P.shade(paint["shadow"], v=0.55, s=1.1)),
     })
