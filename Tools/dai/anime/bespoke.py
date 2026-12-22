@@ -45,7 +45,7 @@ LEARNINGS - what made the difference on the protagonists, checked by check():
     stripes over the whole garment.
   * Preview a runtime-tinted jacket in a dorm colour (it is near white in the build). Preview renders write
     the textures into SourceAssets: restore them (git checkout) or rebuild before committing.
-  * Budget: a bespoke character is ~250-270k triangles, ink outlines included, and 13-14 materials (the regular cast ~90-135k, 9-11).
+  * Budget: a bespoke character is ~265-290k triangles, ink outlines included, and 13-14 materials (the regular cast ~105-150k, 9-11).
 """
 
 import numpy as np
