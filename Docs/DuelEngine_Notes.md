@@ -706,6 +706,15 @@ than its button, a duel stops moving, a result is recorded other than once, or a
 DIR it writes frames, and `Tools/tests/duel/render_frame.py` draws them as PNGs. Fonts are a stand-in for the engine's
 Roboto, so spacing is close but not exact.
 
+Exam duels show their goal and clock between the scoreboards (`DrawDuelExamBar`); a practical also lists its objectives
+with the count so far. The clock is the player's: it rests during animations and the opponent's turn. In a timed duel
+END TURN asks once before it gives the duel up. Every result screen says why the duel ended (`EndReason`). `FDuelScenario`
+names the opponent (`OpponentId`, `OpponentName`), so a timed duel shows a face, while it is still recorded under its own id.
+
+The `ui` suite also plays the documented solution of every timed duel with clicks on the board (`ui 40` or more plays all
+100, a smaller run every tenth). A step without a button fails it, so what the rules allow and what the screen offers stay
+the same.
+
 ## Costs of negated cards, and what counts as a monster
 
 - A cost is paid for the activation. When a Spell or Trap is negated, `FDuelEngine::PayNegatedCosts` charges it anyway

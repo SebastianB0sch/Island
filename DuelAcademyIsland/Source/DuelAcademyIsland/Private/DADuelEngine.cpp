@@ -10251,7 +10251,7 @@ bool FDuelEngine::StartScenario(const FDuelScenario& Scenario, FString& OutError
 	PlayerDeckId = Scenario.Id.IsEmpty() ? TEXT("scenario") : FString::Printf(TEXT("scenario:%s"), *Scenario.Id);
 	OpponentDeckId = PlayerDeckId;
 	OpponentCharacterId = Scenario.Id.IsEmpty() ? TEXT("puzzle") : Scenario.Id;
-	OpponentDisplayName = Scenario.Name.IsEmpty() ? TEXT("Opponent") : Scenario.Name;
+	OpponentDisplayName = !Scenario.OpponentName.IsEmpty() ? Scenario.OpponentName : Scenario.Name.IsEmpty() ? FString(TEXT("Opponent")) : Scenario.Name;
 	Opponent.Name = OpponentDisplayName;
 	Player.Name = TEXT("You");
 
@@ -10293,7 +10293,7 @@ bool FDuelEngine::StartScenario(const FDuelScenario& Scenario, FString& OutError
 	{
 		EffectRuntime->OnDuelStart();
 	}
-	Log(FString::Printf(TEXT("Scenario '%s' begins. %s"), *Scenario.Id,
+	Log(FString::Printf(TEXT("%s begins. %s"), Scenario.Name.IsEmpty() ? TEXT("The duel") : *Scenario.Name,
 		Scenario.TurnLimit > 0 ? *FString::Printf(TEXT("Turn limit: %d."), Scenario.TurnLimit) : TEXT("")), TEXT("turn"));
 	StartTurn(FirstSide);
 	if (!bWinnerSet)

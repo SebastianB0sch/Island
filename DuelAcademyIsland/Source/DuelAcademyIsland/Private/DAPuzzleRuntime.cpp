@@ -488,13 +488,7 @@ namespace
 		{
 			FString ChoiceError;
 			const FDuelChoiceRequest Request = *Duel.GetPendingChoice();
-			TArray<int32> Ids;
-			for (int32 I = 0; I < Left.Num() && Ids.Num() == 0; ++I)
-			{
-				Ids = PuzzleMatchAnswer(Duel, Request, Left[I]);
-				if (Ids.Num() > 0) Left.RemoveAt(I);
-			}
-			if (Ids.Num() == 0) Ids = PuzzleMatchAnswer(Duel, Request, { TEXT("Attack Position") });
+			const TArray<int32> Ids = FDAPuzzleRuntime::PickAnswer(Duel, Request, Left);
 			if (Ids.Num() > 0 ? !Duel.AnswerChoice(Request.RequestId, Ids, ChoiceError) : !Duel.AutoAnswerPendingChoice(&ChoiceError))
 			{
 				OutError = StepIndex >= 0
@@ -742,6 +736,18 @@ namespace
 	}
 }
 
+TArray<int32> FDAPuzzleRuntime::PickAnswer(const FDuelEngine& Duel, const FDuelChoiceRequest& Request, TArray<TArray<FString>>& Answers)
+{
+	for (int32 I = 0; I < Answers.Num(); ++I)
+	{
+		const TArray<int32> Ids = PuzzleMatchAnswer(Duel, Request, Answers[I]);
+		if (Ids.Num() == 0) continue;
+		Answers.RemoveAt(I);
+		return Ids;
+	}
+	return PuzzleMatchAnswer(Duel, Request, { TEXT("Attack Position") });
+}
+
 bool FDAPuzzleRuntime::LoadPuzzleFile(const FString& Path, FDAPuzzleDefinition& OutPuzzle, FString& OutError)
 {
 	OutError.Reset();
@@ -903,6 +909,7 @@ bool FDAPuzzleRuntime::BuildScenario(const FDAPuzzleDefinition& Puzzle, FDuelSce
 
 	OutScenario.Id = Puzzle.Id;
 	OutScenario.Name = Puzzle.Title;
+	OutScenario.OpponentId = Puzzle.Opponent;
 	OutScenario.Objective = Puzzle.Objective;
 	OutScenario.Mode = TEXT("puzzle");
 	OutScenario.PlayerLp = Puzzle.PlayerLp;

@@ -281,6 +281,9 @@ struct FDuelScenario
 	FString Name;
 	FString Objective;
 	FString Mode = TEXT("puzzle");
+	/** Who sits across the table; without a name the duel's own name is used. */
+	FString OpponentId;
+	FString OpponentName;
 
 	int32 PlayerLp = 8000;
 	int32 OpponentLp = 8000;

@@ -520,6 +520,7 @@ public:
 	int32 GetScenarioTurnsRemaining() const;
 	/** Player turns the duel allows; 0 when it has no turn limit. */
 	int32 GetTurnLimit() const { return bScenarioActive ? ActiveScenario.TurnLimit : DuelTurnLimit; }
+	float GetTimeLimit() const { return bScenarioActive ? ActiveScenario.TimeLimitSeconds : DuelTimeLimitSeconds; }
 	float GetScenarioElapsedSeconds() const { return ScenarioElapsedSeconds; }
 	bool CheckScenarioTimeout(float ElapsedSeconds);
 	/**

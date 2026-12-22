@@ -763,7 +763,7 @@ bool ADAHUD::StartExamTimedDuel(const FDuelScenario& Scenario, FString& OutError
 }
 
 bool ADAHUD::StartExamPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
-	int32 TurnLimit, float TimeLimitSeconds, FString& OutError)
+	int32 TurnLimit, float TimeLimitSeconds, const TArray<FDADuelGoal>& Goals, FString& OutError)
 {
 	OutError.Reset();
 	if (IsTitleOpen() || IsDuelOpen())
@@ -784,7 +784,7 @@ bool ADAHUD::StartExamPracticalDuel(const FString& OpponentId, const FString& Op
 		DuelUI = MakeUnique<FDADuelUI>(this);
 	}
 	return DuelUI->StartPracticalDuel(OpponentId, OpponentName, OpponentDeckId, PlayerDeckId,
-		TurnLimit, TimeLimitSeconds, OutError);
+		TurnLimit, TimeLimitSeconds, Goals, OutError);
 }
 
 bool ADAHUD::IsExamTimedDuelOpen() const

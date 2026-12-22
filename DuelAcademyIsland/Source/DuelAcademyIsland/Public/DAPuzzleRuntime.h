@@ -84,6 +84,9 @@ struct FDAPuzzleReplayResult
 class DUELACADEMYISLAND_API FDAPuzzleRuntime
 {
 public:
+	/** The options with which a step's answers serve this question (used once each); empty when it gets its default. */
+	static TArray<int32> PickAnswer(const class FDuelEngine& Duel, const struct FDuelChoiceRequest& Request, TArray<TArray<FString>>& Answers);
+
 	/** Loads one puzzle file.  Returns false with a detailed OutError on bad JSON. */
 	static bool LoadPuzzleFile(const FString& Path, FDAPuzzleDefinition& OutPuzzle, FString& OutError);
 

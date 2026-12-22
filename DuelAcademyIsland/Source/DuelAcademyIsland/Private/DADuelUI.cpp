@@ -520,6 +520,8 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 	bDuelScenarioActive = false;
 	bScenarioResultValid = false;
 	DuelScenarioElapsed = 0.0f;
+	DuelGiveUpTimer = 0.0f;
+	DuelGoals.Reset();
 	ScenarioDuelResult = FDAScenarioDuelResult();
 	PlaySfx(TEXT("A_UIClick"), 0.9f);
 
@@ -583,6 +585,8 @@ void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
 	bDuelScenarioActive = false;
 	bScenarioResultValid = false;
 	DuelScenarioElapsed = 0.0f;
+	DuelGiveUpTimer = 0.0f;
+	DuelGoals.Reset();
 	ScenarioDuelResult = FDAScenarioDuelResult();
 	DuelSelectedUid = 0;
 	DuelTributeHandUid = 0;
@@ -665,6 +669,12 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 
 	FDuelScenario ActiveScenario = Scenario;
 	ActiveScenario.Mode = Mode.IsEmpty() ? TEXT("timed_puzzle") : Mode;
+	if (ActiveScenario.OpponentName.IsEmpty() && !ActiveScenario.OpponentId.IsEmpty())
+	{
+		const UDAOpponentSubsystem* Opponents = GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>();
+		const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(ActiveScenario.OpponentId) : nullptr;
+		if (Opponent) ActiveScenario.OpponentName = Opponent->Name;
+	}
 	DuelEngine = MakeUnique<FDuelEngine>(Cards, Scenario.Seed != 0 ? Scenario.Seed : static_cast<int32>(FPlatformTime::Cycles()));
 	if (!DuelEngine->StartScenario(ActiveScenario, OutError))
 	{
@@ -673,7 +683,8 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 	}
 
 	DuelOpponentId = Scenario.Id.IsEmpty() ? TEXT("puzzle") : Scenario.Id;
-	DuelOpponentName = Scenario.Name.IsEmpty() ? TEXT("Puzzle Duelist") : Scenario.Name;
+	DuelOpponentName = !ActiveScenario.OpponentName.IsEmpty() ? ActiveScenario.OpponentName
+		: Scenario.Name.IsEmpty() ? FString(TEXT("Puzzle Duelist")) : Scenario.Name;
 	DuelOpponentDeckId = DuelOpponentId;
 	DuelModeString = ActiveScenario.Mode;
 	bDuelAwardDP = bInAwardDP;
@@ -687,6 +698,8 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 	bDuelScenarioActive = true;
 	bScenarioResultValid = false;
 	DuelScenarioElapsed = 0.0f;
+	DuelGiveUpTimer = 0.0f;
+	DuelGoals.Reset();
 	ScenarioDuelResult = FDAScenarioDuelResult();
 
 	DuelSelectedUid = 0;
@@ -743,8 +756,8 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 		PlayerOwner->bShowMouseCursor = true;
 		PlayerOwner->SetInputMode(FInputModeGameAndUI());
 	}
-	ShowBanner(DuelOpponentName.ToUpper(), TEXT("TIMED PUZZLE"));
-	ShowToast(TEXT("Solve the puzzle before the turn or time limit expires."),
+	ShowBanner(Scenario.Name.IsEmpty() ? DuelOpponentName.ToUpper() : Scenario.Name.ToUpper(), TEXT("TIMED DUEL"));
+	ShowToast(IsTimedDuel() ? TEXT("Win this turn, before the clock runs out.") : TEXT("Win before the turn or time limit expires."),
 		FLinearColor(0.55f, 0.82f, 0.95f));
 	PlaySfx(TEXT("A_DuelStart"), 0.8f);
 	if (UDAMusicSubsystem* Music = UDAMusicSubsystem::Get(OwnerHUD.Get()))
@@ -755,7 +768,7 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 }
 
 bool FDADuelUI::StartPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
-	const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, FString& OutError)
+	const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, const TArray<FDADuelGoal>& Goals, FString& OutError)
 {
 	OutError.Reset();
 	if (IsOpen())
@@ -791,6 +804,7 @@ bool FDADuelUI::StartPracticalDuel(const FString& OpponentId, const FString& Opp
 		return false;
 	}
 	DuelEngine->SetDuelLimits(TurnLimit, TimeLimitSeconds);
+	DuelGoals = Goals;
 	bDuelScenarioActive = true;
 	return true;
 }
@@ -1319,7 +1333,11 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 
 	// Fixed scenarios own their own clocks; the rules engine does not advance
 	// time itself, so the live board is the only place the limit can fire.
-	if (bDuelScenarioActive && DuelMode == EDuelUiMode::Duel && DuelEngine && !DuelEngine->HasWinner())
+	// The clock is the player's: it rests while the board plays an animation
+	// and while the opponent thinks.
+	DuelGiveUpTimer = FMath::Max(0.0f, DuelGiveUpTimer - DeltaSeconds);
+	if (bDuelScenarioActive && DuelMode == EDuelUiMode::Duel && DuelEngine && !DuelEngine->HasWinner()
+		&& !IsDuelPresentationActive() && !DuelEngine->IsAwaitingAi())
 	{
 		DuelScenarioElapsed += FMath::Max(0.0f, DeltaSeconds);
 		DuelEngine->CheckScenarioTimeout(DuelScenarioElapsed);
@@ -1555,11 +1573,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 			if (PlayerOwner->WasInputKeyJustPressed(EKeys::N) || PlayerOwner->WasInputKeyJustPressed(EKeys::End))
 			{
 				UE_LOG(LogDuelAcademyIsland, Verbose, TEXT("DUELKEY end-turn"));
-				DuelEngine->EndTurn();
-				if (DuelEngine->IsAwaitingDiscard())
-				{
-					DuelShowMessage(TEXT("Discard down to six cards before ending the turn."), FLinearColor(0.95f, 0.8f, 0.4f));
-				}
+				RequestDuelEndTurn();
 			}
 		}
 	}
@@ -2542,6 +2556,38 @@ void FDADuelUI::SkipDuelPresentation()
 	}
 }
 
+FString FDADuelUI::GetOpponentPortraitId() const
+{
+	// A timed duel is recorded under its own id, but somebody sits across the table.
+	const FString Seat = bDuelScenarioActive && DuelEngine ? DuelEngine->GetActiveScenario().OpponentId : FString();
+	return Seat.IsEmpty() ? DuelOpponentId : Seat;
+}
+
+bool FDADuelUI::IsTimedDuel() const
+{
+	return bDuelScenarioActive && DuelEngine && DuelEngine->GetActiveScenario().Objective == TEXT("win_this_turn");
+}
+
+void FDADuelUI::RequestDuelEndTurn()
+{
+	if (!DuelEngine)
+	{
+		return;
+	}
+	if (IsTimedDuel() && DuelEngine->GetScenarioTurnsRemaining() <= 0 && DuelGiveUpTimer <= 0.0f
+		&& !DuelEngine->HasPendingChoice())
+	{
+		DuelShowMessage(TEXT("This is your only turn: ending it loses the duel. End it again to give up."));
+		DuelGiveUpTimer = 4.0f;
+		return;
+	}
+	DuelEngine->EndTurn();
+	if (DuelEngine->IsAwaitingDiscard())
+	{
+		DuelShowMessage(TEXT("Discard down to six cards before ending the turn."), FLinearColor(0.95f, 0.8f, 0.4f));
+	}
+}
+
 void FDADuelUI::HandleDuelChoiceHit(const FString& Action, int32 Value)
 {
 	if (!DuelEngine)
@@ -2883,11 +2929,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	}
 	else if (Action == TEXT("endturn"))
 	{
-		DuelEngine->EndTurn();
-		if (DuelEngine->IsAwaitingDiscard())
-		{
-			DuelShowMessage(TEXT("Discard down to six cards before ending the turn."), FLinearColor(0.95f, 0.8f, 0.4f));
-		}
+		RequestDuelEndTurn();
 		return;
 	}
 
@@ -3827,7 +3869,7 @@ void FDADuelUI::TriggerDuelCutIn(EDuelOwner Side, const FString& Expression, con
 	}
 
 	DuelCutInSide = Side;
-	DuelCutInCharacter = Side == EDuelOwner::Player ? TEXT("player") : DuelOpponentId;
+	DuelCutInCharacter = Side == EDuelOwner::Player ? TEXT("player") : GetOpponentPortraitId();
 	DuelCutInExpression = Expression;
 	DuelCutInTitle = Title;
 	DuelCutInSubtitle = Subtitle;
@@ -3973,7 +4015,7 @@ void FDADuelUI::DrawDuelActive()
 	// Top scoreboards.
 	const FLinearColor JadenAccent(0.88f, 0.58f, 0.26f);
 	const FLinearColor PlayerAccent(0.38f, 0.70f, 0.92f);
-	DrawDuelHudBar(OpponentSide, DuelOpponentId, 24.0f, 14.0f, JadenAccent, false, DuelOpponentLpDisplay);
+	DrawDuelHudBar(OpponentSide, GetOpponentPortraitId(), 24.0f, 14.0f, JadenAccent, false, DuelOpponentLpDisplay);
 	DrawDuelHudBar(PlayerSide, TEXT("player"), 1156.0f, 14.0f, PlayerAccent, true, DuelPlayerLpDisplay);
 
 	// Central playmat.  It gives the board a clear silhouette and separates
@@ -3991,6 +4033,7 @@ void FDADuelUI::DrawDuelActive()
 	}
 
 	DrawDuelLog();
+	DrawDuelExamBar();
 
 	// Board helper lambdas.
 	auto IsHoverRect = [this](float X, float Y, float W, float H)
@@ -4261,6 +4304,72 @@ void FDADuelUI::DrawDuelLog()
 		Muted, DX(42.0f), DY(842.0f), GetFont(false), 0.6f * DuelScale, false);
 }
 
+void FDADuelUI::DrawDuelExamBar()
+{
+	if (!DuelEngine || !bDuelScenarioActive)
+	{
+		return;
+	}
+	const float X = 456.0f;
+	const float Y = 14.0f;
+	const float W = 688.0f;
+	const float H = 70.0f;
+	const float TimeLimit = DuelEngine->GetTimeLimit();
+	const float Left = FMath::Max(0.0f, TimeLimit - DuelScenarioElapsed);
+	const bool bHurry = TimeLimit > 0.0f && Left <= FMath::Min(15.0f, TimeLimit * 0.25f);
+	const FLinearColor Accent = bHurry ? FLinearColor(0.98f, 0.38f, 0.32f) : Gold;
+	DrawPanel(DX(X), DY(Y), DS(W), DS(H), FLinearColor(0.022f, 0.042f, 0.062f, 0.96f), Accent);
+	DrawRect(Accent, DX(X), DY(Y), DS(W), 3.0f);
+
+	const bool bTimed = IsTimedDuel();
+	const FDuelScenario& Scenario = DuelEngine->GetActiveScenario();
+	const float TextW = W - 190.0f;
+	const FString Heading = bTimed ? FString::Printf(TEXT("TIMED DUEL  -  %s"), *Scenario.Name.ToUpper()) : FString(TEXT("PRACTICAL EXAM"));
+	DrawShadowText(DuelFit(Heading, TextW, 0.62f), Gold, DX(X + 18.0f), DY(Y + 10.0f), GetFont(false), 0.62f * DuelScale, false);
+	int32 GoalsDone = 0;
+	for (const FDADuelGoal& Objective : DuelGoals)
+	{
+		if (GetDuelGoalCount(Objective) >= Objective.Target) ++GoalsDone;
+	}
+	const FString Goal = bTimed
+		? FString::Printf(TEXT("Win this turn: take %s's Life Points to 0."), *DuelOpponentName)
+		: FString::Printf(TEXT("Objectives complete: %d of %d. They score, win or lose."), GoalsDone, DuelGoals.Num());
+	DrawShadowText(DuelFit(Goal, TextW, 0.72f), Paper, DX(X + 18.0f), DY(Y + 34.0f), GetFont(false), 0.72f * DuelScale, false);
+
+	if (TimeLimit > 0.0f)
+	{
+		const int32 Seconds = FMath::CeilToInt(Left);
+		DrawShadowText(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60), bHurry ? Accent : Paper,
+			DX(X + W - 86.0f), DY(Y + 12.0f), GetFont(true), 1.18f * DuelScale, true);
+		DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.9f), DX(X + W - 156.0f), DY(Y + 54.0f), DS(140.0f), DS(6.0f));
+		DrawRect(Accent, DX(X + W - 156.0f), DY(Y + 54.0f), DS(140.0f * Left / TimeLimit), DS(6.0f));
+	}
+}
+
+int32 FDADuelUI::GetDuelGoalCount(const FDADuelGoal& Goal) const
+{
+	const FDuelResultStats& Stats = DuelEngine->GetResultStats();
+	const TMap<FString, int32> Done = {
+		{ TEXT("battle"), Stats.MonstersDestroyedByBattle }, { TEXT("spells"), Stats.SpellsActivated },
+		{ TEXT("traps"), Stats.TrapsActivated }, { TEXT("damage"), Stats.BattleDamageDealt },
+		{ TEXT("fusion"), Stats.FusionSummons }, { TEXT("ritual"), Stats.RitualSummons },
+		{ TEXT("special_summon"), Stats.SpecialSummons } };
+	return FMath::Min(Done.FindRef(Goal.Id), Goal.Target);
+}
+
+void FDADuelUI::DrawDuelGoals(float X, float Y, float W)
+{
+	for (const FDADuelGoal& Goal : DuelGoals)
+	{
+		const int32 Count = GetDuelGoalCount(Goal);
+		const FLinearColor Color = Count >= Goal.Target ? FLinearColor(0.55f, 0.88f, 0.62f) : Paper;
+		DrawShadowText(DuelFit(Goal.Label, W - 96.0f, 0.6f), Color, DX(X), DY(Y), GetFont(false), 0.6f * DuelScale, false);
+		DrawShadowText(FString::Printf(TEXT("%d / %d"), Count, Goal.Target), Color, DX(X + W - 84.0f), DY(Y),
+			GetFont(false), 0.6f * DuelScale, false);
+		Y += 21.0f;
+	}
+}
+
 void FDADuelUI::DrawDuelHand(const FDuelSide& PlayerSide)
 {
 	if (!DuelEngine)
@@ -4315,10 +4424,18 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		{
 			if (Monster.IsValid()) ++OppMonsterCount;
 		}
-		DrawShadowText(TEXT("HOW TO PLAY"), Muted, DX(RX + 20.0f), DY(RY + 48.0f), GetFont(false), 0.62f * DuelScale, false);
-		DrawWrappedText(
-			TEXT("Click a hand card to inspect it. Summon or Set it from the action list. Select a monster in the Battle Phase to see its attack targets."),
-			DX(RX + 20.0f), DY(RY + 72.0f), DS(RW - 40.0f), GetFont(false), 0.64f * DuelScale, Paper, 3.0f);
+		if (DuelGoals.Num() > 0)
+		{
+			DrawShadowText(TEXT("OBJECTIVES"), Muted, DX(RX + 20.0f), DY(RY + 40.0f), GetFont(false), 0.62f * DuelScale, false);
+			DrawDuelGoals(RX + 20.0f, RY + 60.0f, RW - 40.0f);
+		}
+		else
+		{
+			DrawShadowText(TEXT("HOW TO PLAY"), Muted, DX(RX + 20.0f), DY(RY + 48.0f), GetFont(false), 0.62f * DuelScale, false);
+			DrawWrappedText(
+				TEXT("Click a hand card to inspect it. Summon or Set it from the action list. Select a monster in the Battle Phase to see its attack targets."),
+				DX(RX + 20.0f), DY(RY + 72.0f), DS(RW - 40.0f), GetFont(false), 0.64f * DuelScale, Paper, 3.0f);
+		}
 		DrawRect(DuelLine, DX(RX + 20.0f), DY(RY + 206.0f), DS(RW - 40.0f), 1.0f);
 		DrawShadowText(TEXT("SHORTCUTS"), Muted, DX(RX + 20.0f), DY(RY + 222.0f), GetFont(false), 0.62f * DuelScale, false);
 		DrawShadowText(TEXT("B   Battle Phase"), Paper, DX(RX + 20.0f), DY(RY + 248.0f), GetFont(false), 0.64f * DuelScale, false);
@@ -4561,8 +4678,8 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 			DrawDuelButton(TEXT("BATTLE PHASE"), TEXT("battle"), 0, RX + 20.0f, RY + 704.0f, 150.0f, 36.0f,
 				bCanBattle, FLinearColor(0.82f, 0.48f, 0.28f));
 		}
-		DrawDuelButton(TEXT("END TURN"), TEXT("endturn"), 0, RX + 182.0f, RY + 704.0f, 150.0f, 36.0f,
-			true, FLinearColor(0.42f, 0.68f, 0.86f));
+		DrawDuelButton(DuelGiveUpTimer > 0.0f ? TEXT("GIVE UP") : TEXT("END TURN"), TEXT("endturn"), 0, RX + 182.0f, RY + 704.0f, 150.0f, 36.0f,
+			true, DuelGiveUpTimer > 0.0f ? FLinearColor(0.80f, 0.42f, 0.34f) : FLinearColor(0.42f, 0.68f, 0.86f));
 	}
 	else if (bAiTurn)
 	{
@@ -4881,8 +4998,10 @@ void FDADuelUI::DrawDuelResult()
 		}
 	}
 
-	const FString ResultTitle = bDraw ? TEXT("DUEL DRAW") : (bDuelResultWon ? TEXT("DUEL WON") : TEXT("DUEL LOST"));
-	DrawShadowText(TEXT("DUEL RESULT"), Muted, DX(X + W * 0.5f), DY(Y - 30.0f),
+	const bool bTimed = IsTimedDuel();
+	const FString ResultTitle = bTimed ? (bDuelResultWon ? TEXT("SOLVED") : TEXT("NOT SOLVED"))
+		: bDraw ? TEXT("DUEL DRAW") : (bDuelResultWon ? TEXT("DUEL WON") : TEXT("DUEL LOST"));
+	DrawShadowText(bTimed ? TEXT("TIMED DUEL") : TEXT("DUEL RESULT"), Muted, DX(X + W * 0.5f), DY(Y - 30.0f),
 		GetFont(false), 0.72f * DuelScale, true);
 	DrawShadowText(ResultTitle, Accent,
 		DX(X + W * 0.5f), DY(Y + 24.0f), GetFont(true), 1.9f * DuelScale, true);
@@ -4893,15 +5012,18 @@ void FDADuelUI::DrawDuelResult()
 			: FString::Printf(TEXT("%s WINS THE DUEL"), *DuelOpponentName.ToUpper()));
 	DrawShadowText(ResultSubtitle, Paper,
 		DX(X + W * 0.5f), DY(Y + 82.0f), GetFont(false), 0.84f * DuelScale, true);
+	// Why it is over: a limit, an empty Deck or Exodia does not show in the Life Points.
+	DrawShadowText(DuelFit(DuelEngine->GetResultStats().EndReason, W - 80.0f, 0.62f), Muted,
+		DX(X + W * 0.5f), DY(Y + 104.0f), GetFont(false), 0.62f * DuelScale, true);
 
 	const float PortraitW = 228.0f;
 	const float PortraitH = 248.0f;
-	const float PortraitY = Y + 118.0f;
+	const float PortraitY = Y + 128.0f;
 	const float LeftSlide = (1.0f - Ease) * -260.0f;
 	const float RightSlide = (1.0f - Ease) * 260.0f;
 	const float JadenAlpha = bDraw ? 1.0f : (bDuelResultWon ? 0.56f : 1.0f);
 	const float PlayerAlpha = bDraw ? 1.0f : (bDuelResultWon ? 1.0f : 0.56f);
-	DrawDuelPortrait(DuelOpponentId, DX(X + 44.0f + LeftSlide), DY(PortraitY), DS(PortraitW), DS(PortraitH),
+	DrawDuelPortrait(GetOpponentPortraitId(), DX(X + 44.0f + LeftSlide), DY(PortraitY), DS(PortraitW), DS(PortraitH),
 		bDraw ? FLinearColor(0.56f, 0.54f, 0.48f) : (bDuelResultWon ? FLinearColor(0.52f, 0.38f, 0.22f) : Accent),
 		JadenAlpha, false, bDraw ? FString() : (bDuelResultWon ? TEXT("sad") : TEXT("laugh")));
 	DrawDuelPortrait(TEXT("player"), DX(X + W - 44.0f - PortraitW + RightSlide), DY(PortraitY),
@@ -4920,7 +5042,10 @@ void FDADuelUI::DrawDuelResult()
 		DuelEngine->GetSide(EDuelOwner::Player).LP, *DuelOpponentName.ToUpper(),
 		DuelEngine->GetSide(EDuelOwner::Opponent).LP, DuelEngine->GetTurnNumber()),
 		FLinearColor(0.7f, 0.78f, 0.8f), DX(X + W * 0.5f), DY(Y + 418.0f), GetFont(false), 0.68f * DuelScale, true);
-	const FString ResultQuote = bDraw
+	const FString ResultQuote = bTimed
+		? (bDuelResultWon ? TEXT("Every step in the right order. The timed section is cleared.")
+			: TEXT("There was a way to win this turn. Read every card on the board, your Graveyard and Extra Deck too."))
+		: bDraw
 		? TEXT("\"A draw. Neither of us could break through - we settle this another time.\"")
 		: (bDuelResultWon
 			? TEXT("\"Good duel. You read the field better than I did - come back for a rematch whenever you want.\"")
