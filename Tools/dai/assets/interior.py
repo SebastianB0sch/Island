@@ -166,6 +166,8 @@ def wall(aset, mb, p0, p1, z0, h, thick, mat, inner=None, openings=(), trim=None
                 mb.box((o.c + o.w / 2 - 0.0025, thick / 2, o.z0 + o.h / 2), (0.005, thick, o.h), lm)
                 mb.box((o.c, thick / 2, o.z0 + o.h - 0.0025), (o.w, thick, 0.005), lm)
         else:
+            if hasattr(aset, "windows"):
+                aset.windows.append(((cx, cy, z0 + o.z0), yaw, o.w, o.z1 - o.z0))
             with mb.at((p0[0], p0[1], z0), rot=yaw):
                 fr = o.frame or trim or "M_WindowFrame"
                 cz = (o.z0 + o.z1) / 2
@@ -470,8 +472,9 @@ def blackboard(mb, nc, aset, x, y, z, yaw, w=4.0, h=1.2, lines=(), frame=WOOD, t
         mb.box((0, -0.04, h + 0.03), (w + 0.12, 0.08, 0.06), frame)
         if tray:
             mb.box((0, -0.1, -0.02), (w, 0.14, 0.04), frame)
-            for k in range(4):
-                nc.box((-w * 0.3 + k * 0.12, -0.12, 0.01), (0.08, 0.015, 0.015), "M_IntPaper")
+            with nc.at((x, y, z), rot=yaw):          # (another mesh than the board: it needs the frame as well)
+                for k in range(4):
+                    nc.box((-w * 0.3 + k * 0.12, -0.12, 0.0075), (0.08, 0.015, 0.015), "M_IntPaper")
     for i, line in enumerate(lines):
         aset.text(line, wall_point(x, y, yaw, 0.065, z + h - 0.25 - i * size * 1.6), yaw, size=size,
                   color=(0.96, 0.96, 0.9))

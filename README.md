@@ -383,6 +383,7 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
 ```bash
 .venv/bin/python Tools/preview_asset.py ra --views inside --camera attic --lit --scale-ref   # lit, with a 1.75 m student
 .venv/bin/python Tools/audit_interiors.py obelisk       # floating / sunk / clipping furniture, doors, detail coverage
+.venv/bin/python Tools/clip_check.py                     # academy: anything inside a wall, window, doorway or other item
 .venv/bin/python Tools/storey_report.py academy          # painted vs real windows per floor -> closed storeys
 .venv/bin/python Tools/spec_check.py                     # the interior spec, pass/fail for every location
 .venv/bin/python Tools/people_check.py                   # room for a person at every fast-travel point + NPC spot

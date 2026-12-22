@@ -1,30 +1,12 @@
 [
  {
-  "file": "Meshes/Locations/academy/SM_Academy_Main.fbx",
-  "name": "SM_Academy_Main",
-  "folder": "Locations/academy",
-  "collision": "complex",
-  "nanite": true,
-  "category": "location",
-  "sig": "2e5140048ccb2d56"
- },
- {
-  "file": "Meshes/Locations/academy/SM_Academy_Main_Glass.fbx",
-  "name": "SM_Academy_Main_Glass",
-  "folder": "Locations/academy",
-  "collision": "complex",
-  "nanite": false,
-  "category": "location",
-  "sig": "14f383b26fe4d7e9"
- },
- {
   "file": "Meshes/Locations/academy/SM_Academy_Interior.fbx",
   "name": "SM_Academy_Interior",
   "folder": "Locations/academy",
   "collision": "complex",
   "nanite": true,
   "category": "location",
-  "sig": "af1d6d14713662da"
+  "sig": "d9ccc3d318182904"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Interior_Glass.fbx",
@@ -33,7 +15,34 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "2b5013ca3bc9dfe3"
+  "sig": "689b0a1de34a6603"
+ },
+ {
+  "file": "Meshes/Locations/academy/SM_Academy_Interior_NoCol.fbx",
+  "name": "SM_Academy_Interior_NoCol",
+  "folder": "Locations/academy",
+  "collision": "none",
+  "nanite": true,
+  "category": "location",
+  "sig": "3b30a2157d0e455f"
+ },
+ {
+  "file": "Meshes/Locations/academy/SM_Academy_Main.fbx",
+  "name": "SM_Academy_Main",
+  "folder": "Locations/academy",
+  "collision": "complex",
+  "nanite": true,
+  "category": "location",
+  "sig": "315db8b088628995"
+ },
+ {
+  "file": "Meshes/Locations/academy/SM_Academy_Main_Glass.fbx",
+  "name": "SM_Academy_Main_Glass",
+  "folder": "Locations/academy",
+  "collision": "complex",
+  "nanite": false,
+  "category": "location",
+  "sig": "c9c096f4c5f5f5d1"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Arena.fbx",
@@ -60,16 +69,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "306624182b2771b6"
- },
- {
-  "file": "Meshes/Locations/academy/SM_Academy_Interior_NoCol.fbx",
-  "name": "SM_Academy_Interior_NoCol",
-  "folder": "Locations/academy",
-  "collision": "none",
-  "nanite": true,
-  "category": "location",
-  "sig": "8f3f5a90b2195629"
+  "sig": "afdc75eddd2ebadc"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Glass_NoCol.fbx",
@@ -78,7 +78,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "d24d379541e4ce7b"
+  "sig": "0e37f2bc6e533adf"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Blockers.fbx",
@@ -87,7 +87,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "aa8b8b8a280ff204"
+  "sig": "224ca8f9e646ada5"
  },
  {
   "file": "Meshes/Locations/plaza/SM_Plaza_Main.fbx",
@@ -240,7 +240,7 @@
   "collision": "none",
   "nanite": true,
   "category": "location",
-  "sig": "1041f9443c51d83e"
+  "sig": "8b5ac4770b193072"
  },
  {
   "file": "Meshes/Locations/ra/SM_Ra_Interior_Glass_NoCol.fbx",
@@ -330,7 +330,7 @@
   "collision": "none",
   "nanite": true,
   "category": "location",
-  "sig": "19b0093199d5e39e"
+  "sig": "3d1ed54bf534b5d4"
  },
  {
   "file": "Meshes/Locations/obelisk_boys/SM_ObeliskBoys_Interior_Glass_NoCol.fbx",
@@ -762,7 +762,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "91c0671f133ba03c"
+  "sig": "4e5541b71f1863e4"
  },
  {
   "file": "Meshes/Locations/gym/SM_Gym_Blockers.fbx",
@@ -2184,7 +2184,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "56617b18050bbb10"
+  "sig": "7e2e82f5cea6c1cd"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_academy_crowler_office_NoCol.fbx",
@@ -2211,7 +2211,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "219a5afd4ff68df5"
+  "sig": "8c8ce5abb1d60f6c"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_academy_chancellor_office_NoCol.fbx",
@@ -2238,7 +2238,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "f6da5dbbd121f461"
+  "sig": "e7ef9e6d0a63de65"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_slifer_player_room_NoCol.fbx",
@@ -2265,7 +2265,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "9c0b8d7a7d8ec4f1"
+  "sig": "31b593dc1077f458"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_slifer_banner_room_NoCol.fbx",
@@ -2292,7 +2292,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "8b98fffe50f8e7cb"
+  "sig": "5f4183129bc27a38"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_slifer_jaden_room_NoCol.fbx",
@@ -2301,7 +2301,7 @@
   "collision": "none",
   "nanite": false,
   "category": "location",
-  "sig": "7f337e2a0ef8ec4a"
+  "sig": "587a9451e6420ad2"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_ra_player_room_Shell.fbx",
@@ -2319,7 +2319,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "0530f2c79d7f850c"
+  "sig": "07262f315aede1f4"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_ra_player_room_NoCol.fbx",
@@ -2346,7 +2346,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "f0e325802c27ba4c"
+  "sig": "06436a2ddae850b4"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_obelisk_dining_NoCol.fbx",
@@ -2373,7 +2373,7 @@
   "collision": "complex",
   "nanite": false,
   "category": "location",
-  "sig": "ba7da22880ddc59a"
+  "sig": "bda3cea1f801aa1d"
  },
  {
   "file": "Meshes/Locations/interiors/SM_Interior_obelisk_player_room_NoCol.fbx",

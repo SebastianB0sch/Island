@@ -41,6 +41,8 @@ class AssetSet:
         # open doorways (interior.wall openings without a door leaf): no socket, but wainscots, skirting and
         # wall fixtures must keep clear of them just like of a door - (pos, yaw, width, height)
         self.openings = []
+        # window openings of interior.wall - (pos, yaw, width, height): nothing is mounted across them
+        self.windows = []
 
     # ------------------------------------------------------------------ meshes
     def mesh(self, name):

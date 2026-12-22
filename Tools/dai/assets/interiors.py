@@ -101,6 +101,13 @@ def _window_slots(cell):
     return [(i + 0.5) * (d / n) - d / 2.0 for i in range(n)]
 
 
+def _beam_ys(cell):
+    """Y of the ceiling beams."""
+    d = _dims(cell)[1]
+    n = max(2, int(d / 2.8))
+    return [-d / 2.0 + i * d / n for i in range(1, n)]
+
+
 def _room_shell(shell, nocol, cell, theme):
     from . import doors as DR
     w, d, h = _dims(cell)
@@ -170,8 +177,7 @@ def _room_shell(shell, nocol, cell, theme):
             shell.box((fx - sx * 0.035, yy, 1.72), (0.07, 1.06, 0.04), theme["trim"])       # transom
 
     # ceiling beams for scale / lighting bounce (flush with the ceiling, face to face)
-    for i in range(1, max(2, int(d / 2.8))):
-        yy = -d / 2.0 + i * d / max(2, int(d / 2.8))
+    for yy in _beam_ys(cell):
         shell.box((0.0, yy, h - 0.08), (w - 2 * WT, 0.14, 0.16), theme["trim"])
 
     # room sign above the door, on the wall face, facing into the room
@@ -186,11 +192,13 @@ def _ceiling_lamp(props, nocol, aset, x, y, h, theme, radius, intensity=7000.0, 
     diffuser; the light sits just under the diffuser. (Called inside the room builder, which is lifted by
     FZ onto the finished floor: the geometry is offset back so it hangs from the real ceiling.)"""
     g = h - FZ
+    if any(abs(y - b) < 0.2 for b in getattr(aset, "beam_ys", ())):          # it hangs from the beam above it
+        g, drop = g - 0.16, drop - 0.16
     props.cylinder((x, y, g - 0.03), 0.12, 0.03, theme["metal"], seg=12)
     props.cylinder((x, y, g - drop + 0.05), 0.015, drop - 0.08, theme["metal"], seg=6)
     props.cylinder((x, y, g - drop), 0.34, 0.05, theme["metal"], seg=12)
     nocol.cylinder((x, y, g - drop - 0.12), 0.30, 0.12, theme["glow"], seg=12, cap_top=False)
-    aset.light((x, y, h - drop - 0.18), (1.0, 0.86, 0.66), intensity, radius, shadows=shadows)
+    aset.light((x, y, g + FZ - drop - 0.18), (1.0, 0.86, 0.66), intensity, radius, shadows=shadows)
 
 
 # --------------------------------------------------------------------------- furniture
@@ -470,7 +478,7 @@ def _office(props, nocol, aset, cell, theme, desk_y=1.75, guests=(-0.9, 0.9)):
         _chair(props, gx, yd + 0.95, 0.0, theme)
     _bookshelf(props, fx0 + 0.17, -d / 4.0, 90.0, theme)
     _rug(props, 0.0, 0.0, min(4.0, w - 2.0), min(2.6, d - 2.0), theme)
-    _crest(nocol, props, 0.0, fy0, h - 0.95, theme)
+    _crest(nocol, props, 0.0, fy0, h - 1.06, theme)
     _ceiling_lamp(props, nocol, aset, 0.0, 0.0, h, theme, max(w, d) * 0.60, 6200.0, True)
     aset.light((0.0, yd, h - 0.65), (1.0, 0.84, 0.62), 2600.0, max(w, d) * 0.40)
     return yd
@@ -506,7 +514,7 @@ def _dorm_room(props, nocol, aset, cell, theme):
     _bed(props, fx0 + 0.605, fy0 + 1.105, 180.0, theme)          # head board against the -Y wall
     _desk(props, fx1 - 0.31, fy0 + 1.15, 90.0, 1.25, 0.60, 0.74, theme)
     _chair(props, fx1 - 0.92, fy0 + 1.15, 90.0, theme)
-    _wardrobe(props, fx1 - 0.6, fy1 - 0.31, 180.0, theme)
+    _wardrobe(props, fx1 - 0.67, fy1 - 0.31, 180.0, theme)
     _trunk(props, fx0 + 0.5, fy1 - 0.85, theme)
     _rug(props, 0.0, 0.0, min(2.8, w - 2.0), min(2.0, d - 2.0), theme)
     _poster(nocol, 0.4, fy0, h - 1.15, 0.8, 1.4, theme)
@@ -546,7 +554,7 @@ def _dining(props, nocol, aset, cell, theme):
         _chair(props, x, 1.12, 180.0, theme)
         _chair(props, x, -1.12, 0.0, theme)
     _sideboard(props, 0.0, fy0 + 0.31, min(4.0, w - 3.0), theme, yaw=180.0)
-    _crest(nocol, props, 0.0, fy0, h - 0.95, theme)
+    _crest(nocol, props, 0.0, fy0, h - 1.06, theme)
     # chandelier: gold ring + glow disk on three chains from a ceiling rose
     g = h - FZ                                         # (the builder is lifted by FZ)
     zr = g - 0.70
@@ -688,7 +696,7 @@ def _slifer_bunk_room(props, nocol, aset, cell, theme):
     # Jaden's desk under the -X window, chair facing it
     K.desk(props, nocol, fx0 + 0.3, 0.9, 90.0, w=1.1, d=0.6, hutch=False, rng_seed=3)
     _chair(props, fx0 + 0.85, 0.9, -90.0, theme)
-    DT.duel_disk(nocol, fx0 + 0.3, 1.2, 0.76, 30.0)
+    DT.duel_disk(nocol, fx0 + 0.3, 1.2, 0.79, 30.0)
     # wardrobe in the back-right corner, a colour-box shelf under the +X window
     K.wardrobe(props, fx1 - 0.6, fy0 + 0.31, 180.0, w=1.15, d=0.6, h=2.0)            # (doors to the room)
     props.box_mm((fx1 - 0.3, 0.3, 0.0), (fx1, 1.5, 0.7), "M_IntTrimWhite")
@@ -748,6 +756,7 @@ def build_cell(cell):
     cell_view["_aset_text"] = set_text
     _room_shell(shell, nocol, cell_view, theme)
 
+    aset.beam_ys = _beam_ys(cell)
     kind = str(cell.get("kind", "dorm_room"))
     builder = _BY_ID.get(cid) or _CONTENT.get(kind, _dorm_room)
     # furniture stands on the finished floor (FZ), not on the slab under the floor polygon

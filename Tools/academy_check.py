@@ -36,6 +36,8 @@ Checks (all in the academy's local metres):
           * coplanar faces with different materials (z-fighting) of 0.02 m2 or more,
           * wall-face steps: two large wall faces on (almost) the same plane that meet edge to edge
             0.3 - 4 cm apart (misaligned wall segments).
+  facade  (academy only, no geometry needed: seconds) pilasters and dormers stand midway between the windows
+          beside them and clear of their frames; the rear annex's two window rows share their axes.
 
 Exit code 0 when every check passes. Run with the Blender-as-a-module interpreter (pip install bpy).
 """
@@ -882,6 +884,36 @@ def _coplanar(aset, G=None, min_area=0.02):
     return out
 
 
+def check_facades():
+    """The academy's facade axes: everything on a pier is centred between its neighbouring windows (5 mm) and
+    leaves their frames free; the annex's upper windows stand over the ground floor's."""
+    from dai.assets import academy as A
+    frame = 0.1
+    wing = [x for x, _ in A.win_pos((40.0, A.WY0), (88.0, A.WY0), 14, 1.7)]
+    pav_in = ([y for _, y in A.win_pos((88.0, 2.0), (88.0, -40.0), 12, 1.7)]
+              + [y for _, y in A.win_pos((88.0, 50.0), (88.0, 28.0), 6, 1.7)])
+    lobby = A.LOBBY_WIN_LOW + A.LOBBY_WIN_UP
+    out = []
+    for name, axes, width, wins, w in (
+            ("wing pilaster", A.WING_PILASTERS, 0.9, wing, 1.7), ("wing dormer", A.WING_DORMERS, 0.0, wing, 1.7),
+            ("pavilion pilaster", A.PAV_PILASTERS, 0.9, pav_in[:12], 1.7),
+            ("pavilion dormer (forecourt)", A.PAV_DORMERS_IN, 0.0, pav_in, 1.7),
+            ("pavilion dormer (outer)", A.PAV_DORMERS_OUT, 0.0, A.EB_WIN_E, 1.7),
+            ("lobby pilaster", A.LOBBY_PILASTERS, 1.2, lobby, 2.6)):
+        for a in axes:
+            lo = max((v for v in wins if v <= a), default=None)
+            hi = min((v for v in wins if v > a), default=None)
+            if lo is not None and hi is not None and abs((lo + hi) / 2 - a) > 0.005:
+                out.append(f"{name} at {a:.2f} is {a - (lo + hi) / 2:+.3f} m off its pier")
+            for v in (lo, hi):
+                if v is not None and width and abs(v - a) < (width + w) / 2 + frame:
+                    out.append(f"{name} at {a:.2f} covers the window at {v:.2f}")
+    for x in A.ANX_WIN_N:
+        if min(abs(x - u) for u in A.ANX_WIN_NU) > 0.005:
+            out.append(f"annex: no upper window over the ground floor window at x {x:.2f}")
+    return out
+
+
 def _cell(cid):
     """A portal room (dai/assets/interiors.py) with its story marks (anchors.json) as NPC spots, flooded from
     the arrival point inside its door."""
@@ -909,7 +941,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--location", default="academy",
                     help=f"{', '.join(sorted(LOCATIONS))} or cell:<interior id> (a portal room of interiors.json)")
-    ap.add_argument("--only", default="doors,paths,npcs,walls")
+    ap.add_argument("--only", default="doors,paths,npcs,walls,facade")
     ap.add_argument("--json", default=None)
     ap.add_argument("--limit", type=int, default=30)
     ap.add_argument("--region", default=None, help="x0,y0,x1,y1,sx,sy,sz: walk grid over that box only, "
@@ -917,6 +949,10 @@ def main(argv):
     args = ap.parse_args(argv)
     only = set(args.only.split(","))
     global LOC
+    if only == {"facade"} and args.location == "academy":       # needs no building
+        lst = check_facades()
+        print("\n".join([f"[facade] {len(lst)}"] + ["   " + line for line in lst]))
+        return 1 if lst else 0
     _record_openings()
     blend.reset_scene()
     t = time.time()
@@ -932,6 +968,8 @@ def main(argv):
     res = {}
     if "npcs" in only:
         res["npcs"] = check_npcs(aset, print)
+    if "facade" in only and args.location == "academy":
+        res["facade"] = check_facades()
     G = Geo(aset) if only & {"doors", "paths", "walls"} else None
     if "doors" in only:
         res["doors"] = check_doors(aset, G, print)

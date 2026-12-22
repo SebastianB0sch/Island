@@ -93,6 +93,68 @@ What it checks:
   round, guest chairs, two book cases, globe, crest. Office side windows are in the door half of the room, so
   the book cases and cabinets stand on clear walls.
 
+## Facade alignment pass (2026-12-22)
+
+The pilasters were spaced by facade length / window count, but a window row is pulled in from both ends
+(`win_us`), so its pitch is smaller and the two drifted apart along each facade. The windows are real openings
+that the rooms behind them are laid out from, so they stay; what stands on the piers now takes its position from
+the windows (`win_pitch` and the axis constants above `WIN` in `academy.py`).
+
+| Where | Before | Now |
+|---|---|---|
+| wing pilasters (both long sides), dorm banners | up to 0.6 m off the piers, over the frames of 4 of the 14 window columns | on the pier centres, symmetrical about the portal (x 64) |
+| pavilion pilasters, forecourt side | 0.45 m off, over 2 of the 12 window columns; the end ones stuck out past the corner | on the pier centres, inside the corners |
+| entrance hall side walls | the middle pilaster ran up across the upper window at y -45 | six pilasters on a 6 m module, one window (upper or lower) centred between each pair |
+| roof dormers | wing dormers centred on x 61.25, 2.75 m off the facade's axis | mid-bay over the piers, symmetrical about each facade's axis |
+| rear annex | nine upper windows over eight lower ones on other axes; the hall partitions met two of them mid-pane | upper row over the lower one, plus one over the entrance; no partition behind a window |
+| arena drum | low windows 9 cm off the tall ones above | same axes |
+| forecourt gardens, their lamps and benches | centred on (61, -23) | centred where the wing portal's axis (x 64) and the pavilion portal's (y -19) cross |
+| notice cases / posters on the wing corridor piers | 6 cm off | on the pier centres |
+
+`academy_check.py --only facade` checks these axes in about a second (it is part of the full run too).
+
+The six academy meshes this changes, `layout.json` and `assets.json` are regenerated.
+
+(The partitions that still ended behind a window on the upper storeys were moved in the pass below.)
+
+## Clipping pass (2026-12-22)
+
+`Tools/clip_check.py` tests every modelled part and catalog prop of the building against every wall, window,
+doorway, ceiling and every other item. Props are tested with points sampled on their real mesh, not with their
+bounding box. 1.5 cm is allowed, so that things can touch.
+
+```powershell
+python Tools/clip_check.py                                        # the academy (~2 min)
+python Tools/clip_check.py --location cell:academy_crowler_office # a portal room (interiors.json)
+python Tools/clip_check.py --strict                               # also the joints inside one piece of furniture
+```
+
+| Check | Before | Now |
+|---|---|---|
+| academy: inside a wall, inside another item, across a window or doorway, floating | 8,360 at first; part of these were false alarms, since removed from the check | **0** |
+| the ten portal rooms, the four Academy ones included | 8 rooms with faults (lamp canopies inside a beam, wall crests touching the crown moulding) | **0** |
+
+Seven faults planted on purpose (cabinet across a window, bench in a doorway, desk in a counter, painting in
+mid air ...) were all reported.
+
+What changed in the building:
+- **Partitions** on the pavilions' and wings' upper storeys end on a pier between two windows, not behind a pane.
+- **Small fixtures** (switches, outlets, clocks, extinguishers, air conditioners, smoke detectors, pennants, plants,
+  lamps) are placed last (`Late` in `academy.py`): each goes to the nearest free spot of its room, clear of
+  furniture, rails, beams, windows and doors, or is left out when there is none.
+- **Built-in cabinets** stop at doors and at windows that reach down to them; nothing tall stands on them in front of
+  a window.
+- **Pictures, clocks and mirrors** hang exactly on the wall face; banners hang clear of the wall.
+- **Books, trophies and duel disks** stand on the real shelf levels and fit under the next shelf.
+- **Ceiling beams** run from wall to wall (or to the edge of the raised strip at the windows), and the lights hang in
+  the bays between them.
+- **Curtains** end under coffers and beams; attic windows are as high as the attic rooms.
+- **Seats** in the study halls and carrels face their desks; the teachers' lounge has a TV corner.
+
+What it does not test: joints inside one piece of furniture (`--strict` lists them for reading), the leaves of open
+doors and walking room (`academy_check.py --only doors,npcs,paths`), and modelled parts hanging in mid air (only
+catalog props are tested for that).
+
 ## Results (final run, 2026-11-11)
 
 | Check | First run | Final |
