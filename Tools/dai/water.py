@@ -128,7 +128,10 @@ SHORE_SIZE = 2048
 SHORE_DEPTH_M = 8.0        # T_WaterShore.R = 1 at this depth
 SHORE_DIST_M = 40.0        # T_WaterShore.G = 1 this far out from the waterline
 WET_BAND_M = 4.0           # T_WaterShore.A falls to 0 this far up the bank / beach
+WET_DEPTH_M = 1.2          # ... and at this depth under the water
 EDGE_FADE_M = 220.0        # waves die away towards the edge of the fine ocean grid (flat, coarse sea beyond)
+JOIN_CALM_M = (18.0, 60.0)              # no waves / full waves this far from where a river joins the lake or the sea
+LAKE_MASK_MARGIN_M = 30.0               # two texels of the wave mask: the lake's own shore reads 1
 
 
 def _smoothstep(e0, e1, x):
@@ -144,10 +147,23 @@ def _resize(a, size, order=1):
     return out[:size, :size]
 
 
-def wave_mask(h, sp):
+def river_joins(rivers):
+    """[(x, y)] of the stretches where river records run into the lake (their first metres) or the sea."""
+    out = []
+    for r in rivers:
+        p = np.asarray(r["points"], np.float64)
+        if abs(p[0, 2] - C.LAKE_LEVEL) < 0.1:
+            out += [tuple(q) for q in p[:7, :2]]
+        out += [tuple(q) for q in p[p[:, 2] < 0.3][:, :2]]
+    return out
+
+
+def wave_mask(h, sp, level=None, joins=()):
     """Wave amplitude scale 0..1 on the heightfield grid: deep open water 1, shallows and sheltered water
     (the harbour basin behind the breakwater, coves, between the sea stacks) calm, 0 at the edge of the domain
-    so the coarse far sea stays flat and the mesh rings do not crack."""
+    so the coarse far sea stays flat and the mesh rings do not crack. With `level` (the water raster) the lake
+    and its banks are 1. Within JOIN_CALM_M of a river's join (`joins`) the waves die out: the river's own
+    surface does not move with them."""
     sea = (h < 0.0).astype(np.float32)
     depth = np.clip(-h, 0.0, None)
     shoal = _smoothstep(0.4, 9.0, depth)                       # waves feel the bottom
@@ -161,7 +177,15 @@ def wave_mask(h, sp):
     xs = -half + np.arange(res) * sp
     edge = half - np.maximum(np.abs(xs)[None, :], np.abs(xs)[:, None])
     m = m * _smoothstep(12.0, 12.0 + EDGE_FADE_M, edge) * sea
-    return ndimage.gaussian_filter(m.astype(np.float32), 4.0 / sp, mode="nearest")
+    m = ndimage.gaussian_filter(m.astype(np.float32), 4.0 / sp, mode="nearest")
+    if level is not None:
+        lake = np.isfinite(level) & (np.abs(level - C.LAKE_LEVEL) < 1e-3)
+        if lake.any():
+            m = np.where((ndimage.distance_transform_edt(~lake) * sp < LAKE_MASK_MARGIN_M) & (h > 0.0), 1.0, m)
+    for x, y in joins:
+        d = np.hypot(xs[None, :] - x, -xs[:, None] - y)
+        m = m * _smoothstep(JOIN_CALM_M[0], JOIN_CALM_M[1], d)
+    return m.astype(np.float32)
 
 
 def shore_map(h, level, sp):
@@ -173,15 +197,21 @@ def shore_map(h, level, sp):
     d_out, idx = ndimage.distance_transform_edt(~wet, return_indices=True)
     d_out = d_out.astype(np.float32) * sp
     near_level = lv[idx[0], idx[1]]                                              # level of the nearest water
+    # signed distance from the waterline (> 0 in the water), measured from between the last wet and the first
+    # dry cell and eased over a cell or two: the raster's staircase would show in the foam rim and the wet band
+    sd = np.where(wet, d_in - 0.5 * sp, 0.5 * sp - d_out).astype(np.float32)
+    sd = ndimage.gaussian_filter(sd, 1.2, mode="nearest")
     r = depth.astype(np.float32)
-    g = np.clip(d_in / SHORE_DIST_M, 0.0, 1.0)
-    b = ndimage.gaussian_filter(wet.astype(np.float32), 0.8)
-    a = (1.0 - np.clip(d_out / WET_BAND_M, 0.0, 1.0)) * (1.0 - _smoothstep(0.25, 1.1, h - near_level)) * (~wet)
-    a = ndimage.gaussian_filter(a.astype(np.float32), 0.7)
+    g = np.clip(sd / SHORE_DIST_M, 0.0, 1.0) * wet
+    b = _smoothstep(-0.75 * sp, 2.0 * sp, sd)                    # three cells wide, mostly under the water
+    # the wet band fades up the bank, and on into the water with depth: it has no edge at the waterline
+    bank = (1.0 - _smoothstep(0.0, WET_BAND_M, -sd)) * (1.0 - _smoothstep(0.25, 1.1, h - near_level))
+    bed = 1.0 - _smoothstep(0.0, WET_DEPTH_M, lv - h)
+    a = ndimage.gaussian_filter(np.where(wet, bed, bank).astype(np.float32), 1.1, mode="nearest")
     return r, g, b, a
 
 
-def save_maps(h, level, sp, out_textures):
+def save_maps(h, level, sp, out_textures, rivers=()):
     """Writes T_WaveMask.png / T_WaterShore.png and returns the wave mask bytes (row 0 = north)."""
     from PIL import Image
     from . import atomic
@@ -189,7 +219,7 @@ def save_maps(h, level, sp, out_textures):
     def u8(x):
         return (np.clip(x, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
-    m = u8(_resize(wave_mask(h, sp), WAVE_MASK_SIZE))
+    m = u8(_resize(wave_mask(h, sp, level, river_joins(rivers)), WAVE_MASK_SIZE))
     atomic.save_image(Image.fromarray(np.stack([m, m, m], -1), "RGB"), os.path.join(out_textures, "T_WaveMask.png"),
                       optimize=True)
     chans = [u8(_resize(c, SHORE_SIZE)) for c in shore_map(h, level, sp)]

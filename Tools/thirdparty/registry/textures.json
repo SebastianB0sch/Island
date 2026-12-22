@@ -8,6 +8,7 @@
    "contrast": 0.22
   },
   "Grunge": {
+   "patch": {"axes": "xy", "width": 0.2, "feather": 0.055},
    "albedo": "polyhaven/textures/white_plaster_02/color.jpg",
    "normal": "polyhaven/textures/white_plaster_02/normal.jpg",
    "normal_gl": true,
@@ -32,6 +33,7 @@
    "contrast": 0.3
   },
   "Paving": {
+   "patch": {"axes": "x", "width": 0.045, "feather": 0.003},
    "albedo": "polyhaven/textures/rectangular_paving/rectangular_paving_diff_1k.jpg",
    "normal": "polyhaven/textures/rectangular_paving/rectangular_paving_nor_gl_1k.jpg",
    "normal_gl": true,
@@ -50,12 +52,14 @@
    "contrast": 0.35
   },
   "Corrugated": {
+   "patch": {"axes": "x"},
    "albedo": "polyhaven/textures/corrugated_iron/corrugated_iron_diff_1k.jpg",
    "normal": "polyhaven/textures/corrugated_iron/corrugated_iron_nor_gl_1k.jpg",
    "normal_gl": true,
    "contrast": 0.35
   },
   "RoofTiles": {
+   "patch": {"axes": "x", "width": 0.045, "feather": 0.003},
    "albedo": "polyhaven/textures/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
    "normal": "polyhaven/textures/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
    "normal_gl": true,
@@ -74,6 +78,7 @@
    "contrast": 0.4
   },
   "Sand": {
+   "patch": {"axes": "x", "width": 0.2, "feather": 0.055},
    "albedo": "ambientcg/Ground092A/Ground092A_2K-JPG_Color.jpg",
    "normal": "ambientcg/Ground092A/Ground092A_2K-JPG_NormalGL.jpg",
    "normal_gl": true,
@@ -86,18 +91,21 @@
    "contrast": 0.35
   },
   "Fabric": {
+   "patch": {"axes": "xy"},
    "albedo": "ambientcg/Fabric034/Fabric034_1K-JPG_Color.jpg",
    "normal": "ambientcg/Fabric034/Fabric034_1K-JPG_NormalGL.jpg",
    "normal_gl": true,
    "contrast": 0.25
   },
   "Grass": {
+   "patch": {"axes": "xy"},
    "albedo": "polyhaven/textures/leafy_grass/leafy_grass_diff_2k.jpg",
    "normal": "polyhaven/textures/leafy_grass/leafy_grass_nor_gl_2k.jpg",
    "normal_gl": true,
    "contrast": 0.4
   },
   "WaterNormal": {
+   "patch": {"axes": "xy"},
    "normal": "3dtextures/Water_001/Water_001_NORM.jpg",
    "normal_gl": true
   },

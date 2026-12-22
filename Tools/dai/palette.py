@@ -155,7 +155,7 @@ MATERIALS = {
     "M_Ocean":          dict(kind="water", color=_c(0.05, 0.35, 0.50), rough=0.05, detail=None, waves="ocean",
                              mask=True, shore=True, foam=0.9, crest=0.7, wave_strength=0.5),
     "M_LakeWater":      dict(kind="water", color=_c(0.10, 0.45, 0.45), rough=0.05, detail=None, waves="lake",
-                             mask=False, shore=True, foam=0.25, crest=0.0, wave_scale=0.0022, wave_strength=0.3),
+                             mask=True, shore=True, foam=0.25, crest=0.0, wave_scale=0.0022, wave_strength=0.3),
     # rivers, the creek and the ponds: flows along +V of UV0 (terrain_mesh.river_surface)
     "M_River":          dict(kind="river", color=_c(0.12, 0.42, 0.40), rough=0.05, detail=None, flow=0.9,
                              foam=0.8, wave_strength=0.45),

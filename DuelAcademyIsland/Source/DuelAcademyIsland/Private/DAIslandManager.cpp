@@ -522,18 +522,19 @@ DAWater::FWaveField ADAIslandManager::MakeWaveField(bool bLake) const
 	const TArray<FDAWave>& Set = bLake ? LakeWaveCache : OceanWaveCache;
 	Field.Waves = Set.GetData();
 	Field.NumWaves = Set.Num();
+	// The mask calms the shallows, the harbour basin and, on the lake as well, the water where a river joins.
+	if (WaveMaskSize > 0 && WaveMask.Num() == WaveMaskSize * WaveMaskSize)
+	{
+		Field.Mask = WaveMask.GetData();
+		Field.MaskSize = WaveMaskSize;
+		Field.MaskMinX = WaveMaskMin.X;
+		Field.MaskMinY = WaveMaskMin.Y;
+		Field.MaskMaxX = WaveMaskMax.X;
+		Field.MaskMaxY = WaveMaskMax.Y;
+	}
 	if (!bLake)
 	{
-		// Only the sea is masked (shallows, harbour basin) and flattened towards the far rings of SM_Ocean.
-		if (WaveMaskSize > 0 && WaveMask.Num() == WaveMaskSize * WaveMaskSize)
-		{
-			Field.Mask = WaveMask.GetData();
-			Field.MaskSize = WaveMaskSize;
-			Field.MaskMinX = WaveMaskMin.X;
-			Field.MaskMinY = WaveMaskMin.Y;
-			Field.MaskMaxX = WaveMaskMax.X;
-			Field.MaskMaxY = WaveMaskMax.Y;
-		}
+		// Only the sea is flattened towards the far rings of SM_Ocean.
 		Field.FadeStart = WaveFadeStart;
 		Field.FadeEnd = WaveFadeEnd;
 	}

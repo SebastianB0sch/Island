@@ -1734,7 +1734,7 @@
   "rough": 0.05,
   "detail": null,
   "waves": "lake",
-  "mask": false,
+  "mask": true,
   "shore": true,
   "foam": 0.25,
   "crest": 0.0,

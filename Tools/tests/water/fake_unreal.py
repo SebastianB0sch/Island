@@ -87,6 +87,9 @@ SamplerSourceMode = _enum("SamplerSourceMode", "SSM_FROM_TEXTURE_ASSET", "SSM_WR
                           "SSM_CLAMP_WORLD_GROUP_SETTINGS")
 MaterialShadingModel = _enum("MaterialShadingModel", "MSM_UNLIT", "MSM_DEFAULT_LIT", "MSM_SINGLE_LAYER_WATER")
 BlendMode = _enum("BlendMode", "BLEND_OPAQUE", "BLEND_MASKED", "BLEND_TRANSLUCENT", "BLEND_ADDITIVE")
+MaterialVectorCoordTransformSource = _enum("MaterialVectorCoordTransformSource", "TRANSFORMSOURCE_TANGENT",
+                                           "TRANSFORMSOURCE_WORLD")
+MaterialVectorCoordTransform = _enum("MaterialVectorCoordTransform", "TRANSFORM_TANGENT", "TRANSFORM_WORLD")
 TranslucencyLightingMode = _enum("TranslucencyLightingMode", "TLM_VOLUMETRIC_NON_DIRECTIONAL",
                                  "TLM_SURFACE_PER_PIXEL_LIGHTING")
 TextureMipValueMode = _enum("TextureMipValueMode", "TMVM_NONE", "TMVM_MIP_LEVEL", "TMVM_MIP_BIAS")
@@ -161,6 +164,7 @@ EXPRESSIONS = {
     "MaterialExpressionAbs": (("Input",), ("",), ()),
     "MaterialExpressionFrac": (("Input",), ("",), ()),
     "MaterialExpressionNormalize": (("VectorInput",), ("",), ()),
+    "MaterialExpressionTransform": (("Input",), ("",), ("transform_source_type", "transform_type")),
     "MaterialExpressionFresnel": (("ExponentIn", "BaseReflectFractionIn", "Normal"), ("",),
                                   ("exponent", "base_reflect_fraction")),
     "MaterialExpressionDepthFade": (("Opacity", "FadeDistance"), ("",), ("opacity_default", "fade_distance_default")),
@@ -430,7 +434,8 @@ def _zip(fn, a, b):
 
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
-             vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0), scene=None, exposure=1.0):
+             vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
+             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
@@ -533,6 +538,12 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return tuple(abs(x) for x in pin(node, "Input"))
         if cls == "Frac":
             return tuple(x - math.floor(x) for x in pin(node, "Input"))
+        if cls == "Transform":
+            if (node.prop("transform_source_type"), node.prop("transform_type")) != (
+                    MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT, MaterialVectorCoordTransform.TRANSFORM_WORLD):
+                raise NotImplementedError("evaluate: Transform other than tangent to world")
+            v = pin(node, "Input")
+            return tuple(v[0] * t + v[1] * b + v[2] * n for t, b, n in zip(*tangents, vertex_normal))
         if cls == "Normalize":
             v = pin(node, "VectorInput")
             length = math.sqrt(sum(x * x for x in v)) or 1.0
