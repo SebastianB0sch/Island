@@ -291,7 +291,7 @@ void FDuelEngine::PayNegatedCosts(const FDuelCard& Activated)
 			});
 		return;
 	}
-	if (EffectRuntime) EffectRuntime->PayNegatedCosts(Activated);
+	if (EffectRuntime) EffectRuntime->PayActivationCosts(Activated, false);
 }
 
 bool FDuelEngine::OfferMonsterNegation(const FDuelCard& Source, TFunction<void(bool)> OnDone)

@@ -694,7 +694,10 @@ Roboto, so spacing is close but not exact.
 - A cost is paid for the activation. When a Spell or Trap is negated, `FDuelEngine::PayNegatedCosts` charges it anyway
   and asks the player what to discard or Tribute. Costs of cards written in the engine are in its table; every other
   cost comes from the card's `on_activate` script. A new engine-written card with a cost needs a row there.
-  A card that is not negated still pays when it resolves.
+- The opponent pays a scripted cost when the player gets the chance to answer (`PayActivationCosts(Card, true)`), so an
+  answer cannot save them the cost. The player's own cards pay on resolution or on negation; nothing else can come in
+  between, so the result is the same.
+- A card's cost must be payable on top of Chain Energy's fee, which is taken first.
 - Level, ATK and DEF filters never match a Spell or Trap, and `special_summon` skips cards that are not monsters
   ("Gravekeeper's" also names a Spell).
 - Anything that moves a monster between the two sides goes through `TakeControl` / `ReturnControl`: they keep a Trap

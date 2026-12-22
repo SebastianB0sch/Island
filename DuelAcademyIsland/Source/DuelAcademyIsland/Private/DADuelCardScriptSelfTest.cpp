@@ -4136,6 +4136,43 @@ namespace DADuelSystemsSelfTest
 			B.Settle();
 			Check(B.Has(B.Me().Monsters, TEXT("Gravekeeper's Spy")) && FBoard::Count(B.Me().Monsters) == 1, TEXT("Gravekeeper's Spy cannot summon a Spell Card"));
 		}
+		for (const int32 Lp : { 2400, 2600 })
+		{
+			FBoard B(Db, TEXT("CARD_382"));
+			B.Put(EDuelOwner::Opponent, TEXT("Chain Energy"), EDuelZone::SpellTrap);
+			B.Setup.PlayerLp = Lp;
+			B.Setup.PlayerHand = { B.Card(TEXT("Final Countdown")) };
+			B.Start();
+			B.Settle();
+			const bool bDone = B.Cast(TEXT("Final Countdown"));
+			Check(bDone == (Lp == 2600) && B.Me().LP == (Lp == 2600 ? 100 : 2400), TEXT("a cost must be payable on top of Chain Energy"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_383"));
+			B.Put(EDuelOwner::Player, TEXT("Spiritual Fire Art - Kurenai"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Ultimate Baseball Kid"));
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Put(EDuelOwner::Player, TEXT("Summoned Skull"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Lightning Vortex")), B.Card(TEXT("Baby Dragon")), B.Card(TEXT("Baby Dragon")) };
+			B.Start();
+			B.Settle();
+			const int32 Trap = B.Find(B.Me().Spells, TEXT("Spiritual Fire Art - Kurenai"));
+			B.Duel.EndTurn();
+			bool bAnswered = false;
+			int32 Paid = 0;
+			for (int32 Guard = 0; Guard < 80 && !B.Duel.IsOver() && (B.Duel.IsAwaitingAi() || B.Duel.HasPendingChoice()); ++Guard)
+			{
+				if (!B.Duel.HasPendingChoice()) B.Duel.RunOpponentTurn();
+				else if (!bAnswered && B.Has(B.Foe().Spells, TEXT("Lightning Vortex")) && B.Offers(Trap))
+				{
+					bAnswered = true;
+					Paid = B.Foe().Graveyard.Num();
+					B.Pick({ Trap });
+				}
+				else B.Duel.AutoAnswerPendingChoice();
+			}
+			Check(bAnswered && Paid == 1 && B.Has(B.Foe().Graveyard, TEXT("Lightning Vortex")), TEXT("the opponent pays for a Spell before it is answered"));
+		}
 	}
 
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)

@@ -5886,6 +5886,8 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	{
 		return false;
 	}
+	// Chain Energy is paid first, so the card's own cost has to be payable from what is left.
+	const int32 PlayCost = EffectRuntime ? EffectRuntime->GetHandPlayCost() : 0;
 	const FString& Name = Card.Data.Name;
 	const bool bFieldSpell = IsFieldSpellCard(Card);
 	if (!bFieldSpell && EmptySpellZone(Card.Controller) == INDEX_NONE)
@@ -5923,7 +5925,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Premature Burial"))
 	{
-		return State.LP > 800 && EmptyMonsterZone(Side) != INDEX_NONE
+		return State.LP > 800 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE
 			&& State.Graveyard.ContainsByPredicate([this](const FDuelCard& C)
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
@@ -5939,7 +5941,7 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	}
 	if (Name == TEXT("Autonomous Action Unit"))
 	{
-		return State.LP >= 1500 && EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
+		return State.LP >= 1500 + PlayCost && EmptyMonsterZone(Side) != INDEX_NONE && EmptySpellZone(Side) != INDEX_NONE
 			&& SideRef(Opp).Graveyard.ContainsByPredicate([this](const FDuelCard& C)
 			{
 				return C.IsMonster() && CanBeSpecialSummonedByEffect(C);
@@ -8701,6 +8703,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 		if (Candidates.Num() > 0)
 		{
 			RevealActivatedTrap(*Trap, TrapSide);
+			if (EffectRuntime) EffectRuntime->PayActivationCosts(*Trap, true);
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(TrapSide).Name, *CardName(*Trap));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToTrap, Prompt, TrapUid, Candidates,
@@ -8762,6 +8765,7 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 		CollectSetCardResponses(EDuelTimingWindow::ResponseToActivation, Candidates, SpellUid);
 		if (Candidates.Num() > 0)
 		{
+			if (EffectRuntime) EffectRuntime->PayActivationCosts(*Spell, true);
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(Caster).Name, *CardName(*Spell));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToActivation, Prompt, SpellUid, Candidates,

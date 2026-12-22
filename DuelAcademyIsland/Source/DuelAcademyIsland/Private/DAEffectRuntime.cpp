@@ -832,6 +832,7 @@ void FDAEffectRuntime::ResetForNewDuel()
 	DeferredResponses.Reset();
 	bForceDeferredStart = false;
 	UsedThisTurn.Reset();
+	PaidActivations.Reset();
 	UsedThisDuel.Reset();
 	Counters.Reset();
 	LingeringModifiers.Reset();
@@ -1132,6 +1133,7 @@ void FDAEffectRuntime::OnDuelStart()
 void FDAEffectRuntime::OnTurnStart(EDuelOwner Side)
 {
 	UsedThisTurn.Reset();
+	PaidActivations.Reset();
 	UsedBattleProtectionUids.Reset();
 	ResetTurnRestrictions();
 	FDEffectEvent Event;
@@ -1424,8 +1426,9 @@ void FDAEffectRuntime::OnRitualSummon(FDuelCard& Card)
 	RecomputeContinuous();
 }
 
-void FDAEffectRuntime::PayNegatedCosts(const FDuelCard& Card)
+void FDAEffectRuntime::PayActivationCosts(const FDuelCard& Card, bool bKeep)
 {
+	if (PaidActivations.Remove(Card.Uid) > 0 && !bKeep) return;
 	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
 	if (!Engine || Engine->bWinnerSet || !Scripts) return;
 	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::OnActivate);
@@ -1438,6 +1441,7 @@ void FDAEffectRuntime::PayNegatedCosts(const FDuelCard& Card)
 		Context.Event = Event;
 		Context.Chooser = Card.Controller;
 		Context.bCostsOnly = true;
+		Context.bKeepPayment = bKeep;
 		FString Error;
 		bool bPayable = true;
 		for (const TSharedPtr<FJsonObject>& Cost : Script.Costs) bPayable &= CanPayCost(Cost, Context, Error);
@@ -2956,13 +2960,15 @@ bool FDAEffectRuntime::TryStartScript(const FDEffectScript& Script, const FDuelC
 	{
 		return false;
 	}
-	if (IsOncePerTurnBlocked(Script, SourceCard) || !IsSourceAvailable(Script, SourceCard, Event))
+	// A card whose cost is paid was activated legally; paying may be what changed the board since.
+	const bool bPaid = Event.Trigger == EDEffectTrigger::OnActivate && PaidActivations.Contains(SourceCard.Uid);
+	if ((!bPaid && IsOncePerTurnBlocked(Script, SourceCard)) || !IsSourceAvailable(Script, SourceCard, Event))
 	{
 		return false;
 	}
 
 	const FDuelCard ConditionSubject = Event.EventCard.Uid > 0 ? Event.EventCard : SourceCard;
-	if (!EvaluateCondition(Script.Condition, ConditionSubject, SourceCard, Event))
+	if (!bPaid && !EvaluateCondition(Script.Condition, ConditionSubject, SourceCard, Event))
 	{
 		return false;
 	}
@@ -3270,6 +3276,19 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 	{
 		return;
 	}
+	if (const FDEffectContext* Paid = !Context.bCostsPaid && !Context.bCostsOnly && Context.Script.Trigger == EDEffectTrigger::OnActivate
+		? PaidActivations.Find(Context.SourceCard.Uid) : nullptr)
+	{
+		Context.CostUids = Paid->CostUids;
+		SetReference(Context);
+		if (Context.Script.Costs.ContainsByPredicate([](const TSharedPtr<FJsonObject>& Cost) { return ReadString(Cost, TEXT("op")) == TEXT("tribute"); }))
+		{
+			Context.Reference = Paid->Reference;
+			Context.ReferenceAtk = Paid->ReferenceAtk;
+		}
+		Context.bCostsPaid = true;
+		PaidActivations.Remove(Context.SourceCard.Uid);
+	}
 	if (!Context.bCostsPaid)
 	{
 		for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
@@ -3304,6 +3323,7 @@ void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
 	}
 	if (Context.bCostsOnly)
 	{
+		if (Context.bKeepPayment) PaidActivations.Add(Context.SourceCard.Uid, Context);
 		bExecuting = bPreviousExecuting;
 		if (!bPreviousExecuting && !bDispatchingEvents)
 		{
@@ -3720,7 +3740,10 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	ResolveCostTargets(Cost, Context, Targets);
 	const FDuelSide& Side = Engine->GetSide(Context.SourceCard.Controller);
 
-	if (Op == TEXT("pay_lp") && Side.LP < Amount)
+	// A card still in the hand also has to be played from there (Chain Energy).
+	const int32 PlayUid = Context.SourceCard.Uid;
+	const int32 PlayCost = Side.Hand.ContainsByPredicate([PlayUid](const FDuelCard& C) { return C.Uid == PlayUid; }) ? HandPlayCost : 0;
+	if (Op == TEXT("pay_lp") && Side.LP < Amount + PlayCost)
 	{
 		OutError = TEXT("not enough Life Points");
 		return false;
