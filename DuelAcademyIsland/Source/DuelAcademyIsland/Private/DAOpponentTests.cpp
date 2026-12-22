@@ -72,11 +72,6 @@ bool FDAOpponentRosterTest::RunTest(const FString& Parameters)
 		Opponents->IsDuelistUnlocked(TEXT("jaden"), TEXT(""), TEXT("Slifer"), Flags, 0, Reason));
 	TestFalse(TEXT("Jaden locked without met flag"),
 		Opponents->IsDuelistUnlocked(TEXT("jaden"), TEXT(""), TEXT("Slifer"), TSet<FString>(), 0, Reason));
-	TestTrue(TEXT("Jaden scheduled in arena Monday AM"),
-		Opponents->CanDuelAtLocation(TEXT("jaden"), TEXT("academy"), TEXT("academy_arena"), TEXT("Monday"), TEXT("AM"), Reason));
-	TestFalse(TEXT("Jaden not scheduled in volcano"),
-		Opponents->CanDuelAtLocation(TEXT("jaden"), TEXT("volcano"), TEXT(""), TEXT("Monday"), TEXT("AM"), Reason));
-
 	TestTrue(TEXT("Unlock Jaden email"), Opponents->UnlockEmail(TEXT("jaden"), TEXT("jaden_01")));
 	TestTrue(TEXT("Jaden email visible"), Opponents->IsEmailUnlocked(TEXT("jaden"), TEXT("jaden_01")));
 	TestTrue(TEXT("Mark Jaden email read"), Opponents->MarkEmailRead(TEXT("jaden"), TEXT("jaden_01")));

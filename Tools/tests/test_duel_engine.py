@@ -1,7 +1,7 @@
 """The shipped duel engine, compiled outside Unreal and played.
 
-Tools/tests/duel/build.py copies the duel sources (rules engine, effect runtime, opponent profiles, puzzle
-runtime and their self-tests) unmodified and builds them against small stand-ins for the Unreal types.
+Tools/tests/duel/build.py copies the duel sources (rules engine, effect runtime, opponent profiles, puzzles,
+exams, decks, shop, collection and their self-tests) unmodified and builds them against small stand-ins for the Unreal types.
 The resulting runner executes the same self-tests as the DA* automation tests plus whole AI-vs-AI duels and
 duels with a randomised player. Skipped when no C++ compiler is installed.
 
@@ -44,6 +44,17 @@ class DuelEngineTests(unittest.TestCase):
 
     def test_puzzles(self):
         self.play("puzzles")
+
+    def test_exams(self):
+        self.play("exams")
+
+    def test_economy(self):
+        """The -DAEconomySelfTest suite: packs, collection, ante, deck legality, duel rewards."""
+        self.play("economy")
+
+    def test_automation(self):
+        """The DuelAcademy.* automation tests (opponents, puzzles, exams)."""
+        self.play("automation")
 
     def test_ai_duels_finish(self):
         self.play("selftest", "300")

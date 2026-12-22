@@ -286,7 +286,6 @@ const FDAIProfileDef* FindAIProfile(const FString& Id) const;
 bool GetDeckCards(const FString& Id, TArray<int32>& OutMain, TArray<int32>& OutExtra) const;
 
 bool IsDuelistUnlocked(Id, PlayerTitle, PlayerDorm, const TSet<FString>& Flags, DayIndex, FString& OutReason) const;
-bool CanDuelAtLocation(Id, Zone, Interior, Weekday, Period, FString& OutReason) const;
 FString ResolveDeckFor(Id, const TMap<FString,int32>& Counters) const;
 
 FDAOpponentDuelOutcome RecordDuelResult(Id, bool bPlayerWon, bool bDraw = false);
@@ -448,7 +447,7 @@ The remaining A05 gap is **effect coverage**, not recipe coverage. Decks include
 
 ### 4.6 A08 â€” interiors
 
-Roster schedules use proposed interior ids such as `academy_arena`, `academy_classroom`, `academy_exam_room`, `academy_office`, `academy_shop`, `slifer_common`, `slifer_banner_room`, `ra_common`, `obelisk_common`, `obelisk_girls_common`, `abandoned_hall`, `gym_main`. A08 must either create these ids or publish a mapping; `CanDuelAtLocation` treats an empty interior schedule as â€œany interior in that zoneâ€.
+Roster schedules use proposed interior ids such as `academy_arena`, `academy_classroom`, `academy_exam_room`, `academy_office`, `academy_shop`, `slifer_common`, `slifer_banner_room`, `ra_common`, `obelisk_common`, `obelisk_girls_common`, `abandoned_hall`, `gym_main`. A08 must either create these ids or publish a mapping. The schedule is descriptive data: characters are placed by `Content/Data/World/spawns.json`, which often puts them elsewhere (Topher stands in the Ra cafeteria, the roster says forest), so it must not gate a walk-up duel. The unused `CanDuelAtLocation` check that would have done so was removed.
 
 ### 4.7 A03 â€” story flags
 

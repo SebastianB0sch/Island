@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -199,6 +200,8 @@ public:
 	TCHAR& operator[](int32 I) { return S[(size_t)I]; }
 	const char* begin() const { return S.data(); }
 	const char* end() const { return S.data() + S.size(); }
+	char* begin() { return S.data(); }
+	char* end() { return S.data() + S.size(); }
 
 	FString& operator+=(const FString& O) { S += O.S; return *this; }
 	FString& operator+=(const TCHAR* O) { S += O; return *this; }
@@ -241,6 +244,8 @@ public:
 	FString Right(int32 N) const { return FString(S.substr((size_t)(Len() - FMath::Clamp(N, 0, Len())))); }
 	FString LeftChop(int32 N) const { return Left(Len() - N); }
 	FString RightChop(int32 N) const { return Right(Len() - N); }
+	void LeftChopInline(int32 N) { *this = LeftChop(N); }
+	void RightChopInline(int32 N) { *this = RightChop(N); }
 	FString Mid(int32 Start, int32 N = INT_MAX) const { return Start >= Len() ? FString() : FString(S.substr((size_t)FMath::Max(0, Start), (size_t)N)); }
 	bool FindChar(TCHAR C, int32& Out) const { const size_t P = S.find(C); Out = P == std::string::npos ? INDEX_NONE : (int32)P; return Out != INDEX_NONE; }
 	bool Split(const FString& Sep, FString* L, FString* R) const
@@ -299,6 +304,7 @@ public:
 };
 
 typedef FString FName;
+#define NAME_None FName()
 struct FText
 {
 	FString V;
@@ -306,6 +312,8 @@ struct FText
 	const FString& ToString() const { return V; }
 	bool IsEmpty() const { return V.IsEmpty(); }
 };
+
+enum class EAllowShrinking : uint8 { No, Yes };
 
 // ---- containers -----------------------------------------------------------------------------------------
 
@@ -350,6 +358,7 @@ public:
 	void Append(std::initializer_list<T> L) { for (const T& X : L) Add(X); }
 	void Insert(const T& X, int32 I) { T Copy = X; V.insert(V.begin() + I, std::move(Copy)); }
 	void RemoveAt(int32 I, int32 N = 1) { if (N <= 0) return; Range(I); Range(I + N - 1); V.erase(V.begin() + I, V.begin() + I + N); }
+	void RemoveAt(int32 I, int32 N, EAllowShrinking) { RemoveAt(I, N); }
 	void RemoveAtSwap(int32 I) { Range(I); if (I != Num() - 1) V[(size_t)I] = std::move(V.back()); V.pop_back(); }
 	int32 Remove(const T& X) { const T Copy = X; return RemoveAll([&Copy](const T& Y) { return Y == Copy; }); }
 	int32 RemoveSingle(const T& X) { const int32 I = Find(X); if (I == INDEX_NONE) return 0; RemoveAt(I); return 1; }
@@ -371,7 +380,9 @@ public:
 
 	template <class U> int32 Find(const U& X) const { for (int32 I = 0; I < Num(); ++I) if (Ptr()[I] == X) return I; return INDEX_NONE; }
 	template <class U> bool Find(const U& X, int32& Out) const { Out = Find(X); return Out != INDEX_NONE; }
+	template <class U> int32 FindLast(const U& X) const { for (int32 I = Num() - 1; I >= 0; --I) if (Ptr()[I] == X) return I; return INDEX_NONE; }
 	template <class U> bool Contains(const U& X) const { return Find(X) != INDEX_NONE; }
+	template <class U> int32 IndexOfByKey(const U& X) const { return Find(X); }
 	template <class P> int32 IndexOfByPredicate(P Pred) const { for (int32 I = 0; I < Num(); ++I) if (Pred(Ptr()[I])) return I; return INDEX_NONE; }
 	template <class P> bool ContainsByPredicate(P Pred) const { return IndexOfByPredicate(Pred) != INDEX_NONE; }
 	template <class P> T* FindByPredicate(P Pred) { const int32 I = IndexOfByPredicate(Pred); return I == INDEX_NONE ? nullptr : Ptr() + I; }
@@ -388,6 +399,12 @@ public:
 		return true;
 	}
 };
+
+namespace Algo
+{
+	/** Drops adjacent duplicates and returns the new length; the caller trims the array. */
+	template <class T> int32 Unique(TArray<T>& A) { return (int32)(std::unique(A.begin(), A.end()) - A.begin()); }
+}
 
 inline int32 FString::ParseIntoArray(TArray<FString>& Out, const TCHAR* Delim, bool bCullEmpty) const
 {
@@ -443,13 +460,16 @@ public:
 	const V* Find(const K& Key) const { auto It = Index.find(Key); return It == Index.end() ? nullptr : &E[It->second].Value; }
 	V FindRef(const K& Key) const { const V* P = Find(Key); return P ? *P : V(); }
 	bool Contains(const K& Key) const { return Find(Key) != nullptr; }
-	V& Add(const K& Key, V Value)
+	/** By reference like UE's: Add(X.Id, MoveTemp(X)) copies the key before it moves the value. */
+	V& Add(const K& InKey, V&& Value)
 	{
+		const K Key = InKey;
 		if (V* P = Find(Key)) { *P = std::move(Value); return *P; }
 		Index[Key] = E.Num();
 		E.Add(TPair<K, V>{ Key, std::move(Value) });
 		return E.Last().Value;
 	}
+	V& Add(const K& Key, const V& Value) { V Copy = Value; return Add(Key, std::move(Copy)); }
 	V& Add(const K& Key) { return Add(Key, V()); }
 	template <class U> V& Emplace(const K& Key, U&& Value) { return Add(Key, V(std::forward<U>(Value))); }
 	V& FindOrAdd(const K& Key) { if (V* P = Find(Key)) return *P; return Add(Key, V()); }
@@ -624,8 +644,21 @@ public:
 	bool FileExists(const TCHAR* Path) const { return FPaths::FileExists(Path); }
 };
 
-struct FPlatformTime { static double Seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); } };
-struct FPlatformMisc { static void RequestExit(bool) {} };
+enum class EGuidFormats { Digits };
+struct FGuid
+{
+	uint32 Part[4] = {};
+	static FGuid NewGuid() { static uint32 Next = 0; FGuid G; G.Part[0] = (uint32)std::time(nullptr); G.Part[3] = ++Next; return G; }
+	FString ToString(EGuidFormats) const { return FString::Printf("%08X%08X%08X%08X", Part[0], Part[1], Part[2], Part[3]); }
+};
+
+struct FPlatformTime
+{
+	static uint64 Cycles64() { return (uint64)std::chrono::steady_clock::now().time_since_epoch().count(); }
+	static uint32 Cycles() { return (uint32)Cycles64(); }
+	static double Seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+};
+struct FPlatformMisc { static void RequestExit(bool) {} static void RequestExitWithStatus(bool, uint8, const TCHAR* = nullptr) {} };
 struct FCommandLine { static FString& Line() { static FString L; return L; } static const TCHAR* Get() { return *Line(); } };
 struct FParse
 {
@@ -643,6 +676,46 @@ struct FParse
 	static bool Value(const TCHAR* Line, const TCHAR* Match, int32& Out) { FString S; if (!Value(Line, Match, S)) return false; Out = FCString::Atoi(*S); return true; }
 };
 
+// ---- math types and multicast delegates -------------------------------------------------------------------
+
+struct FVector
+{
+	double X = 0, Y = 0, Z = 0;
+	FVector() = default;
+	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+	static const FVector ZeroVector;
+};
+inline const FVector FVector::ZeroVector{};
+struct FLinearColor
+{
+	float R = 0, G = 0, B = 0, A = 1;
+	FLinearColor() = default;
+	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+};
+
+/** AddDynamic is a macro in UE; as a member template the call sites read the same. */
+template <class... P> struct TShimMulticast
+{
+	struct FBinding { void* Object; std::function<void(P...)> Call; };
+	std::vector<FBinding> Bound;
+	template <class U, class C, class... Q> void AddDynamic(U* Object, void (C::*Fn)(Q...))
+	{
+		Bound.push_back({ Object, [Object, Fn](P... Args) { (Object->*Fn)(Args...); } });
+	}
+	template <class U, class C, class... Q> void AddUniqueDynamic(U* Object, void (C::*Fn)(Q...)) { RemoveAll(Object); AddDynamic(Object, Fn); }
+	template <class U, class C, class... Q> void RemoveDynamic(U* Object, void (C::*)(Q...)) { RemoveAll(Object); }
+	void RemoveAll(const void* Object)
+	{
+		Bound.erase(std::remove_if(Bound.begin(), Bound.end(), [Object](const FBinding& B) { return B.Object == Object; }), Bound.end());
+	}
+	bool IsBound() const { return !Bound.empty(); }
+	void Broadcast(P... Args) const { const auto Copy = Bound; for (const FBinding& B : Copy) B.Call(Args...); }
+};
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE(Name) struct Name : TShimMulticast<> {}
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(Name, T1, N1) struct Name : TShimMulticast<T1> {}
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(Name, T1, N1, T2, N2) struct Name : TShimMulticast<T1, T2> {}
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(Name, T1, N1, T2, N2, T3, N3) struct Name : TShimMulticast<T1, T2, T3> {}
+
 // ---- engine objects the duel code mentions but never needs headless ----------------------------------------
 
 struct FTickerDelegate
@@ -657,11 +730,36 @@ struct FTSTicker
 	FDelegateHandle AddTicker(const FTickerDelegate&, float = 0.f) { return {}; }
 	void RemoveTicker(const FDelegateHandle&) {}
 };
-class UObject { public: virtual ~UObject() = default; };
+class UObject;
+class UWorld;
+struct UClass { bool ImplementsInterface(const UClass*) const { return true; } };
+class UObject
+{
+public:
+	virtual ~UObject() = default;
+	static UClass* StaticClass() { static UClass C; return &C; }
+	UClass* GetClass() const { return StaticClass(); }
+	FString GetName() const { return "Object"; }
+	UWorld* GetWorld() const { return nullptr; }
+};
+template <class To, class From> To* Cast(From* P) { return dynamic_cast<To*>(P); }
+template <class T> class TWeakObjectPtr
+{
+	T* P = nullptr;
+public:
+	TWeakObjectPtr() = default;
+	TWeakObjectPtr(T* In) : P(In) {}
+	bool IsValid() const { return P != nullptr; }
+	T* Get() const { return P; }
+	T* operator->() const { return P; }
+	void Reset() { P = nullptr; }
+};
+inline UObject* GetTransientPackage() { return nullptr; }
+/** Garbage collected by never being freed before exit. */
+template <class T> T* NewObject(UObject* = nullptr) { static std::vector<std::unique_ptr<T>> Alive; Alive.push_back(std::make_unique<T>()); return Alive.back().get(); }
 class UInterface : public UObject {};
 class USaveGame : public UObject {};
 class FSubsystemCollectionBase { public: template <class T> T* InitializeDependency() { return nullptr; } };
-class UWorld;
 /** One process-wide game instance; the runner registers the subsystems it creates. */
 class UGameInstance : public UObject
 {
@@ -777,8 +875,21 @@ template <class C = TCHAR> struct TJsonReaderFactory
 	static TSharedRef<TJsonReader<C>> Create(const FString& In) { auto R = MakeShared<TJsonReader<C>>(); R->Text = In; return R; }
 };
 
+/** Writes compact JSON; the game only ever reads it back. */
+template <class C = TCHAR> struct TJsonWriter { FString* Out = nullptr; };
+template <class C = TCHAR> struct TJsonWriterFactory
+{
+	static TSharedRef<TJsonWriter<C>> Create(FString* Out) { auto W = MakeShared<TJsonWriter<C>>(); W->Out = Out; return W; }
+};
+
 struct FJsonSerializer
 {
+	template <class C> static bool Serialize(const TSharedPtr<FJsonObject>& Object, const TSharedPtr<TJsonWriter<C>>& Writer)
+	{
+		if (!Object.IsValid()) return false;
+		Write(FJsonValueObject(Object), Writer->Out->S);
+		return true;
+	}
 	template <class C> static bool Deserialize(const TSharedPtr<TJsonReader<C>>& R, TSharedPtr<FJsonValue>& Out)
 	{
 		const char* P = *R->Text;
@@ -805,5 +916,30 @@ struct FJsonSerializer
 private:
 	static void Space(const char*& P, const char* E) { while (P < E && std::isspace((unsigned char)*P)) ++P; }
 	static bool Str(const char*& P, const char* E, std::string& Out);
+	static void Write(const FJsonValue& V, std::string& Out);
+	static void WriteString(const std::string& In, std::string& Out);
 	static TSharedPtr<FJsonValue> Parse(const char*& P, const char* E, FString& Error);
 };
+
+// ---- automation tests -------------------------------------------------------------------------------------
+
+#define WITH_DEV_AUTOMATION_TESTS 1
+namespace EAutomationTestFlags { enum { EditorContext = 1, EngineFilter = 2 }; }
+class FAutomationTestBase
+{
+public:
+	FString Name;
+	int32 Checks = 0, Failures = 0;
+	explicit FAutomationTestBase(const TCHAR* InName) : Name(InName) { All().push_back(this); }
+	virtual ~FAutomationTestBase() = default;
+	virtual bool RunTest(const FString& Parameters) = 0;
+	static std::vector<FAutomationTestBase*>& All() { static std::vector<FAutomationTestBase*> Tests; return Tests; }
+	void AddError(const FString& What) { ++Failures; std::printf("FAIL %s: %s\n", *Name, *What); }
+	bool TestTrue(const FString& What, bool b) { ++Checks; if (!b) AddError(What); return b; }
+	bool TestFalse(const FString& What, bool b) { return TestTrue(What, !b); }
+	template <class T> bool TestNotNull(const FString& What, const T* P) { return TestTrue(What, P != nullptr); }
+	template <class A, class B> bool TestEqual(const FString& What, const A& Got, const B& Want) { return TestTrue(What, Got == Want); }
+};
+#define IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Title, Flags) \
+	struct Class : FAutomationTestBase { using FAutomationTestBase::FAutomationTestBase; bool RunTest(const FString& Parameters) override; }; \
+	static Class Class##Instance(Title);

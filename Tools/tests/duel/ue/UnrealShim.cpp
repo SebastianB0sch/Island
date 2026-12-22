@@ -135,3 +135,44 @@ TSharedPtr<FJsonValue> FJsonSerializer::Parse(const char*& P, const char* E, FSt
 	V->Type = EJson::Number;
 	return V;
 }
+
+void FJsonSerializer::WriteString(const std::string& In, std::string& Out)
+{
+	Out += '"';
+	for (const char C : In)
+	{
+		if (C == '"' || C == '\\') { Out += '\\'; Out += C; }
+		else if ((unsigned char)C < 0x20) { char B[8]; std::snprintf(B, sizeof(B), "\\u%04x", C); Out += B; }
+		else Out += C;
+	}
+	Out += '"';
+}
+
+void FJsonSerializer::Write(const FJsonValue& V, std::string& Out)
+{
+	bool bFirst = true;
+	const auto Comma = [&] { if (!bFirst) Out += ','; bFirst = false; };
+	switch (V.Type)
+	{
+	case EJson::String: WriteString(V.S.S, Out); break;
+	case EJson::Boolean: Out += V.B ? "true" : "false"; break;
+	case EJson::Number: { char B[40]; std::snprintf(B, sizeof(B), "%.17g", V.N); Out += B; break; }
+	case EJson::Array:
+		Out += '[';
+		for (const auto& X : V.A) { Comma(); if (X.IsValid()) Write(*X, Out); else Out += "null"; }
+		Out += ']';
+		break;
+	case EJson::Object:
+		Out += '{';
+		if (V.O.IsValid()) for (const auto& P : V.O->Values)
+		{
+			Comma();
+			WriteString(P.Key.S, Out);
+			Out += ':';
+			if (P.Value.IsValid()) Write(*P.Value, Out); else Out += "null";
+		}
+		Out += '}';
+		break;
+	default: Out += "null"; break;
+	}
+}

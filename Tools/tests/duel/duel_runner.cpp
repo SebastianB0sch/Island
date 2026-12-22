@@ -1,12 +1,65 @@
 // Command-line host for the shipped duel engine; see build.py.
 //
-//   duel_runner --content <Content dir> rules | effects | puzzles | selftest [N] | interactive [N] | stress [N]
+//   duel_runner --content <Content dir> rules | effects | puzzles | exams | economy | automation | selftest [N] | interactive [N] | stress [N]
 
 #include "DADuelEngine.h"
+#include "DACalendarSubsystem.h"
+#include "DADeckLogic.h"
 #include "DADuelRulesSelfTest.h"
+#include "DAEconomyTests.h"
 #include "DAEffectRuntimeSelfTest.h"
+#include "DAExamSelfTest.h"
+#include "DAExamSubsystem.h"
+#include "DAInventorySubsystem.h"
 #include "DAOpponentSubsystem.h"
+#include "DAProfileSubsystem.h"
 #include "DAPuzzleSelfTest.h"
+#include "DAShopSubsystem.h"
+#include "DAStorySubsystem.h"
+#include "DATitleSystem.h"
+
+/** Creates a subsystem the way the game instance does. */
+template <class T> T* Start(FSubsystemCollectionBase& Collection)
+{
+	static T Subsystem;
+	UGameInstance::Register(&Subsystem);
+	Subsystem.Initialize(Collection);
+	return &Subsystem;
+}
+
+int RunEconomy(FSubsystemCollectionBase& Collection, UCardDatabaseSubsystem* Database)
+{
+	Start<UDASaveSubsystem>(Collection);
+	Start<UDACalendarSubsystem>(Collection);
+	Start<UDATitleSystem>(Collection);
+	Start<UDAProfileSubsystem>(Collection)->InitializeNewGame("Test Student");
+	Start<UDAStorySubsystem>(Collection);
+	UDAShopSubsystem* Shop = Start<UDAShopSubsystem>(Collection);
+	UDAInventorySubsystem* Inventory = Start<UDAInventorySubsystem>(Collection);
+	UDADeckLogic* Decks = Start<UDADeckLogic>(Collection);
+	int32 Failures = 0;
+	const FString Summary = DAEconomyTests::Run(Inventory, Shop, Decks, Database, &Failures);
+	TArray<FString> Lines;
+	Summary.ParseIntoArray(Lines, "\n");
+	for (const FString& Line : Lines)
+	{
+		if (Line.StartsWith("FAIL") || Line.StartsWith("RESULT")) std::printf("%s\n", *Line);
+	}
+	return Failures == 0 && Summary.Contains("RESULT") ? 0 : 1;
+}
+
+/** The DuelAcademy.* automation tests of the opponent, puzzle and exam subsystems. */
+int RunAutomation()
+{
+	int Failed = 0;
+	for (FAutomationTestBase* Test : FAutomationTestBase::All())
+	{
+		const bool bOk = Test->RunTest("") && Test->Failures == 0;
+		std::printf("%s %s (%d checks)\n", bOk ? "PASS" : "FAIL", *Test->Name, Test->Checks);
+		Failed += !bOk;
+	}
+	return Failed || FAutomationTestBase::All().empty() ? 1 : 0;
+}
 
 int main(int Argc, char** Argv)
 {
@@ -52,6 +105,9 @@ int main(int Argc, char** Argv)
 	if (Suite == "rules") return Report(FDuelRulesSelfTest::Run(&Database));
 	if (Suite == "effects") return Report(FDAEffectRuntimeSelfTest::Run(&Database));
 	if (Suite == "puzzles") return Report(FDAPuzzleSelfTest::Run(&Database));
+	if (Suite == "exams") return Report(FDAExamSelfTest::Run(&Database));
+	if (Suite == "economy") return RunEconomy(Collection, &Database);
+	if (Suite == "automation") return RunAutomation();
 	if (Suite == "selftest") return Text(FDuelEngine::RunSelfTest(&Database, N > 0 ? N : 200));
 	if (Suite == "interactive") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100));
 	if (Suite == "stress") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100, true));

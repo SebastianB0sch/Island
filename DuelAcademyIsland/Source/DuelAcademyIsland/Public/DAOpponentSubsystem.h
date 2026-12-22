@@ -501,10 +501,6 @@ public:
 	bool IsDuelistUnlocked(const FString& OpponentId, const FString& PlayerTitle, const FString& PlayerDorm,
 		const TSet<FString>& Flags, int32 DayIndex, FString& OutReason) const;
 
-	/** Whether the opponent is scheduled in this zone/interior at this weekday/period. */
-	bool CanDuelAtLocation(const FString& OpponentId, const FString& Zone, const FString& Interior,
-		const FString& Weekday, const FString& Period, FString& OutReason) const;
-
 	/** Returns the default deck or the highest satisfied evolution deck. */
 	FString ResolveDeckFor(const FString& OpponentId, const TMap<FString, int32>& Counters) const;
 

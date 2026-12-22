@@ -23,4 +23,5 @@ class UDASaveSubsystem : public UGameInstanceSubsystem
 public:
 	void RegisterPayloadProvider(IDASavePayloadProvider*) {}
 	void UnregisterPayloadProvider(IDASavePayloadProvider*) {}
+	void RequestAutosave(const FString&) {}
 };

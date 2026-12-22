@@ -43,8 +43,20 @@ SOURCES = [
     "DAOpponentSubsystem",
     "DAPuzzleRuntime",
     "DAPuzzleSelfTest",
+    "DAOpponentTests",
+    "DAProfileSubsystem",
+    "DACalendarSubsystem",
+    "DATitleSystem",
+    "DADeckLogic",
+    "DAInventorySubsystem",
+    "DAShopSubsystem",
+    "DAEconomyTests",
+    "DAExamSubsystem",
+    "DAExamSelfTest",
+    "DAExamTests",
+    "DAPuzzleTests",
 ]
-STUBBED = {"DASaveGame.h"}
+STUBBED = {"DASaveGame.h", "DAStorySubsystem.h"}
 # UE's own warning set differs, so only the ones that mean a real bug are errors.
 FLAGS = ["-std=c++20", "-w", "-Werror=format", "-Werror=return-type", "-Werror=uninitialized"]
 

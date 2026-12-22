@@ -815,45 +815,6 @@ bool UDAOpponentSubsystem::IsDuelistUnlocked(const FString& OpponentId, const FS
 	return true;
 }
 
-bool UDAOpponentSubsystem::CanDuelAtLocation(const FString& OpponentId, const FString& Zone,
-	const FString& Interior, const FString& Weekday, const FString& Period, FString& OutReason) const
-{
-	OutReason.Reset();
-	const FDAOpponentDef* Opponent = FindOpponent(OpponentId);
-	if (!Opponent)
-	{
-		OutReason = FString::Printf(TEXT("Unknown duelist '%s'."), *OpponentId);
-		return false;
-	}
-	if (Opponent->Schedule.Num() == 0)
-	{
-		return true;
-	}
-	for (const FDAOpponentScheduleSlot& Slot : Opponent->Schedule)
-	{
-		if (!Slot.Zone.Equals(Zone, ESearchCase::IgnoreCase))
-		{
-			continue;
-		}
-		if (!Slot.Interior.IsEmpty() && !Slot.Interior.Equals(Interior, ESearchCase::IgnoreCase))
-		{
-			continue;
-		}
-		if (Slot.Weekdays.Num() > 0 && !Slot.Weekdays.Contains(Weekday))
-		{
-			continue;
-		}
-		if (Slot.Periods.Num() > 0 && !Slot.Periods.Contains(Period))
-		{
-			continue;
-		}
-		return true;
-	}
-	OutReason = FString::Printf(TEXT("%s is not scheduled at %s/%s on %s %s."),
-		*Opponent->Name, *Zone, *Interior, *Weekday, *Period);
-	return false;
-}
-
 FString UDAOpponentSubsystem::ResolveDeckFor(const FString& OpponentId, const TMap<FString, int32>& Counters) const
 {
 	const FDAOpponentDef* Opponent = FindOpponent(OpponentId);
