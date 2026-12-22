@@ -329,21 +329,30 @@ void FDuelEngine::CompleteFusion(EDuelOwner Side, const FString& FusionType, int
 void FDuelEngine::PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual)
 {
 	const int32 Uid = Card.Uid;
-	const EDuelPosition Suggested = PreferredSummonPosition(Card, Side);
-	if (!PlaceMonster(Side, Card, true, Suggested))
+	if (!PlaceMonster(Side, Card, true, EDuelPosition::Attack))
 	{
 		MoveToGrave(Card, TEXT("no monster zone"), false);
 		return;
 	}
-	RequestOption(Side, Card, FString::Printf(TEXT("Special Summon %s in which position?"), *CardName(Card)),
+	ChooseSummonPosition(Side, Uid, [this, Side, Uid, bRitual](FDuelCard&) { FinishSpecialProcedure(Side, Uid, bRitual); });
+}
+
+void FDuelEngine::ChooseSummonPosition(EDuelOwner Side, int32 Uid, TFunction<void(FDuelCard&)> OnChosen)
+{
+	FDuelCard* Placed = FindMonster(Uid);
+	if (!Placed) return;
+	const EDuelPosition Suggested = PreferredSummonPosition(*Placed, Side);
+	Placed->Position = Suggested;
+	Placed->bSpecialSummoned = true;
+	RequestOption(Side, *Placed, FString::Printf(TEXT("Special Summon %s in which position?"), *CardName(*Placed)),
 		{ TEXT("Attack Position"), TEXT("Defense Position") }, Suggested == EDuelPosition::Attack ? 0 : 1,
-		[this, Side, Uid, bRitual](int32 Index)
+		[this, Uid, OnChosen](int32 Index)
 		{
-			if (FDuelCard* Placed = FindMonster(Uid))
-			{
-				Placed->Position = Index == 0 ? EDuelPosition::Attack : EDuelPosition::Defense;
-				FinishSpecialProcedure(Side, Uid, bRitual);
-			}
+			FDuelCard* Chosen = FindMonster(Uid);
+			if (!Chosen || bWinnerSet) return;
+			Chosen->Position = Index == 0 ? EDuelPosition::Attack : EDuelPosition::Defense;
+			if (EffectRuntime) EffectRuntime->RecomputeContinuous();
+			OnChosen(*Chosen);
 		});
 }
 

@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed.",
   "notes": [
-    "Follows any face-up Gradius on its side, at that card's printed ATK and DEF."
+    "Tied to the selected Gradius, whose current ATK and DEF it copies."
   ],
   "scripts": [
     {
@@ -17,7 +17,11 @@
         {
           "op": "inherent_special_summon",
           "target": "$self",
-          "position": "attack"
+          "position": "choose"
+        },
+        {
+          "op": "tie",
+          "target": "$target"
         }
       ],
       "duration": "instant",
@@ -39,7 +43,15 @@
           }
         ]
       },
-      "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed."
+      "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed.",
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
+          "name": "Gradius",
+          "face_up": true
+        }
+      }
     },
     {
       "id": "676_mirror",
@@ -48,24 +60,16 @@
         {
           "op": "modify_atk",
           "target": "$self",
-          "amount": 1200,
-          "mode": "per_card",
-          "count_zone": "self_monster",
-          "count_filter": {
-            "name": "Gradius",
-            "face_up": true
-          }
+          "amount": 0,
+          "mode": "atk",
+          "of": "$tied"
         },
         {
           "op": "modify_def",
           "target": "$self",
-          "amount": 800,
-          "mode": "per_card",
-          "count_zone": "self_monster",
-          "count_filter": {
-            "name": "Gradius",
-            "face_up": true
-          }
+          "amount": 0,
+          "mode": "def",
+          "of": "$tied"
         }
       ],
       "duration": "while_face_up",
@@ -99,12 +103,7 @@
             "zone": "self_monster"
           },
           {
-            "count_zone": "self_monster",
-            "count_filter": {
-              "name": "Gradius",
-              "face_up": true
-            },
-            "count_max": 0
+            "custom": "tie_broken"
           }
         ]
       },

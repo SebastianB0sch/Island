@@ -315,7 +315,7 @@ equip list, so a card is never counted twice.
 | `negate_attack` | none | Sets the one-shot attack-negation flag consumed by the engine after `on_attack_target`. |
 | `battle_position_lock` | `target`, `mode` | `cannot_change` or `defense_at_end` (applied by `OnBattleEnd`). |
 | `destruction_replacement` / `destroy_replace` | `target`, `mode` | `cannot_be_destroyed`, `cannot_be_destroyed_by_battle`, `banish_instead`. Effect-destruction still works when only battle immunity is registered. |
-| `summon_lock` | `player`, `mode` | `normal`, `special`, `both`, `normal_only`, `special_only`. |
+| `summon_lock` | `player`, `mode` | `normal` (Normal and Flip Summons; Setting stays allowed), `normal_only` (Normal Summon and Set), `special` / `special_only`, `both` (every Summon; Setting stays allowed). |
 | `spirit_return` | `target` | Registers a Spirit Monster that returns to the hand in its controller's End Phase. |
 | `union_equip` / `union_unequip` | `target`, `position` | Moves a Union monster between the Monster Zone and a Spell/Trap slot while preserving `EquippedToUid`. |
 
@@ -402,7 +402,7 @@ One-shot:
 | `swap_deck_and_graveyard`, `reset_duelists` | none; `count` | Reversal of Graves; Fiber Jar. |
 | `win_duel`, `win_countdown` | `reason`; `count` | Destiny Board; Final Countdown. |
 | `become_monster` | `monster_type`, `attribute`, `level`, `atk`, `def`, `position`, `mode` | The Trap becomes a monster (Embodiment of Apophis). |
-| `tie` | `target` | The source and the target leave the field together; later scripts refer to it as `$tied`. |
+| `tie` | `target` | The source and the target leave the field together; later scripts refer to it as `$tied`. A monster can be tied too (Gradius' Option): `modify_atk` / `modify_def` with `mode: atk` / `def` and `of: $tied` then copy the current value, after every other bonus. |
 | `tribute` | `target` | Tributes as part of the effect. |
 | `skip_turn` | `player`, `count` | That player's next turns are skipped. |
 | `peek_hand` | `player` | Shows one card of that hand. |
@@ -463,6 +463,14 @@ play however the card leaves the field). `battle_position_lock` with
 position until the end of its controller's next turn. Custom conditions:
 `discarded_by_effect` (not a cost, not the hand limit) and
 `battle_kill_this_turn` (the source destroyed a monster by battle this turn).
+
+`inherent_special_summon` accepts `position: choose`. Custom conditions
+`not_summoned_this_turn` (no Summon of any kind by this player, a Set does not
+count) and `not_normal_summoned_this_turn`. After every resolved script the
+continuous effects are evaluated again, so a `self_destruct` whose condition
+the script just met happens at once (Spark Gun). A script of a card that fell
+while the other duelist controlled it runs for the owner of the card once the
+card lies in the Graveyard.
 
 ## 10. Non-goals and boundaries
 

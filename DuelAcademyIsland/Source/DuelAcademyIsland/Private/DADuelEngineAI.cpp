@@ -604,7 +604,10 @@ int32 FDuelEngine::AiSpellBenefit(const FDuelCard& Card)
 		return IsBattlePhaseAllowed() && Phase == EDuelPhase::Main1 && AiBestAtk(Side, true) > 0
 			? CountSpells(Opp) * 60 - CountSpells(Side) * 25 - 70 : 0;
 	}
-	if (Name == TEXT("Nobleman of Extermination")) return 60;
+	if (Name == TEXT("Nobleman of Extermination"))
+	{
+		return SideRef(Opp).Spells.ContainsByPredicate([](const FDuelCard& C) { return C.IsValid() && !C.bFaceUp; }) ? 60 : 0;
+	}
 	if (IsFusionSpellName(Name))
 	{
 		const int32 Benefit = AiFusionBenefit(Side, Name);
@@ -859,7 +862,8 @@ void FDuelEngine::AiCollectSummonActions(TArray<FAiAction>& Out)
 	const FDuelAiProfile& Profile = AiProfile(Side);
 	if (!CanAffordHandPlay(Side)) return;
 	const bool bRoom = EmptyMonsterZone(Side) != INDEX_NONE;
-	const bool bCanNormal = !State.bNormalSummoned && !(EffectRuntime && EffectRuntime->IsSummonLocked(Side, false));
+	const bool bCanNormal = CanPlaceFromHand(Side, false);
+	const bool bCanSet = CanPlaceFromHand(Side, true);
 
 	FAiAction BestSummon;
 	for (const FDuelCard& Card : State.Hand)
@@ -881,7 +885,7 @@ void FDuelEngine::AiCollectSummonActions(TArray<FAiAction>& Out)
 			}
 		}
 
-		if (!bCanNormal || IsNormalSummonLocked(Card)) continue;
+		if ((!bCanNormal && !bCanSet) || IsNormalSummonLocked(Card)) continue;
 		const int32 Required = GetTributeCount(Card);
 		TArray<int32> Tributes;
 		int32 TributeCost = 0;
@@ -889,6 +893,7 @@ void FDuelEngine::AiCollectSummonActions(TArray<FAiAction>& Out)
 		if (Required == 0 ? !bRoom : !AiChooseTributes(Side, Required, Tributes, TributeCost, TributeAtk)) continue;
 		for (bool bSet : { false, true })
 		{
+			if (bSet ? !bCanSet : !bCanNormal) continue;
 			if (bSet && Required == 0 && IsName(Card, TEXT("Swift Gaia the Fierce Knight"))) continue;
 			int32 Score = AiSummonValue(Card, Side, bSet);
 			if (Required > 0)
@@ -1161,7 +1166,8 @@ void FDuelEngine::AiCollectFieldActions(TArray<FAiAction>& Out)
 		{
 			const TCHAR* Attribute = IsName(Trap, TEXT("Spiritual Fire Art - Kurenai")) ? TEXT("FIRE")
 				: (IsName(Trap, TEXT("Spiritual Water Art - Aoi")) ? TEXT("WATER") : TEXT("WIND"));
-			const FDuelCard* Fuel = ChooseMonster(Side, [Attribute](const FDuelCard& C) { return C.HasAttribute(Attribute); }, true);
+			const FDuelCard* Fuel = ChooseMonster(Side, [Attribute](const FDuelCard& C) { return C.HasAttribute(Attribute); },
+				FCString::Strcmp(Attribute, TEXT("FIRE")) == 0);
 			if (!Fuel) continue;
 			const int32 Cost = AiFieldValue(*Fuel, Side);
 			if (FCString::Strcmp(Attribute, TEXT("FIRE")) == 0)

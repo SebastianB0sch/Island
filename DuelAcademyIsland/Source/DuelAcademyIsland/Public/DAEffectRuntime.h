@@ -332,6 +332,8 @@ public:
 
 	/** Summon and activation locks. */
 	bool IsSummonLocked(EDuelOwner Side, bool bSpecial) const;
+	bool IsMonsterSetLocked(EDuelOwner Side) const;
+	bool IsFlipSummonLocked(EDuelOwner Side) const;
 
 	// Rules that face-up cards change for everyone (DAEffectRuntimeSpecials.cpp).
 	/** Attributes a card has besides the printed one, wherever it is. */
@@ -507,10 +509,19 @@ private:
 	TSet<uint8> CannotAttackDirectlySidesThisTurn;
 	TMap<uint8, int32> MaxAttackersPerSide;
 	TMap<uint8, int32> MaxAttackersThisTurn;
-	TSet<uint8> NormalSummonLockSides;
-	TSet<uint8> SpecialSummonLockSides;
-	TSet<uint8> ContinuousNormalSummonLockSides;
-	TSet<uint8> ContinuousSpecialSummonLockSides;
+	/** What each side may not do: Setting a monster is not a Summon, and a Flip Summon is its own kind. */
+	struct FSummonLocks
+	{
+		TSet<uint8> Normal;
+		TSet<uint8> Set;
+		TSet<uint8> Flip;
+		TSet<uint8> Special;
+
+		void Add(EDuelOwner Side, const FString& Mode);
+		void Reset() { Normal.Reset(); Set.Reset(); Flip.Reset(); Special.Reset(); }
+	};
+	FSummonLocks SummonLocks;
+	FSummonLocks ContinuousSummonLocks;
 	int32 LastRandomResult = 0;
 	/** Heads of the last coin toss, or the total of the last die roll. */
 	int32 LastOutcome = 0;

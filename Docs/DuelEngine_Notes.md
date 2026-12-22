@@ -650,7 +650,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **194/194**, rules **517/517**, duel smoke **1,000
+Expected: effect runtime **194/194**, rules **848/848**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a
@@ -732,7 +732,7 @@ dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand`
 
 ## The fine print of card texts
 
-All 366 scripts without a test of their own were read against the card text; `DADuelCardRulingSelfTest.cpp` (rules
+All scripts, and the cards that are written in the engine itself, were read against the card text; `DADuelCardRulingSelfTest.cpp` (rules
 suite) holds what that settled:
 
 - A count range in a script is the player's decision ("up to 3", "any number"). The AI takes the maximum. A text that
@@ -747,3 +747,11 @@ suite) holds what that settled:
 - `bBanishOnLeave` is decided when the card leaves its zone, so a return to the hand or Deck is caught as well.
 - A bonus "during the Battle Phase" is a continuous script with `phase: battle`, not a modifier that outlives its card.
 - An Equip Spell works for its bearer, whoever controls it; only the AI's choice of bearer looks at the side.
+- Every Special Summon whose text names no position goes through `ChooseSummonPosition`. The monster already stands on the
+  field while the question is open; `OnSummon` runs after the answer. Cyber Jar has its own (face-up Attack or face-down Defense).
+- A Summon lock and a Set lock are different things (`CanPlaceFromHand(Side, bSet)`): Scapegoat forbids every Summon of the
+  turn, before and after, but not a Set. `FDuelSide::LastSummonTurn` remembers who summoned.
+- An effect that starts in the Graveyard belongs to the owner of the card. A borrowed Mystic Tomato serves its owner.
+- "Sent to the Graveyard" is not true for a card that was banished instead, nor for a Token.
+- "Send" is not "destroy" (Neo-Daedalus): protections do not help and destruction effects do not answer.
+- A direct attack is replayed when A Hero Emerges puts a monster in its way; the attacker is not forced onto it.

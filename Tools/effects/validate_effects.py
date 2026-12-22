@@ -82,6 +82,8 @@ CUSTOM_PREDICATES = {
     "two_free_monster_zones",
     "can_tribute",
     "tie_broken",
+    "not_summoned_this_turn",
+    "not_normal_summoned_this_turn",
     "direct_damage_dealt",
     "heavy_battle_damage",
 }

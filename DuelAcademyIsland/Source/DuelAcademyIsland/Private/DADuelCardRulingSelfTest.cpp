@@ -234,8 +234,8 @@ namespace DADuelSystemsSelfTest
 			{
 				const FNames Pieces = { TEXT("Exodia the Forbidden One"), TEXT("Right Arm of the Forbidden One"), TEXT("Left Arm of the Forbidden One"), TEXT("Right Leg of the Forbidden One"), TEXT("Left Leg of the Forbidden One") };
 				FCase B(Db);
-				B.Theirs({ TEXT("Exodia Necross") }).Hand({ TEXT("Dark Hole"), TEXT("Tribute to the Doomed"), TEXT("Silver Fang") }).MineDown({ TEXT("Man-Eater Bug") }).TheirGrave(Pieces).Go();
-				B.Cast(TEXT("Tribute to the Doomed"));
+				B.Theirs({ TEXT("Exodia Necross") }).Hand({ TEXT("Dark Hole"), TEXT("Offerings to the Doomed"), TEXT("Silver Fang") }).MineDown({ TEXT("Man-Eater Bug") }).TheirGrave(Pieces).Go();
+				B.Cast(TEXT("Offerings to the Doomed"));
 				const bool bSpell = B.Their(TEXT("Exodia Necross")) != 0;
 				B.Flip(TEXT("Man-Eater Bug"));
 				B.Settle();
@@ -383,6 +383,311 @@ namespace DADuelSystemsSelfTest
 				Check(bMoved, TEXT("a Deck is shuffled after an effect took a monster from it"));
 			}
 		}
+
+		/** Goes on until a monster's position is asked and answers that; the rest answers itself. */
+		bool Arrive(FBoard& B, bool bDefense)
+		{
+			for (int32 I = 0; I < 8 && B.Duel.HasPendingChoice(); ++I)
+			{
+				if (Position(B, bDefense)) { B.Settle(); return true; }
+				B.Duel.AutoAnswerPendingChoice();
+			}
+			return false;
+		}
+
+		void TestSummons(UCardDatabaseSubsystem* Db, FCheck Check)
+		{
+			// Monsters that Special Summon themselves, with a script and without one.
+			struct FOwn { const TCHAR* Name; FNames Grave; };
+			for (const FOwn& Own : { FOwn{ TEXT("Chaos Sorcerer"), { TEXT("Mystical Elf"), TEXT("Kuriboh") } }, FOwn{ TEXT("Inferno"), { TEXT("Fireyarou") } },
+				FOwn{ TEXT("Elemental Hero Bubbleman"), {} } })
+			{
+				FCase B(Db);
+				B.Hand({ Own.Name }).Grave(Own.Grave).Go();
+				FString E;
+				B.Duel.SpecialSummon(B.Find(B.Me().Hand, Own.Name), E);
+				Check(Arrive(B, true) && InPosition(B, B.Me(), Own.Name, EDuelPosition::Defense), FString(Own.Name) + TEXT(" may arrive in Defense Position"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Harpie Lady") }).Hand({ TEXT("Elegant Egotist"), TEXT("Harpie Lady Sisters") }).Go();
+				FString E;
+				B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Elegant Egotist")), E);
+				Check(Arrive(B, true) && InPosition(B, B.Me(), TEXT("Harpie Lady Sisters"), EDuelPosition::Defense), TEXT("Elegant Egotist lets the player choose the battle position"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Mystic Tomato") }).Theirs({ TEXT("Blue-Eyes White Dragon") }).Deck({ TEXT("Sangan") }).Go();
+				FString E;
+				B.Duel.EnterBattlePhase();
+				B.Duel.Attack(B.My(TEXT("Mystic Tomato")), B.Their(TEXT("Blue-Eyes White Dragon")), E);
+				Check(!Arrive(B, true) && InPosition(B, B.Me(), TEXT("Sangan"), EDuelPosition::Attack), TEXT("Mystic Tomato names Attack Position"));
+			}
+			{
+				FCase B(Db);
+				B.Setup.PlayerDeck = { B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Kuriboh")), B.Card(TEXT("Dark Hole")) };
+				B.MineDown({ TEXT("Cyber Jar") }).Go();
+				B.Flip(TEXT("Cyber Jar"));
+				int32 Asked = 0;
+				for (int32 I = 0; I < 8 && B.Duel.HasPendingChoice(); ++I)
+				{
+					if (Position(B, Asked == 0)) ++Asked;
+					else B.Duel.AutoAnswerPendingChoice();
+				}
+				const FDuelCard* Elf = B.Duel.FindMonster(B.My(TEXT("Gemini Elf")));
+				const FDuelCard* Kuriboh = B.Duel.FindMonster(B.My(TEXT("Kuriboh")));
+				Check(Asked == 2 && Elf && !Elf->bFaceUp && Elf->Position == EDuelPosition::Defense && Kuriboh && Kuriboh->bFaceUp && Kuriboh->Position == EDuelPosition::Attack,
+					TEXT("Cyber Jar places monsters face-up in Attack or face-down in Defense Position"));
+			}
+			{
+				// The direct attack is replayed; the attacker is not forced onto the new monster.
+				FCase B(Db);
+				B.Mine({ TEXT("Gemini Elf") }).TheirsSet({ TEXT("A Hero Emerges") }).TheirHand({ TEXT("Blue-Eyes White Dragon") }).Go();
+				B.Hit(TEXT("Gemini Elf"));
+				const FDuelCard* Elf = B.Duel.FindMonster(B.My(TEXT("Gemini Elf")));
+				Check(B.Their(TEXT("Blue-Eyes White Dragon")) && Elf && !Elf->bHasAttacked && B.Me().LP == 8000, TEXT("A Hero Emerges makes a direct attack start over"));
+			}
+			// Scapegoat: nothing is summoned that turn, before or after, but a monster may be Set.
+			{
+				FCase B(Db);
+				B.MineDown({ TEXT("Silver Fang") }).Grave({ TEXT("Fireyarou") }).Hand({ TEXT("Scapegoat"), TEXT("Gemini Elf"), TEXT("Inferno") }).Go();
+				const bool bCast = B.Cast(TEXT("Scapegoat"));
+				FString E;
+				const bool bSummoned = B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, false, E) || B.Flip(TEXT("Silver Fang")) || B.Special(TEXT("Inferno"));
+				Check(bCast && !bSummoned, TEXT("Scapegoat stops every Summon of the turn"));
+			}
+			{
+				FCase B(Db);
+				B.Hand({ TEXT("Scapegoat"), TEXT("Gemini Elf") }).Go();
+				B.Cast(TEXT("Scapegoat"));
+				FString E;
+				Check(B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, true, E), TEXT("Scapegoat still lets a monster be Set"));
+			}
+			for (const bool bSet : { false, true })
+			{
+				FCase B(Db);
+				B.Hand({ TEXT("Scapegoat"), TEXT("Gemini Elf") }).Go();
+				FString E;
+				B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, bSet, E);
+				B.Settle();
+				Check(B.Cast(TEXT("Scapegoat")) == bSet, bSet ? TEXT("Scapegoat may follow a Set") : TEXT("Scapegoat cannot follow a Summon"));
+			}
+			for (const bool bFirst : { false, true })
+			{
+				FCase B(Db);
+				B.Hand({ TEXT("Lava Golem"), TEXT("Gemini Elf") }).Theirs({ TEXT("Summoned Skull"), TEXT("Silver Fang") }).Go();
+				if (bFirst) B.Normal(TEXT("Gemini Elf"));
+				const bool bGolem = B.Special(TEXT("Lava Golem"));
+				Check(bFirst ? !bGolem && B.TheirCount() == 2 : bGolem && B.Their(TEXT("Lava Golem")) && !B.Normal(TEXT("Gemini Elf")),
+					bFirst ? TEXT("Lava Golem cannot follow a Normal Summon") : TEXT("Lava Golem takes the place of the Normal Summon"));
+			}
+			for (const bool bMine : { false, true })
+			{
+				// The Option copies the Gradius it was tied to, whatever that one is worth now.
+				FCase B(Db);
+				B.Mine({ TEXT("Gradius"), TEXT("Gradius") }).Hand({ TEXT("Gradius' Option"), TEXT("Malevolent Nuzzler"), TEXT("Smashing Ground") }).Go();
+				const int32 First = B.Find(B.Me().Monsters, TEXT("Gradius"));
+				const int32 Second = B.Find(B.Me().Monsters, TEXT("Gradius"), 1);
+				FString E;
+				B.Duel.SpecialSummon(B.Find(B.Me().Hand, TEXT("Gradius' Option")), E);
+				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ Second })) B.Duel.AutoAnswerPendingChoice();
+				const bool bPlain = B.Is(TEXT("Gradius' Option"), 1200, 800);
+				B.CastAt(TEXT("Malevolent Nuzzler"), { bMine ? Second : First });
+				Check(bPlain && B.Is(TEXT("Gradius' Option"), bMine ? 1900 : 1200, 800), bMine ? TEXT("Gradius' Option shares its Gradius' bonus") : TEXT("Gradius' Option ignores another Gradius' bonus"));
+			}
+			for (const bool bTied : { false, true })
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Gradius"), TEXT("Gradius") }).Hand({ TEXT("Gradius' Option"), TEXT("Offerings to the Doomed"), TEXT("Kuriboh") }).Go();
+				const int32 First = B.Find(B.Me().Monsters, TEXT("Gradius"));
+				const int32 Second = B.Find(B.Me().Monsters, TEXT("Gradius"), 1);
+				FString E;
+				B.Duel.SpecialSummon(B.Find(B.Me().Hand, TEXT("Gradius' Option")), E);
+				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ Second })) B.Duel.AutoAnswerPendingChoice();
+				B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Offerings to the Doomed")), E);
+				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ bTied ? Second : First })) B.Duel.AutoAnswerPendingChoice();
+				Check((B.My(TEXT("Gradius' Option")) != 0) != bTied && B.My(TEXT("Gradius")), bTied ? TEXT("Gradius' Option falls with its Gradius") : TEXT("Gradius' Option survives another Gradius"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Paladin of White Dragon") }).Grave({ TEXT("Blue-Eyes White Dragon") }).Go();
+				Check(!B.Use(TEXT("Paladin of White Dragon")), TEXT("Paladin of White Dragon does not reach into the Graveyard"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Dark Flare Knight") }).Theirs({ TEXT("Blue-Eyes White Dragon") }).Grave({ TEXT("Mirage Knight") }).Go();
+				B.Hit(TEXT("Dark Flare Knight"), TEXT("Blue-Eyes White Dragon"));
+				Check(!B.My(TEXT("Dark Flare Knight")) && !B.My(TEXT("Mirage Knight")), TEXT("Dark Flare Knight does not reach into the Graveyard"));
+			}
+		}
+
+		void TestTexts(UCardDatabaseSubsystem* Db, FCheck Check)
+		{
+			{
+				FCase B(Db);
+				// The opponent Sets the monster they draw and attacks with the other one.
+				B.MineSet({ TEXT("Dark Mirror Force") }).Theirs({ TEXT("Summoned Skull") }).Go();
+				Check(B.Answer(TEXT("Dark Mirror Force")) && B.Has(B.Foe().Banished, TEXT("Mystical Elf")) && B.Their(TEXT("Summoned Skull")), TEXT("Dark Mirror Force removes face-down monsters too"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Gemini Elf"), TEXT("Silver Fang") }).Theirs({ TEXT("Summoned Skull"), TEXT("Battle Ox") }).Hand({ TEXT("Order to Charge") }).Go();
+				FString E;
+				B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Order to Charge")), E);
+				const bool bFirst = B.Pick({ B.My(TEXT("Silver Fang")) });
+				for (int32 I = 0; I < 5 && B.Duel.HasPendingChoice(); ++I) if (!B.Pick({ B.Their(TEXT("Summoned Skull")) })) B.Duel.AutoAnswerPendingChoice();
+				Check(bFirst && B.Has(B.Me().Graveyard, TEXT("Silver Fang")) && B.My(TEXT("Gemini Elf")) && !B.Their(TEXT("Summoned Skull")) && B.Their(TEXT("Battle Ox")),
+					TEXT("Order to Charge trades the selected monster for one of the opponent's"));
+			}
+			{
+				FCase B(Db);
+				B.MineDown({ TEXT("Fire Sorcerer") }).Hand({ TEXT("Gemini Elf"), TEXT("Silver Fang"), TEXT("Battle Ox") }).Go();
+				B.Flip(TEXT("Fire Sorcerer"));
+				bool bAskedCards = false;
+				for (int32 I = 0; I < 6 && B.Duel.HasPendingChoice(); ++I)
+				{
+					bAskedCards |= B.Offers(B.Find(B.Me().Hand, TEXT("Gemini Elf")));
+					B.Duel.AutoAnswerPendingChoice();
+				}
+				Check(!bAskedCards && B.Me().Banished.Num() == 2 && B.Foe().LP == 7200, TEXT("Fire Sorcerer takes two cards at random"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Elemental Hero Sparkman") }).Theirs({ TEXT("Gemini Elf") }).Hand({ TEXT("Spark Gun") }).Go();
+				B.Cast(TEXT("Spark Gun"));
+				int32 Shots = 0;
+				for (int32 I = 0; I < 4; ++I)
+				{
+					FString E;
+					if (!B.Duel.ActivateFieldEffect(B.Find(B.Me().Spells, TEXT("Spark Gun")), E)) break;
+					B.Pick({ B.Their(TEXT("Gemini Elf")) });
+					B.Settle();
+					++Shots;
+				}
+				Check(Shots == 3 && B.MySpells() == 0 && InPosition(B, B.Foe(), TEXT("Gemini Elf"), EDuelPosition::Defense), TEXT("Spark Gun fires three times, in one turn if need be"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Gemini Elf") }).Theirs({ TEXT("Skull Servant") }).MineSet({ TEXT("Spellbinding Circle") }).Go();
+				FString E;
+				B.Duel.ActivateSetTrap(B.Find(B.Me().Spells, TEXT("Spellbinding Circle")), E);
+				const bool bOwn = B.Pick({ B.My(TEXT("Gemini Elf")) });
+				B.Settle();
+				B.Duel.EnterBattlePhase();
+				Check(bOwn && !B.Duel.Attack(B.My(TEXT("Gemini Elf")), B.Their(TEXT("Skull Servant")), E), TEXT("Spellbinding Circle holds any monster on the field"));
+			}
+			for (const TCHAR* Other : { TEXT("Gemini Elf"), TEXT("Blue-Eyes White Dragon") })
+			{
+				const bool bDragon = Other[0] == 'B';
+				FCase B(Db);
+				B.Mine({ TEXT("Blue-Eyes White Dragon"), TEXT("Gemini Elf") }).Theirs({ TEXT("Skull Servant"), TEXT("Mystical Elf") }).Hand({ TEXT("Burst Stream of Destruction") }).Go();
+				B.Hit(Other, TEXT("Skull Servant"));
+				B.Duel.EndBattlePhase();
+				B.Settle();
+				Check(B.Cast(TEXT("Burst Stream of Destruction")) != bDragon, bDragon ? TEXT("Burst Stream of Destruction needs a Blue-Eyes that has not attacked") : TEXT("Burst Stream of Destruction may follow another monster's attack"));
+			}
+			for (const bool bAttacked : { false, true })
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Chaos Sorcerer") }).Theirs({ TEXT("Skull Servant"), TEXT("Mystical Elf") }).Go();
+				if (bAttacked) { B.Hit(TEXT("Chaos Sorcerer"), TEXT("Skull Servant")); B.Duel.EndBattlePhase(); B.Settle(); }
+				Check(B.Use(TEXT("Chaos Sorcerer")) != bAttacked, bAttacked ? TEXT("Chaos Sorcerer attacks or removes, not both") : TEXT("Chaos Sorcerer removes a face-up monster"));
+			}
+		}
+
+		void TestEngineTexts(UCardDatabaseSubsystem* Db, FCheck Check)
+		{
+			for (const TCHAR* Name : { TEXT("Tribute to the Doomed"), TEXT("Book of Moon") })
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Gemini Elf") }).Hand({ Name, TEXT("Kuriboh") }).Go();
+				const bool bCast = B.Cast(Name);
+				const FDuelCard* Elf = B.Duel.FindMonster(B.My(TEXT("Gemini Elf")));
+				Check(bCast && (!Elf || !Elf->bFaceUp), FString(Name) + TEXT(" can be used on the player's own monster"));
+			}
+			{
+				FCase B(Db);
+				B.MineSet({ TEXT("Mirror Force") }).Hand({ TEXT("Nobleman of Extermination") }).Deck({ TEXT("Mirror Force") }).Go();
+				Check(B.Cast(TEXT("Nobleman of Extermination")) && B.Me().Banished.Num() == 2, TEXT("Nobleman of Extermination takes any Set card on the field"));
+			}
+			{
+				FCase B(Db);
+				B.Theirs({ TEXT("Harpie Lady") }).Hand({ TEXT("Elegant Egotist"), TEXT("Harpie Lady Sisters") }).Go();
+				Check(B.Cast(TEXT("Elegant Egotist")) && B.My(TEXT("Harpie Lady Sisters")), TEXT("Elegant Egotist looks for a Harpie Lady on either side"));
+			}
+			{
+				FCase B(Db);
+				B.Hand({ TEXT("Card Destruction") }).Go();
+				Check(!B.Cast(TEXT("Card Destruction")), TEXT("Card Destruction needs a card to discard"));
+			}
+			{
+				FCase B(Db);
+				B.Theirs({ TEXT("Silver Fang"), TEXT("Battle Ox"), TEXT("Silver Fang") }).Hand({ TEXT("Fissure") }).Go();
+				const int32 Second = B.Find(B.Foe().Monsters, TEXT("Silver Fang"), 1);
+				FString E;
+				B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Fissure")), E);
+				const bool bAsked = Range(B) == 101 && !B.Offers(B.Their(TEXT("Battle Ox")));
+				B.Pick({ Second });
+				B.Settle();
+				Check(bAsked && B.TheirCount() == 2 && !B.Duel.FindMonster(Second), TEXT("Fissure asks which of the equally weak monsters falls"));
+			}
+			for (const bool bCompany : { false, true })
+			{
+				FCase B(Db);
+				B.Hand({ TEXT("Elemental Hero Bubbleman") });
+				if (bCompany) B.MineDown({ TEXT("Mystical Elf") });
+				B.Go();
+				B.Normal(TEXT("Elemental Hero Bubbleman"));
+				Check(B.Me().Hand.Num() == (bCompany ? 0 : 2), bCompany ? TEXT("Bubbleman does not draw next to a face-down monster") : TEXT("Bubbleman draws when he is alone"));
+			}
+			{
+				FCase B(Db);
+				B.MineDown({ TEXT("Gale Lizard") }).Mine({ TEXT("Gemini Elf") }).Go();
+				B.Flip(TEXT("Gale Lizard"));
+				B.Settle();
+				Check(B.MyCount() == 2, TEXT("Gale Lizard leaves the player's own monsters alone"));
+			}
+			{
+				FCase B(Db);
+				B.Mine({ TEXT("Poison Draw Frog") }).Hand({ TEXT("Summoned Skull") }).Go();
+				B.Normal(TEXT("Summoned Skull"), { TEXT("Poison Draw Frog") });
+				Check(B.My(TEXT("Summoned Skull")) && B.Me().Hand.Num() == 1, TEXT("Poison Draw Frog draws when it is Tributed"));
+			}
+			for (const bool bSealed : { false, true })
+			{
+				// Banished instead of sent to the Graveyard: nothing that waits for the Graveyard answers.
+				FCase B(Db);
+				B.Mine({ TEXT("UFO Turtle") }).Theirs({ TEXT("Blue-Eyes White Dragon") }).Deck({ TEXT("Fireyarou") });
+				if (bSealed) B.Put(EDuelOwner::Opponent, TEXT("Banisher of the Light"), EDuelZone::Monster, false, true);
+				B.Go();
+				B.Hit(TEXT("UFO Turtle"), TEXT("Blue-Eyes White Dragon"));
+				Check((B.My(TEXT("Fireyarou")) != 0) != bSealed, bSealed ? TEXT("UFO Turtle calls nobody when it is banished") : TEXT("UFO Turtle calls a FIRE monster"));
+			}
+			for (const TCHAR* Name : { TEXT("Mystic Tomato"), TEXT("UFO Turtle") })
+			{
+				// The effect starts in its owner's Graveyard, whoever used the monster.
+				FCase B(Db);
+				B.Theirs({ Name, TEXT("Blue-Eyes White Dragon") }).Hand({ TEXT("Snatch Steal") }).Deck({ TEXT("Sangan"), TEXT("Fireyarou") }).Go();
+				B.CastAt(TEXT("Snatch Steal"), { B.Their(Name) });
+				B.Hit(Name, TEXT("Blue-Eyes White Dragon"));
+				Check(B.Has(B.Foe().Graveyard, Name) && B.MyCount() == 0, FString(Name) + TEXT(" does not serve a duelist who only borrowed it"));
+			}
+			{
+				FCase B(Db);
+				B.Put(EDuelOwner::Player, TEXT("Umi"), EDuelZone::Field);
+				B.Mine({ TEXT("Ocean Dragon Lord - Neo-Daedalus"), TEXT("Giant Germ") }).Theirs({ TEXT("Gemini Elf") }).TheirHand({ TEXT("Kuriboh") }).Go();
+				B.Use(TEXT("Ocean Dragon Lord - Neo-Daedalus"));
+				B.Settle();
+				bool bDestroyed = false;
+				for (const FDuelLogEntry& Entry : B.Duel.GetLog()) bDestroyed |= Entry.Message.Contains(TEXT("is destroyed"));
+				Check(!bDestroyed && B.MyCount() == 1 && B.TheirCount() == 0 && B.Foe().Hand.Num() == 0 && B.Has(B.Me().Graveyard, TEXT("Umi")), TEXT("Neo-Daedalus sends cards to the Graveyard without destroying them"));
+			}
+			{
+				FCase B(Db);
+				B.MineSet({ TEXT("Spiritual Wind Art - Miyabi"), TEXT("Spiritual Water Art - Aoi") }).Mine({ TEXT("Harpie Lady"), TEXT("Mermaid Knight") }).Go();
+				Check(!B.Spring(TEXT("Spiritual Wind Art - Miyabi")) && !B.Spring(TEXT("Spiritual Water Art - Aoi")) && B.MyCount() == 2, TEXT("a Spiritual Art does not Tribute for nothing"));
+			}
+		}
 	}
 
 	void TestCardRulings(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
@@ -391,5 +696,8 @@ namespace DADuelSystemsSelfTest
 		TestPositions(Db, Check);
 		TestBattle(Db, Check);
 		TestScope(Db, Check);
+		TestSummons(Db, Check);
+		TestTexts(Db, Check);
+		TestEngineTexts(Db, Check);
 	}
 }

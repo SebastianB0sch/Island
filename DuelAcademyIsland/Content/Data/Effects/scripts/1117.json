@@ -17,7 +17,7 @@
         {
           "op": "inherent_special_summon",
           "target": "$self",
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "modify_atk",

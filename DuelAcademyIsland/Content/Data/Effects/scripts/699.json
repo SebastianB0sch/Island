@@ -47,7 +47,7 @@
         }
       ],
       "duration": "instant",
-      "optional": false,
+      "optional": true,
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {

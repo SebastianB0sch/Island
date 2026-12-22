@@ -163,6 +163,8 @@ struct FDuelSide
 	int32 SkipStandbys = 0;
 	/** The turn in which this side cannot Summon or Set monsters (Non Aggression Area). */
 	int32 SummonLockTurn = -1;
+	/** The turn in which this side last Normal, Flip or Special Summoned (Scapegoat). */
+	int32 LastSummonTurn = -1;
 	/** Direct damage this side's last attack did, until something else happens (Sebek's Blessing). */
 	int32 DirectDamageDealt = 0;
 	/** Battle damage this side took from the last attack (Inferno Tempest). */
@@ -349,6 +351,8 @@ public:
 	TArray<FDuelActionInfo> GetSpellTrapActions(int32 Uid);
 	TArray<FDuelAttackTarget> GetAttackTargets(int32 AttackerUid) const;
 	bool CanNormalSummon(const FDuelCard& Card, TArray<int32>* OutTributeUids = nullptr);
+	/** Whether this side may still Normal Summon, or Set, a monster this turn. */
+	bool CanPlaceFromHand(EDuelOwner Side, bool bSet) const;
 	int32 GetRequiredTributes(int32 HandUid) const;
 
 	bool NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool bSet, FString& OutError);
@@ -619,6 +623,8 @@ private:
 	void RevealActivatedTrap(FDuelCard& Trap, EDuelOwner Side);
 
 	bool OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
+	bool CanStillAttackDirectly(const FDuelCard& Attacker) const;
+	void ReplayAttack(FDuelCard& Attacker);
 	void ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
 	void ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed,
 		int32 TrapUid, bool bNegated, bool bRevealed);
@@ -724,6 +730,8 @@ private:
 	void PayHandPlayCost(EDuelOwner Side);
 	/** Set while a card is discarded as a cost or to the hand limit, not by an effect (Magical Thorn). */
 	bool bDiscardIsCost = false;
+	/** The side whose card effect is Summoning, or -1. */
+	int32 EffectSummoner = -1;
 	void AfterMonsterSet(int32 Uid, int32 TributeCount);
 	void RunStandbyPhase(EDuelOwner Side);
 	/** True when this side has to skip the turn it was about to begin; the turn is counted. */
@@ -804,7 +812,8 @@ private:
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
 	void SpecialSummonAttributeFromDeck(const FDuelCard& Source, const FString& Attribute, int32 MaxAtk);
 	/** Special Summons a card from the hand or the Deck in Attack Position; a searched Deck is shuffled. */
-	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType);
+	/** bAnyPosition: the card text leaves the battle position to the summoning duelist. */
+	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType, bool bAnyPosition = true);
 	/** Hero Signal answers a monster of this side that fell in battle. */
 	void OfferHeroSignal(EDuelOwner Side);
 	void ActivateHeroSignal(EDuelOwner Side, int32 SignalUid, int32 HeroUid);
@@ -826,6 +835,7 @@ private:
 	void ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 SourceUid, int32 ReceiverCardUid);
 	void AfterAttack(FDuelCard& Attacker);
 	/** The effects a monster has when it is destroyed and sent to the Graveyard. */
+	void DrawForPoisonDrawFrog(const FDuelCard& Frog);
 	void ResolveFallenMonster(const FDuelCard& Dead, bool bWasFaceUp);
 	FDuelCard* PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target);
 	bool ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelCard& Attacker, FDuelCard*& Target, EDuelOwner AttackerSide,
@@ -936,6 +946,10 @@ private:
 	void CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids);
 	void PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual);
 	/** Summon triggers and responses, once the battle position is settled. */
+	/** Asks for the battle position of a monster that was just placed; OnChosen finishes its Special Summon. */
+	void ChooseSummonPosition(EDuelOwner Side, int32 Uid, TFunction<void(FDuelCard&)> OnChosen);
+	/** Cyber Jar: face-up Attack or face-down Defense Position. */
+	void ChooseCyberJarPosition(EDuelOwner Side, int32 Uid);
 	void FinishSpecialProcedure(EDuelOwner Side, int32 Uid, bool bRitual);
 	bool CanUseFusionGate(const FDuelCard& Card, EDuelOwner Side) const;
 	bool UseFusionGateFor(EDuelOwner Side, int32 Uid, FString& OutError);

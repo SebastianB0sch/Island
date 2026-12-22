@@ -17,7 +17,7 @@
         {
           "op": "inherent_special_summon",
           "target": "$self",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",
@@ -92,7 +92,8 @@
         "controller": "self",
         "face_up": true,
         "zone": "self_monster",
-        "custom": "ignition_main_phase"
+        "custom": "ignition_main_phase",
+        "has_attacked": false
       },
       "target": {
         "zone": "any_monster",

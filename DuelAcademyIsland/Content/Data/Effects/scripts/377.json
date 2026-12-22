@@ -44,7 +44,10 @@
           "name": "Dark Magician"
         }
       },
-      "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). You can Special Summon 1 \"Dark Magician\" from your Deck at the cost of half your Life Points."
+      "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). You can Special Summon 1 \"Dark Magician\" from your Deck at the cost of half your Life Points.",
+      "condition": {
+        "custom": "not_summoned_this_turn"
+      }
     }
   ]
 }
