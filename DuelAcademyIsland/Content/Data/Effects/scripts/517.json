@@ -46,7 +46,7 @@
         {
           "op": "send_to_graveyard",
           "target": {
-            "zone": "self_spell_trap",
+            "zone": "all_spell_traps",
             "count": 1,
             "filter": {
               "custom": "equipped_to_source"

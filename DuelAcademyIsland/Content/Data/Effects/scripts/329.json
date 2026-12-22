@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster.",
   "notes": [
-    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+    "While the opponent controls a face-up Toon Monster, only a Toon Monster can be attacked."
   ],
   "scripts": [
     {
@@ -41,7 +41,15 @@
           {
             "count_zone": "opponent_monster",
             "count_filter": {
-              "name_contains": "Toon"
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
             },
             "count_max": 0
           }
@@ -109,6 +117,40 @@
         {
           "op": "attack_cost",
           "amount": 500
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster."
+    },
+    {
+      "id": "329_duty",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "must_target",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
+            }
+          }
         }
       ],
       "duration": "while_face_up",

@@ -35,7 +35,10 @@
           "card_type": "Spell"
         }
       },
-      "source_text": "You can only activate this card during your turn. Select 2 Spell Cards from your Graveyard and add them to your Deck. Your Deck is then shuffled."
+      "source_text": "You can only activate this card during your turn. Select 2 Spell Cards from your Graveyard and add them to your Deck. Your Deck is then shuffled.",
+      "condition": {
+        "is_turn_player": true
+      }
     }
   ]
 }

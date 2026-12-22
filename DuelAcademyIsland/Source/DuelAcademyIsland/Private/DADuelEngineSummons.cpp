@@ -123,7 +123,8 @@ void FDuelEngine::CollectSlotCandidates(EDuelOwner Side, const FString& FusionTy
 		if (!bContact || Card.bFaceUp) Consider(Card, OnField);
 	}
 	if (FusionUsesHand(FusionType)) for (const FDuelCard& Card : State.Hand) Consider(Card, Elsewhere);
-	if (FusionUsesGraveyard(FusionType)) for (const FDuelCard& Card : State.Graveyard) Consider(Card, Elsewhere);
+	const bool bGraveOpen = !FusionBanishesMaterials(FusionType) || !EffectRuntime || !EffectRuntime->IsGraveBanishLocked(Side);
+	if (bGraveOpen && FusionUsesGraveyard(FusionType)) for (const FDuelCard& Card : State.Graveyard) Consider(Card, Elsewhere);
 
 	// On a full board one material has to make room for the Fusion Monster.
 	bool bRoomMade = EmptyMonsterZone(Side) != INDEX_NONE;

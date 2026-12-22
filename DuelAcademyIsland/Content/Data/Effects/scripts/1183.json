@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Add 1 \"Polymerization\", and 1 Fusion Material Monster that was used for a Fusion Summon, from your Graveyard to your hand.",
   "notes": [
-    "Any monster in the Graveyard may be taken as the Fusion Material."
+    "Only a monster that was really used as a Fusion Material can be taken."
   ],
   "scripts": [
     {
@@ -30,7 +30,8 @@
             "zone": "self_graveyard",
             "count": 1,
             "filter": {
-              "card_type": "Monster"
+              "card_type": "Monster",
+              "fusion_material": true
             }
           }
         }
@@ -51,7 +52,8 @@
           {
             "count_zone": "self_graveyard",
             "count_filter": {
-              "card_type": "Monster"
+              "card_type": "Monster",
+              "fusion_material": true
             },
             "count_min": 1
           }

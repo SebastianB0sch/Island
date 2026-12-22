@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "If this card attacks, it is changed to Defense Position at the end of the Battle Phase. This card's battle position cannot be changed until the end of your next turn, except with a card effect.",
   "notes": [
-    "Defense change is registered continuously; the next-turn change lock is not separately represented."
+    "Turns to Defense Position only after it attacked; its player cannot change it until the end of their next turn."
   ],
   "scripts": [
     {

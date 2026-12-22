@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is sent to your Graveyard, remove this card from play to Special Summon 1 \"Peten the Dark Clown\" from your hand or Deck.",
   "notes": [
-    "Another copy in the Graveyard may also answer."
+    "The new copy comes from the hand or the Deck only."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": {
-            "zone": "self_hand_deck_graveyard",
+            "zone": "self_hand_deck",
             "count": 1,
             "filter": {
               "name": "Peten the Dark Clown",

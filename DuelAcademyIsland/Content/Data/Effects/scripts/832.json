@@ -17,13 +17,10 @@
         {
           "op": "special_summon",
           "target": {
-            "zone": "self_hand_deck_graveyard",
+            "zone": "self_hand_deck",
             "count": 1,
             "filter": {
-              "name": "Dark Magician",
-              "not": {
-                "zone": "self_graveyard"
-              }
+              "name": "Dark Magician"
             }
           },
           "position": "choose",
@@ -45,22 +42,11 @@
             "count_min": 1
           },
           {
-            "any": [
-              {
-                "count_zone": "self_hand",
-                "count_filter": {
-                  "name": "Dark Magician"
-                },
-                "count_min": 1
-              },
-              {
-                "count_zone": "self_deck",
-                "count_filter": {
-                  "name": "Dark Magician"
-                },
-                "count_min": 1
-              }
-            ]
+            "count_zone": "self_hand_deck",
+            "count_filter": {
+              "name": "Dark Magician"
+            },
+            "count_min": 1
           }
         ]
       },

@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "FLIP: You can Special Summon 1 Level 3 or lower Normal Monster from your Graveyard to your side of the field.",
   "notes": [
-    "Revived in face-up Attack Position (the runtime's fixed special-summon position)."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

@@ -75,6 +75,7 @@ struct FDuelCard
 	bool bNoTributeSummon = false;
 	/** Damage to the controller when the Token is destroyed (Ojama Trio). */
 	int32 TokenDamage = 0;
+	int32 TokenBattleDamage = 0;
 	/** Attributes the card has besides its own (Elemental Mistress Doriado). */
 	TArray<FString> ExtraAttributes;
 	/** The printed Type and Attribute while an effect replaces them; empty otherwise. */
@@ -90,6 +91,8 @@ struct FDuelCard
 	int32 BattleDestroyedTurn = -1;
 	/** Sent to the Graveyard as Fusion Material (Supply). */
 	bool bFusionMaterial = false;
+	/** Left the field under "removed from the field, it is removed from play" (Dark Magician of Chaos). */
+	bool bBanishOnLeave = false;
 
 	/** An Attribute given by an effect replaces every other one. */
 	bool HasAttribute(const FString& Attribute) const
@@ -121,6 +124,9 @@ struct FDuelTokenSpec
 	int32 Atk = 0;
 	int32 Def = 0;
 	int32 DestroyDamage = 0;
+	/** Damage to the controller's opponent when battle destroys the Token (Cobra Jar). */
+	int32 BattleDamage = 0;
+	EDuelPosition Position = EDuelPosition::Defense;
 	bool bNoTributeSummon = false;
 	bool bCannotAttack = false;
 };
@@ -662,7 +668,8 @@ private:
 	// ---- player-directed legacy targeting ----
 	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. bUpTo: fewer, or none, is fine too. */
 	void ChooseCardsFor(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<int32>& Uids,
-		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked, bool bUpTo = false);
+		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked, bool bUpTo = false,
+		int32 MinCount = INDEX_NONE);
 	/** Discards Count cards chosen by Side (the AI keeps its lowest-value heuristic). */
 	void DiscardChosen(EDuelOwner Side, const FDuelCard& Source, int32 Count, const FString& Reason,
 		TFunction<void()> OnDone, int32 KeepUid = 0);
@@ -715,7 +722,9 @@ private:
 	/** Chain Energy: what playing or Setting a card from the hand costs. */
 	bool CanAffordHandPlay(EDuelOwner Side) const;
 	void PayHandPlayCost(EDuelOwner Side);
-	void AfterMonsterSet(int32 Uid);
+	/** Set while a card is discarded as a cost or to the hand limit, not by an effect (Magical Thorn). */
+	bool bDiscardIsCost = false;
+	void AfterMonsterSet(int32 Uid, int32 TributeCount);
 	void RunStandbyPhase(EDuelOwner Side);
 	/** True when this side has to skip the turn it was about to begin; the turn is counted. */
 	bool ConsumeSkippedTurn(EDuelOwner Side);
@@ -862,6 +871,7 @@ private:
 		bool bNoNormalSummon = false;
 		bool bNoSpecialSummon = false;
 		bool bNeedsToonWorld = false;
+		bool bNotFromGraveyard = false;
 	};
 	const FSummonRules& GetSummonRules(const FDuelCard& Card) const;
 	mutable TMap<int32, FSummonRules> SummonRulesCache;
@@ -872,7 +882,9 @@ private:
 	void EndBattlePhaseByEffect();
 	void SummonTokens(EDuelOwner Side, const FDuelTokenSpec& Spec, int32 Count);
 	/** Marauding Captain and friends: false when the monster may not be chosen. */
-	bool CanBeAttackTarget(const FDuelCard& Target) const;
+	/** Whether the card named as the reason of a destruction is a Spell or Trap, not a monster or a rule. */
+	bool IsSpellTrapReason(const FString& Reason) const;
+	bool CanBeAttackTarget(const FDuelCard& Attacker, const FDuelCard& Target) const;
 	void InflictBattleDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void GainLp(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void PayLp(EDuelOwner Side, int32 Amount, const FString& Reason);

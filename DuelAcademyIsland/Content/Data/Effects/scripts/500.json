@@ -99,7 +99,7 @@
               "name": "Alpha The Magnet Warrior"
             }
           },
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "special_summon",
@@ -110,7 +110,7 @@
               "name": "Beta The Magnet Warrior"
             }
           },
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "special_summon",
@@ -121,7 +121,7 @@
               "name": "Gamma The Magnet Warrior"
             }
           },
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

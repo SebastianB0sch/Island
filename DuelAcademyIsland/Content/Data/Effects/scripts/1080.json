@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is sent to the Graveyard as a result of battle, you can Special Summon any \"Hyena\"(s) from your Deck to the field. Then shuffle your Deck.",
   "notes": [
-    "Recruits every 'Hyena' from the Deck."
+    "The player chooses how many copies come."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "shuffle",
@@ -30,10 +30,14 @@
       "once_per_turn": false,
       "target": {
         "zone": "self_deck",
-        "count": "all",
+        "count": {
+          "min": 0,
+          "max": 3
+        },
         "filter": {
           "name": "Hyena"
-        }
+        },
+        "optional": true
       },
       "source_text": "When this card is sent to the Graveyard as a result of battle, you can Special Summon any \"Hyena\"(s) from your Deck to the field. Then shuffle your Deck.",
       "condition": {

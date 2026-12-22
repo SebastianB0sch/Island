@@ -570,6 +570,17 @@ public:
 	TIterator CreateIterator() { return TIterator(*this); }
 };
 
+/** Sets a value for the length of a scope. */
+template <class T> class TGuardValue
+{
+	T& Ref;
+	T Old;
+public:
+	TGuardValue(T& In, const T& New) : Ref(In), Old(In) { Ref = New; }
+	~TGuardValue() { Ref = Old; }
+	TGuardValue(const TGuardValue&) = delete;
+};
+
 // ---- smart pointers -------------------------------------------------------------------------------------
 
 template <class T> class TSharedPtr

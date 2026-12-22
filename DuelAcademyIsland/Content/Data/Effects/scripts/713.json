@@ -7,7 +7,8 @@
   "status": "scripted",
   "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn.",
   "notes": [
-    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+    "Attacks like any other monster while the opponent controls a Toon Monster.",
+    "Turns to Defense Position only after it attacked; its player cannot change it until the end of their next turn."
   ],
   "scripts": [
     {
@@ -41,7 +42,15 @@
           {
             "count_zone": "opponent_monster",
             "count_filter": {
-              "name_contains": "Toon"
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
             },
             "count_max": 0
           }

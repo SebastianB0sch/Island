@@ -406,7 +406,7 @@ destruction replacement, Spirit/Union and inherent Special Summon.
 - Checks: all-script load regression, source-UID trigger isolation, Sangan
   search, Morphing Jar discard/draw, Breaker counters, Exiled Force,
   MST/Bottomless/Sakuretsu timing, Jinzo lock, Fusion Gate, Amazoness damage
-  redirection, the Gate 3 primitives above and one test per hand-written card (193 checks).
+  redirection, the Gate 3 primitives above and one test per hand-written card (194 checks).
 
 ## Compatibility flags
 
@@ -650,7 +650,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **193/193**, rules **517/517**, duel smoke **1,000
+Expected: effect runtime **194/194**, rules **517/517**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a
@@ -729,3 +729,21 @@ dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand`
   whichever of the two attacked.
 - A Trap that has resolved leaves with `SendResolvedTrap`. `DestroySpellTrap` is for real destruction and triggers effects.
 - `IsFromHiddenHand`: a card the opponent puts from the hand into the Deck is shown face-down.
+
+## The fine print of card texts
+
+All 366 scripts without a test of their own were read against the card text; `DADuelCardRulingSelfTest.cpp` (rules
+suite) holds what that settled:
+
+- A count range in a script is the player's decision ("up to 3", "any number"). The AI takes the maximum. A text that
+  says "as many as possible" uses `count: "all"`.
+- A text that names no battle position uses `position: choose`; several monsters are placed one after the other.
+- A Deck is shuffled as soon as a script took a monster from it.
+- Goblin Attack Force and its kind rest only after they attacked. The lock binds their player, not card effects.
+- Toon Monsters: a face-up Toon on the other side has to be attacked (`must_target`), but only by the five cards whose
+  text says so. Manga Ryu-Ran is a Toon Monster too.
+- `IsSpellTrapReason` tells Spell and Trap effects from monster effects by the name given as the reason of a destruction.
+- `bDiscardIsCost` is set while a card is discarded as a cost or to the hand limit (Magical Thorn does not count those).
+- `bBanishOnLeave` is decided when the card leaves its zone, so a return to the hand or Deck is caught as well.
+- A bonus "during the Battle Phase" is a continuous script with `phase: battle`, not a modifier that outlives its card.
+- An Equip Spell works for its bearer, whoever controls it; only the AI's choice of bearer looks at the side.

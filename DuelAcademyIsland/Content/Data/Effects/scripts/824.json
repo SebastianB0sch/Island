@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When you successfully Tribute Summon or Set a monster that required 2 or more Tributes, draw 2 cards from your Deck.",
   "notes": [
-    "Setting a monster with two Tributes does not count."
+    "A Tribute Summon and a Tribute Set both count."
   ],
   "scripts": [
     {
@@ -27,6 +27,33 @@
     {
       "id": "824_draw",
       "trigger": "on_tribute_summon",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "self",
+          "reason": "Precious Cards from Beyond"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "self",
+        "tribute_min": 2
+      },
+      "source_text": "When you successfully Tribute Summon or Set a monster that required 2 or more Tributes, draw 2 cards from your Deck."
+    },
+    {
+      "id": "824_draw_set",
+      "trigger": "on_set",
       "operations": [
         {
           "op": "draw",

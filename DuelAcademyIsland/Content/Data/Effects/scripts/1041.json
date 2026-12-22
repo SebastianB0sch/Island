@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Select 1 monster from your Graveyard. Send 1 card from your hand to the Graveyard and Special Summon the selected monster. You can only use this effect once per turn. This card cannot be Special Summoned from the Graveyard.",
   "notes": [
-    "The discard is a cost; the Graveyard monster returns in Attack Position."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

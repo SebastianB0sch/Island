@@ -21,7 +21,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "shuffle",

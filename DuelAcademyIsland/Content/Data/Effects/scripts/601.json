@@ -57,7 +57,6 @@
       "condition": {
         "all": [
           {
-            "controller": "self",
             "face_up": true
           },
           {

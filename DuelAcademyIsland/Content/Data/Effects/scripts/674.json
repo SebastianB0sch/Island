@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is destroyed and sent to the Graveyard as a result of battle, roll a six-sided die. You can Special Summon 1 Fairy-Type monster from your Graveyard whose Level Stars are equal to the number rolled. If the result is 6, you can Special Summon a Level 6 or higher monster.",
   "notes": [
-    "The best Fairy of the rolled Level is taken."
+    "The player picks the Fairy, or none."
   ],
   "scripts": [
     {
@@ -22,14 +22,17 @@
           "op": "special_summon",
           "target": {
             "zone": "self_graveyard",
-            "count": 1,
+            "count": {
+              "min": 0,
+              "max": 1
+            },
             "filter": {
               "monster_type": "Fairy",
               "card_type": "Monster",
               "level_is_roll": true
             }
           },
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

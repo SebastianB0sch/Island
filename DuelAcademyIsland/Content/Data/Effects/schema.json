@@ -457,6 +457,7 @@
             "same_level",
             "level_plus_3",
             "def_at_most_atk",
+            "def_at_most_own_atk",
             "def_below_atk",
             "other_card"
           ],
@@ -667,7 +668,8 @@
             "both",
             "any",
             "turn_player",
-            "tied_controller"
+            "tied_controller",
+            "equipped_controller"
           ]
         },
         "amount": {
@@ -984,6 +986,7 @@
         "fusion",
         "gain_lp",
         "hand_play_cost",
+        "grave_banish_lock",
         "heal",
         "inflict_damage",
         "inherent_special_summon",
@@ -996,6 +999,7 @@
         "modify_def",
         "modify_level",
         "must_attack",
+        "must_target",
         "negate",
         "negate_activation",
         "negate_attack",
@@ -1029,6 +1033,7 @@
         "set",
         "set_attribute",
         "set_type",
+        "share_battle_damage",
         "shield_from_attacks",
         "shuffle",
         "skip_draw",

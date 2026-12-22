@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Offer 1 Reptile-Type monster on your side of the field as a Tribute. Special Summon 1 Dinosaur-Type Monster from your hand.",
   "notes": [
-    "The Reptile tribute is the cost; the Dinosaur is summoned in Attack Position."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

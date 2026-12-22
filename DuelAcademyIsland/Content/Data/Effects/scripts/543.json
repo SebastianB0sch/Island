@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "The monster equipped with this card cannot attack. In addition, the player controlling the equipped monster must take damage of 500 Life Points during each of your Standby Phases.",
   "notes": [
-    "The damage goes to the opponent of this card's controller."
+    "The damage follows the equipped monster's controller."
   ],
   "scripts": [
     {
@@ -55,7 +55,7 @@
         {
           "op": "inflict_damage",
           "amount": 500,
-          "player": "opponent",
+          "player": "equipped_controller",
           "reason": "Mask of the Accursed"
         }
       ],

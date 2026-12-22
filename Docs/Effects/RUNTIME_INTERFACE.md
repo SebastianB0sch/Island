@@ -391,7 +391,7 @@ One-shot:
 | --- | --- | --- |
 | `choose` | `options` (`label`, `condition`, `operations`), `player` | The player picks one option whose condition holds (Fuh-Rin-Ka-Zan). |
 | `declare` | `mode`: `monster_type`, `field_type` | Declares a Type; `declared` conditions compare with it (Tribe-Infecting Virus). |
-| `summon_token` | `name`, `count`, `level`, `atk`, `def`, `monster_type`, `attribute`, `player`, `mode` | Summons Tokens; `no_tribute_summon` bars them from Tribute Summons. |
+| `summon_token` | `name`, `count`, `level`, `atk`, `def`, `monster_type`, `attribute`, `player`, `mode` | Summons Tokens; `no_tribute_summon` bars them from Tribute Summons. `position` is `attack`, `defense` or `choose`; `amount` is the damage when it is destroyed, to its controller, or with `mode: battle_damage` to the other side after a battle. |
 | `absorb` | `target` | Equips the target to the source monster (Relinquished). |
 | `place_face_up` | `target` | Places a Spell/Trap face-up without activating it (Spirit Messages). |
 | `destroy_at_end` | `target` | Destroys the target in the End Phase (Limiter Removal). |
@@ -431,22 +431,38 @@ Continuous, recalculated with the board:
 | `tribute_lock`, `no_face_down_monsters` | none | No Tributes; no face-down Defense Position (Light of Intervention). |
 | `trap_haste` | none | The controller may activate a Trap in the turn it was Set. |
 | `lock_card` | `name` | Cards with that name cannot be activated. |
+| `must_target` | `target` | While one of these monsters can be attacked, the source may only attack them (Toon Monsters). |
+| `share_battle_damage` | none | Battle damage the controller takes from a monster attacking the source also hits the opponent (Relinquished). |
+| `grave_banish_lock` | none | The opponent cannot remove cards in a Graveyard from play (Kycoo the Ghost Destroyer). |
 
 Selectors accept `pick: highest_atk | highest_def`, which keeps only the best
 candidates. Conditions accept `ref` (`same_name`, `same_level`, `level_plus_3`,
 `def_at_most_atk`, `def_below_atk`, `other_card`), which compares a candidate
-with the Tributed cost, else the first target, else the event card. Operations
+with the Tributed cost, else the first target, else the event card;
+`def_at_most_own_atk` compares with the source's current ATK. Operations
 accept `if_last` and `if_roll`, which run them only after a matching result.
 
 `count: "last"` takes as many cards as the previous operation moved.
 `destroy_at_end` accepts `count`, the number of turns to wait. Zones
 `self_hand_deck` and `self_hand_deck_extra` search several places at once, and
-`player` accepts `any`, `turn_player` and `tied_controller`. Filters accept
+`player` accepts `any`, `turn_player`, `tied_controller` and `equipped_controller`. Filters accept
 `summoned_by`, `battle_destroyed_this_turn` and `fusion_material`. Custom
 conditions: `free_monster_zone`, `two_free_monster_zones`, `can_tribute`,
 `tie_broken`, `direct_damage_dealt`, `heavy_battle_damage`. The trigger `on_set`
 fires when a monster is Set. A coin or die branch may contain `choose`; it is
 then run as part of the script, so the player is asked.
+
+A count range (`{"min": 1, "max": 3}`) lets the player choose how many cards;
+the AI takes the maximum. `chooser: opponent` lets the other player choose the
+cards of one step. A Deck is shuffled after `special_summon`, `send_to_grave`
+or `banish` took a card from it. `special_summon` with `position: choose` asks
+for each monster. `destruction_replacement` accepts `mode: spell_trap`
+(protected from Spell and Trap effects only) and `mode: banish` (removed from
+play however the card leaves the field). `battle_position_lock` with
+`mode: defense_at_end` applies only to a monster that attacked, and locks its
+position until the end of its controller's next turn. Custom conditions:
+`discarded_by_effect` (not a cost, not the hand limit) and
+`battle_kill_this_turn` (the source destroyed a monster by battle this turn).
 
 ## 10. Non-goals and boundaries
 

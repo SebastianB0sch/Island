@@ -70,6 +70,8 @@ CUSTOM_PREDICATES = {
     "summoned_from_graveyard",
     "equipped_is_event_source",
     "discarded",
+    "discarded_by_effect",
+    "battle_kill_this_turn",
     "effect_damage_to_opponent",
     "returned_to_hand",
     "draw_phase",
@@ -124,12 +126,15 @@ OP_SPECS: dict[str, dict] = {
     "none": {"required": set(), "optional": set()},
     "pay_lp": {"required": set(), "optional": {"amount", "mode"}},
     "self_destruct": {"required": set(), "optional": {"target"}},
+    "must_target": {"required": {"target"}, "optional": set()},
+    "share_battle_damage": {"required": set(), "optional": set()},
+    "grave_banish_lock": {"required": set(), "optional": set()},
     "shield_from_attacks": {"required": {"target"}, "optional": set()},
     "skip_draw": {"required": set(), "optional": {"player", "count"}},
     "summon_response_lock": {"required": set(), "optional": {"target"}},
     "summon_token": {
         "required": {"name", "count", "level", "atk", "def", "monster_type", "attribute"},
-        "optional": {"player", "amount", "mode", "count_zone"},
+        "optional": {"player", "amount", "mode", "count_zone", "position"},
     },
     "control": {"required": {"target"}, "optional": {"to"}},
     "copy": {"required": {"target"}, "optional": {"name", "card_id"}},
@@ -508,7 +513,7 @@ def _check_operations(
             report.error(op_location, f"unknown fusion_type '{operation.get('fusion_type')}'")
         if op in {"draw", "discard", "mill", "inflict_damage", "gain_lp"}:
             player = operation.get("player")
-            if player and player not in {"self", "opponent", "both", "tied_controller"}:
+            if player and player not in {"self", "opponent", "both", "tied_controller", "equipped_controller"}:
                 report.error(op_location, f"unknown player '{player}'")
         branches = [(key, operation.get(key)) for key in ("success_operations", "failure_operations")]
         for option_index, option in enumerate(operation.get("options") or []):

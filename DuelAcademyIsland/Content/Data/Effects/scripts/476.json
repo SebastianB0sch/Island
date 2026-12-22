@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Each player takes 1 Monster Card from his/her respective Graveyard and Special Summons them on the field in face-down Defense Position.",
   "notes": [
-    "Both players' Graveyards are selected with one monster each and Set face-down."
+    "Each player chooses from their own Graveyard."
   ],
   "scripts": [
     {
@@ -32,7 +32,8 @@
             "count": 1,
             "filter": {
               "card_type": "Monster"
-            }
+            },
+            "chooser": "opponent"
           },
           "position": "face_down"
         }
@@ -41,7 +42,14 @@
       "optional": false,
       "spell_speed": 1,
       "once_per_turn": false,
-      "source_text": "Each player takes 1 Monster Card from his/her respective Graveyard and Special Summons them on the field in face-down Defense Position."
+      "source_text": "Each player takes 1 Monster Card from his/her respective Graveyard and Special Summons them on the field in face-down Defense Position.",
+      "condition": {
+        "count_zone": "graveyard",
+        "count_filter": {
+          "card_type": "Monster"
+        },
+        "count_min": 1
+      }
     }
   ]
 }

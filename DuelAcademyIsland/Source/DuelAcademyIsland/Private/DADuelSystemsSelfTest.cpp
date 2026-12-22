@@ -293,5 +293,6 @@ namespace DADuelSystemsSelfTest
 		TestOpponentAi(Database, Check);
 		TestCardScripts(Database, Check);
 		TestEngineCards(Database, Check);
+		TestCardRulings(Database, Check);
 	}
 }

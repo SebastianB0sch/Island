@@ -970,7 +970,7 @@ void FDuelEngine::AiPerformNormalSummon(const FAiAction& Action)
 	}
 	if (!bWinnerSet)
 	{
-		if (bFaceDown) AfterMonsterSet(Uid);
+		if (bFaceDown) AfterMonsterSet(Uid, Tributes);
 		else if (FDuelCard* Live = FindMonster(Uid)) TriggerSummonTraps(*Live, true);
 	}
 }
@@ -1326,7 +1326,7 @@ void FDuelEngine::AiPlayBattlePhase()
 			if (bDirect) Consider(nullptr);
 			for (const FDuelCard& Defender : SideRef(Opp).Monsters)
 			{
-				if (Defender.IsValid() && CanBeAttackTarget(Defender)) Consider(&Defender);
+				if (Defender.IsValid() && CanBeAttackTarget(Attacker, Defender)) Consider(&Defender);
 			}
 		}
 		if (BestAttacker == 0)
@@ -1436,7 +1436,10 @@ void FDuelEngine::AiDiscardToLimit()
 			return;
 		}
 		EmitVisual(EDuelVisualEventType::Discard, Side, &Card, 0, TEXT("HAND LIMIT"));
-		MoveToGrave(Card, TEXT("discard"), false);
+		{
+			TGuardValue<bool> Cost(bDiscardIsCost, true);
+			MoveToGrave(Card, TEXT("discard"), false);
+		}
 		Log(FString::Printf(TEXT("%s %s to the 6-card hand limit."), *SideDoes(Side, TEXT("discard")), *CardName(Card)), TEXT("phase"));
 	}
 }
