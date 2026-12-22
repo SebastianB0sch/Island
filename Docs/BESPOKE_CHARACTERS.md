@@ -108,8 +108,8 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
   small dark marks on the cheeks (`models.add_face_outline` sinks it).
 - **Light cloth gets a light line** (`M_Anime_OutlineCloth`), light hair a warm shadow (`cel.hair_shadow`):
   near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
-- **Budget.** A bespoke character is ~250-275k triangles including its ink outlines, with 13-14 materials (the
-  regular cast ~90-135k, 9-11). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
+- **Budget.** A bespoke character is ~265-290k triangles including its ink outlines, with 13-14 materials (the
+  regular cast ~105-150k, 9-11). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
   generates LOD 1-3 at 45 / 18 / 7 % of the triangles (`importer.CAST_LODS`).
 
 ## Still to do for real parity

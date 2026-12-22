@@ -102,6 +102,42 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Tread.fbx",
      "loop": true,
      "seconds": 2.0
+    },
+    "Idle_Bastion": {
+     "name": "A_Anime_Bastion_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Bastion_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Chazz": {
+     "name": "A_Anime_Chazz_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Chazz_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Crowler": {
+     "name": "A_Anime_Crowler_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Crowler_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Jaden": {
+     "name": "A_Anime_Jaden_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Jaden_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Syrus": {
+     "name": "A_Anime_Syrus_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Syrus_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Zane": {
+     "name": "A_Anime_Zane_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Zane_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {
@@ -215,6 +251,24 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Tread.fbx",
      "loop": true,
      "seconds": 2.0
+    },
+    "Idle_Alexis": {
+     "name": "A_Anime_Alexis_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Alexis_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Jasmine": {
+     "name": "A_Anime_Jasmine_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Jasmine_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentF1": {
+     "name": "A_Anime_StudentF1_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentF1_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {
@@ -328,6 +382,18 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Tread.fbx",
      "loop": true,
      "seconds": 2.0
+    },
+    "Idle_Mindy": {
+     "name": "A_Anime_Mindy_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Mindy_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentF2": {
+     "name": "A_Anime_StudentF2_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentF2_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {
@@ -358,7 +424,6 @@
     "M_Anime_Hero_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Hero_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Hero_Cloth",
     "M_Anime_Hero_JacketTint",
@@ -384,7 +449,6 @@
     "M_Anime_Jaden_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Jaden_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Jaden_Cloth",
     "M_Anime_OutlineCloth",
@@ -406,7 +470,6 @@
     "M_Anime_Syrus_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Syrus_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Syrus_Cloth",
     "M_Anime_OutlineCloth",
@@ -429,7 +492,6 @@
     "M_Anime_Chumley_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Chumley_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Chumley_Cloth",
     "M_Anime_OutlineCloth",
@@ -451,7 +513,6 @@
     "M_Anime_Bastion_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Bastion_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Bastion_Cloth",
     "M_Anime_OutlineCloth",
@@ -473,7 +534,6 @@
     "M_Anime_Chazz_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Chazz_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Chazz_Cloth",
     "M_Anime_OutlineCloth",
@@ -495,7 +555,6 @@
     "M_Anime_Zane_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Zane_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Zane_Cloth",
     "M_Anime_OutlineCloth",
@@ -517,7 +576,6 @@
     "M_Anime_Crowler_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_Crowler_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Crowler_Cloth",
     "M_Anime_OutlineCloth",
@@ -543,7 +601,6 @@
     "M_Anime_StudentM1_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
-    "M_Anime_StudentM1_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentM1_Cloth",
     "M_Anime_StudentM1_JacketTint",
@@ -565,7 +622,6 @@
     "M_Anime_Alexis_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
-    "M_Anime_Alexis_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Alexis_Cloth",
     "M_Anime_OutlineCloth",
@@ -587,7 +643,6 @@
     "M_Anime_Jasmine_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
-    "M_Anime_Jasmine_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Jasmine_Cloth",
     "M_Anime_OutlineCloth",
@@ -612,7 +667,6 @@
     "M_Anime_StudentF1_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
-    "M_Anime_StudentF1_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentF1_Cloth",
     "M_Anime_OutlineCloth",
@@ -635,7 +689,6 @@
     "M_Anime_Heroine_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
-    "M_Anime_Heroine_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Heroine_Cloth",
     "M_Anime_Heroine_JacketTint",
@@ -660,7 +713,6 @@
     "M_Anime_Mindy_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidB_F00_000_00_Body_00_SKIN",
-    "M_Anime_Mindy_F00_006_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Mindy_Cloth",
     "M_Anime_OutlineCloth",
@@ -684,7 +736,6 @@
     "M_Anime_StudentF2_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidB_F00_000_00_Body_00_SKIN",
-    "M_Anime_StudentF2_F00_006_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentF2_Cloth",
     "M_Anime_OutlineCloth",
@@ -731,45 +782,6 @@
     0.51,
     0.72
    ]
-  },
-  "M_Anime_Alexis_F00_001_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_001_01_Shoes_01_CLOTH",
-   "base": "Characters/Alexis/T_Alexis_F00_001_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_Alexis_FaceParts": {
    "kind": "cel",
@@ -1064,45 +1076,6 @@
    "strength": 1.0,
    "opacity": 1.0
   },
-  "M_Anime_Bastion_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Bastion/T_Bastion_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_Chazz_Cloth": {
    "kind": "cel",
    "color": [
@@ -1267,45 +1240,6 @@
    "tiling": 1.0,
    "strength": 1.0,
    "opacity": 1.0
-  },
-  "M_Anime_Chazz_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Chazz/T_Chazz_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_Chumley_Cloth": {
    "kind": "cel",
@@ -1472,45 +1406,6 @@
    "strength": 1.0,
    "opacity": 1.0
   },
-  "M_Anime_Chumley_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Chumley/T_Chumley_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_Crowler_Cloth": {
    "kind": "cel",
    "color": [
@@ -1675,45 +1570,6 @@
    "tiling": 1.0,
    "strength": 1.0,
    "opacity": 1.0
-  },
-  "M_Anime_Crowler_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Crowler/T_Crowler_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_Crowler_Tie": {
    "kind": "cel",
@@ -2116,45 +1972,6 @@
     0.72
    ]
   },
-  "M_Anime_Hero_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Hero/T_Hero_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_Hero_Tie": {
    "kind": "cel",
    "color": [
@@ -2277,45 +2094,6 @@
     0.6038273388553378,
     0.021980947079887205,
     0.027211780951381357
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
-  "M_Anime_Heroine_F00_001_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_001_01_Shoes_01_CLOTH",
-   "base": "Characters/Heroine/T_Heroine_F00_001_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
    ],
    "metallic": 0.0,
    "detail": null,
@@ -2669,45 +2447,6 @@
    "strength": 1.0,
    "opacity": 1.0
   },
-  "M_Anime_Jaden_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Jaden/T_Jaden_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_Jasmine_Cloth": {
    "kind": "cel",
    "color": [
@@ -2744,45 +2483,6 @@
     0.51,
     0.72
    ]
-  },
-  "M_Anime_Jasmine_F00_001_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_001_01_Shoes_01_CLOTH",
-   "base": "Characters/Jasmine/T_Jasmine_F00_001_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_Jasmine_FaceParts": {
    "kind": "cel",
@@ -2984,45 +2684,6 @@
     0.51,
     0.72
    ]
-  },
-  "M_Anime_Mindy_F00_006_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_006_01_Shoes_01_CLOTH",
-   "base": "Characters/Mindy/T_Mindy_F00_006_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_Mindy_FaceParts": {
    "kind": "cel",
@@ -3246,45 +2907,6 @@
     0.72
    ]
   },
-  "M_Anime_StudentF1_F00_001_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_001_01_Shoes_01_CLOTH",
-   "base": "Characters/StudentF1/T_StudentF1_F00_001_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_StudentF1_FaceParts": {
    "kind": "cel",
    "color": [
@@ -3430,45 +3052,6 @@
     0.51,
     0.72
    ]
-  },
-  "M_Anime_StudentF2_F00_006_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_006_01_Shoes_01_CLOTH",
-   "base": "Characters/StudentF2/T_StudentF2_F00_006_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_StudentF2_FaceParts": {
    "kind": "cel",
@@ -3798,45 +3381,6 @@
     0.72
    ]
   },
-  "M_Anime_StudentM1_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/StudentM1/T_StudentM1_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
-  },
   "M_Anime_Syrus_Cloth": {
    "kind": "cel",
    "color": [
@@ -4031,45 +3575,6 @@
    "tiling": 1.0,
    "strength": 1.0,
    "opacity": 1.0
-  },
-  "M_Anime_Syrus_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Syrus/T_Syrus_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   },
   "M_Anime_VroidA_F00_000_00_Body_00_SKIN": {
    "kind": "cel",
@@ -4370,45 +3875,6 @@
    "tiling": 1.0,
    "strength": 1.0,
    "opacity": 1.0
-  },
-  "M_Anime_Zane_M00_007_01_Shoes_01_CLOTH": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_007_01_Shoes_01_CLOTH",
-   "base": "Characters/Zane/T_Zane_M00_007_01_Shoes_01_CLOTH",
-   "masked": true,
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.045,
-   "shadow2": [
-    0.5,
-    0.51,
-    0.72
-   ],
-   "cel": "cloth"
   }
  }
 }
