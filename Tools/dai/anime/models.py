@@ -342,6 +342,34 @@ def _recolor(src_png, dst_png, target, keep=0.0, gradient=None, contrast=1.0):
     atomic.save_image(Image.fromarray((a * 255 + 0.5).astype(np.uint8)), dst_png, optimize=True)
 
 
+MALE_FACE_SKIN = re.compile(r"M00_\d+_\d+_Face_00_SKIN")
+
+
+def anime_nose(img):
+    """The boys' base paints its nose as a broad soft smudge, which reads as a blotch in the middle of the
+    face. Paint it out with the surrounding skin and ink an anime nose: one small crisp wedge of shade down
+    one side of the tip. Positions are fractions of the base's face sheet."""
+    a = np.asarray(img.convert("RGBA")).astype(np.float32)
+    h, w = a.shape[:2]
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
+    X, Y = X / w, Y / h
+    r = np.hypot((X - 0.4995) / 0.066, (Y - 0.622) / 0.062)
+    ring = (r > 1.0) & (r < 1.25)
+    skin = np.median(a[ring][:, :3], axis=0)
+    k = np.clip((1.05 - r) / 0.35, 0.0, 1.0)[..., None]
+    a[..., :3] += (skin - a[..., :3]) * k
+    # the wedge: a sliver from the bridge widening to the tip
+    t = np.clip((Y - 0.622) / (0.654 - 0.622), 0.0, 1.0)
+    left = 0.5030 + 0.0035 * t
+    right = left + 0.0070 * t ** 1.5
+    edge = 1.0 / w
+    wedge = np.clip((X - left) / edge + 0.5, 0, 1) * np.clip((right - X) / edge + 0.5, 0, 1)
+    wedge *= (Y > 0.622) & (Y < 0.654)
+    shade_col = skin * np.array([0.90, 0.72, 0.68], np.float32)
+    a[..., :3] += (shade_col - a[..., :3]) * (wedge * 0.85)[..., None]
+    return Image.fromarray((np.clip(a, 0, 255) + 0.5).astype(np.uint8), "RGBA")
+
+
 def _base_image(mat, alpha_mode=None):
     """(base colour image, alpha-masked?) - Principled materials, or the unlit (KHR_materials_unlit) node
     trees VRM 0.x models import as."""
@@ -426,6 +454,8 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                 # Always refresh the output copy: the cache may predate a texture
                 # or material change, and the previous code kept stale files forever.
                 with Image.open(base_png) as cached:
+                    if MALE_FACE_SKIN.search(mat.name):
+                        cached = anime_nose(cached)
                     atomic.save_image(cached, dst, optimize=True)
                 name = f"M_Anime_{base}_{safe}"
             else:
@@ -778,6 +808,9 @@ def build_model(cid, entry, key_name, log=print):
         if entry.get("bespoke"):
             from . import bespoke, hero     # a bespoke design's own eyes, lashes and brows
             repaint = bespoke.repaint_for(hero.DESIGNS[entry["bespoke"]])
+        elif entry.get("face", {}).get("eyes", {}).get("iris"):
+            from . import bespoke
+            repaint = bespoke.repaint_for(bespoke.default_design(entry))
         merge_face_parts(key, face_obj, log, repaint=repaint)
         add_face_outline(face_obj, entry.get("outline", 0.0022) * 0.8, log)
     if hidden_skin is not None:

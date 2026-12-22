@@ -192,6 +192,21 @@ def paint_lash(tex, ink, weight=1.0):
     return out
 
 
+def default_design(entry):
+    """The face paint of a cast look that has no hand-written design: the same layered eyes, inked lashes
+    and hair-toned brows as the protagonists', from the look's own iris and hair colours."""
+    female = bool(entry.get("female"))
+    color = entry.get("hair", {}).get("color") or (0.25, 0.18, 0.15)
+    if "hair" in entry.get("tint", ()):
+        color = (0.25, 0.18, 0.15)              # recoloured per NPC at runtime: a neutral dark brown
+    # lashes stay dark whatever the hair (blond lashes vanish against the skin); brows keep some depth
+    lum = 0.3 * color[0] + 0.6 * color[1] + 0.1 * color[2]
+    face = dict(iris=entry["face"]["eyes"]["iris"], lash=1.0 if female else 0.5, grow=1.10 if female else 1.08,
+                lash_ink=shade(color, v=min(0.55, 0.20 / max(lum, 0.05)), s=1.1),
+                brows=shade(color, v=min(0.90, 0.42 / max(lum, 0.05)), s=1.05))
+    return dict(face=face, hair=dict(color=color))
+
+
 def repaint_for(design):
     """models.merge_face_parts hook for a design: its own versions of the base face's sheets."""
     face = design.get("face", {})

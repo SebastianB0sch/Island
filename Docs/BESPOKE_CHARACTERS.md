@@ -75,7 +75,8 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
 - **Dark hair needs its own highlight colour** (`sheen_color`, a cool tone at ~0.55) or the ring vanishes.
 - **Motifs need `h`** or they smear into stripes over the whole garment.
 - **Eyes.** The base iris is a flat disc: paint it in layers and put two catch-lights on the highlight layer;
-  ink and thicken the lash line for a sharper face. On the girls' base, `Fun` above ~0.1 closes the eyes.
+  ink and thicken the lash line for a sharper face (cast looks without
+  a design get the same paint from their own colours, `bespoke.default_design`). On the girls' base, `Fun` above ~0.1 closes the eyes.
 - **Silhouette beats surface.** The cut-away hem, one sleeve, straps with buckles, a belt stack and one
   statement piece (the bracer) did more than any texture work.
 - **Layering is geometry, not ease.** An outer coat sized by ease alone either cuts through the belt pouch or,

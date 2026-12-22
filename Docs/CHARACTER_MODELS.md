@@ -16,6 +16,12 @@ preset (`SPIKY`, `NEAT`, `MOP`, `TALL`, `MESSY`, `PUFF`, `LONG`, `BOB`, `TWIN`),
 colours, an optional tailored coat, `face_shape` and `expression`. The base outfits, recoloured, look better
 than garments tailored onto the bases, so tailoring is used sparingly.
 
+Every look gets the same face paint, whether or not it has a hand-written design (`bespoke.default_design`,
+`bespoke.repaint_for`): layered irises with a limbal ring and two catch-lights, an inked lash line (lighter on the
+boys) and brows toned from the hair colour. The boys' base also has its soft painted nose smudge replaced by a
+small crisp wedge of shade (`models.anime_nose`). Hair sheets carry a streaked "angel ring" highlight, a shade
+tone under it and a few fine strands (`atelier/paint.py`).
+
 Models from other games are not an option: they are those studios' property.
 
 ## The protagonists (`hero`, `heroine`)

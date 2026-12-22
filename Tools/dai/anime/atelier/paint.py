@@ -211,6 +211,17 @@ def hair(path, color, color2=None, highlight=None, band=(0.100, 0.150), ombre=(0
 HAIR_TOP_U = 0.80        # hair.TOP_U: u below it is a lock's lit face, above it the underside strip
 
 
+def _streaks(T, rng, n, jitter_lo, width_hi):
+    """0..1 profile across a lock of `n` narrow pointed streaks of uneven width, place and length."""
+    out = np.zeros_like(T)
+    for i in range(n):
+        c = (i + 0.5 + rng.uniform(-0.45, 0.45)) / n
+        half = rng.uniform(jitter_lo, width_hi)
+        length = rng.uniform(0.15, 1.0)
+        out = np.maximum(out, length * np.clip(1.0 - np.abs(T - c) / half, 0.0, 1.0) ** 1.4)
+    return out
+
+
 def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast=1.0, sheen=0.44):
     """One hair sheet. u: across a lock - the lit face in u < HAIR_TOP_U, the lock's underside (the darker
     inner tone that gives the mass its depth) beyond it; v: metres from the crown."""
@@ -236,19 +247,33 @@ def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contra
     _mul(img, shade(color, v=0.76, s=1.15), (np.abs(T - 0.5) * 2.0) ** 6 * 0.26 * contrast)
     # root shadow
     _mul(img, shade(color, v=0.72, s=1.2), 1.0 - _smooth(D / 0.035))
-    # painted highlight: a soft band round the head whose edges break into teeth that follow the lock
+    # painted highlight ('angel ring'): a slim broken band round the head whose edges run out into narrow
+    # streaks of uneven length along the strands - identical broad teeth tile into diamonds across the crown
     hl = highlight or shade(color, v=1.50, s=0.55, h=0.03)
     lo, hi = band
-    n = 3.0
-    f = (T * n + 0.5) % 1.0
-    k = np.floor(T * n + 0.5)
-    jit = 0.5 + 0.5 * np.sin(k * 2.399 + 0.7)                          # per-tooth length, repeatable
-    tooth = 1.0 - np.abs(f - 0.5) * 2.0                                 # 0 at a tooth's sides .. 1 at its middle
-    lower = hi - (hi - lo) * (0.15 + 0.55 * jit) * (1.0 - tooth ** 0.7)
-    upper = lo + (hi - lo) * (0.10 + 0.30 * (1.0 - jit)) * (1.0 - tooth ** 0.9)
-    a = _smooth((D - upper) / 0.006) * (1.0 - _smooth((D - lower) / 0.003))
-    a *= (1.0 - (np.abs(T - 0.5) * 2.0) ** 4) * (0.70 + 0.30 * tooth)
-    _over(img, hl, a * sheen * (1.0 - under))
+    up_len = _streaks(T, rng, 9, 0.030, 0.075)
+    dn_len = _streaks(T, rng, 11, 0.045, 0.105)
+    mid = lo + (hi - lo) * 0.46 + 0.0035 * np.sin(T * np.pi * 3.0 + rng.uniform(0, 6.28))
+    upper = mid - 0.0045 - (hi - lo) * 0.42 * up_len
+    lower = mid + 0.0045 + (hi - lo) * 0.55 * dn_len
+    a = _smooth((D - upper) / 0.004) * (1.0 - _smooth((D - lower) / 0.0025))
+    a *= 1.0 - (np.abs(T - 0.5) * 2.0) ** 4
+    # a shade tone tucked under the ring makes it read as gloss on a curved surface
+    under_ring = _smooth((D - mid) / 0.012) * (1.0 - _smooth((D - (lower + 0.022)) / 0.012))
+    _mul(img, shade(color, v=0.82, s=1.12), under_ring * 0.45 * contrast * (1.0 - a))
+    _over(img, hl, a * np.minimum(sheen * 1.15, 1.0) * (1.0 - under))
+    # a hot core along the middle of the ring
+    core = np.exp(-((D - mid) / 0.0035) ** 2) * a
+    _over(img, shade(hl, v=1.18, s=0.55), core * sheen * 0.8 * (1.0 - under))
+    # a few fine separated strands below the ring, each with its own start and end
+    for t0 in (0.20, 0.43, 0.83):
+        t = t0 + rng.uniform(-0.05, 0.05)
+        start = hi + rng.uniform(0.00, 0.08)
+        end = start + rng.uniform(0.10, 0.24)
+        fade = _smooth((D - start) / 0.04) * (1.0 - _smooth((D - end) / 0.05))
+        line = np.exp(-((T - t - 0.015 * np.sin(D * 22.0 + t * 9.0)) / 0.009) ** 2) * fade * (1.0 - under)
+        _mul(img, shade(color, v=0.72, s=1.18), line * 0.55 * contrast)
+        _over(img, hl, np.roll(line, int(0.022 * w), axis=1) * 0.22 * sheen)
     # the underside strip: the hair's shadow tone, flat
     und = base * np.array([0.70, 0.68, 0.78], np.float32)
     img += (und - img) * under[..., None]
