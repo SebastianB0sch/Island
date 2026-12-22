@@ -281,6 +281,10 @@ public:
 	int32 GetBattleAtk(const FDuelCard& Card, const FDuelCard* Target) const;
 	int32 GetEffectiveLevel(const FDuelCard& Card) const;
 	int32 GetTributeCount(const FDuelCard& Card) const;
+	/** The most cards a hand may hold at the end of the turn. */
+	int32 GetHandLimit(EDuelOwner Side) const;
+	/** Battle damage after an Equip Spell that sets it to a fixed amount. */
+	int32 ReplaceBattleDamage(int32 Amount, int32 SourceUid, EDuelOwner Receiver) const;
 	bool HasUmi(EDuelOwner Side) const;
 
 	TArray<FDuelActionInfo> GetHandActions(int32 Uid);
@@ -883,6 +887,7 @@ private:
 	bool AiHasFlipEffect(const FDuelCard& Card) const;
 	/** False for a Spell/Trap that has neither an engine handler nor a script. */
 	bool HasCardEffect(const FDuelCard& Card) const;
+	static bool IsCounterCardName(const FString& Name);
 	/** False on the first turn of a normal duel: the opening duelist cannot attack. */
 
 	// ---- side-neutral versions of the player's field actions ----

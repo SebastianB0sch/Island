@@ -85,7 +85,7 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 	{
 		AddError(TEXT("Active side is not a valid duelist."));
 	}
-	if (bAwaitingDiscard && Player.Hand.Num() <= HandLimit)
+	if (bAwaitingDiscard && Player.Hand.Num() <= GetHandLimit(EDuelOwner::Player))
 	{
 		AddError(TEXT("A discard is pending even though the player is at or below the hand limit."));
 	}
@@ -924,7 +924,7 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 				Duel.EndTurn();
 				if (Duel.IsAwaitingDiscard())
 				{
-					while (Duel.IsAwaitingDiscard() && Duel.Player.Hand.Num() > HandLimit)
+					while (Duel.IsAwaitingDiscard() && Duel.Player.Hand.Num() > Duel.GetHandLimit(EDuelOwner::Player))
 					{
 						FString DiscardError;
 						if (!Duel.DiscardFromHand(Duel.Player.Hand[0].Uid, DiscardError))

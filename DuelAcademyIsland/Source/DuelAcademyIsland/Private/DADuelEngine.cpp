@@ -634,10 +634,10 @@ void FDuelEngine::EndTurn()
 	{
 		return;
 	}
-	if (Player.Hand.Num() > HandLimit)
+	if (Player.Hand.Num() > GetHandLimit(EDuelOwner::Player))
 	{
 		bAwaitingDiscard = true;
-		Log(FString::Printf(TEXT("Discard %d card(s) to the 6-card hand limit."), Player.Hand.Num() - HandLimit), TEXT("phase"));
+		Log(FString::Printf(TEXT("Discard %d card(s) to the 6-card hand limit."), Player.Hand.Num() - GetHandLimit(EDuelOwner::Player)), TEXT("phase"));
 		return;
 	}
 	FinishPlayerTurn();
@@ -725,7 +725,7 @@ bool FDuelEngine::DiscardFromHand(int32 Uid, FString& OutError)
 			{
 				return true;
 			}
-			if (Player.Hand.Num() <= HandLimit)
+			if (Player.Hand.Num() <= GetHandLimit(EDuelOwner::Player))
 			{
 				bAwaitingDiscard = false;
 				FinishPlayerTurn();
@@ -739,7 +739,7 @@ bool FDuelEngine::DiscardFromHand(int32 Uid, FString& OutError)
 
 int32 FDuelEngine::GetDiscardCount() const
 {
-	return bAwaitingDiscard ? FMath::Max(0, Player.Hand.Num() - HandLimit) : 0;
+	return bAwaitingDiscard ? FMath::Max(0, Player.Hand.Num() - GetHandLimit(EDuelOwner::Player)) : 0;
 }
 
 void FDuelEngine::DrainOpponentChoices()
@@ -2175,8 +2175,33 @@ int32 FDuelEngine::GetEffectiveLevel(const FDuelCard& Card) const
 	return Level;
 }
 
+int32 FDuelEngine::GetHandLimit(EDuelOwner Side) const
+{
+	return HasFaceUpCard(EDuelOwner::Player, TEXT("Infinite Cards")) || HasFaceUpCard(EDuelOwner::Opponent, TEXT("Infinite Cards"))
+		? 999 : HandLimit;
+}
+
+int32 FDuelEngine::ReplaceBattleDamage(int32 Amount, int32 SourceUid, EDuelOwner Receiver) const
+{
+	const FDuelCard* Source = FindMonster(SourceUid);
+	if (Amount <= 0 || !Source || Source->Controller == Receiver) return Amount;
+	for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		for (const FDuelCard& Card : GetSide(Side).Spells)
+		{
+			if (Card.IsValid() && Card.bFaceUp && Card.EquippedToUid == SourceUid && IsName(Card, TEXT("Rod of the Mind's Eye"))) return 1000;
+		}
+	}
+	return Amount;
+}
+
 int32 FDuelEngine::GetTributeCount(const FDuelCard& Card) const
 {
+	if (IsName(Card, TEXT("Swift Gaia the Fierce Knight")) && GetSide(Card.Controller).Hand.Num() == 1
+		&& GetSide(Card.Controller).Hand[0].Uid == Card.Uid)
+	{
+		return 0;
+	}
 	const int32 Level = GetEffectiveLevel(Card);
 	if (Level >= 7) return 2;
 	if (Level >= 5) return 1;
@@ -2847,6 +2872,11 @@ bool FDuelEngine::NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool
 	}
 
 	const int32 Required = GetTributeCount(*HandCard);
+	if (bSet && Required == 0 && IsName(*HandCard, TEXT("Swift Gaia the Fierce Knight")))
+	{
+		OutError = TEXT("Without Tributes this monster can only be Summoned face-up.");
+		return false;
+	}
 	if (TributeUids.Num() != Required)
 	{
 		OutError = FString::Printf(TEXT("This Summon requires %d tribute(s)."), Required);
@@ -3599,6 +3629,7 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 		{
 			Damage = FMath::FloorToInt(Damage * EffectRuntime->GetBattleDamageMultiplier(Attacker->Uid));
 		}
+		Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
 		Log(FString::Printf(TEXT("%s attacks directly for %d damage."), *AttackerName, Damage), TEXT("damage"));
 		const int32 LpBefore = GetSide(DefenderSide).LP;
 		InflictBattleDamage(DefenderSide, Damage, AttackerName);
@@ -3898,8 +3929,9 @@ void FDuelEngine::ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFac
 			}
 			else
 			{
-				bDestroyTarget = true;
-				bDestroyAttacker = true;
+				// Kishido Spirit keeps its side's monsters alive in a draw.
+				bDestroyTarget = !HasFaceUpCard(DefenderSide, TEXT("Kishido Spirit"));
+				bDestroyAttacker = !HasFaceUpCard(AttackerSide, TEXT("Kishido Spirit"));
 			}
 		}
 	}
@@ -4056,6 +4088,7 @@ void FDuelEngine::ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 Sou
 		}
 		Amount = FMath::FloorToInt(Amount * EffectRuntime->GetBattleDamageMultiplier(SourceUid));
 	}
+	Amount = ReplaceBattleDamage(Amount, SourceUid, Receiver);
 	if (Amount <= 0)
 	{
 		return;
@@ -5692,6 +5725,8 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	{
 		return false;
 	}
+	// A card without an effect in this game is not worth throwing away.
+	if (!HasCardEffect(Card)) return false;
 	// A scripted Spell needs a target and a payable cost, like any other.
 	return !EffectRuntime || EffectRuntime->CanActivateScriptNow(Card, true);
 }
@@ -6187,7 +6222,8 @@ bool FDuelEngine::ActivateSpell(int32 Uid, FString& OutError)
 	}
 	if (!HandCard || !CanActivateSpellCard(*HandCard))
 	{
-		OutError = TEXT("That Spell cannot be activated right now.");
+		OutError = HandCard && !HasCardEffect(*HandCard) ? CardName(*HandCard) + TEXT(" has no effect in this game yet.")
+			: FString(TEXT("That Spell cannot be activated right now."));
 		return false;
 	}
 	if (bEnforceActivationTiming)
@@ -6321,7 +6357,8 @@ bool FDuelEngine::ActivateSetTrap(int32 Uid, FString& OutError)
 	}
 	if (!HasActivationRequirements(*Trap))
 	{
-		OutError = TEXT("That Trap's activation requirements are not met.");
+		OutError = HasCardEffect(*Trap) ? FString(TEXT("That Trap's activation requirements are not met."))
+			: CardName(*Trap) + TEXT(" has no effect in this game yet.");
 		return false;
 	}
 	return ActivateTrapInternal(*Trap, EDuelOwner::Player, false);
@@ -7691,7 +7728,7 @@ bool FDuelEngine::HasActivationRequirements(const FDuelCard& Card) const
 	{
 		return EffectRuntime->CanActivateScriptNow(Card, true);
 	}
-	return true;
+	return HasCardEffect(Card);
 }
 
 bool FDuelEngine::CanActivateSetCardInWindow(const FDuelCard& Card, EDuelTimingWindow Window) const

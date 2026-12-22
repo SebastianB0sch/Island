@@ -2903,6 +2903,118 @@ namespace DADuelSystemsSelfTest
 			B.Hit(TEXT("Injection Fairy Lily"), TEXT("Kuriboh"));
 			Check(B.Me().LP == 1500, TEXT("Injection Fairy Lily is not offered without the Life Points"));
 		}
+		{
+			FBoard B(Db, TEXT("CARD_279"));
+			B.Put(EDuelOwner::Player, TEXT("Mysterious Puppeteer"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			FString E7;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Gemini Elf")), {}, false, E7);
+			B.Settle();
+			Check(B.Me().LP == 8500, TEXT("Mysterious Puppeteer heals for every Normal Summon"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_280"));
+			B.Put(EDuelOwner::Player, TEXT("Spirit of the Pot of Greed"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Pot of Greed")) };
+			B.Setup.PlayerDeck = { B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")), B.Card(TEXT("Mystical Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Pot of Greed"));
+			Check(B.Me().Hand.Num() == 3, TEXT("Spirit of the Pot of Greed adds a draw"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_281"));
+			B.Put(EDuelOwner::Player, TEXT("Spirit of the Pot of Greed"));
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Pot of Greed")) };
+			B.Setup.OpponentDeck = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Duel.EndTurn();
+			B.Settle();
+			B.PlayOpponentTurn();
+			Check(B.Duel.GetLog().ContainsByPredicate([](const FDuelLogEntry& L) { return L.Message.Contains(TEXT("Pot of Greed")); }), TEXT("Spirit of the Pot of Greed works for the opponent as well"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_282"));
+			B.Put(EDuelOwner::Player, TEXT("Kuriboh"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Rod of the Mind's Eye")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Rod of the Mind's Eye"));
+			B.Hit(TEXT("Kuriboh"));
+			Check(B.Foe().LP == 7000, TEXT("Rod of the Mind's Eye turns battle damage into 1000"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_283"));
+			B.Put(EDuelOwner::Player, TEXT("Kishido Spirit"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"), TEXT("Gemini Elf"));
+			Check(B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && !B.Has(B.Foe().Monsters, TEXT("Gemini Elf")), TEXT("Kishido Spirit saves its side in a drawn battle"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_284"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Swift Gaia the Fierce Knight")) };
+			B.Start();
+			B.Settle();
+			FString E7;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Swift Gaia the Fierce Knight")), {}, false, E7);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Swift Gaia the Fierce Knight")), TEXT("Swift Gaia the Fierce Knight comes alone without Tributes"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_285"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Swift Gaia the Fierce Knight")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			FString E7;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Swift Gaia the Fierce Knight")), {}, false, E7);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Swift Gaia the Fierce Knight")), TEXT("Swift Gaia the Fierce Knight needs Tributes beside other cards"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_286"));
+			B.Put(EDuelOwner::Player, TEXT("Infinite Cards"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")), B.Card(TEXT("Dark Hole")) };
+			B.Start();
+			B.Settle();
+			B.Duel.EndTurn();
+			Check(!B.Duel.IsAwaitingDiscard() && B.Me().Hand.Num() == 8, TEXT("Infinite Cards lifts the hand limit"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_287"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Earth Chant")), B.Card(TEXT("Black Luster Soldier")), B.Card(TEXT("Blue-Eyes White Dragon")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Earth Chant"));
+			Check(B.Has(B.Me().Monsters, TEXT("Black Luster Soldier")), TEXT("Earth Chant summons any EARTH Ritual Monster"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_288"));
+			B.Put(EDuelOwner::Player, TEXT("Indomitable Fighter Lei Lei"));
+			B.Put(EDuelOwner::Player, TEXT("Protective Soul Ailin"));
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Protective Soul Ailin")), Error);
+			B.Settle();
+			Check(B.Has(B.Me().Spells, TEXT("Protective Soul Ailin")), TEXT("Protective Soul Ailin turns Lei Lei around"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_289"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Solomon's Lawbook")), B.Card(TEXT("Scroll of Bewitchment")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Scroll of Bewitchment"));
+			Check(B.Has(B.Me().Hand, TEXT("Scroll of Bewitchment")), TEXT("A Spell without an effect stays in the hand"));
+		}
 	}
 
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)

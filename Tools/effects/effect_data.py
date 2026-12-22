@@ -38,6 +38,17 @@ ENGINE_CPP = (
     ENGINE_PRIVATE / "DADuelEngineSummons.cpp",
 )
 
+#: Cards the rules engine resolves by name outside the four starter decks, and where.
+ENGINE_CARDS = {
+    17: "DADuelEngine.cpp", 31: "DADuelEngineCounters.cpp", 394: "DADuelEngineCounters.cpp",
+    395: "DADuelEngineCounters.cpp", 396: "DADuelEngineCounters.cpp", 423: "DADuelEngineCounters.cpp",
+    550: "DADuelEngine.cpp", 613: "DADuelEngine.cpp", 627: "DADuelEngineCounters.cpp", 768: "DADuelEngine.cpp",
+    800: "DADuelEngineCounters.cpp", 807: "DADuelEngineCounters.cpp", 844: "DADuelEngineSummons.cpp",
+    918: "DADuelEngineSummons.cpp", 927: "DADuelEngineCounters.cpp", 962: "DADuelEngineCounters.cpp",
+    1058: "DADuelEngineCounters.cpp", 1142: "DADuelEngineCounters.cpp", 1143: "DADuelEngineCounters.cpp",
+    1159: "DADuelEngineSummons.cpp",
+}
+
 OPTIONAL_USAGE_DIRS = [
     DATA / "Decks",
     DATA / "Shop",
@@ -743,6 +754,15 @@ def classify_card(
         implementation = "engine_cpp"
         covered_by = "DuelAcademyIsland/Source/DuelAcademyIsland/Private/DADuelEngine.cpp"
         reason = "137-card regression baseline: exact-name handler in DADuelEngine.cpp"
+
+    if status == "pending" and card_id in ENGINE_CARDS:
+        source = ENGINE_PRIVATE / ENGINE_CARDS[card_id]
+        # Never credit a handler that has been removed from the engine.
+        if f'TEXT("{card.get("name")}")' in source.read_text(encoding="utf-8", errors="replace"):
+            status = "scripted"
+            implementation = "engine_cpp"
+            covered_by = f"DuelAcademyIsland/Source/DuelAcademyIsland/Private/{source.name}"
+            reason = f"exact-name handler in {source.name}"
 
     result = {
         "id": card_id,

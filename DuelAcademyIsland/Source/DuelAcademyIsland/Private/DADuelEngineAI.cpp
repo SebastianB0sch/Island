@@ -63,7 +63,7 @@ namespace
 			TEXT("Negate Attack"), TEXT("A Hero Emerges"), TEXT("Trap Hole"), TEXT("Torrential Tribute"),
 			TEXT("Magic Jammer"), TEXT("Seven Tools of the Bandit"), TEXT("Call of the Haunted"), TEXT("Backfire"),
 			TEXT("Spiritual Fire Art - Kurenai"), TEXT("Spiritual Water Art - Aoi"),
-			TEXT("Spiritual Wind Art - Miyabi"),
+			TEXT("Spiritual Wind Art - Miyabi"), TEXT("Infinite Cards"), TEXT("Kishido Spirit"),
 		};
 		return Names;
 	}
@@ -129,7 +129,7 @@ bool FDuelEngine::HasCardEffect(const FDuelCard& Card) const
 	{
 		return true;
 	}
-	return EngineSpellTrapNames().Contains(Card.Data.Name) || IsRitualSpell(Card)
+	return EngineSpellTrapNames().Contains(Card.Data.Name) || IsCounterCardName(Card.Data.Name) || IsRitualSpell(Card)
 		|| (EffectRuntime && EffectRuntime->HasScript(Card.Data.Id));
 }
 
@@ -880,6 +880,7 @@ void FDuelEngine::AiCollectSummonActions(TArray<FAiAction>& Out)
 		if (Required == 0 ? !bRoom : !AiChooseTributes(Side, Required, Tributes, TributeCost, TributeAtk)) continue;
 		for (bool bSet : { false, true })
 		{
+			if (bSet && Required == 0 && IsName(Card, TEXT("Swift Gaia the Fierce Knight"))) continue;
 			int32 Score = AiSummonValue(Card, Side, bSet);
 			if (Required > 0)
 			{
@@ -1380,7 +1381,7 @@ void FDuelEngine::AiDiscardToLimit()
 {
 	const EDuelOwner Side = ActiveSide;
 	FDuelSide& State = SideRef(Side);
-	while (!bWinnerSet && State.Hand.Num() > HandLimit)
+	while (!bWinnerSet && State.Hand.Num() > GetHandLimit(Side))
 	{
 		const TArray<int32> Lowest = LowestValueHandUids(Side, 1);
 		FDuelCard Card;

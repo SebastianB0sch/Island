@@ -15,7 +15,12 @@ namespace
 	const TCHAR* const FusionGateName = TEXT("Fusion Gate");
 	const TCHAR* const ContactFusionName = TEXT("Contact Fusion");
 	const TCHAR* const PowerBondName = TEXT("Power Bond");
-	const TCHAR* const AbyssContractName = TEXT("Contract with the Abyss");
+	/** The Attribute a Ritual Spell serves when it is not tied to one monster. */
+	const TCHAR* RitualSpellAttribute(const FString& Name)
+	{
+		if (Name == TEXT("Contract with the Abyss")) return TEXT("DARK");
+		return Name == TEXT("Earth Chant") ? TEXT("EARTH") : nullptr;
+	}
 
 	bool FusionUsesHand(const FString& Type)
 	{
@@ -407,7 +412,7 @@ bool FDuelEngine::ContactFusion(int32 MaterialUid, FString& OutError)
 bool FDuelEngine::IsRitualSpell(const FDuelCard& Card) const
 {
 	if (!Card.IsSpell() || !Database) return false;
-	return Card.Data.Name == AbyssContractName
+	return RitualSpellAttribute(Card.Data.Name) != nullptr
 		|| Database->GetRituals().ContainsByPredicate([&Card](const FRitualRecipeDef& R) { return R.RitualSpell == Card.Data.Id; });
 }
 
@@ -472,15 +477,15 @@ TArray<FDuelEngine::FRitualOption> FDuelEngine::CollectRitualOptions(EDuelOwner 
 {
 	TArray<FRitualOption> Options;
 	if (!Database) return Options;
-	const bool bAbyss = Spell.Data.Name == AbyssContractName;
+	const TCHAR* const AnyOfAttribute = RitualSpellAttribute(Spell.Data.Name);
 	for (const FDuelCard& Card : SideRef(Side).Hand)
 	{
 		if (!Card.IsRitual()) continue;
 		FRitualOption Option;
 		Option.MonsterUid = Card.Uid;
-		if (bAbyss)
+		if (AnyOfAttribute)
 		{
-			if (Card.Data.Attribute != TEXT("DARK")) continue;
+			if (Card.Data.Attribute != AnyOfAttribute) continue;
 			Option.Levels = Card.Data.Level;
 			Option.bExact = true;
 		}

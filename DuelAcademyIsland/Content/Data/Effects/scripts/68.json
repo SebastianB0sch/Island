@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 68,
+  "name": "Mysterious Puppeteer",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, the Life Points of this card's controller increase by 500 points for each additional monster summoned (excluding Special Summon, but including your opponent's monsters).",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "68_thread",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "heal",
+          "amount": 500,
+          "player": "self",
+          "reason": "Mysterious Puppeteer"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "field_scan": true,
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        },
+        "not": {
+          "is_self": true
+        }
+      },
+      "source_text": "As long as this card remains face-up on the field, the Life Points of this card's controller increase by 500 points for each additional monster summoned (excluding Special Summon, but including your opponent's monsters)."
+    },
+    {
+      "id": "68_thread_flip",
+      "trigger": "on_flip_summon",
+      "operations": [
+        {
+          "op": "heal",
+          "amount": 500,
+          "player": "self",
+          "reason": "Mysterious Puppeteer"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "field_scan": true,
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        },
+        "not": {
+          "is_self": true
+        }
+      },
+      "source_text": "As long as this card remains face-up on the field, the Life Points of this card's controller increase by 500 points for each additional monster summoned (excluding Special Summon, but including your opponent's monsters)."
+    }
+  ]
+}

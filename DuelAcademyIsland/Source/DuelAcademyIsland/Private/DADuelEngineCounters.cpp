@@ -55,6 +55,11 @@ namespace
 	}
 }
 
+bool FDuelEngine::IsCounterCardName(const FString& Name)
+{
+	return FindCounterRule(Name) != nullptr;
+}
+
 bool FDuelEngine::CanCounterWith(const FDuelCard& Card, EDuelOwner Side, const FDuelCard& Activated) const
 {
 	const FCounterRule* Rule = Card.IsValid() ? FindCounterRule(Card.Data.Name) : nullptr;
