@@ -60,19 +60,24 @@ def resize(tex, k=FACE_SCALE):
 
 # --------------------------------------------------------------------------- proportions
 FACE_DEFAULTS = {
-    # eye: (width, height) scale round each iris; round: how far the straight jaw is filled out into a curve
-    True: dict(eye=(1.05, 1.07), round=0.035, chin=-0.002),
-    False: dict(eye=(1.08, 1.20), round=0.105, chin=-0.006),
+    # eye: (width, height) scale round each iris; round: how far the straight jaw is filled out into a curve;
+    # tip: how blunt the chin is
+    True: dict(eye=(1.05, 1.07), round=0.035, chin=-0.002, tip=0.16),
+    False: dict(eye=(1.08, 1.20), round=0.105, chin=-0.007, tip=0.42),
 }
 
 
-def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, log=None):
-    """Reshape the face mesh and its stored morph offsets (models.MORPH_ATTR attributes) with one smooth map."""
+def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt=0.0, spread=0.0, width=0.0, nose=0.0, brow=0.0,
+         mouth=0.0, log=None):
+    """Reshape the face mesh and its stored morph offsets (models.MORPH_ATTR attributes) with one smooth map.
+    eye: (width, height) factors of the eyes on top of the base's own; tilt: slope of the eyes (+ outer corners up,
+    sharp; - down, gentle); spread: metres the eyes move apart; width: face width; nose: metres the nose tip comes
+    forward; brow: metres the brows rise; mouth: mouth width."""
     from scipy.spatial import cKDTree
     from .hairdo import _eyes
     from .models import MORPH_ATTR
     base = FACE_DEFAULTS[bool(female)]
-    eye = eye or base["eye"]
+    eye = tuple(a * b for a, b in zip(base["eye"], eye or (1.0, 1.0)))
     fill = base["round"] if round is None else round
     chin = chin + base["chin"]
     me = face.data
@@ -99,10 +104,26 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, log=
             k = np.exp(-1.6 * np.maximum(0.0, np.hypot(d[:, 0], d[:, 2]) - 0.55) ** 2) \
                 * _sm((p[:, 0] * np.sign(e[0]) + 0.004) / 0.012)
             q[:, 0] += (p[:, 0] - e[0]) * (eye[0] - 1.0) * k
-            q[:, 2] += (p[:, 2] - e[2]) * (eye[1] - 1.0) * k
+            s = np.sign(e[0])
+            q[:, 2] += (p[:, 2] - e[2]) * (eye[1] - 1.0) * k + tilt * (p[:, 0] - e[0]) * s * k
+            q[:, 0] += spread * s * k
+            if brow:                                    # the strip above the eye, below the hair line
+                up = (p[:, 2] - e[2]) / (0.62 * ex)
+                q[:, 2] += brow * _sm((up - 0.55) / 0.45) * _sm((2.2 - up) / 0.8) * np.exp(-0.8 * d[:, 0] ** 2)
+        if nose or mouth:
+            mid = np.exp(-(p[:, 0] / 0.011) ** 2)
+            front = _sm((co[:, 1].min() + 0.030 - p[:, 1]) / 0.015)
+            tip = np.exp(-((p[:, 2] - (ez - 0.42 * (ez - lo))) / 0.011) ** 2)
+            q[:, 1] -= nose * mid * tip * front
+            m = np.exp(-((p[:, 2] - (ez - 0.57 * (ez - lo))) / 0.012) ** 2) * np.exp(-(p[:, 0] / 0.034) ** 4) * front
+            q[:, 0] *= 1.0 + mouth * m
         t = np.clip((ez - p[:, 2]) / max(ez - lo, 1e-3), 0, 1)              # 0 at the eyes .. 1 at the chin
         q[:, 2] -= chin * t * seal
-        q[:, 0] *= 1 + (jaw * t ** 1.5 + cheeks * np.sin(np.pi * np.clip(t * 1.3, 0, 1))
+        # a small rounded chin instead of a point: the lowest part widens, and its very tip comes up
+        blunt = base["tip"] * _sm((t - 0.62) / 0.34)
+        q[:, 0] *= 1 + blunt * seal
+        q[:, 2] += 0.10 * base["tip"] * 0.09 * _sm((t - 0.86) / 0.14) * np.exp(-(p[:, 0] / 0.012) ** 2) * seal
+        q[:, 0] *= 1 + (width * _sm((0.16 - np.abs(p[:, 2] - ez)) / 0.10) + jaw * np.sin(np.pi * np.clip(t * 0.72, 0, 1)) ** 1.5 + cheeks * np.sin(np.pi * np.clip(t * 1.3, 0, 1))
                         + fill * np.sin(np.pi * np.clip((t - 0.30) / 0.70, 0, 1)) ** 1.2) * seal
         if cheeks:
             q[:, 1] -= cheeks * 0.25 * np.sin(np.pi * np.clip(t * 1.3, 0, 1)) * seal * np.abs(p[:, 0]) / 0.09

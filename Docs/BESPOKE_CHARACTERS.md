@@ -34,7 +34,7 @@ template rather than from a preset look.
 | `hair.sections` | recipe sections combed first (`fringe`, `sides`, `back`, `spikes`, `tails`, `braids`, `buns`, `ahoge`: `atelier/hair.py`) - use them for the bulk (crown, back, tails) |
 | `hair.locks` | every hand-placed lock: `az` (deg, + = the character's left), `s0`/`s1` (rings: 0 crown, ~0.42 brows, ~0.50 eyes, ~0.58 cheeks, ~0.70 nape), `free` (m hanging past `s1`), `sweep`, `width`, `loft`, `gravity`, `forward`, `curl`, `flare`, `wave`, `kind` (`fringe` locks get no spring chain); `mirror=True` (both sides, `asym` scales the right one), `accent=True` (accent colour), `strand=True` (thin overlay lock), `over_eye=True` (allowed to cover an eye) |
 | `hair` colours | `color`, `tip` (ombre), `accent`, `accent_tip`, `tie`, `sheen_color`, `sheen`; quality: `res` (2), `min_chain` (0.045) |
-| `face` | `iris`, `iris_ring` (two-tone), `sparkle` (third catch-light), `lash` (lash line weight, 0 = the base's), `brows`, `expression` (base morph mix), `face_shape` (`chin`, `jaw`, `cheeks`), `earrings` (metal, stone) |
+| `face` | `iris`, `iris_ring` (two-tone), `sparkle` (third catch-light), `lash` (lash line weight, 0 = the base's), `brows`, `expression` (base morph mix), `face_shape` (`eye`, `tilt`, `spread`, `brow`, `width`, `chin`, `jaw`, `cheeks`, `nose`, `mouth`), `earrings` (metal, stone) |
 | `wear` | `[(garment, params)]` in wearing order - `atelier/outfit.GARMENTS`, including the bespoke pieces below |
 
 Garments added for the protagonists, available to every design:
@@ -109,19 +109,19 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
 - **Light cloth gets a light line** (`M_Anime_OutlineCloth`), light hair a warm shadow (`cel.hair_shadow`):
   near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
 - **Budget.** A bespoke character is ~250-275k triangles including its ink outlines, with 13-14 materials (the
-  regular cast ~90-135k, 9-11). Hair and cloth shells are most of it. There are no LODs in the export: set them
-  up in Unreal before crowding a scene.
+  regular cast ~90-135k, 9-11). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
+  generates LOD 1-3 at 45 / 18 / 7 % of the triangles (`importer.CAST_LODS`).
 
 ## Still to do for real parity
 
 The template removes the generic look; it does not make a sculpted character. Known gaps:
 
 - Faces are the VRoid bases' topology, reshaped, smoothed and repainted. There is no per-character sculpt.
-- Garments are generated shells with modelled and painted folds, not hand-modelled pieces. Shoes are still the
-  bases' (the protagonists wear generated boot shafts over them).
-- Poses, hands and expressions come from shared takes.
-- The cel ramps are tuned in the Cycles preview. The Unreal material derives its own shadow colour, so the
-  preview's warm hair shadow and cloth core tone may read differently in engine.
+- Garments are generated shells with modelled and painted folds, not hand-modelled pieces, and so are the shoes.
+- Walk, run, gestures, hands and expressions come from shared takes; only the idle stance is personal
+  (`gait.STANCES`).
+- The cel ramps are tuned in the Cycles preview. `PP_DA_Cel` uses the same cool and warm shadow
+  hues (`materials.SHADOW_COLORS`), but not the second, deeper core tone or the warm terminator line.
 
 An artist-made model through the replacement slot (`Docs/CHARACTER_MODELS.md`) remains the route to full
 parity.

@@ -18,9 +18,13 @@ A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c`
 | Step | Module | What it does |
 |---|---|---|
 | Proportions | `physique.py` | longer slimmer legs and arms, narrower feet, broader boys' shoulders, thinner soles - warps mesh and rest pose together (the head keeps its size), so the takes and spring chains still fit |
-| Face | `facepaint.py` | larger eyes and a small chin as one warp of mesh and morphs, one subdivision step, then painted irises, lashes, lids, nose, lips, blush and the fringe's own shadow on the forehead |
+| Face | `facepaint.py` | larger eyes and a small chin as one warp of mesh and morphs, one subdivision step, then painted irises, lashes, lids, nose, lips, blush and the fringe's own shadow on the forehead. `looks.FACES` gives every slot its own eye size and slope, brows, nose, jaw and chin |
 | Clothes | `wardrobe.py`, `atelier/outfit.py`, `atelier/folds.py` | dense shells with modelled and painted folds, tailoring, metal and leather finishes |
+| Shoes | `footwear.py` | loafers, derbies, high-top sneakers or boots built on the measured foot, with soles, heels, straps and laces; the base model's shoes are removed. `footwear` in a look overrides kind and colours |
 | Hair | `clumphair.py`, `atelier/hair.py` | locks that split into strands, painted strand lines and highlight ring, tips kept off the irises |
+
+`looks.STANCE` picks how a slot stands from `gait.STANCES` (hand on the hip, arms crossed, hands behind the back ...):
+the build exports it as `A_Anime_<Name>_Idle`, which `UDAAvatarComponent` plays instead of the group's idle.
 
 `looks.BASE_HEIGHT` is the height of each *reshaped* base; it gives the slot's runtime scale. The protagonists'
 scales are repeated in `DAStudentCharacter.h` (`HeroScale`, `HeroineScale`): the test suite compares them.

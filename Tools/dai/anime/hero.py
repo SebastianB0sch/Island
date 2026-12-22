@@ -111,7 +111,7 @@ HERO = dict(
             dict(az=92.0, s0=0.06, s1=0.62, free=0.068, loft=(0.012, 0.012), width=0.064, thick=0.26, gravity=0.45,
                  flare=0.02, curl=0.6, forward=0.04, mirror=True, asym=1.08, accent=True),
         ]),
-    face=dict(iris=(0.90, 0.52, 0.13), lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), face_shape=dict(chin=0.004, jaw=-0.04),
+    face=dict(iris=(0.90, 0.52, 0.13), lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), face_shape=dict(chin=0.004, jaw=-0.04, eye=(1.04, 1.06), tilt=0.07),
               earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, pants=PANTS, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
 )
@@ -195,7 +195,7 @@ HEROINE = dict(
                  flare=0.03, curl=0.4, forward=0.04, mirror=True, asym=1.05, accent=True),
         ]),
     face=dict(iris=(0.92, 0.62, 0.20), iris_ring=(0.82, 0.32, 0.16), sparkle=True, lash=1.2,
-              expression=dict(Fun=0.06, BrowAngry=0.06), face_shape=dict(chin=0.004), earrings=(GOLD, CORD)),
+              expression=dict(Fun=0.06, BrowAngry=0.06), face_shape=dict(chin=0.004, eye=(1.03, 1.0), tilt=0.05), earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, skirt=INK, pants=INK, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
 )
 

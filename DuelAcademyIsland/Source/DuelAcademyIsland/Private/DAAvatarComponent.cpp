@@ -117,6 +117,15 @@ bool UDAAvatarComponent::SetupCast()
 			Anims.Add(FName(State), Seq);
 		}
 	}
+	// A character may stand its own way: A_Anime_<Name>_Idle (gait.py STANCES) replaces the group's idle.
+	FString CastName = Mesh->GetName();
+	if (CastName.RemoveFromStart(TEXT("SK_Anime_")))
+	{
+		if (UAnimSequence* Stance = LoadCharacterAsset<UAnimSequence>(FString::Printf(TEXT("A_Anime_%s_Idle"), *CastName)))
+		{
+			Anims.Add(FName(TEXT("Idle")), Stance);
+		}
+	}
 	if (!Anims.Contains(TEXT("Idle")))
 	{
 		Anims.Reset();

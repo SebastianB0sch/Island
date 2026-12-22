@@ -155,10 +155,11 @@ The base supplies the face, body and facial rig; each cast slot then gets its ow
   (bomber, sweater, vest, blazer, tunic, long coat, suit, sailor blouse, cropped blazer, cardigan, pinafore,
   dress) in the slot's dorm colour; skirts and coats hang from spring chains.
 * **Face and size** (`facepaint.py`): enlarged, repainted eyes, painted lips, blush and fringe shadow, hair and
-  eye colours, a face shape (`chin`, `jaw`, `cheeks`), a resting expression,
+  eye colours, a face of its own (`looks.FACES`: eye size and slope, brows, nose, jaw, chin), a resting expression,
   glasses, and a real height.
 
-Standing characters play a 12 s idle loop (weight shift, breathing, a look to one side) and blink through the
+Standing characters play a 12 s idle loop (weight shift, breathing, a look to one side), the regulars in a stance
+of their own (`gait.STANCES`), and blink through the
 face morphs. The Fab Anime Character Pack is no longer used.
 
 The project's **own generator** (`Tools/dai/anime/atelier`) can also model a whole character from scratch
@@ -271,8 +272,8 @@ free tools (Blender as a Python module, numpy / scipy, Unreal's own C++):
   shadows, interior lamps, the night): `M_DA_Cel` turns specular off (no plastic sheen) and adds the rim
   and hair highlight from the key-light direction that `ADAIslandManager` publishes (`MPC_DuelAcademy`
   `SunDirection`, sun by day and moon by night). The stencil-masked post-process `PP_DA_Cel` then bands the
-  lighting on the cast (custom stencil 1) into a lit tone and a shadow tone with a saturated, cooler
-  shadow colour. The Cycles previews evaluate the same ramp.
+  lighting on the cast (custom stencil 1) into a lit tone and a saturated shadow tone, cool on cloth and
+  warm on skin and light hair (the material passes the choice on in its unused roughness channel). The Cycles previews evaluate the same ramp.
 * **Anime face normals** (`Tools/dai/anime/shading.py`): the face's corner normals are blended towards an
   ellipsoid fitted round the skull, so the face shades as one clean shape instead of throwing blotchy
   nose and lip shadows. They are exported as custom normals and imported as such.

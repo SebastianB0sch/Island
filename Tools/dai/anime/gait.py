@@ -473,7 +473,36 @@ def _breath(x):
     return math.sin(x - 0.45 * math.sin(x) - 0.9)
 
 
-def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
+# Personal stances: how a character stands, on top of the shared idle performance (breath, weight shift, glances).
+#   feet: metres each foot stands (outward, back); lean / yaw: trunk; head: (pitch, roll, yaw) added; shift: how much of
+#   the weight shift is left; arms: per side (wrist from the shoulder: outward, back, up - in metres on the reference
+#   arm -, elbow direction: outward, back, up, hand direction: outward, back, up); meet: the wrists' outward distance
+#   counts from the body's centre line instead, so that the hands meet on narrow and wide shoulders alike
+_ON_HIP = ((0.045, -0.030, -0.335), (1.0, 0.50, -0.20), (-0.45, -0.75, -0.50))
+_ON_SKIRT = ((0.085, -0.020, -0.285), (1.0, 0.55, -0.10), (-0.55, -0.70, -0.45))      # above the flare
+_LOOSE = ((0.075, -0.010, -0.450), (0.35, 0.60, -0.70), (0.05, -0.20, -1.0))
+_BEHIND = ((0.040, 0.135, -0.405), (0.80, 0.75, -0.30), (-0.85, 0.05, -0.50))
+STANCES = {
+    "bold": dict(feet=((0.045, -0.015), (0.045, 0.02)), lean=-1.0, head=(-1.5, 2.0, 0.0), shift=0.6,
+                 arms=dict(l=_ON_HIP, r=_LOOSE)),
+    "hip": dict(feet=((0.010, 0.0), (0.030, -0.035)), head=(0.0, -2.5, 3.0), shift=0.35, arms=dict(r=_ON_SKIRT)),
+    "akimbo": dict(feet=((0.035, 0.0), (0.035, 0.0)), lean=-3.0, head=(-3.0, 0.0, 0.0), shift=0.4, arms=dict(l=_ON_HIP, r=_ON_HIP)),
+    "behind": dict(feet=((0.012, 0.0), (0.012, 0.0)), lean=-2.0, head=(0.0, 1.5, 0.0), shift=0.4, meet=True, arms=dict(l=_BEHIND, r=_BEHIND)),
+    "clasp": dict(feet=((-0.006, 0.0), (-0.006, 0.015)), head=(1.0, 3.0, 0.0), shift=0.4, meet=True, arms=dict(
+        l=((0.040, -0.175, -0.375), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85)),
+        r=((0.036, -0.200, -0.385), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85)))),
+    "shy": dict(feet=((-0.008, 0.0), (-0.008, 0.02)), lean=3.5, head=(5.0, -3.0, 0.0), shift=0.3, meet=True, arms=dict(
+        l=((0.060, -0.205, -0.290), (0.85, 0.30, -0.55), (-0.85, -0.30, -0.25)),
+        r=((0.052, -0.230, -0.300), (0.85, 0.30, -0.55), (-0.85, -0.20, -0.25)))),
+    "crossed": dict(feet=((0.030, 0.0), (0.030, -0.02)), lean=-1.5, yaw=4.0, head=(-2.0, 0.0, -5.0), shift=0.35, arms=dict(
+        l=((-0.205, -0.205, -0.190), (0.75, -0.35, -0.75), (-0.95, 0.10, 0.10)),
+        r=((-0.195, -0.150, -0.225), (0.75, -0.35, -0.75), (-0.95, 0.20, -0.05)))),
+    "pocket": dict(feet=((0.020, -0.02), (0.020, 0.015)), lean=-0.5, head=(-1.0, 1.0, -4.0), shift=0.5, arms=dict(
+        r=((0.045, -0.045, -0.400), (0.60, 0.85, -0.20), (-0.02, -0.12, -1.0)), l=_LOOSE)),
+}
+
+
+def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, stance=None):
     """Relaxed standing at loop phase 0..1: both feet planted, the body alive above them.
 
     A contrapposto stance (hip over the standing leg, pelvis dropped on the free side, shoulders tilted
@@ -483,7 +512,8 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
     a = 2.0 * math.pi * phase
     hs = rig.height_scale
     perf = performance
-    w = 1.0 + (_cycle(_IDLE_WEIGHT, phase) - 1.0) * perf
+    st = stance or {}
+    w = 1.0 + (_cycle(_IDLE_WEIGHT, phase) - 1.0) * perf * st.get("shift", 1.0)
     look = _cycle(_IDLE_LOOK, phase) * perf
     sigh = _cycle(_IDLE_SIGH, phase) * perf
     nod = _cycle(_IDLE_NOD, phase) * perf
@@ -495,11 +525,14 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
 
     sway = (0.014 * w + 0.003 * drift * w) * hs
     roll = -2.4 * w - 0.5 * math.sin(a) * w * perf
-    yaw = -2.0 * w + 0.9 * drift
-    lean = 1.2 - 0.30 * breath
+    yaw = -2.0 * w + 0.9 * drift + st.get("yaw", 0.0)
+    lean = 1.2 - 0.30 * breath + st.get("lean", 0.0)
     pelvis_rot = (lean * 0.16, roll, yaw)
     feet = {side: (Vector((rig.foot_x[side], rig.joint[f"foot_{side}"].y, rig.ankle_z)), 0.0, 0.0, True)
             for side in ("l", "r")}
+    for side, s, (out, back) in zip(("l", "r"), (1.0, -1.0), st.get("feet", ())):
+        feet[side][0].x += s * out * hs
+        feet[side][0].y += back * hs
     # Pelvis height from the legs, not a fixed number: the standing leg is all but straight (a soft, not a
     # locked knee) and the pelvis tilt alone relaxes the free knee - a fixed height left both knees
     # visibly bent on the taller bases. The soft minimum keeps the height smooth while the weight changes
@@ -521,6 +554,8 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
     head_yaw = 8.0 * look - 0.25 * yaw + 0.7 * math.sin(a * 2.0 + 2.0) * perf
     head_pitch = -0.10 * lean + 1.6 * nod - 1.2 * sigh + 0.9 * abs(look) + 0.35 * math.sin(a * 2.0 + 1.1) * perf
     head_roll = 0.15 * roll + 1.8 * look
+    dp, dr, dy = st.get("head", (0.0, 0.0, 0.0))
+    head_pitch, head_roll, head_yaw = head_pitch + dp, head_roll + dr, head_yaw + dy
     shrug = 1.3 * inhale + 1.6 * sigh                 # clavicle lift (deg)
     upper = {
         "pelvis": pelvis_rot,
@@ -547,7 +582,17 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS):
                       (swing - 0.012 * s * transfer * perf) * hs - shoulder.y,
                       -(0.455 - 0.004 * sigh) * rig.arm_scale))
         arms[side] = (tuple(rel), (s * 0.10, 0.22, -1.0), 10.0 + 2.0 * math.sin(a * 2.0 + s) * perf)
-    return _assemble(rig, IDLE, phase, sway, base, pelvis_rot, feet, upper, idle=True, arms=arms)
+        if side in st.get("arms", ()):
+            (x, y, z), bend, _ = st["arms"][side]
+            if st.get("meet"):
+                x -= abs(shoulder.x - sway) / rig.arm_scale
+            arms[side] = (tuple(Vector((s * x, y, z + 0.0025 * inhale)) * rig.arm_scale), (s * bend[0], bend[1], bend[2]), 10.0)
+    key, info = _assemble(rig, IDLE, phase, sway, base, pelvis_rot, feet, upper, idle=True, arms=arms)
+    for side, s in (("l", 1.0), ("r", -1.0)):
+        if side in st.get("arms", ()):
+            h = st["arms"][side][2]
+            key[f"hand_{side}"] = {"seg": tuple(Vector((s * h[0], h[1], h[2])).normalized()), "rest": tuple(rig.seg[f"lowerarm_{side}"])}
+    return key, info
 
 
 def _frame(rig, gait, phase, idle=False):
@@ -678,8 +723,14 @@ def run_keys(rig=None):
     return _keys(rig, RUN)
 
 
-def idle_keys(rig=None):
-    return _keys(rig, IDLE, idle=True)
+def idle_keys(rig=None, stance=None):
+    """The idle loop, standing the shared way or in one of the personal STANCES."""
+    if stance is None:
+        return _keys(rig, IDLE, idle=True)
+    if not isinstance(rig, Rig):
+        rig = Rig(rig)
+    n = int(round(IDLE_PERIOD * FPS))
+    return [(i, _idle_frame(rig, (i / n) % 1.0, stance=STANCES[stance])[0]) for i in range(n + 1)]
 
 
 TALK_PERIOD = 2.4

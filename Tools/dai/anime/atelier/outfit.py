@@ -919,7 +919,7 @@ def shoes(kit, color, kind="loafer", shaft=0.0, sole=(0.16, 0.14, 0.15), style=N
 
 
 def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), straps=(0.17,), strap=None, buckle=None,
-          flare=0.010, lace=True, peak=0.030):
+          flare=0.010, lace=True, peak=0.030, bottom=0.062):
     """Boot shafts from inside the shoe up to `top` (tucked-in trousers or stockings end inside them): leather folds
     at the ankle, a turned cuff that rises to a point at the front, buckled straps, a laced front.
     The foot itself is the wearer's shoe - give it the same colour (colors["shoes"])."""
@@ -927,10 +927,10 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
     cuff = cuff if cuff is not None else P.shade(color, v=0.72)
     strap = strap if strap is not None else P.shade(color, v=0.60)
     buckle = buckle if buckle is not None else trim
-    z0 = 0.062
+    z0 = bottom
     H = top - z0
     for side, s in (("l", 1.0), ("r", -1.0)):
-        fit = lambda z: ease + flare * M.smooth((z - top + 0.10) / 0.10) + 0.004 * M.smooth((0.13 - z) / 0.05)
+        fit = lambda z: ease + flare * M.smooth((z - top + 0.10) / 0.10) + 0.003 * M.smooth((z0 + 0.05 - z) / 0.05)
         sh = _leg_shell(kit, f"shaft_{side}", side, z0, top, fit)
         # the top edge: higher at the front (u 0.25)
         u, v = sh.uv[:, 0], sh.uv[:, 1]
@@ -941,8 +941,8 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
             sh.v[i] = b.leg_ring(z, fit(min(z, top)), n=n, side=s)[int(round(u[i] * n)) % n]
         W = _perim(b.leg_ring(0.25, ease))
         f = F.Folds((W, H), wrap=True, seed=_seed(kit, "boot"), keep=0.02)
-        f.rings(0.25, (0.115 - z0) / H, span=0.62, n=3, gap=0.021, amp=0.0040, width=0.011, tilt=0.14)
-        f.rings(0.75, (0.125 - z0) / H, span=0.50, n=3, gap=0.022, amp=0.0040, width=0.011, tilt=0.14)
+        f.rings(0.25, (z0 + 0.053) / H - z0 / H, span=0.62, n=3, gap=0.021, amp=0.0040, width=0.011, tilt=0.14)
+        f.rings(0.75, (z0 + 0.063) / H - z0 / H, span=0.50, n=3, gap=0.022, amp=0.0040, width=0.011, tilt=0.14)
         band = 0.052 / H
         st = dict(dims=(W, H), wrap=True, top=[(0.006 / H, trim), (band, cuff), (0.005 / H, trim)],
                   hem=[(0.012 / H, cuff), (0.004 / H, trim)],

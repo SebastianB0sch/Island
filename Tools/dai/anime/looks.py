@@ -12,7 +12,7 @@ look() builds a cast entry in the vocabulary of models.build_model:
   wear       generated garments cut from the base body's own cross-sections (wardrobe.py): a list of
              (garment kind, params) in wearing order, in the atelier's vocabulary (atelier/outfit.GARMENTS) -
              the presets below (bomber, sweater, vest, blazer, tunic, coat, suit; sailor, blazer_f, cardigan,
-             pinafore, dress). What every look uses; the base model's shoes stay (colors["shoes"])
+             pinafore, dress). What every look uses; plus shoes (footwear.py, colors["shoes"])
   outfit     the older alternatives when a look has no "wear": None - the base model's own outfit,
              recoloured ("colors") - or a set tailored from the skin (outfit.py): short(), blazer(), coat(), girl()
   hair_style generated clump hair replacing the base hair: {style: recipe sections, ombre, accent, tie, ...}
@@ -265,25 +265,23 @@ def _dorm(jacket, pants=CHARCOAL, shoes=BROWN, skirt=None):
 LOOKS = {
     "jaden": look("vroid_c", ((0.74, 0.30, 0.16), (0.96, 0.62, 0.22)), (0.80, 0.50, 0.16),
                   hair_style=_hair("spiky_up", ombre=(0.115, 0.07), ahoge=0.055),
-                  colors=_dorm(RED, CHARCOAL, WHITE), expression=dict(Fun=0.5)),
+                  colors=_dorm(RED, CHARCOAL, WHITE), footwear=dict(accent=RED), expression=dict(Fun=0.5)),
     "syrus": look("vroid_c", ((0.45, 0.72, 0.78), (0.30, 0.50, 0.66)), (0.35, 0.60, 0.62),
                   hair_style=_hair("mop", ombre=(0.13, 0.10)), accessories=_glasses(),
-                  colors=_dorm(RED, CREAM, (0.20, 0.30, 0.55)), expression=dict(BrowSorrow=0.45),
-                  face_shape=dict(cheeks=0.06)),
+                  colors=_dorm(RED, CREAM, (0.20, 0.30, 0.55)), expression=dict(BrowSorrow=0.45)),
     "chumley": look("vroid_c", ((0.24, 0.17, 0.14), None), (0.40, 0.28, 0.16), hair_style=_hair("curly"),
-                    colors=_dorm(CREAM, (0.30, 0.30, 0.34), BROWN), expression=dict(Fun=0.3),
-                    face_shape=dict(cheeks=0.12, jaw=0.06)),
+                    colors=_dorm(CREAM, (0.30, 0.30, 0.34), BROWN), expression=dict(Fun=0.3)),
     "bastion": look("vroid_c", ((0.16, 0.18, 0.24), None), (0.30, 0.42, 0.50), hair_style=_hair("neat"),
-                    colors=_dorm(YELLOW, (0.22, 0.24, 0.30), BROWN), face_shape=dict(chin=0.006, jaw=-0.03)),
+                    colors=_dorm(YELLOW, (0.22, 0.24, 0.30), BROWN)),
     "chazz": look("vroid_c", ((0.10, 0.10, 0.13), None), (0.42, 0.42, 0.50), hair_style=_hair("crest"),
                   colors=_dorm(BLACK, BLACK, BLACK),
-                  expression=dict(BrowAngry=0.5), face_shape=dict(chin=0.010, jaw=-0.05)),
+                  expression=dict(BrowAngry=0.5)),
     "zane": look("vroid_c", ((0.20, 0.33, 0.42), (0.12, 0.20, 0.30)), (0.32, 0.50, 0.58),
                  hair_style=_hair("shag", ombre=(0.16, 0.12)),
-                 colors=_dorm(WHITE, NAVY, NAVY), face_shape=dict(chin=0.014, jaw=-0.07)),
+                 colors=_dorm(WHITE, NAVY, NAVY)),
     "alexis": look("vroid_a", ((0.92, 0.80, 0.50), (0.98, 0.90, 0.68)), (0.62, 0.48, 0.26),
                    hair_style=_hair("long", ahoge=0.06, ombre=(0.40, 0.30)),
-                   colors=_dorm(WHITE, BLUE, BROWN, BLUE), expression=dict(Fun=0.2), face_shape=dict(chin=0.006)),
+                   colors=_dorm(WHITE, BLUE, BROWN, BLUE), expression=dict(Fun=0.2)),
     "jasmine": look("vroid_a", ((0.60, 0.26, 0.16), None), (0.45, 0.30, 0.20), hair_style=_hair("ponytail", tie=BLUE),
                     colors=_dorm(CREAM, BLUE, BROWN, BLUE), expression=dict(Fun=0.45)),
     "mindy": look("vroid_b", ((0.11, 0.10, 0.14), None), (0.36, 0.30, 0.52), hair_style=_hair("hime"),
@@ -291,7 +289,7 @@ LOOKS = {
     "crowler": look("vroid_c", ((0.92, 0.85, 0.52), None), (0.48, 0.36, 0.60), hair_style=_hair("lowtail", tie=PLUM),
                     female=False,
                     colors=_dorm(BLUE, BLUE, BLACK, None),
-                    expression=dict(Fun=0.35, BrowAngry=0.3), face_shape=dict(chin=0.018, jaw=-0.09)),
+                    expression=dict(Fun=0.35, BrowAngry=0.3)),
     "student_m1": look("vroid_c", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_hair("messy"),
                        tint=("jacket", "hair"), colors=_dorm(WHITE, CHARCOAL, BROWN), expression=dict(Fun=0.3)),
     "student_f1": look("vroid_a", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_hair("bob"), tint=("hair",),
@@ -304,20 +302,18 @@ LOOKS = {
                    accessories=_glasses((0.80, 0.82, 0.86)),
                    colors=_dorm(WHITE, (0.30, 0.30, 0.34)), expression=dict(Fun=0.4, EyeJoy=0.5)),
     "sheppard": look("vroid_c", ((0.55, 0.52, 0.50), None), (0.36, 0.28, 0.20), hair_style=_hair("crop"),
-                     colors=_dorm((0.52, 0.16, 0.20), (0.30, 0.20, 0.20)), expression=dict(Fun=0.4),
-                     face_shape=dict(cheeks=0.12, jaw=0.08)),
+                     colors=_dorm((0.52, 0.16, 0.20), (0.30, 0.20, 0.20)), expression=dict(Fun=0.4)),
     "mimicry": look("vroid_c", ((0.90, 0.88, 0.84), None), (0.30, 0.60, 0.56), hair_style=_hair("swept"),
                     colors=_dorm(YELLOW, CHARCOAL, BROWN)),
     "dorothy": look("vroid_a", ((0.50, 0.34, 0.24), None), (0.34, 0.26, 0.18), hair_style=_hair("bun", tie=CREAM),
-                    colors=_dorm((0.80, 0.42, 0.40), CREAM, BROWN, CREAM), expression=dict(Fun=0.5),
-                    face_shape=dict(cheeks=0.10)),
+                    colors=_dorm((0.80, 0.42, 0.40), CREAM, BROWN, CREAM), expression=dict(Fun=0.5)),
     "fontaine": look("vroid_a", ((0.55, 0.20, 0.24), None), (0.40, 0.28, 0.24), hair_style=_hair("sidelong"),
-                     colors=_dorm(WHITE, (0.22, 0.20, 0.24), BLACK), face_shape=dict(chin=0.008)),
+                     colors=_dorm(WHITE, (0.22, 0.20, 0.24), BLACK)),
     "sartyr": look("vroid_c", ((0.14, 0.12, 0.12), None), (0.42, 0.30, 0.18), hair_style=_hair("undercut"),
                    colors=_dorm((0.50, 0.42, 0.18), CHARCOAL)),
     "beauregard": look("vroid_c", ((0.30, 0.22, 0.16), None), (0.34, 0.24, 0.14),
                        hair_style=_hair("mop", fringe=dict(kind="m", to=0.37)),
-                       colors=_dorm(YELLOW), expression=dict(Fun=0.4), face_shape=dict(cheeks=0.12, jaw=0.06)),
+                       colors=_dorm(YELLOW), expression=dict(Fun=0.4)),
     "brier": look("vroid_c", ((0.20, 0.26, 0.18), None), (0.36, 0.46, 0.26), hair_style=_hair("spiky", spikes=dict(start=64.0)),
                   colors=_dorm(YELLOW), expression=dict(BrowAngry=0.3, Fun=0.2)),
     "dimitri": look("vroid_c", ((0.11, 0.11, 0.13), None), (0.30, 0.24, 0.18),
@@ -340,13 +336,13 @@ LOOKS = {
                            hair_style=_hair("long_m", fringe=dict(accent=[1, 4]), sides=dict(accent=[1]),
                                             accent=(0.52, 0.20, 0.56), ombre=(0.30, 0.20)),
                            colors=_dorm(BLACK, BLACK, BLACK),
-                           expression=dict(BrowAngry=0.6), face_shape=dict(chin=0.018, jaw=-0.09), outline=0.0030),
+                           expression=dict(BrowAngry=0.6), outline=0.0030),
     "unknown_student": look("vroid_c", ((0.20, 0.20, 0.24), None), (0.35, 0.25, 0.18),
                             hair_style=_hair("mop", fringe=dict(to=0.44)), colors=_dorm(RED)),
 }
 
 # --------------------------------------------------------------------------- who wears what
-# Dorm accents: slifer red, ra yellow, obelisk blue. (colors["shoes"] above recolours the base model's shoes.)
+# Dorm accents: slifer red, ra yellow, obelisk blue. (colors["shoes"] above is the colour of the shoes.)
 _PINK = (0.95, 0.62, 0.74)
 _LILAC = (0.86, 0.84, 0.94)
 WEAR = {
@@ -384,6 +380,56 @@ WEAR = {
 }
 for _cid, _wear in WEAR.items():
     LOOKS[_cid]["wear"] = _wear
+
+# --------------------------------------------------------------------------- faces
+# The cast shares three base heads: what tells one face from the next is set here (facepaint.warp's terms):
+# round and sloping down for the gentle ones, narrow and rising for the sharp ones.
+# eye: (width, height) factor; tilt: slope of the eyes; brow_w: brow thickness; lash: lash weight; iris: iris size.
+def _f(eye=(1.0, 1.0), brow_w=None, lash=None, iris=None, **shape):
+    paint = {k: v for k, v in (("brow_weight", brow_w), ("lash", lash), ("grow", iris)) if v is not None}
+    return dict(eye=eye, **shape), paint
+
+
+FACES = {
+    "jaden": _f((1.04, 1.06), tilt=-0.04, brow=0.0025, cheeks=0.03, brow_w=4.5),
+    "syrus": _f((1.08, 1.12), tilt=-0.15, spread=0.0010, cheeks=0.08, chin=-0.004, nose=-0.0025, brow_w=1.0, iris=1.06),
+    "chumley": _f((0.94, 0.84), tilt=-0.12, width=0.05, cheeks=0.12, jaw=0.08, nose=-0.001, brow_w=5.0),
+    "bastion": _f((1.00, 0.86), tilt=0.06, chin=0.004, jaw=-0.02, nose=0.002, brow_w=5.0),
+    "chazz": _f((1.04, 0.84), tilt=0.20, chin=0.006, jaw=-0.05, nose=0.002, brow=-0.0015, brow_w=3.0),
+    "zane": _f((1.02, 0.74), tilt=0.15, chin=0.008, jaw=-0.07, width=-0.02, nose=0.003, brow=-0.001, brow_w=2.0),
+    "alexis": _f((1.02, 0.97), tilt=0.10, chin=0.004, lash=1.15),
+    "jasmine": _f((1.04, 1.05), tilt=-0.09, cheeks=0.03, chin=-0.002),
+    "mindy": _f((1.02, 0.94), tilt=0.13, chin=0.002, lash=1.3),
+    "crowler": _f((0.98, 0.66), tilt=0.20, width=-0.03, chin=0.012, jaw=-0.09, nose=0.006, mouth=0.20, brow=0.003, brow_w=1.0),
+    "student_m1": _f((1.00, 0.95), tilt=0.02),
+    "student_f1": _f((1.02, 1.03), tilt=-0.05),
+    "student_f2": _f((1.05, 1.07), tilt=-0.12, cheeks=0.04),
+    "banner": _f((0.96, 0.80), tilt=-0.10, nose=0.002, brow_w=2.0),
+    "sheppard": _f((0.90, 0.74), tilt=-0.14, width=0.04, cheeks=0.12, jaw=0.08, nose=0.002, brow_w=5.0),
+    "mimicry": _f((1.00, 0.88), tilt=0.10, jaw=-0.03, brow_w=1.0),
+    "dorothy": _f((0.95, 0.88), tilt=-0.14, width=0.03, cheeks=0.10),
+    "fontaine": _f((1.00, 0.85), tilt=0.07, chin=0.005, lash=1.2),
+    "sartyr": _f((0.94, 0.74), tilt=0.05, chin=0.005, nose=0.003, brow_w=4.0),
+    "beauregard": _f((0.94, 0.90), tilt=-0.10, width=0.04, cheeks=0.12, jaw=0.06),
+    "brier": _f((1.00, 0.80), tilt=0.16, jaw=-0.02, brow_w=5.0),
+    "dimitri": _f((1.00, 0.84), tilt=0.04, nose=0.002, chin=0.002, brow_w=3.0),
+    "gerard": _f((1.02, 1.00), tilt=-0.06, brow=0.002, brow_w=4.0),
+    "topher": _f((1.02, 0.80), tilt=0.18, chin=0.004, jaw=-0.04, brow_w=2.0),
+    "torrey": _f((1.00, 0.76), tilt=0.13, chin=0.006, jaw=-0.05, brow_w=2.0),
+    "conklin": _f((0.98, 0.84), tilt=0.10, jaw=0.03, nose=0.002, brow_w=5.0),
+    "damon": _f((1.00, 0.74), tilt=0.20, chin=0.002, nose=0.002, brow=-0.002, brow_w=4.0),
+    "blair": _f((1.06, 1.08), tilt=0.02, cheeks=0.04, chin=-0.003),
+    "shadow_duelist": _f((1.04, 0.70), tilt=0.24, chin=0.011, jaw=-0.09, nose=0.003, brow=-0.002, brow_w=2.0),
+}
+# How they stand (gait.STANCES); everybody else keeps the shared idle.
+STANCE = dict(jaden="bold", syrus="shy", bastion="behind", chazz="crossed", zane="pocket", crowler="akimbo", alexis="hip",
+              jasmine="clasp", mindy="hip", student_f1="clasp", student_f2="behind", blair="akimbo",
+              shadow_duelist="crossed", torrey="pocket", damon="crossed", fontaine="clasp", sheppard="behind")
+for _cid, _stance in STANCE.items():
+    LOOKS[_cid]["stance"] = _stance
+for _cid, (_shape_of, _paint) in FACES.items():
+    LOOKS[_cid]["face_shape"] = _shape_of
+    LOOKS[_cid]["face_paint"] = dict(LOOKS[_cid].get("face_paint") or {}, **_paint)
 
 
 # the protagonists: bespoke designs (hero.py, written in the bespoke.py template) rather than the presets above

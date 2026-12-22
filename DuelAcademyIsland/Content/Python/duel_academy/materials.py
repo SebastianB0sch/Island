@@ -965,6 +965,22 @@ def _smooth_band(g, x, lo, hi):
     return g.one_input(unreal.MaterialExpressionSaturate, g.mul(g.sub(x, g.const(lo)), g.const(1.0 / (hi - lo))))
 
 
+# Roughness written by M_DA_Cel -> shadow colour in PP_DA_Cel, linear in between: cloth falls into a cool shadow, skin
+# and light hair into a warm one, eyes and mouth keep their colour (the classes of Tools/dai/anime/cel.py)
+SHADOW_COOL, SHADOW_WARM, SHADOW_NONE = 0.5, 0.75, 1.0
+SHADOW_COLORS = {"cool": (0.66, 0.67, 0.84), "warm": (0.95, 0.72, 0.67)}
+
+
+def shadow_tone(spec):
+    """The ShadowTone of a cel material from its exported shadow multiplier (cast.json "shadow")."""
+    if spec.get("cel") == "flat":
+        return SHADOW_NONE
+    sh = spec.get("shadow") or SHADOW_COLORS["cool"]
+    warmth = [c[0] - c[2] for c in (SHADOW_COLORS["cool"], sh, SHADOW_COLORS["warm"])]
+    k = min(1.0, max(0.0, (warmth[1] - warmth[0]) / (warmth[2] - warmth[0])))
+    return SHADOW_COOL + (SHADOW_WARM - SHADOW_COOL) * k
+
+
 def build_cel(name, mpc, masked=False):
     """Anime cast master (see the module docstring and Tools/dai/anime/cel.py)."""
     g = Graph(name)
@@ -975,7 +991,9 @@ def build_cel(name, mpc, masked=False):
     col = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
     g.out(col, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_SPECULAR)
-    g.out(g.const(1.0), unreal.MaterialProperty.MP_ROUGHNESS)
+    # nothing here is glossy (specular 0), so the roughness channel is free: it tells PP_DA_Cel which shadow this
+    # surface falls into (shadow_tone). It never goes below 0.5, where Lumen would start tracing reflections for it
+    g.out(g.scalar("ShadowTone", SHADOW_COOL), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_METALLIC)
     key = g.node(unreal.MaterialExpressionCollectionParameter, collection=mpc, parameter_name="SunDirection")
     key_dir = g.one_input(unreal.MaterialExpressionComponentMask, key, "", r=True, g=True, b=True, a=False)
@@ -1045,11 +1063,20 @@ def build_cel_post(name="PP_DA_Cel"):
     # lit band: flat, but brighter-than-lit highlights (rim, hair ring, a lamp right next to them) survive
     lit_v = g.add(lit_level, g.mul(g.op(unreal.MaterialExpressionMax, g.sub(lum_e, lit_level), g.const(0.0)), g.const(0.6)))
     shadow_v = g.lerp(g.scalar("ShadowLevel", 0.52), lum_e, g.const(0.2))
-    band = g.op(unreal.MaterialExpressionDivide, g.lerp(shadow_v, lit_v, lit), g.op(unreal.MaterialExpressionMax, exposure, g.const(1e-4)))
     # shadow colour: more saturated and a touch cooler than the albedo (cel shading's coloured shadows)
     sat = g.op(unreal.MaterialExpressionDivide, dif, g.op(unreal.MaterialExpressionMax, dif_l, g.const(1e-3)))
-    shadow_tint = g.mul(g.lerp(g.const3((1, 1, 1)), sat, g.scalar("ShadowSaturation", 0.35)), g.const3((0.88, 0.88, 1.0)))
+    # ... in the tone the surface asks for through its roughness (SHADOW_*): both colours keep their own brightness
+    # relative to the cool one's, so ShadowLevel stays the level of shaded cloth and skin comes out lighter and warmer
+    tone = g.one_input(unreal.MaterialExpressionComponentMask, scene(unreal.SceneTextureId.PPI_ROUGHNESS), "Color",
+                       r=True, g=False, b=False, a=False)
+    ref = sum(a * b for a, b in zip(SHADOW_COLORS["cool"], (0.3, 0.59, 0.11)))
+    cool, warm = (g.const3(tuple(c / ref for c in SHADOW_COLORS[k])) for k in ("cool", "warm"))
+    shadow_col = g.lerp(cool, warm, _smooth_band(g, tone, SHADOW_COOL, SHADOW_WARM))
+    shadow_tint = g.mul(g.lerp(g.const3((1, 1, 1)), sat, g.scalar("ShadowSaturation", 0.35)), shadow_col)
+    unshaded = _smooth_band(g, tone, 0.80, 0.95)
+    lit = g.op(unreal.MaterialExpressionMax, lit, g.mul(unshaded, g.scalar("FlatLit", 0.7)))
     tint = g.lerp(shadow_tint, g.const3((1, 1, 1)), lit)
+    band = g.op(unreal.MaterialExpressionDivide, g.lerp(shadow_v, lit_v, lit), g.op(unreal.MaterialExpressionMax, exposure, g.const(1e-4)))
     cel = g.mul(g.mul(g.mul(dif, hue), band), tint)
     # only the cast (stencil 1) and only lit surfaces with an albedo (the unlit ink outline keeps its colour)
     st = g.one_input(unreal.MaterialExpressionComponentMask, stencil, "Color", r=True, g=False, b=False, a=False)
@@ -1489,6 +1516,7 @@ def build_instances(palette, masters):
                 # flat parts (eyes, brows, mouth) glow a little more so the post-process never darkens them
                 fill = 0.35 if spec.get("cel") == "flat" else 0.08
                 MEL.set_material_instance_scalar_parameter_value(mi, "Fill", fill)
+                MEL.set_material_instance_scalar_parameter_value(mi, "ShadowTone", shadow_tone(spec))
                 if spec.get("base"):
                     tex = T(spec["base"])
                     if tex:

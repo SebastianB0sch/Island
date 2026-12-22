@@ -94,6 +94,11 @@ MaterialProperty = _enum("MaterialProperty", "MP_BASE_COLOR", "MP_METALLIC", "MP
                          "MP_EMISSIVE_COLOR", "MP_OPACITY", "MP_OPACITY_MASK", "MP_NORMAL",
                          "MP_WORLD_POSITION_OFFSET", "MP_AMBIENT_OCCLUSION", "MP_REFRACTION")
 
+MaterialDomain = _enum("MaterialDomain", "MD_SURFACE", "MD_POST_PROCESS")
+BlendableLocation = _enum("BlendableLocation", "BL_SCENE_COLOR_BEFORE_DOF", "BL_SCENE_COLOR_AFTER_TONEMAPPING")
+SceneTextureId = _enum("SceneTextureId", "PPI_POST_PROCESS_INPUT0", "PPI_DIFFUSE_COLOR", "PPI_ROUGHNESS",
+                       "PPI_CUSTOM_STENCIL")
+
 # sampler type each kind of fake texture needs (importer.texture_kind -> compression / sRGB -> sampler)
 SAMPLER_FOR_KIND = {"color": MaterialSamplerType.SAMPLERTYPE_COLOR, "linear": MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
                     "normal": MaterialSamplerType.SAMPLERTYPE_NORMAL, "masks": MaterialSamplerType.SAMPLERTYPE_MASKS}
@@ -124,6 +129,9 @@ EXPRESSIONS = {
     "MaterialExpressionVertexColor": ((), ("", "R", "G", "B", "A"), ()),
     "MaterialExpressionTime": ((), ("",), ("ignore_pause", "override_period", "period")),
     "MaterialExpressionPixelDepth": ((), ("",), ()),
+    "MaterialExpressionCameraVectorWS": ((), ("",), ()),
+    "MaterialExpressionEyeAdaptation": ((), ("",), ()),
+    "MaterialExpressionSceneTexture": (("UVs",), ("Color", "Size", "InvSize"), ("scene_texture_id", "filtered")),
     "MaterialExpressionTextureCoordinate": ((), ("",), ("coordinate_index", "u_tiling", "v_tiling")),
     "MaterialExpressionConstant": ((), ("",), ("r",)),
     "MaterialExpressionConstant3Vector": ((), ("",), ("constant",)),
@@ -201,7 +209,8 @@ for _name, (_ins, _outs, _props) in EXPRESSIONS.items():
 
 # --------------------------------------------------------------------------- assets
 MATERIAL_PROPS = {"shading_model", "blend_mode", "two_sided", "tangent_space_normal", "translucency_lighting_mode",
-                  "used_with_instanced_static_meshes", "used_with_nanite", "used_with_skeletal_mesh"}
+                  "used_with_instanced_static_meshes", "used_with_nanite", "used_with_skeletal_mesh",
+                  "used_with_morph_targets", "material_domain", "blendable_location", "opacity_mask_clip_value"}
 
 
 class Material:
@@ -421,12 +430,13 @@ def _zip(fn, a, b):
 
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
-             vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0)):
+             vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0), scene=None, exposure=1.0):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
     textures: texture name -> fn(u, v) -> (r, g, b, a); uvs: texture coordinate index -> (u, v).
-    Only the node types the water graphs use are implemented; anything else raises NotImplementedError.
+    scene: SceneTextureId member name -> (r, g, b, a), for post-process materials; exposure: EyeAdaptation.
+    Only the node types the tested graphs use are implemented; anything else raises NotImplementedError.
     """
     textures, uvs = textures or {}, uvs or {}
     instance = asset if isinstance(asset, MaterialInstanceConstant) else None
@@ -460,6 +470,10 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return channel(tuple(float(c) for c in vertex_color), out)
         if cls == "VertexNormalWS":
             return tuple(float(c) for c in vertex_normal)
+        if cls == "SceneTexture":
+            return tuple(float(c) for c in scene[node.props["scene_texture_id"].split(".")[1]])
+        if cls == "EyeAdaptation":
+            return (float(exposure),)
         if cls == "CrossProduct":
             a, b = pin(node, "A"), pin(node, "B")
             return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])

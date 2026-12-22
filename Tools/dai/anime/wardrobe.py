@@ -17,8 +17,8 @@ way clumphair.py gives the hair generator a VRoid skull:
             layer) that an outer garment covers - nothing is left underneath to poke through in motion
 
 A look asks for it with entry["wear"]: [(garment kind, params)] in wearing order (atelier/outfit.GARMENTS;
-see looks.py for the presets). Not available on a VRoid body: generated shoes (the base model's shoes stay,
-recoloured by colors["shoes"]; a "shoes" item is ignored) and full gloves (fingerless only).
+see looks.py for the presets). Shoes come from footwear.py, built on the measured foot. Not available on a VRoid
+body: full gloves (fingerless only).
 """
 
 import math
@@ -28,7 +28,7 @@ import numpy as np
 
 from .. import config as C
 from .. import palette
-from . import skeleton as S
+from . import footwear, skeleton as S
 
 TEX_REL = "Characters"
 OBJECT_NAME = "Wardrobe"            # models.add_outline skips it: the parts bring their own ink hull
@@ -36,7 +36,7 @@ ARM_PARTS = ("sleeve", "band", "glove")
 RIGID_PARTS = ("buckle", "deckbox", "clasp", "button", "emblem", "knot", "tieknot", "capeclasp")
 # narrow bands hide too little skin to cut away: a base-model skin face is about as tall as one of them is
 # wide, so deleting the faces under it opens holes beside it (the thigh strap showed the background)
-THIN_PARTS = ("legstrap", "belt", "band", "strap") + RIGID_PARTS
+THIN_PARTS = ("legstrap", "belt", "band", "strap", "shoe") + RIGID_PARTS
 CHAIN_PREFIXES = ("skirt_", "coattail_")
 ARM_BONES = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
 LEG_BONES = ("thigh", "calf", "foot", "ball")
@@ -146,6 +146,8 @@ class VBody:
         torso_t = [tuple(t) for t in self.tris[arm_w[self.tris].mean(1) < 0.5]]
         left_t = [tuple(t) for t in self.tris[cen[:, 0] > 0.0]]
         shoes_l = [t for t in shoe_tris if co[list(t)][:, 0].mean() > 0.0]
+        sv = np.unique(np.array(shoes_l)) if shoes_l else np.zeros(0, int)
+        self.shoe_co, self.shoe_w = co[sv], W[sv]                      # the base model's left shoe (footwear.py)
         bvh_torso = BVHTree.FromPolygons(verts, torso_t)
         bvh_left = BVHTree.FromPolygons(verts, left_t)
         arm_t = [tuple(t) for t in self.tris[(cen[:, 0] > 0.0) & (arm_w[self.tris].mean(1) >= 0.5)]]
@@ -451,6 +453,8 @@ def cloth_bone_specs(arm, rig, prefix):
 # --------------------------------------------------------------------------- skinning / hiding
 def _skin_part(body, part):
     """Give a part (model space) the weights of the skin under it; hanging cloth keeps its hem chains."""
+    if part.name.startswith("shoe"):             # weighted by footwear.py
+        return np.zeros(len(part.v))
     chains = {b: w for b, w in part.w.items() if b.startswith(CHAIN_PREFIXES)}
     share = sum(chains.values()) if chains else np.zeros(len(part.v))
     if part.name.startswith(RIGID_PARTS):
@@ -597,7 +601,7 @@ def _keep_near_visible(P, covered, margin=SKIN_MARGIN):
 
 def hide_layers(body, parts, shares, log=print):
     """Drop the faces of every part that a later (outer) part covers."""
-    big = [i for i, p in enumerate(parts) if len(p.v) >= 150 and not p.name.startswith(RIGID_PARTS)]
+    big = [i for i, p in enumerate(parts) if len(p.v) >= 150 and not p.name.startswith(RIGID_PARTS + ("shoe",))]
     gone = 0
     for n, i in enumerate(big):
         later = [(parts[j], shares[j]) for j in big[n + 1:]]
@@ -654,7 +658,10 @@ def covered_skin(body_obj, body, parts, shares, log=print, sleeved=False):
     hid &= (np.abs(cen[:, 0]) < float(body.h["hand_l"][0]) - 0.02) & (cen[:, 2] < body.z_nb + 0.01)
     hid &= cen[:, 2] > float(body.h["foot_l"][2]) + 0.02
     hid = _keep_near_visible(cen, hid)
-    gone = {i for i, r in enumerate(roles) if r in ("tops", "bottoms")}
+    shod = any(p.name.startswith("shoe") for p in parts)
+    if shod:                                     # the feet are inside closed shoes and stockings
+        hid |= cen[:, 2] < float(body.h["foot_l"][2]) + 0.025
+    gone = {i for i, r in enumerate(roles) if r in ("tops", "bottoms") + (("shoes",) if shod else ())}
     _delete_faces(me, lambda f: f.material_index in gone)
     log(f"  wardrobe: base outfit removed, {int(hid.sum())} of {len(hid)} skin faces are under the clothes")
     return cen[hid]
@@ -695,15 +702,19 @@ def build(arm, meshes, body_obj, rig, entry, key, log=print):
 
     bespoke = bool(entry.get("bespoke"))
     kit = Kit(body, key, mats, texture=4096 if bespoke else 2048, fine=2.0 if bespoke else 1.6)
+    if len(body.shoe_co):
+        footwear.build(kit, body, footwear.Foot(body, body.shoe_co), **footwear.of_entry(entry, female))
     for kind, params in entry["wear"]:
-        if kind == "shoes":                      # the base model's shoes stay (colors["shoes"])
+        if kind == "shoes":                      # built below, on the measured foot (footwear.py)
             continue
         params = dict(params)
         if kind == "gloves":
             params["fingerless"] = True
-        if kind == "legwear":                    # socks end inside the base model's shoes
-            params.setdefault("bottom", float(body.zc(min(body.shoe_top, float(body.h["foot_l"][2]) + 0.03))) - 0.02)
-        body.over_shoes = kind in ("pants", "boots")
+        if kind == "boots":                      # the shaft closes over the top of the boot's foot
+            params.setdefault("bottom", float(body.zc(float(body.h["foot_l"][2]) + 0.012)))
+        if kind == "legwear":                    # down to the stocking foot in the shoe
+            params.setdefault("bottom", float(body.zc(float(body.h["foot_l"][2]) + 0.022)))
+        body.over_shoes = kind == "pants"
         body.torso = body.torso_closed if kind in ("pants", "skirt") else body.torso_open
         OF.GARMENTS[kind](kit, **params)
     body.over_shoes = False
@@ -721,6 +732,8 @@ def build(arm, meshes, body_obj, rig, entry, key, log=print):
     for p in parts:
         if p.name.startswith("sleeve"):          # no ink line round the sleeve head inside the shoulder
             p.outline = np.where(np.abs(p.v[:, 0]) < S.SHOULDER_X + 0.01, 0.0, p.outline)
+        if getattr(p, "model_space", False):     # shoes are built on the model itself
+            continue
         if p.arm_space:
             p.arm_x = np.abs(p.v[:, 0]).copy()
         p.v = body.to_model(p.v, arm=p.arm_space)

@@ -619,26 +619,34 @@ def _cleanup_abandoned_backups():
             C.warn(f"cast: cleanup of {name} failed: {e}")
 
 
-def _lods(mesh, count=3):
-    """Auto LODs - the cast models are 45-50k triangles and dozens of students walk around."""
+# Generated LODs of the cast: share of the triangles kept and the screen size (bounding sphere diameter / screen) below
+# which each takes over. The cast models are 100-150k triangles (the protagonists about twice that) and dozens of
+# students walk around: a student across the room is LOD 2, a crowd on the campus LOD 3.
+CAST_LODS = ((0.45, 0.60), (0.18, 0.28), (0.07, 0.11))
+
+
+def _lods(mesh):
+    """Auto LODs of a cast mesh (CAST_LODS)."""
     subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    count = len(CAST_LODS) + 1
     try:
         # A generated LOD drops every morph target unless its reduction settings ask for a remap, and the
         # engine default is off: the face would stop blinking / lip-syncing as soon as LOD 1 is shown (a
         # standing character filling about half the screen height). New LODs copy the settings of the LOD
         # before them, so set it on what exists first; anything still without it is regenerated once more.
-        _remap_lod_morphs(mesh)
+        _tune_lods(mesh)
         subsystem.regenerate_lod(mesh, count)
-        if _remap_lod_morphs(mesh, first=1):
+        if _tune_lods(mesh, first=1):
             subsystem.regenerate_lod(mesh, count)
     except Exception as e:  # noqa: BLE001
         C.warn(f"{mesh.get_name()}: LOD generation skipped ({e})")
     _check_face_morphs(mesh)
 
 
-def _remap_lod_morphs(mesh, first=0):
-    """Turn on "remap morph targets" in the reduction settings of LOD `first` and up. Returns the number
-    of LODs changed (0 when all had it, or when this engine version does not expose the settings)."""
+def _tune_lods(mesh, first=0):
+    """Turn on "remap morph targets" in the reduction settings of LOD `first` and up and give the generated LODs
+    their triangle share and screen size (CAST_LODS). Returns the number of LODs changed (0 when all had it, or
+    when this engine version does not expose the settings)."""
     try:
         infos = list(mesh.get_editor_property("lod_info"))
         changed = 0
@@ -646,16 +654,27 @@ def _remap_lod_morphs(mesh, first=0):
             if i < first:
                 continue
             settings = info.get_editor_property("reduction_settings")
-            if not settings.get_editor_property("remap_morph_targets"):
-                settings.set_editor_property("remap_morph_targets", True)
+            want = {"remap_morph_targets": True}
+            if 1 <= i <= len(CAST_LODS):
+                want["num_of_triangles_percentage"] = CAST_LODS[i - 1][0]
+            new = {k: v for k, v in want.items() if abs(float(settings.get_editor_property(k)) - float(v)) > 1e-4}
+            if new:
+                for k, v in new.items():
+                    settings.set_editor_property(k, v)
                 info.set_editor_property("reduction_settings", settings)
                 changed += 1
-        if changed:
+            if 1 <= i <= len(CAST_LODS):
+                try:
+                    size = info.get_editor_property("screen_size")
+                    size.set_editor_property("default", CAST_LODS[i - 1][1])
+                    info.set_editor_property("screen_size", size)
+                except Exception as e:  # noqa: BLE001 - keeps the engine's own switch distances
+                    C.warn(f"{mesh.get_name()}: LOD {i} screen size not set ({e})")
+        if infos:
             mesh.set_editor_property("lod_info", infos)
         return changed
     except Exception as e:  # noqa: BLE001
-        C.warn(f"{mesh.get_name()}: could not keep morph targets on the generated LODs ({e}); "
-               f"faces will only blink at LOD 0")
+        C.warn(f"{mesh.get_name()}: could not tune the generated LODs ({e}); faces will only blink at LOD 0")
         return 0
 
 
