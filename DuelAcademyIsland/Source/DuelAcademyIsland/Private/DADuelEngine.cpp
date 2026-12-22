@@ -340,7 +340,36 @@ void FDuelEngine::Start(const FString& InPlayerDeckId, const FString& InOpponent
 	{
 		EffectRuntime->OnDuelStart();
 	}
-	StartTurn(EDuelOwner::Player);
+	if (bWinnerSet)
+	{
+		return;
+	}
+	if (FirstTurn == EDuelFirstTurn::CoinToss)
+	{
+		FirstSide = Random.RandRange(0, 1) == 0 ? EDuelOwner::Player : EDuelOwner::Opponent;
+		Log(FString::Printf(TEXT("Coin toss: %s %s first."), *SideRef(FirstSide).Name,
+			FirstSide == EDuelOwner::Player ? TEXT("go") : TEXT("goes")), TEXT("turn"));
+	}
+	else
+	{
+		FirstSide = FirstTurn == EDuelFirstTurn::Opponent ? EDuelOwner::Opponent : EDuelOwner::Player;
+	}
+	StartTurn(FirstSide);
+	QueueOpponentFirstTurn();
+}
+
+FString FDuelEngine::SideDoes(EDuelOwner Side, const TCHAR* Verb) const
+{
+	return SideRef(Side).Name + TEXT(" ") + Verb + (Side == EDuelOwner::Player ? TEXT("") : TEXT("s"));
+}
+
+void FDuelEngine::QueueOpponentFirstTurn()
+{
+	if (FirstSide == EDuelOwner::Opponent && !bWinnerSet)
+	{
+		bAiTurnPending = true;
+		LastAiMessage = FString::Printf(TEXT("%s is taking their turn."), *OpponentDisplayName);
+	}
 }
 
 void FDuelEngine::StartTurn(EDuelOwner Side)
@@ -445,7 +474,7 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 			FDuelCard Serpent = State.Graveyard[I];
 			State.Graveyard.RemoveAt(I);
 			State.Hand.Add(Serpent);
-			Log(FString::Printf(TEXT("%s returns Sinister Serpent from the Graveyard to the hand."), *State.Name), TEXT("effect"));
+			Log(FString::Printf(TEXT("%s Sinister Serpent from the Graveyard to the hand."), *SideDoes(Side, TEXT("return"))), TEXT("effect"));
 			break;
 		}
 	}
@@ -2974,8 +3003,9 @@ bool FDuelEngine::ExecuteAttack(EDuelOwner AttackerSide, int32 AttackerUid, int3
 		EmitVisual(EDuelVisualEventType::Attack, AttackerSide, Attacker, 0,
 			Target ? CardName(*Target) : TEXT("Direct Attack"), false, &AttackInfo);
 	}
-	Log(FString::Printf(TEXT("%s %s attacks%s!"), *SideRef(AttackerSide).Name,
-		AttackerSide == EDuelOwner::Player ? TEXT("use") : TEXT("uses"),
+	const FDuelCard* DeclaredAttacker = FindMonster(AttackerUid);
+	Log(FString::Printf(TEXT("%s attacks%s!"),
+		DeclaredAttacker ? *CardName(*DeclaredAttacker) : *SideRef(AttackerSide).Name,
 		Target ? *FString::Printf(TEXT(" %s"), *CardName(*Target)) : TEXT(" directly")), TEXT("battle"));
 
 	// An attack that stops before the response window takes the Trap
@@ -4203,7 +4233,7 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 			if (FDuelCard* Signal = FindSpellTrap(HeroSignalUid))
 			{
 				Signal->bFaceUp = true;
-				Log(FString::Printf(TEXT("%s activates Hero Signal!"), *SideRef(Controller).Name), TEXT("trap"));
+				Log(FString::Printf(TEXT("%s Hero Signal!"), *SideDoes(Controller, TEXT("activate"))), TEXT("trap"));
 				FDuelVisualEvent& SignalEvent = EmitVisual(EDuelVisualEventType::Trap, Controller, Signal, 0, TEXT("Hero Signal"));
 				SignalEvent.Zone = FindSpellZone(Controller, HeroSignalUid);
 				SpecialSummonElementalHero(Controller);
@@ -4586,7 +4616,7 @@ void FDuelEngine::GainLp(EDuelOwner Side, int32 Amount, const FString& Reason)
 	if (Amount <= 0 || bWinnerSet) return;
 	// D9: clamped so accumulated script-driven heals cannot overflow int32.
 	SideRef(Side).LP = FMath::Min(SideRef(Side).LP + Amount, MaxLifePoints);
-	Log(FString::Printf(TEXT("%s gains %d LP%s."), *SideRef(Side).Name, Amount,
+	Log(FString::Printf(TEXT("%s %d LP%s."), *SideDoes(Side, TEXT("gain")), Amount,
 		Reason.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *Reason)), TEXT("heal"));
 	EmitVisual(EDuelVisualEventType::Heal, Side, nullptr, Amount, Reason);
 }
@@ -4595,7 +4625,7 @@ void FDuelEngine::PayLp(EDuelOwner Side, int32 Amount, const FString& Reason)
 {
 	if (Amount <= 0 || bWinnerSet) return;
 	SideRef(Side).LP = FMath::Max(0, SideRef(Side).LP - Amount);
-	Log(FString::Printf(TEXT("%s pays %d LP%s."), *SideRef(Side).Name, Amount,
+	Log(FString::Printf(TEXT("%s %d LP%s."), *SideDoes(Side, TEXT("pay")), Amount,
 		Reason.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *Reason)), TEXT("lp"));
 	EmitVisual(EDuelVisualEventType::Cost, Side, nullptr, Amount, Reason.IsEmpty() ? TEXT("COST") : Reason);
 	CheckWinner();
@@ -4734,7 +4764,7 @@ void FDuelEngine::AddFromDeckToHand(EDuelOwner Side, const FString& Name, int32 
 		State.Deck.RemoveAt(FoundIndex);
 		EmitVisual(EDuelVisualEventType::Search, Side, &Card, 0, Name);
 		State.Hand.Add(Card);
-		Log(FString::Printf(TEXT("%s adds %s from the Deck to the hand."), *State.Name, *Name), TEXT("effect"));
+		Log(FString::Printf(TEXT("%s %s from the Deck to the hand."), *SideDoes(Side, TEXT("add")), *Name), TEXT("effect"));
 	}
 }
 
@@ -5239,7 +5269,7 @@ void FDuelEngine::ResolveSpell(FDuelCard& Card)
 					break;
 				}
 			}
-			Log(FString::Printf(TEXT("%s discards %d cards."), *HandSide.Name, HandCopy.Num()), TEXT("discard"));
+			Log(FString::Printf(TEXT("%s %d cards."), *SideDoes(HandSide.Owner, TEXT("discard")), HandCopy.Num()), TEXT("discard"));
 			return HandCopy.Num();
 		};
 		if (bCasterShort && bOtherShort)
@@ -5551,7 +5581,7 @@ void FDuelEngine::ResolveSpell(FDuelCard& Card)
 			WingState.Hand.RemoveAt(HandIndex);
 			EmitVisual(EDuelVisualEventType::Discard, Side, &CostCard, 0, TEXT("TRANSCENDENT WINGS"));
 			MoveToGrave(CostCard, TEXT("discard"), false);
-			Log(FString::Printf(TEXT("%s discards %s for Transcendent Wings."), *WingState.Name, *CardName(CostCard)), TEXT("discard"));
+			Log(FString::Printf(TEXT("%s %s for Transcendent Wings."), *SideDoes(WingState.Owner, TEXT("discard")), *CardName(CostCard)), TEXT("discard"));
 		}
 		FDuelCard* Kuriboh = FindMonsterByName(Side, TEXT("Winged Kuriboh"));
 		if (Kuriboh && Kuriboh->bFaceUp)
@@ -5989,7 +6019,7 @@ bool FDuelEngine::ActivateTrapInternal(FDuelCard& Trap, EDuelOwner Side, bool bA
 	{
 		EffectRuntime->RecomputeContinuous();
 	}
-	Log(FString::Printf(TEXT("%s activates %s."), *SideRef(Side).Name, *Name), TEXT("trap"));
+	Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("activate")), *Name), TEXT("trap"));
 	FDuelVisualEvent& TrapEvent = EmitVisual(EDuelVisualEventType::Trap, Side, &Trap, 0, Name);
 	TrapEvent.Zone = FindSpellZone(Side, Uid);
 	if (Side == EDuelOwner::Player)
@@ -6124,7 +6154,7 @@ void FDuelEngine::ResolveTrap(FDuelCard& Trap)
 					OppHand.Hand.RemoveAt(Index);
 					EmitVisual(EDuelVisualEventType::Discard, Opp, &Discarded, 0, TEXT("SPIRITUAL WATER ART"));
 					MoveToGrave(Discarded, TEXT("discard"), false);
-					Log(FString::Printf(TEXT("%s discards %s."), *OppHand.Name, *CardName(Discarded)), TEXT("trap"));
+					Log(FString::Printf(TEXT("%s %s."), *SideDoes(OppHand.Owner, TEXT("discard")), *CardName(Discarded)), TEXT("trap"));
 				});
 		});
 	}
@@ -6223,7 +6253,7 @@ bool FDuelEngine::TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender, const 
 			if (FDuelCard* LiveTrap = FindSpellTrap(TrapUid))
 			{
 				LiveTrap->bFaceUp = true;
-				Log(FString::Printf(TEXT("%s activates Magic Jammer and discards %s."), *SideRef(Defender).Name, *CardName(Cost)), TEXT("trap"));
+				Log(FString::Printf(TEXT("%s Magic Jammer by discarding %s."), *SideDoes(Defender, TEXT("activate")), *CardName(Cost)), TEXT("trap"));
 				FDuelVisualEvent& CounterEvent = EmitVisual(EDuelVisualEventType::Trap, Defender, LiveTrap, 0, TEXT("Magic Jammer"));
 				CounterEvent.Zone = FindSpellZone(Defender, TrapUid);
 				if (FDuelCard* Done = FindSpellTrap(TrapUid)) DestroySpellTrap(*Done, true);
@@ -6250,7 +6280,7 @@ bool FDuelEngine::TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender, const F
 			if (FDuelCard* LiveTrap = FindSpellTrap(TrapUid))
 			{
 				LiveTrap->bFaceUp = true;
-				Log(FString::Printf(TEXT("%s activates Seven Tools of the Bandit."), *SideRef(Defender).Name), TEXT("trap"));
+				Log(FString::Printf(TEXT("%s Seven Tools of the Bandit."), *SideDoes(Defender, TEXT("activate"))), TEXT("trap"));
 				FDuelVisualEvent& CounterEvent = EmitVisual(EDuelVisualEventType::Trap, Defender, LiveTrap, 0, TEXT("Seven Tools of the Bandit"));
 				CounterEvent.Zone = FindSpellZone(Defender, TrapUid);
 				if (FDuelCard* Done = FindSpellTrap(TrapUid)) DestroySpellTrap(*Done, true);
@@ -8410,7 +8440,9 @@ TArray<int32> FDuelEngine::LowestValueHandUids(EDuelOwner Side, int32 Count, int
 		int32 BestValue = TNumericLimits<int32>::Max();
 		for (int32 I = 0; I < Hand.Num(); ++I)
 		{
-			const int32 Value = AiCardValue(*Hand[I]);
+			// A card that goes back on top of the Deck would only be drawn again.
+			const int32 Value = AiCardValue(*Hand[I])
+				+ (EffectRuntime && EffectRuntime->ReturnsToDeckTop(Hand[I]->Data.Id) ? 150 : 0);
 			if (Value < BestValue)
 			{
 				BestValue = Value;
@@ -9562,7 +9594,7 @@ bool FDuelEngine::StartScenario(const FDuelScenario& Scenario, FString& OutError
 		}
 	}
 
-	const EDuelOwner FirstSide = Scenario.bPlayerGoesFirst ? EDuelOwner::Player : EDuelOwner::Opponent;
+	FirstSide = Scenario.bPlayerGoesFirst ? EDuelOwner::Player : EDuelOwner::Opponent;
 	if (!Scenario.bDrawOnFirstTurn)
 	{
 		SideRef(FirstSide).bSkipDraw = true;
@@ -9580,11 +9612,7 @@ bool FDuelEngine::StartScenario(const FDuelScenario& Scenario, FString& OutError
 		// StartTurn already caught) must not present an active board.
 		CheckWinner();
 	}
-	if (FirstSide == EDuelOwner::Opponent && !bWinnerSet)
-	{
-		bAiTurnPending = true;
-		LastAiMessage = FString::Printf(TEXT("%s is taking their turn."), *OpponentDisplayName);
-	}
+	QueueOpponentFirstTurn();
 	return true;
 }
 
@@ -9795,5 +9823,5 @@ void FDuelEngine::FinalizeResultStats()
 	ResultStats.bPlayerWon = bWinnerSet && !bDraw && Winner == EDuelOwner::Player;
 	ResultStats.bDraw = bWinnerSet && bDraw;
 	ResultStats.OpponentId = OpponentCharacterId;
-	ResultStats.bWentSecond = bScenarioActive && !ActiveScenario.bPlayerGoesFirst;
+	ResultStats.bWentSecond = FirstSide == EDuelOwner::Opponent;
 }

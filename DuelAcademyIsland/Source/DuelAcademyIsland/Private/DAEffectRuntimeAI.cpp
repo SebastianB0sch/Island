@@ -644,3 +644,14 @@ EDEffectRole FDAEffectRuntime::GetEffectRole(int32 CardId) const
 	}
 	return EDEffectRole::Other;
 }
+
+bool FDAEffectRuntime::ReturnsToDeckTop(int32 CardId) const
+{
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	return Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
+	{
+		return Script.Trigger == EDEffectTrigger::OnSentToGraveyard && Script.Costs.Num() == 0
+			&& Script.Operations.Num() > 0 && ReadString(Script.Operations[0], TEXT("op")) == TEXT("return_to_deck")
+			&& ReadString(Script.Operations[0], TEXT("destination")) == TEXT("deck_top");
+	});
+}

@@ -180,6 +180,12 @@ public:
 
 	void Start(const FString& PlayerDeckId, const FString& OpponentDeckId = TEXT("jaden"),
 		const FString& OpponentName = TEXT("Jaden Yuki"), const FString& OpponentCharacterId = TEXT("jaden"));
+	/** Call before Start().  The default keeps the player first. */
+	void SetFirstTurn(EDuelFirstTurn InFirstTurn) { FirstTurn = InFirstTurn; }
+	/** The duelist who took (or takes) turn 1. */
+	EDuelOwner GetFirstSide() const { return FirstSide; }
+	/** The duelist who goes first cannot attack on turn 1; scenarios have no such turn. */
+	bool IsBattlePhaseAllowed() const;
 
 	bool IsStarted() const { return bStarted; }
 	bool IsOver() const { return bWinnerSet; }
@@ -545,6 +551,9 @@ private:
 	FDuelCard MakeCard(int32 CardId, EDuelOwner Owner, bool bExtra);
 	void ShuffleSide(FDuelSide& Side);
 	void StartTurn(EDuelOwner Side);
+	void QueueOpponentFirstTurn();
+	/** "You draw" / "Jaden Yuki draws" for the duel log. */
+	FString SideDoes(EDuelOwner Side, const TCHAR* Verb) const;
 	void Draw(EDuelOwner Side, int32 Count, bool bSilent = false);
 	void FinishPlayerTurn();
 	void StartOpponentTurnInternal();
@@ -734,7 +743,6 @@ private:
 	/** False for a Spell/Trap that has neither an engine handler nor a script. */
 	bool HasCardEffect(const FDuelCard& Card) const;
 	/** False on the first turn of a normal duel: the opening duelist cannot attack. */
-	bool IsBattlePhaseAllowed() const;
 
 	// ---- side-neutral versions of the player's field actions ----
 	bool SpecialSummonFor(EDuelOwner Side, int32 Uid, FString& OutError);
@@ -833,6 +841,8 @@ private:
 	int32 AiStepRepeats = 0;
 	/** How often each (card, action) was tried this turn, so no idea is retried forever. */
 	TMap<int32, int32> AiAttempts;
+	EDuelFirstTurn FirstTurn = EDuelFirstTurn::Player;
+	EDuelOwner FirstSide = EDuelOwner::Player;
 	FDuelAiProfile PlayerAiProfile;
 	FDuelAiProfile OpponentAiProfile;
 

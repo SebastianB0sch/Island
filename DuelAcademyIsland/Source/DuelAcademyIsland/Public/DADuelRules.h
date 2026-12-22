@@ -316,7 +316,7 @@ struct FDuelScenario
 
 /**
  * How an AI-controlled side plays.  A07 authors these per opponent in
- * Content/Data/Opponents/ai; MakeDuelAiProfile (DADuelistAI.h) converts one.
+ * Content/Data/Opponents/ai; UDAOpponentSubsystem::MakeDuelAiProfile converts one.
  * The defaults are the neutral mid-strength duelist used when no profile is set.
  */
 struct FDuelAiProfile
@@ -346,6 +346,14 @@ struct FDuelAiProfile
 		const float* Found = Weights.Find(Key);
 		return Found ? *Found : Default;
 	}
+};
+
+/** Who takes the first turn of a normal duel (scenarios set their own). */
+enum class EDuelFirstTurn : uint8
+{
+	Player,
+	Opponent,
+	CoinToss
 };
 
 /** Ante selection and transfer state.  Inventory changes are A06's job. */

@@ -496,6 +496,20 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 	UE_LOG(LogDuelAcademyIsland, Verbose, TEXT("Duel deck select opened against %s."), *DuelOpponentName);
 }
 
+void FDADuelUI::RequestDuelBattlePhase()
+{
+	if (!DuelEngine)
+	{
+		return;
+	}
+	if (!DuelEngine->IsBattlePhaseAllowed())
+	{
+		DuelShowMessage(TEXT("The duelist who goes first cannot attack on the first turn."), FLinearColor(0.95f, 0.8f, 0.4f));
+		return;
+	}
+	DuelEngine->EnterBattlePhase();
+}
+
 void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
 {
 	UCardDatabaseSubsystem* Cards = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCardDatabaseSubsystem>() : nullptr;
@@ -506,6 +520,11 @@ void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
 	}
 
 	DuelEngine = MakeUnique<FDuelEngine>(Cards, static_cast<int32>(FPlatformTime::Cycles()));
+	DuelEngine->SetFirstTurn(EDuelFirstTurn::CoinToss);
+	if (const UDAOpponentSubsystem* Opponents = GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>())
+	{
+		DuelEngine->SetAiProfile(EDuelOwner::Opponent, Opponents->GetDuelAiProfileFor(DuelOpponentId));
+	}
 	DuelEngine->Start(DeckId, DuelOpponentDeckId, DuelOpponentName, DuelOpponentId);
 	DuelEngine->SetDuelMode(DuelModeString);
 	DuelMode = EDuelUiMode::Duel;
@@ -569,8 +588,11 @@ void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
 		PlayerOwner->bShowMouseCursor = true;
 		PlayerOwner->SetInputMode(FInputModeGameAndUI());
 	}
-	ShowBanner(DuelOpponentName.ToUpper(), TEXT("DUEL START"));
-	ShowToast(TEXT("Duel start. Select a card in your hand or press B for the Battle Phase."),
+	const bool bPlayerFirst = DuelEngine->GetFirstSide() == EDuelOwner::Player;
+	ShowBanner(DuelOpponentName.ToUpper(), bPlayerFirst ? TEXT("YOU GO FIRST") : TEXT("OPPONENT GOES FIRST"));
+	ShowToast(bPlayerFirst
+		? FString(TEXT("You won the coin toss. The first turn has no Battle Phase: Summon, Set and end your turn."))
+		: FString::Printf(TEXT("%s won the coin toss and goes first."), *DuelOpponentName),
 		FLinearColor(0.55f, 0.82f, 0.95f));
 	PlaySfx(TEXT("A_DuelStart"), 0.8f);
 	if (UDAMusicSubsystem* Music = UDAMusicSubsystem::Get(OwnerHUD.Get()))
@@ -1413,7 +1435,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 		{
 			if (PlayerOwner->WasInputKeyJustPressed(EKeys::B))
 			{
-				DuelEngine->EnterBattlePhase();
+				RequestDuelBattlePhase();
 			}
 			if (PlayerOwner->WasInputKeyJustPressed(EKeys::N) || PlayerOwner->WasInputKeyJustPressed(EKeys::End))
 			{
@@ -2686,7 +2708,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	}
 	else if (Action == TEXT("battle"))
 	{
-		DuelEngine->EnterBattlePhase();
+		RequestDuelBattlePhase();
 		return;
 	}
 	else if (Action == TEXT("endbattle"))
@@ -4281,7 +4303,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 		}
 		else
 		{
-			const bool bCanBattle = DuelEngine->GetPhase() == EDuelPhase::Main1;
+			const bool bCanBattle = DuelEngine->GetPhase() == EDuelPhase::Main1 && DuelEngine->IsBattlePhaseAllowed();
 			DrawDuelButton(TEXT("BATTLE PHASE"), TEXT("battle"), 0, RX + 20.0f, RY + 704.0f, 150.0f, 36.0f,
 				bCanBattle, FLinearColor(0.82f, 0.48f, 0.28f));
 		}

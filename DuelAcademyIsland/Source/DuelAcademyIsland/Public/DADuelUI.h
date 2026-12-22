@@ -133,6 +133,8 @@ public:
 	void OpenDeckSelect(const FString& OpponentId = TEXT("jaden"), const FString& OpponentName = TEXT("Jaden Yuki"),
 		const FString& OpponentDeckId = TEXT("jaden"), const FString& Mode = TEXT("free"), bool bInAwardDP = true);
 	void StartDuelWithDeck(const FString& DeckId);
+	/** Enters the Battle Phase, or says why the first turn has none. */
+	void RequestDuelBattlePhase();
 
 	/**
 	 * Starts a fixed authored scenario (puzzle/exam) without a deck picker and

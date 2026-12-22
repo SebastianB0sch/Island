@@ -400,7 +400,8 @@ void FDuelEngine::AiCollectSpellActions(TArray<FAiAction>& Out)
 				else if (IsFusionSpell(Name) || Name == TEXT("Incandescent Ordeal") || Name == TEXT("Elegant Egotist")) Action.Score += BigSummons;
 				else if (Name == TEXT("Premature Burial") || Name == TEXT("Autonomous Action Unit") || Name == TEXT("Transcendent Wings")) Action.Score += Revive;
 				else if (Name == TEXT("Sparks") || Name == TEXT("Card Destruction")) Action.Score += BurnAndHeal;
-				else if (Card.Data.Subtype == TEXT("Equip") || IsFieldSpellCard(Card)) Action.Score += PowerUp;
+				else if (IsFieldSpellCard(Card)) Action.Score += SummonFromHand + 60;
+				else if (Card.Data.Subtype == TEXT("Equip")) Action.Score += PowerUp;
 				else if (EffectRuntime)
 				{
 					switch (EffectRuntime->GetEffectRole(Card.Data.Id))
@@ -676,7 +677,7 @@ void FDuelEngine::AiActivateSpellCard(FDuelCard& Card)
 	{
 		// The Spell is activated on the field first so the player can see it
 		// and answer it (Magic Jammer, Mystical Space Typhoon, ...).
-		Log(FString::Printf(TEXT("%s activates %s."), *SideRef(Side).Name, *Name), TEXT("spell"));
+		Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("activate")), *Name), TEXT("spell"));
 		if (!PlaceSpellTrap(Side, Copy, true, bFieldSpell))
 		{
 			MoveToHand(Copy);
@@ -711,7 +712,7 @@ void FDuelEngine::AiActivateSpellCard(FDuelCard& Card)
 		MoveToGrave(Copy, TEXT("countered"), false);
 		return;
 	}
-	Log(FString::Printf(TEXT("%s activates %s."), *SideRef(Side).Name, *Name), TEXT("spell"));
+	Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("activate")), *Name), TEXT("spell"));
 	if (!PlaceSpellTrap(Side, Copy, true, bFieldSpell))
 	{
 		MoveToHand(Copy);
@@ -903,7 +904,7 @@ void FDuelEngine::AiPerformNormalSummon(const FAiAction& Action)
 		if (RemoveFromZone(Tribute, TributeUid))
 		{
 			CleanupEquips(Tribute);
-			Log(FString::Printf(TEXT("%s tributes %s."), *State.Name, *CardName(Tribute)), TEXT("summon"));
+			Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("tribute")), *CardName(Tribute)), TEXT("summon"));
 			MoveToGrave(Tribute, TEXT("tribute"), true);
 			if (bWinnerSet)
 			{
@@ -1207,7 +1208,6 @@ void FDuelEngine::AiPlayBattlePhase()
 {
 	const EDuelOwner Side = ActiveSide;
 	const EDuelOwner Opp = Other(Side);
-	const FDuelAiProfile& Profile = AiProfile(Side);
 	TSet<int32> Refused;
 
 	for (int32 Pass = 0; Pass < 16; ++Pass)
@@ -1244,7 +1244,6 @@ void FDuelEngine::AiPlayBattlePhase()
 				if (Defender.IsValid()) Consider(&Defender);
 			}
 		}
-		(void)Profile;
 		if (BestAttacker == 0)
 		{
 			return;
@@ -1325,6 +1324,6 @@ void FDuelEngine::AiDiscardToLimit()
 		}
 		EmitVisual(EDuelVisualEventType::Discard, Side, &Card, 0, TEXT("HAND LIMIT"));
 		MoveToGrave(Card, TEXT("discard"), false);
-		Log(FString::Printf(TEXT("%s discards %s to the 6-card hand limit."), *State.Name, *CardName(Card)), TEXT("phase"));
+		Log(FString::Printf(TEXT("%s %s to the 6-card hand limit."), *SideDoes(Side, TEXT("discard")), *CardName(Card)), TEXT("phase"));
 	}
 }

@@ -248,6 +248,8 @@ public:
 	int32 EstimateSummonEffect(const FDuelCard& Card) const;
 	int32 EstimateCosts(const FDuelCard& Card, EDEffectTrigger Trigger) const;
 	EDEffectRole GetEffectRole(int32 CardId) const;
+	/** True for cards that put themselves back on the Deck when sent to the Graveyard for free. */
+	bool ReturnsToDeckTop(int32 CardId) const;
 	/** True when the card's own Special Summon procedure could be performed now. */
 	bool CanInherentSummon(const FDuelCard& Card) const;
 
