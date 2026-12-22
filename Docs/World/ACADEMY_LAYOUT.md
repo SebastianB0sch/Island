@@ -93,6 +93,29 @@ What it checks:
   round, guest chairs, two book cases, globe, crest. Office side windows are in the door half of the room, so
   the book cases and cabinets stand on clear walls.
 
+## Facade alignment pass (2026-12-22)
+
+The pilasters were spaced by facade length / window count, but a window row is pulled in from both ends
+(`win_us`), so its pitch is smaller and the two drifted apart along each facade. The windows are real openings
+that the rooms behind them are laid out from, so they stay; what stands on the piers now takes its position from
+the windows (`win_pitch` and the axis constants above `WIN` in `academy.py`).
+
+| Where | Before | Now |
+|---|---|---|
+| wing pilasters (both long sides), dorm banners | up to 0.6 m off the piers, over the frames of 4 of the 14 window columns | on the pier centres, symmetrical about the portal (x 64) |
+| pavilion pilasters, forecourt side | 0.45 m off, over 2 of the 12 window columns; the end ones stuck out past the corner | on the pier centres, inside the corners |
+| entrance hall side walls | the middle pilaster ran up across the upper window at y -45 | six pilasters on a 6 m module, one window (upper or lower) centred between each pair |
+| roof dormers | wing dormers centred on x 61.25, 2.75 m off the facade's axis | mid-bay over the piers, symmetrical about each facade's axis |
+| rear annex | nine upper windows over eight lower ones on other axes; the hall partitions met two of them mid-pane | upper row over the lower one, plus one over the entrance; no partition behind a window |
+| arena drum | low windows 9 cm off the tall ones above | same axes |
+| forecourt gardens, their lamps and benches | centred on (61, -23) | centred where the wing portal's axis (x 64) and the pavilion portal's (y -19) cross |
+| notice cases / posters on the wing corridor piers | 6 cm off | on the pier centres |
+
+`academy_check.py --only facade` checks these axes in about a second (it is part of the full run too).
+
+Left as is: on the pavilions' upper storeys two partitions (y -24.1 and -2.9), and one in the wings' (x 62.1),
+still end behind a window. Moving them means laying out the classrooms either side again.
+
 ## Results (final run, 2026-11-11)
 
 | Check | First run | Final |

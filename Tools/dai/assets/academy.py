@@ -386,19 +386,26 @@ def win_us(L, count, w):
     return [margin + step * (i + 0.5) for i in range(count)]
 
 
+def win_pitch(L, count, w):
+    """Distance between neighbouring windows of a row (win_us). It is NOT L / count: the row is pulled in from
+    both ends, so whatever stands on the piers between the windows has to be spaced by this."""
+    return (w + (count - 1) * L / count) / count
+
+
 def fwin(mb, p0, p1, z, count, w, h, cut=None, glass="M_Glass", frame="M_WindowFrame", depth=0.06, skip=None,
-         omit=None):
+         omit=None, pitch_w=None):
     """One row of MeshBuilder.facade_windows. Windows for which cut((x, y)) is true are real openings in a
     hollow wall: they keep their exterior frame + sill but lose the opaque facade pane (the clear pane sits
     in the wall opening, see K.Window).  Windows for which skip((x, y)) is true are left out (a doorway); omit is the same filter
-    (both names are used by the callers)."""
+    (both names are used by the callers).  pitch_w: space the row as windows of that width would be (to stack
+    it on the axes of a row of wider windows)."""
     skip = skip or omit
     L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
     yaw = math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
     ux, uy = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
     fw = 0.1
     with mb.at((p0[0], p0[1], 0.0), rot=yaw):
-        for u in win_us(L, count, w):
+        for u in win_us(L, count, pitch_w or w):
             c = (p0[0] + ux * u, p0[1] + uy * u)
             if skip and skip(c):
                 continue
@@ -415,6 +422,20 @@ def win_pos(p0, p1, count, w):
     L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
     ux, uy = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
     return [(p0[0] + ux * u, p0[1] + uy * u) for u in win_us(L, count, w)]
+
+
+# facade axes: pilasters, dormers and banners stand on the piers midway between two windows
+WING_AX = 64.0                                 # axis of the wing facades and their portal (east coords)
+WING_PITCH = win_pitch(48.0, 14, 1.7)          # 14 windows between x 40 and 88
+WING_PILASTERS = [WING_AX + k * WING_PITCH for k in (-7, -5, -3, -1, 1, 3, 5, 7)]
+WING_DORMERS = [WING_AX + k * WING_PITCH for k in (-4, -2, 2, 4)]        # mid-bay between two pilasters
+PAV_AX = -19.0                                 # axis of the pavilions' forecourt facade and its side portal
+PAV_PITCH = win_pitch(42.0, 12, 1.7)           # 12 windows between y -40 and 2
+PAV_PILASTERS = [PAV_AX + k * PAV_PITCH for k in (-6, -3, 0, 3, 6)]
+PAV_DORMERS_IN = [PAV_AX - 2 * PAV_PITCH, PAV_AX + 2 * PAV_PITCH, 39.0]  # (39: axis of the part north of the wing)
+PAV_DORMERS_OUT = [5.0 + k * win_pitch(90.0, 26, 1.7) for k in (-10, -6, -2, 2, 6, 10)]
+LOBBY_WIN_LOW, LOBBY_WIN_UP = (-51.0, -39.0), (-57.0, -45.0, -33.0)      # side wall windows, on a 6 m module
+LOBBY_PILASTERS = (-60.0, -54.0, -48.0, -42.0, -36.0, -30.0)             # ... and the piers between them
 
 
 def WIN(c, w, z0, z1):
@@ -1177,10 +1198,10 @@ def _lobby_shell(mb, aset):
             low[0].append(dict(u=LX + sx * x, w=w, z0=1.6, z1=6.8, **win))
             up[0].append(dict(u=LX + sx * x, w=w, z0=0.6, z1=4.4, **win))
     t = LWALL
-    for y in (-51.0, -39.0):
+    for y in LOBBY_WIN_LOW:
         low[1].append(dict(u=y - (LY0 + t), w=2.6, z0=1.6, z1=6.8, **win))
         low[3].append(dict(u=(LY1 - t) - y, w=2.6, z0=1.6, z1=6.8, **win))
-    for y in (-57.0, -45.0, -33.0):
+    for y in LOBBY_WIN_UP:
         up[1].append(dict(u=y - (LY0 + t), w=2.6, z0=0.6, z1=4.4, **win))
         up[3].append(dict(u=(LY1 - t) - y, w=2.6, z0=0.6, z1=4.4, **win))
     # front/back walls run full width, side walls butt between them (no coplanar corner overlaps)
@@ -1195,9 +1216,9 @@ def _lobby_shell(mb, aset):
     rect_band(mb, -LX, LY0, LX, LY1, FLOOR, FLOOR + 0.45, 0.12, "M_AcademyBlue", sides="ew")
     rect_band(mb, -LX, LY0, LX, LY1, 16.2, 16.45, 0.25, "M_Gold", sides="sew")
     rect_band(mb, -LX, LY0, LX, LY1, 16.45, 18.0, 0.45, "M_AcademyBlue", sides="sew")
-    # pilasters on the side walls
+    # pilasters on the side walls, one on every pier (the middle one used to run up across a window)
     for s in (-1, 1):
-        for y in (-63.0, -45.0, -27.0):
+        for y in LOBBY_PILASTERS:
             xa, xb = sorted((s * LX, s * (LX + 0.35)))
             mb.box_mm((xa, y - 0.6, FLOOR), (xb, y + 0.6, 16.2), "M_AcademyWall")
     # hipped roof over the entrance hall
@@ -1273,7 +1294,7 @@ def _drum(mb, nocol):
         if mid in win_faces:
             mb.facade_windows(a, b, [12.6], 2, 2.2, 8.6)
         if mid in low_faces:
-            mb.facade_windows(a, b, [4.0], 2, 1.8, 4.4)
+            fwin(mb, a, b, 4.0, 2, 1.8, 4.4, pitch_w=2.2)      # on the axes of the tall windows above
         # frieze roundels
         roundel(mb, (*polar(DAPO + 0.18, mid, DC), 25.4), mid + 90.0, 1.25, "M_AcademyYellow"
                 if mid in (270.0,) else "M_AcademyBlue")
@@ -1449,15 +1470,12 @@ def _wings(mb, nocol, aset):
              skip=lambda c: abs(abs(c[0]) - 64.0) <= 2.4)
         fwin(mb, (wb, y1), (wa, y1), ROWS[0], n, 1.7, 2.5, cut=lambda c: abs(c[0]) < DR_X[1])
         fwin(mb, (wb, y1), (wa, y1), ROWS[1], n, 1.7, 2.5, cut=lambda c: True)
-        bay = (wb - wa) / n
-        xd = s * 64.0
-        for k in range(0, n + 1, 2):
-            x = wa + k * bay
-            z0p = 6.0 if abs(x - xd) < 0.5 else FLOOR      # the pilaster at the door starts above the portal
-            mb.box_mm((x - 0.45, y0 - 0.35, z0p), (x + 0.45, y0 + 0.1, 19.1), "M_AcademyWall")
+        xd = s * WING_AX
+        for x in (s * xp for xp in WING_PILASTERS):
+            mb.box_mm((x - 0.45, y0 - 0.35, FLOOR), (x + 0.45, y0 + 0.1, 19.1), "M_AcademyWall")
             mb.box_mm((x - 0.45, y1 - 0.1, FLOOR), (x + 0.45, y1 + 0.35, 19.1), "M_AcademyWall")
         # roof dormers on both long slopes
-        for x in (47.5, 54.4, 68.1, 75.0):
+        for x in WING_DORMERS:
             dormer(mb, (s * x, y0), 0.0, eave, rh / 13.0)
             dormer(mb, (s * x, y1), 180.0, eave, rh / 13.0)
         # central portal with steps: blue surround around the real doorway, gold frame, automatic doors
@@ -1470,7 +1488,7 @@ def _wings(mb, nocol, aset):
         entry_steps(mb, (xd, y0 - 0.3), 0.0, 4.2)
         # dorm banners on the pilasters
         cols = ("M_AcademyRed", "M_AcademyYellow") if s < 0 else ("M_AcademyBlue", "M_AcademyYellow")
-        for j, xx in enumerate((s * 53.71, s * 74.29)):
+        for j, xx in enumerate((s * WING_PILASTERS[2], s * WING_PILASTERS[5])):
             banner(nocol, (xx, y0 - 0.5, 18.6), 0.0, 2.2, 9.0, cols[j])
 
 
@@ -1481,7 +1499,7 @@ def _end_blocks(mb, nocol, aset):
         _wing_facade_common(mb, xa, xb, y0, y1, 22.4, 8.0, ridge_axis="y", hollow=(FLOOR, PAV_ROOF))
         xo, xi = s * 114.0, s * 88.0
         rows = ROWS[2:] + [19.6]           # row 2 (7.5) is the walk-in upper storey: real windows
-        yd = -19.0
+        yd = PAV_AX
 
         def cut(c):     # every ground-floor window is real
             return True
@@ -1503,16 +1521,15 @@ def _end_blocks(mb, nocol, aset):
             fwin(mb, p0, p1, ROWS[0], n, 1.7, 2.5, cut=cut, omit=omit)
             fwin(mb, p0, p1, ROWS[1], n, 1.7, 2.5, cut=lambda c: True)
         # pilasters on the forecourt face (the one on the portal axis starts above the portal)
-        for k in range(0, 13, 3):
-            y = y0 + k * (2.0 - y0) / 12
+        for y in PAV_PILASTERS:
             xa_, xb_ = sorted((xi, xi - s * 0.35))
             mb.box_mm((xa_, y - 0.45, 6.0 if abs(y - yd) < 0.1 else FLOOR), (xb_, y + 0.45, 21.0), "M_AcademyWall")
         _end_block_shell(mb, nocol, aset, s)
         # roof dormers (outer slope + forecourt slope)
         sl = 8.0 / 13.0
-        for y in (-26.0, -14.0, -2.0, 10.0, 22.0, 34.0):
+        for y in PAV_DORMERS_OUT:
             dormer(mb, (xo, y), 90.0 * s, 22.4, sl)
-        for y in (-26.0, -12.0, 38.0):
+        for y in PAV_DORMERS_IN:
             dormer(mb, (xi, y), -90.0 * s, 22.4, sl)
         # side portal into the forecourt: blue surround around the real doorway
         with mb.at((xi, yd, 0.0), rot=-90.0 * s):
@@ -1614,7 +1631,10 @@ def _rear_annex(mb, nocol, aset):
     allcut = lambda c: True  # noqa: E731
     fwin(mb, (xb, y1), (3.2, y1), 3.0, 4, 1.7, 2.5, cut=allcut)
     fwin(mb, (-3.2, y1), (xa, y1), 3.0, 4, 1.7, 2.5, cut=allcut)
-    fwin(mb, (xb, y1), (xa, y1), 7.0, 9, 1.7, 1.6, cut=allcut)          # upper storey: real windows
+    # upper storey: real windows, over the ground floor's and one over the entrance
+    fwin(mb, (xb, y1), (3.2, y1), 7.0, 4, 1.7, 1.6, cut=allcut)
+    fwin(mb, (-3.2, y1), (xa, y1), 7.0, 4, 1.7, 1.6, cut=allcut)
+    fwin(mb, (3.2, y1), (-3.2, y1), 7.0, 1, 1.7, 1.6, cut=allcut)
     fwin(mb, (xb, 54.0), (xb, y1), 7.0, 5, 1.7, 2.0, cut=allcut)
     fwin(mb, (xa, y1), (xa, 54.0), 7.0, 5, 1.7, 2.0, cut=allcut)
     fwin(mb, (xb, 54.0), (xb, y1), 3.0, 5, 1.7, 2.0, cut=allcut)
@@ -1639,7 +1659,7 @@ def _rear_annex(mb, nocol, aset):
         C.box(a, b, EB_TOP, c, d, UF, "M_AcademyWall", mats={"-z": K.CEIL, "+z": K.MARBLEFLOOR})
     hu = top - EB_TOP
     C.wall((xb, y1), (xa, y1), EB_TOP, hu, 0.5, "M_AcademyWall",
-           ops=[WIN(xb - x, 1.7, 0.6, 2.2) for x, _ in win_pos((xb, y1), (xa, y1), 9, 1.7)], **kw)
+           ops=[WIN(xb - x, 1.7, 0.6, 2.2) for x in ANX_WIN_NU], **kw)
     C.wall((xb, 46.6), (xb, y1 - 0.5), EB_TOP, hu, 0.5, "M_AcademyWall",
            ops=[WIN(y - 46.6, 1.7, 0.6, 2.6) for y in sy], **kw)
     C.wall((xa, y1 - 0.5), (xa, 46.6), EB_TOP, hu, 0.5, "M_AcademyWall",
@@ -2262,23 +2282,25 @@ def _academy_dressing(mb, aset):
         aset.light((s * 27.25, -80.3, FLOOR + 7.0), (1.0, 0.8, 0.5), 5000, 14, night_only=True)
         aset.light((s * 33.0, -60.0, 2.0), (0.9, 0.9, 1.0), 7000, 24, night_only=True)
     aset.light((0.0, 15.0, 64.0), (1.0, 0.85, 0.5), 18000, 40, night_only=True)
-    # forecourt gardens between the entrance hall and the end pavilions
+    # forecourt gardens between the entrance hall and the end pavilions, centred where the axes of the wing
+    # portal and the pavilion's side portal cross
+    gx, gy = WING_AX, PAV_AX
     for s in (-1, 1):
-        base = [(48.0, -34.0), (74.0, -34.0), (76.0, -32.0), (76.0, -14.0), (74.0, -12.0), (48.0, -12.0),
-                (46.0, -14.0), (46.0, -32.0)]
-        pts = [(x * s, y) for x, y in base]
+        base = [(-13.0, -11.0), (13.0, -11.0), (15.0, -9.0), (15.0, 9.0), (13.0, 11.0), (-13.0, 11.0),
+                (-15.0, 9.0), (-15.0, -9.0)]
+        pts = [((gx + x) * s, gy + y) for x, y in base]
         if s < 0:
             pts.reverse()
         flowers = ("M_FlowerRed", "M_FlowerYellow") if s < 0 else ("M_FlowerBlue", "M_FlowerWhite")
-        garden_bed(mb, aset, pts, flowers, palms=((s * 49.5, -30.5), (s * 72.5, -15.5), (s * 72.5, -30.5),
-                                                  (s * 49.5, -15.5)))
-        for x in (43.0, 79.0):
-            for y in (-37.0, -9.0):
+        garden_bed(mb, aset, pts, flowers, palms=[(s * (gx + dx), gy + dy) for dx, dy in
+                                                 ((-11.5, -7.5), (11.5, 7.5), (11.5, -7.5), (-11.5, 7.5))])
+        for x in (gx - 18.0, gx + 18.0):
+            for y in (gy - 14.0, gy + 14.0):
                 aset.prop("SM_LampPost", (s * x, y, 0.0), 0.0)
-        for x in (55.0, 67.0):
-            aset.prop("SM_Bench", (s * x, -37.0, 0.0), 180.0)
-            aset.prop("SM_Bench", (s * x, -9.0, 0.0), 0.0)
-        aset.prop("SM_TrashBin", (s * 61.0, -37.2, 0.0), 0.0)
+        for x in (gx - 6.0, gx + 6.0):
+            aset.prop("SM_Bench", (s * x, gy - 14.0, 0.0), 180.0)
+            aset.prop("SM_Bench", (s * x, gy + 14.0, 0.0), 0.0)
+        aset.prop("SM_TrashBin", (s * gx, gy - 14.2, 0.0), 0.0)
         # approach / perimeter lamps
         for x, y in ((14.0, -89.0), (32.0, -86.0), (45.0, -72.0), (45.0, -50.0), (75.0, -50.0),
                      (118.0, -30.0), (118.0, 20.0), (60.0, 40.0), (30.0, 70.0), (60.0, 75.0)):
@@ -2297,7 +2319,7 @@ def _academy_dressing(mb, aset):
     aset.arrival((0.0, -92.0, 0.0), 90.0)
     # students outside
     for p, yaw, d in (((-6.0, -88.0), 0.0, "slifer"), ((7.0, -87.5), 180.0, "ra"), ((-60.0, -38.5), 0.0, "obelisk"),
-                      ((62.0, -7.0), 180.0, "ra"), ((0.0, 84.0), 0.0, "obelisk"), ((-90.0, -60.0), 45.0, "slifer"),
+                      ((62.0, -5.5), 180.0, "ra"), ((0.0, 84.0), 0.0, "obelisk"), ((-90.0, -60.0), 45.0, "slifer"),
                       ((40.0, -24.0), -90.0, "obelisk"), ((-82.0, -22.0), 90.0, "ra")):
         aset.npc((p[0], p[1], 0.0 if abs(p[1]) > 77 or abs(p[0]) > 32 else FLOOR), yaw, dorm=d, wander=6.0)
 
@@ -2496,7 +2518,7 @@ def _wing_interior(C, s):
         C.box(x - 0.01, 3.9, CZ - 0.85, x + 0.01, 5.5, CZ - 0.18, ("M_AcademyRed", "M_AcademyYellow",
                                                                    "M_AcademyBlue")[k % 3], nc=True)
     for x, _ in win_pos((40.0, WY0), (88.0, WY0), 14, 1.7)[:-1]:      # glazed notice cases on the window piers
-        xp = x + 1.714
+        xp = x + WING_PITCH / 2
         if abs(xp - 64.0) > 2.2:
             C.box(xp - 0.5, cy0, FLOOR + 1.25, xp + 0.5, cy0 + 0.08, FLOOR + 2.05, "M_IntCork", nc=True)
             C.box(xp - 0.53, cy0 + 0.08, FLOOR + 1.22, xp + 0.53, cy0 + 0.1, FLOOR + 2.08, "M_IntGlassClear", nc=True)
@@ -2514,8 +2536,8 @@ def _wing_interior(C, s):
         C.poster((a + b) / 2, cy1, FLOOR + 2.95, 0.0, b - a - 0.2, 0.5, K.POSTERS[k % 4],
                  ("DUEL ACADEMY", "WORK HARD, DUEL HARDER", "GO!", "THE NEXT KING OF GAMES IS HERE")[k], size=0.12)
     for x, _ in win_pos((40.0, WY0), (88.0, WY0), 14, 1.7)[:-1]:
-        if abs(x + 1.714 - 64.0) > 2.2:
-            C.poster(x + 1.714, cy0, FLOOR + 2.55, 180.0, 0.9, 0.7, K.POSTERS[int(x) % 4], None)
+        if abs(x + WING_PITCH / 2 - WING_AX) > 2.2:
+            C.poster(x + WING_PITCH / 2, cy0, FLOOR + 2.55, 180.0, 0.9, 0.7, K.POSTERS[int(x) % 4], None)
     C.prop("SM_VendingMachine", 39.8, cy1 - 0.45, FLOOR, 0.0)
     C.prop("SM_VendingMachine", 40.95, cy1 - 0.45, FLOOR, 0.0)
     # lockers, notice boards, benches under the windows, plants
@@ -4405,7 +4427,7 @@ def _wing_floors(C, s):
         C.floor(37.77, cy0, 88.0, cy1, "M_IntWoodFloor", z=z, planks=True)
         wl = [x for x, _ in win_pos((40.0, WY0), (88.0, WY0), 14, 1.7)]
         for x, _ in win_pos((40.0, WY0), (88.0, WY0), 14, 1.7)[:-1]:      # glazed notice cases on the piers
-            xp = x + 1.714
+            xp = x + WING_PITCH / 2
             C.box(xp - 0.5, cy0, z + 1.25, xp + 0.5, cy0 + 0.08, z + 2.05, "M_IntCork", nc=True)
             C.box(xp - 0.4, cy0 + 0.081, z + 1.35, xp - 0.05, cy0 + 0.083, z + 1.85, "M_IntPaper", nc=True)
             C.box(xp + 0.05, cy0 + 0.081, z + 1.45, xp + 0.4, cy0 + 0.083, z + 1.95, K.POSTERS[int(xp) % 4], nc=True)
@@ -4715,7 +4737,7 @@ def _gear(C, x, y, z, r=0.45, mat=K.TRIM_GOLD):
 
 ANX_WIN_N = [x for x, _ in win_pos((20.0, 76.0), (3.2, 76.0), 4, 1.7) + win_pos((-3.2, 76.0), (-20.0, 76.0), 4, 1.7)]
 ANX_WIN_S = [y for _, y in win_pos((20.0, 54.0), (20.0, 76.0), 5, 1.7)]
-ANX_WIN_NU = [x for x, _ in win_pos((20.0, 76.0), (-20.0, 76.0), 9, 1.7)]
+ANX_WIN_NU = sorted(ANX_WIN_N + [0.0], reverse=True)     # upper row: the ground row + one over the entrance
 
 
 def _annex_suite(C, who):
