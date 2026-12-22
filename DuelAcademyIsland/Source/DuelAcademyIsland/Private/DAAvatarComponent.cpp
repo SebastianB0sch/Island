@@ -435,7 +435,11 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 	{
 		bSwimStroke = false;
 	}
-	SwimMoveAlpha = FMath::FInterpTo(SwimMoveAlpha, (!bCanTread || bSwimStroke) ? 1.f : 0.f, DeltaTime, 2.5f);
+	if (DeltaTime > 0.f)
+	{
+		// (the whole body tips over or stands up: it starts and stops with its own weight)
+		DALiving::Damp(SwimMoveAlpha, SwimMoveSpeed, (!bCanTread || bSwimStroke) ? 1.f : 0.f, 0.22f, DeltaTime);
+	}
 
 	UpdateBodyLean(DeltaTime, GroundSpeed);
 	// The anime cast rides with the IK (never the Sit take, even on a frame without targets).
@@ -498,7 +502,7 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 		Anim->SetBodyDip(Dip);
 		FDARiderIKTargets IK;
 		const bool bHaveIK = bRiderIK && MakeRiderIK(IK);
-		Anim->SetRider(IK, bHaveIK ? RideBlend : 0.f);
+		Anim->SetRider(IK, bHaveIK ? DALiving::Smooth01(RideBlend) : 0.f);
 	}
 }
 
@@ -1105,8 +1109,8 @@ void UDAAvatarComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		Velocity = FVector::ZeroVector;
 		bInAir = false;
-		// Getting on: the rider IK eases in over ~0.3 s while the bike pops in under them.
-		RideBlend = FMath::FInterpConstantTo(RideBlend, 1.f, DeltaTime, 1.f / 0.3f);
+		// Getting on: the rider IK eases in over ~0.4 s while the bike pops in under them.
+		RideBlend = FMath::FInterpConstantTo(RideBlend, 1.f, DeltaTime, 1.f / 0.4f);
 	}
 	else
 	{

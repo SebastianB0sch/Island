@@ -20,6 +20,7 @@ struct FMath {
   template <class T> static T Clamp(T v, T a, T b) { return v < a ? a : (v > b ? b : v); }
   template <class T> static T Max(T a, T b) { return a > b ? a : b; }
   template <class T> static T Min(T a, T b) { return a < b ? a : b; }
+  template <class T> static T Min3(T a, T b, T c) { return Min(Min(a, b), c); }
   template <class T> static T Square(T a) { return a * a; }
   template <class T, class U> static T Lerp(const T& a, const T& b, U t) { return a + (b - a) * t; }
   template <class T> static T RadiansToDegrees(T r) { return r * T(57.29577951308232); }

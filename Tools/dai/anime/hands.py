@@ -99,8 +99,9 @@ def arm_frames(rig, side, upper, fore, bend, pron=20.0, flex=0.0, dev=0.0, hand=
     s = 1.0 if side == "l" else -1.0
     rest_u, rest_f = rig.seg[f"upperarm_{side}"], rig.seg[f"lowerarm_{side}"]
     upper, fore = Vector(upper).normalized(), Vector(fore).normalized()
-    b = Vector(bend) - upper * Vector(bend).dot(upper)
-    hinge = b.cross(upper)
+    # The side the elbow is on is told from the line between shoulder and wrist: measured against the upper arm it
+    # changes sign once the elbow swings past `bend` (the recovery of a crawl), and the arm would turn inside out.
+    hinge = Vector(bend).cross(upper + fore)
     cross = upper.cross(fore)
     if cross.length > 0.12:                 # a bent arm defines its own hinge; a straight one uses the elbow direction
         hinge = cross if hinge.length < 1e-6 or cross.dot(hinge) >= 0.0 else -cross

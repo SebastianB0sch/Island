@@ -365,6 +365,10 @@ def _stance_foot(rig, gait, p, side):
     return flat + out @ (ball - back + _rx(toe, back) - _rx(th, ball)), th, toe
 
 
+# Share of the leg's length over which the swing leg eases into its longest reach as the foot comes down.
+SWING_END_SOFT = {"Walk": 0.0005, "Run": 0.007}
+
+
 class Cycle:
     """One gait solved for one rig: the pelvis height over the cycle and the swing path that joins the stances."""
 
@@ -515,10 +519,11 @@ class Cycle:
         hip = self.hip(self._phase(lp, side), side)
         r, k = self.rig, math.radians(3.0 if self.gait.duty > 0.5 else 11.0)
         top = math.sqrt(r.thigh ** 2 + r.calf ** 2 + 2.0 * r.thigh * r.calf * math.cos(k))
-        d, soft = (a - hip).length, 0.02 * r.leg
+        # (tightening over the last part of the swing: at the heel strike the knee is as straight as the stance has it)
+        d, soft = (a - hip).length, r.leg * _lerp(0.02, SWING_END_SOFT[self.gait.name], _smooth((t - 0.45) / 0.55))
         if d > top - soft:
             kept = top - soft * math.exp(-(d - top + soft) / soft)
-            a = hip + (a - hip) * (1.0 + (kept / d - 1.0) * _smooth(t / 0.1) * _smooth((1.0 - t) / 0.05))
+            a = hip + (a - hip) * (1.0 + (kept / d - 1.0) * _smooth(t / 0.1))
         return a
 
     def _raw_pitch(self, t, side):

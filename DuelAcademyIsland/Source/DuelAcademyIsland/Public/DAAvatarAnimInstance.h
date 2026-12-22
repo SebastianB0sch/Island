@@ -217,6 +217,11 @@ private:
 	float FootGround[2] = { 0.f, 0.f };
 	float FootGroundWorld[2] = { 0.f, 0.f };    // the same in the world, where it is eased: a planted shoe stays put
 	float FootGroundSpeed[2] = { 0.f, 0.f };
+	/** How far each foot still is above the ground it is coming down to (cm). */
+	float FootAbove[2] = { 0.f, 0.f };
+	/** Floor of the stair ahead below the character's own (cm, <= 0), and where the character stood last frame. */
+	float StepDown = 0.f;
+	FVector LastRoot = FVector::ZeroVector;
 	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
 	FVector LastSole[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	bool bHaveSole = false;

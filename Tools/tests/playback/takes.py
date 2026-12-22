@@ -10,7 +10,8 @@ import bpy
 from mathutils import Matrix
 
 ANIME = Path(__file__).resolve().parents[3] / "DuelAcademyIsland" / "SourceAssets" / "Meshes" / "Characters" / "Anime"
-STATES = ("Idle", "Walk", "Run", "Jump", "Fall", "Land", "Talk", "Wave", "Fidget2")
+STATES = ("Idle", "Walk", "Run", "Jump", "Fall", "Land", "Swim", "Tread", "Talk", "Duel", "Wave", "Yes", "No", "Clap", "Interact",
+          "Fidget1", "Fidget2", "Sit", "Ride")
 FLIP = Matrix.Diagonal((1, -1, 1, 1))
 
 

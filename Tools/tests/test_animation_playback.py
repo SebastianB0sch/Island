@@ -1,10 +1,11 @@
 """Play the cast's exported takes through the complete avatar runtime, outside the engine.
 
 UDAAvatarComponent and UDAAvatarAnimInstance are compiled unmodified against the stand-ins in playback/engine.h, the
-takes are read back from the exported FBX files (playback/takes.py), and playback/playback.cpp sends the character up
-stairs, through a curve and a sprint, to a stop, round on the spot, into a chat, a wave and a jump. It fails when a
-planted shoe slides, a shoe sinks into the ground or a joint jumps. One character per skeleton group and several frame
-rates. The compile test needs a C++ compiler, the playback also bpy.
+takes are read back from the exported FBX files (playback/takes.py), and playback/playback.cpp plays two scenes: up
+stairs, a curve, a sprint, a stop, a turn on the spot, a chat, a wave and a jump; and down stairs, over a slope, the
+other gestures, a fidget, the duel stance, treading water, the crawl and the motorcycle. It fails when a planted shoe
+slides, a shoe sinks into the ground or a joint jumps. One character per skeleton group, several frame rates, and the
+smallest and the tallest of the cast. The compile test needs a C++ compiler, the playback also bpy.
 
     python -m unittest Tools.tests.test_animation_playback -v
 """
@@ -60,9 +61,13 @@ class AnimationPlaybackTests(unittest.TestCase):
             read = subprocess.run([sys.executable, str(HERE / "playback" / "takes.py"), group, mesh, takes],
                                   capture_output=True, text=True)
             self.assertEqual(read.returncode, 0, read.stderr)
-            for fps in (30, 60, 120):
-                with self.subTest(group=group, fps=fps):
-                    run = subprocess.run([self.exe, takes, os.devnull, str(fps)], capture_output=True, text=True, timeout=300)
+            runs = [(fps, scene, 1.0) for fps in (30, 60, 120) for scene in (1, 2)]
+            if group == "VroidC":
+                runs += [(60, scene, scale) for scene in (1, 2) for scale in (0.878, 1.067)]      # Syrus, Crowler
+            for fps, scene, scale in runs:
+                with self.subTest(group=group, fps=fps, scene=scene, scale=scale):
+                    run = subprocess.run([self.exe, takes, os.devnull, str(fps), str(scene), str(scale)],
+                                         capture_output=True, text=True, timeout=300)
                     self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
                     self.assertIn("PLAYBACK OK", run.stdout)
 

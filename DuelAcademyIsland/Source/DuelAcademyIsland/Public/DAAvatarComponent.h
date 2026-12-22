@@ -273,6 +273,7 @@ private:
 
 	/** Swimming: 0 = treading water upright, 1 = horizontal crawl (follows the swim speed). */
 	float SwimMoveAlpha = 0.f;
+	float SwimMoveSpeed = 0.f;
 	bool bSwimStroke = false;
 
 	FName PendingGesture = NAME_None;
