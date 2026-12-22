@@ -188,8 +188,8 @@ FDEffectRuntimeSelfTestReport FDAEffectRuntimeSelfTest::Run(UCardDatabaseSubsyst
 		}
 		Report.Check(Runtime->GetLoadedCardCount() >= 10, TEXT("ten example card scripts were loaded"));
 		Report.Check(Runtime->GetLoadedScriptCount() >= 12, TEXT("all example scripts were loaded"));
-		Report.Check(Runtime->GetLoadedCardCount() >= 253, TEXT("all 253 shipped effect scripts are loaded"));
-		Report.Check(Runtime->GetLoadedScriptCount() >= 312, TEXT("all 312 shipped script entries are loaded"));
+		Report.Check(Runtime->GetLoadedCardCount() >= 676, TEXT("all shipped effect scripts are loaded"));
+		Report.Check(Runtime->GetLoadedScriptCount() >= 974, TEXT("all shipped script entries are loaded"));
 		Report.Check(Runtime->HasScript(29) && Runtime->HasScript(259) && Runtime->HasScript(787),
 			TEXT("Sangan, Morphing Jar and Breaker scripts are present"));
 		Report.Check(Runtime->GetScriptCount(787) == 3, TEXT("Breaker has its three scripts"));

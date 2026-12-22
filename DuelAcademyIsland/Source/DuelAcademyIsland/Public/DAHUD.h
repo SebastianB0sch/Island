@@ -53,7 +53,7 @@ public:
 	bool IsGameplayUIOpen() const { return IsShopOpen() || IsDeckEditorOpen() || IsExamOpen(); }
 	bool IsModalOpen() const { return bMapOpen || bHelpOpen || IsDuelOpen() || IsPDAOpen() || IsDialogueOpen() || IsTitleOpen() || IsGameplayUIOpen(); }
 
-	/** Opens the starter-deck picker for a duel against the given opponent. */
+	/** Opens the deck picker (own decks and starters) for a duel against the given opponent. */
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy|Duel")
 	void OpenDuelDeckSelect(const FString& OpponentId = TEXT("jaden"),
 		const FString& OpponentName = TEXT("Jaden Yuki"), const FString& OpponentDeckId = TEXT("jaden"),

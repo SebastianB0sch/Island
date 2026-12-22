@@ -205,13 +205,9 @@ def ritual_has_effect(card: dict) -> bool:
 def engine_name_literals() -> set[str]:
     """Names passed to TEXT(...) in the current engine.
 
-    The 137-card tier 0 baseline is the union of the four decks. 109 of those
-    cards are credited as `engine_cpp` in the coverage manifest; the remaining
-    28 have no scripted effect to credit: 27 are Normal Monsters and one is
-    the effect-free Fusion Monster 319, both covered by the generic
-    engine/fusion-data rules. This scanner is read-only and intentionally
-    loose: Tier 0 coverage is only credited when a card also passes the
-    vanilla test, so a name literal alone never counts as scripting.
+    Cards handled by name in C++ are credited as `engine_cpp` in the coverage
+    manifest. This scanner is read-only and intentionally loose: a name literal
+    alone never counts as scripting.
     """
     source = "\n".join(
         path.read_text(encoding="utf-8", errors="replace") for path in ENGINE_CPP if path.exists()

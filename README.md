@@ -64,7 +64,7 @@ Implemented so far:
 - **Progression:** profile, 12-month calendar, DP, titles, dorm promotion/demotion, Dropout Boy recovery, flags, counters and settings.
 - **Save/load:** 3 slots + autosave, atomic writes, checksum trailer, backup recovery, corruption detection and v0→v1 migration.
 - **Duel content:** 26 duelists / 32 decks, 100 timed puzzles, 12 exam cycles, 48 booster packs, the full 1,200-card database, 76 Fusion recipes and 22 Ritual procedures.
-- **Rules:** chain stack, targeting/choice queue, player response windows (you choose when to use Set Traps/Quick-Plays on the opponent's turn), player-chosen targets, activation timing, Quick-Play/Counter Trap scaffolding, banned/limited list, deck validation, ante, scenarios and result statistics.
+- **Rules:** chain stack, targeting/choice queue, player response windows (you choose when to use Set Traps/Quick-Plays on the opponent's turn), player-chosen targets, activation timing, Quick-Play and Counter Traps, Contact Fusion, Tokens, Toons, Spirits and Unions, opponents that play to their own profile, banned/limited list, deck validation, ante, scenarios and result statistics.
 - **Economy:** 1,200-card inventory, 3-copy ownership, deterministic pack opening, 48-pack shop, deck construction/validation.
 - **UI:** title/new game/continue, PDA, dialogue, choices, history, credits, options and debug screenshot harnesses.
 - **World data:** 36 mapped GBA locations, 89 scene anchors, 10 planned interior cells and 20 portal pairs.
@@ -74,7 +74,8 @@ Run the runtime suites from the editor/game command line:
 ```text
 -DAProfileSelfTest        # 182/182
 -DAEconomySelfTest        # 446/446
--DADuelRulesSelfTest      # 179/179 (incl. player response windows)
+-DADuelRulesSelfTest      # 514/514 (incl. player response windows)
+-DAEffectRuntimeSelfTest  # 193/193 (card scripts)
 -DAStorySelfTest          # 14/14 opening checks + 5 day-flow checks
 -DAFullStorySelfTest      # 20/20, 35/35 reachable with progress
 -DAPuzzleSelfTest         # 100/100 authored puzzles replayed in-engine
@@ -92,13 +93,14 @@ Data validators:
 python Tools/validate/validate_all.py      # PASS, known gaps listed
 python Tools/puzzles/validate.py           # 145 checks, 0 failures
 python Tools/opponents/import_canon_decks.py --check  # 32/32 runtime decks, 37/37 constructed
-python Tools/effects/audit.py              # PASS; 362 scripted + 345 vanilla, 493 pending
+python Tools/effects/audit.py              # PASS; 804 scripted + 346 vanilla, 50 pending
+python -m unittest Tools.tests.test_duel_engine  # builds the duel engine without Unreal and runs its self-tests
 python Tools/portrait_check.py --strict    # every named speaker/opponent has a bust and all declared expressions
 python -m unittest Tools.tests.test_water_pipeline Tools.tests.test_water_engine Tools.tests.test_waterside   # waves, rivers, lake arms, road grades, materials
 .venv/bin/python Tools/alignment_check.py  # roads, bridges, footings, props, doors, boats against the drawn terrain: 0 failures
 ```
 
-Still open before calling the port complete: the 493 pending card effects, exact GBA dialogue (the full text is local-only), renderer/interaction QA for the shop/deck/exam screens, interior generation/entry polish, dedicated 3D meshes for the named contacts who still use a generic student look, and the remaining canon gaps recorded in [Docs/PORT_STATUS.md](Docs/PORT_STATUS.md). The full E02–E33 campaign playthrough is covered by `-DAStoryPlaythroughTest`.
+Still open before calling the port complete: the 50 pending card effects, exact GBA dialogue (the full text is local-only), renderer/interaction QA for the shop/deck/exam screens, interior generation/entry polish, dedicated 3D meshes for the named contacts who still use a generic student look, and the remaining canon gaps recorded in [Docs/PORT_STATUS.md](Docs/PORT_STATUS.md). The full E02–E33 campaign playthrough is covered by `-DAStoryPlaythroughTest`.
 
 ## What's on the island
 
@@ -458,7 +460,7 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
 | B | Enter the Battle Phase |
 | N / End | End the turn |
 | Esc | Deselect / close a pile / leave the duel |
-| 1, 2, 3 | Pick a starter deck in the deck picker |
+| 1, 2, 3 | Pick a deck in the deck picker (your own decks come first) |
 
 **Motorcycle.** Press **V** (gamepad **Y**) anywhere outdoors to summon an all-terrain dirt bike in your
 dorm's colour and ride it; press it again to stow it. Steer with WASD / the left stick (camera-relative:

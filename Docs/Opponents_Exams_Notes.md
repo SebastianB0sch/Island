@@ -392,16 +392,9 @@ python Tools/opponents/import_canon_decks.py --check
 
 Known canon lists are copied exactly; unresolved/unknown slots are filled from the canon generic shell, then signature/theme cards, then a legal fallback pool. Each output records `canon_deck_id`, `aliases`, `generated_fill`, `generated_fill_sources`, `generated_fill_cards` and any `runtime_adjustments`. The audit mirrors A04's static deck audit (40-60 main, <=15 extra, known ids, Fusion-only Extra, Year 1 banned/limited, win condition); A06/validator name-copy limits are also checked for the 31 opponent decks.
 
-**AI policy (still missing):**
+**AI policy:** the engine plays the AI turns itself. `UDAOpponentSubsystem::MakeDuelAiProfile` turns the opponent's profile into an `FDuelAiProfile` and the duel screen passes it to `FDuelEngine::SetAiProfile`. `FDAIDuelistAI` is a separate policy that only the self-tests use.
 
-```cpp
-// Suggested on FDuelEngine:
-void SetAiPolicy(TFunction<FDAAIDecision(const FDAAIDuelSnapshot&)> InPolicy);
-// or a virtual interface:
-// bool RequestAiDecision(const FDAAIDuelSnapshot&, FDAAIDecision&);
-```
-
-A07 supplies `FDAIDuelistAI::ChooseAction` / `ShouldAttack` / `ShouldSetTrap`; A04 owns legality/targeting and should ignore `None`/`EndTurn` gracefully. Until this exists, the engine's built-in `AiPlayMainPhase`/`AiPlayBattlePhase` remain the runtime behaviour and the profile data is inert.
+**Evolved decks:** in free duels the duel screen calls `ResolveDeckFor` with the profile's counters, so Syrus, Bastion, Chazz, Alexis, Zane and Crowler switch to their stronger decks after enough wins. Story duels keep the deck the event names.
 
 **Practical counters (adapter ready):**
 
@@ -416,7 +409,7 @@ Exam->RecordPracticalStats(
 
 Call it once at duel end with cumulative totals (or call `RecordPracticalEvent` with deltas during the duel, not both). For a live progress bar before duel end, A04/A09 can call `RecordPracticalEvent` from the corresponding visual/result events; the final `RecordPracticalStats` remains the authoritative end-of-duel check.
 
-For a live practical scenario, `FDuelScenario` also has the matching required counters: `RequiredMonstersDestroyed` (battle), `RequiredSpellsActivated` (spells), `RequiredTrapsActivated` (traps), `RequiredBattleDamage` (damage), `RequiredFusionSummons` (fusion), `RequiredRitualSummons` (ritual) and `RequiredSpecialSummons` (special summon). Map them from `Exams/practicals.json`; the targets are already in that file.
+**Practical duel:** the exam screen plays a real duel against the cycle's practical opponent. `ADAHUD::StartExamPracticalDuel` opens the deck picker, `FDuelEngine::SetDuelLimits` applies the turn and time limits, and `FDAExamUI::RecordPracticalDuel` passes the final `FDuelResultStats` to `RecordPracticalStats`. Skipping the duel scores 0 practical points.
 
 **Result statistics** â€” `FDuelResultStats` is sufficient for DP and the seven practical counters; no new engine fields are required for this pass.
 

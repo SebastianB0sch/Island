@@ -1,9 +1,8 @@
 # Duel Engine Notes — Rules Architecture Pass (A04)
 
-Status: additive scaffolding. The shipped 137-card duel remains the regression
-baseline. No existing HUD call site had to change: if nothing queues a choice,
-the engine behaves exactly as before. All new behaviour that can alter the
-legacy flow is behind a flag whose default is the old behaviour.
+Status: implemented and used by every duel in the game. The engine also builds
+without Unreal: `python -m unittest Tools.tests.test_duel_engine` compiles the
+shipped sources against small stand-ins and runs every self-test below.
 
 ## Files
 
@@ -294,6 +293,8 @@ from fixed data:
   legacy `Deck.Pop()` draw order matches the authored order.
 - `bPlayerGoesFirst`, `bDrawOnFirstTurn` (default false; the fixed hand is not
   disturbed by a draw), `Seed`.
+- `SetDuelLimits(MaxPlayerTurns, MaxSeconds)` gives an ordinary duel the same
+  limits (practical exams). When they run out the higher Life Points win.
 - `TurnLimit` counts **player turns**; `GetScenarioPlayerTurnsTaken()` and
   `GetScenarioTurnsRemaining()` expose it. Exceeding it loses the scenario.
 - `TimeLimitSeconds` is host-driven: call `CheckScenarioTimeout(Elapsed)`; the
@@ -388,23 +389,22 @@ answers use `DefaultOptionIds`. Implemented primitives include:
 - Once-per-turn and once-per-duel guards; optional prompts; atomic cost
   validation before payment.
 
-Known runtime limitations: contact fusion and generic mixed fusion slots are not
-yet implemented; Toon restrictions, token creation, full Damage Step
-sub-windows, delayed turn counters and some multi-clause cards remain outside
-the data runtime.  The Gate 3 follow-up covers generic equip/field/team stats,
+Known runtime limitations: generic mixed fusion slots (UFOroid Fighter) and
+Damage Step sub-windows are not implemented, and 50 cards have no script yet
+(`Docs/Effects/COVERAGE_BY_DECK.md`).  The Gate 3 follow-up covers generic equip/field/team stats,
 dynamic stat/damage counts, Standby gating, summon positions, attack locks,
 battle-damage triggers, seeded coin/die branches, top-of-Deck placement,
 destruction replacement, Spirit/Union and inherent Special Summon.
 
 ### Self-test
 
-- `-DAEffectRuntimeSelfTest` loads all 253 shipped scripts, runs fixed duel
+- `-DAEffectRuntimeSelfTest` loads all 676 shipped scripts, runs fixed duel
   states and exits.
 - `da.EffectRuntimeSelfTest` runs the same checks from the console.
 - Checks: all-script load regression, source-UID trigger isolation, Sangan
   search, Morphing Jar discard/draw, Breaker counters, Exiled Force,
   MST/Bottomless/Sakuretsu timing, Jinzo lock, Fusion Gate, Amazoness damage
-  redirection, plus the Gate 3 primitives above (147 checks total).
+  redirection, the Gate 3 primitives above and one test per hand-written card (193 checks).
 
 ## Compatibility flags
 
@@ -505,24 +505,20 @@ The report is one `[DeckLegality] PASS|FAIL <id> ...` line per constructed deck
 and one `[PuzzleLegality] PASS|FAIL <file>` line per puzzle. A06/A07 data is
 read-only for this gate: failures are reported, never repaired in place.
 
-Current data status (static audit; rerun the command for the authoritative
-result): 6 of 36 constructed decks pass and 30 fail, mostly because many
-opponent decks still run banned/limited staples (`Monster Reborn` 385 is the
-most common). All 100 puzzle boards pass the scenario audit. These are A06/A07
-data findings, not engine regressions.
+Current data status: 37 of 37 constructed decks and 100 of 100 puzzle boards pass.
 
 ### Expected output
 
 Legacy/default run:
 
 ```text
-Duel self-test: 24 iterations, ... 0 stalls, average turns ..., invariant failures 0, gate deck failures 0, deck audit 6/36, puzzle audit 100/100, elapsed ...s, RESULT PASS
+Duel self-test: 24 iterations, ... 0 stalls, average turns ..., invariant failures 0, gate deck failures 0, deck audit 37/37, puzzle audit 100/100, elapsed ...s, RESULT PASS
 ```
 
 Release gate:
 
 ```text
-Duel self-test: 1000 iterations, ... 0 stalls, average turns ..., invariant failures 0, gate deck failures 0, deck audit 6/36, puzzle audit 100/100, elapsed ...s, RESULT PASS
+Duel self-test: 1000 iterations, ... 0 stalls, average turns ..., invariant failures 0, gate deck failures 0, deck audit 37/37, puzzle audit 100/100, elapsed ...s, RESULT PASS
 ```
 
 `RESULT PASS` means the engine and invariants passed. It does not mean the
@@ -539,28 +535,12 @@ one scenario per file and does not simulate puzzle solutions.
 
 ### Remaining coverage / risks
 
-- Legacy 137-card effects still use the automatic resolver; the AI-vs-AI batch
-  does not build arbitrary chain stacks. Chain/timing coverage comes from
-  `-DADuelRulesSelfTest`, and script coverage from `-DAEffectRuntimeSelfTest`.
-- A07 now registers `Content/Data/Opponents/decks/*.json` with
-  `UCardDatabaseSubsystem::RegisterDeck`, so `FDuelEngine::Start` resolves
-  opponent deck ids in addition to `Data/decks.json`. The 31 runtime decks are
-  regenerated from A01 canon data by `Tools/opponents/import_canon_decks.py`.
-- `banned_limited.json` now advertises `max_extra: 15`, and A06's `DADeckLogic`
-  reads that value, so the deck editor and duel engine agree. A06's
-  `DAEconomyTests.cpp` still has 20-card extra assertions and
-  `Tools/economy/sync_canon.py` still writes 20; those A06-owned files need a
-  coordinated update or a later sync run will reintroduce the old value.
-- The release gate is compile-safe only in this lane; a UE build is required to
-  produce the actual 1,000-duel log. No standalone/Python simulation is treated
-  as proof.
-- The counted switch still boots the normal GameInstance to obtain
-  `UCardDatabaseSubsystem`; the duel simulation itself has no world/HUD
-  dependency. A future commandlet could remove that last boot cost.
-- A07's 31 runtime opponent decks are now regenerated from canon data and pass
-  the constructed-deck audit (`Tools/opponents/import_canon_decks.py --check`).
-  The engine still treats deck JSON as read-only; the importer is the only
-  writer.
+- The AI-vs-AI batch rarely builds long chains. Chains and timing are covered by
+  `-DADuelRulesSelfTest`, card scripts by `-DAEffectRuntimeSelfTest`.
+- The counted switch boots the normal GameInstance for `UCardDatabaseSubsystem`;
+  the simulation itself has no world or HUD dependency.
+- Opponent decks come from `Tools/opponents/import_canon_decks.py`; the engine
+  only reads deck JSON.
 
 ## Integration hooks and gaps
 
@@ -595,27 +575,21 @@ For A09:
   `ActivateQuickPlayFromHand`; `ActivateSpell` still only handles Main Phase
   hand activation.
 
-Known gaps (intentional for this pass):
+Known gaps:
 
-- Most legacy 137-card effects still auto-target; only Equip Spells have been
-  converted to target choices so far. Converting the other targeted
-  destruction/position/reanimation cards is the next incremental step.
-- Chain links created by legacy `ActivateSpell`/`ActivateTrapInternal` are not
-  mirrored into `ChainLinks`; only callers using the new chain API get a stack.
-- `ActivateCounterTrapResponse` now dispatches `on_activate` to the Counter
-  Trap's data script before the fallback link negation; A05 owns the counter
-  card's script. Without a script the legacy negation still applies.
-- Choice resolution is synchronous: an effect that queues a player choice during
-  the AI turn must resume from its callback; the base AI loop does not suspend
-  and resume arbitrary card effects yet. Existing 137-card effects never queue
-  choices, so this is a new-content risk for A05/A09, not a baseline regression.
-- Optional-trigger ordering, replay/record, damage-step sub-windows, side deck
-  and full 1,200-card coverage remain.
-- `ActivateSetSpell`/`ActivateQuickPlayFromHand` are player-turn APIs in this
-  scaffold; activating a Set Quick-Play during the opponent's turn needs the
-  response-window UI from A09 plus a non-player-turn activation path.
-- Damage Step timing is a single window until a full damage-step state machine
-  lands.
+- The Damage Step is one timing window.
+- No side deck, no replay recording.
+- 50 cards are `pending`. `CanActivateSpellCard` refuses a pending Spell or
+  Trap, so it is never spent for nothing; pending monsters fight normally.
+
+## Opponent AI
+
+The engine plays every AI turn itself (`DADuelEngineAI.cpp`). `SetAiProfile`
+takes the opponent's profile from `Content/Data/Opponents/ai` through
+`UDAOpponentSubsystem::MakeDuelAiProfile`: difficulty, aggression, taste per kind
+of action, and thresholds for attacking Set monsters, Tribute Summons, saving
+removal and holding Traps. In free duels `ResolveDeckFor` picks the duelist's
+strongest deck unlocked by the player's wins.
 
 ## Gate 3 effect-runtime follow-up (A04)
 
@@ -664,11 +638,10 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **147/147**, rules **58/58**, duel smoke **1,000
-iterations / 0 stalls**.  The 253-card / 312-script load regression is part of
-the 147 checks.  No A05 script or manifest file changed in this pass.
+Expected: effect runtime **193/193**, rules **514/514**, duel smoke **1,000
+iterations / 0 stalls**.
 
-The 147-check suite now also covers five Equip-Spell target regressions: a
+The effect suite also covers five Equip-Spell target regressions: a
 data-script equip with two legal own monsters and an opponent decoy (the choice
 offers exactly the two own monsters and applies the bonus only to the chosen
 one), a legacy Equip Spell (Black Pendant) that must ask for its target and

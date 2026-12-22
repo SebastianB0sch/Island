@@ -202,52 +202,6 @@ def build_report() -> str:
     lines.append("")
 
     lane_path = data.EFFECTS_DIR / "coverage_by_deck.json"
-    lines.append("## Gate 3.1 batch record")
-    lines.append("")
-    lines.append(
-        "| Metric | Before batch | After batch |"
-    )
-    lines.append("| --- | ---: | ---: |")
-    lines.append(f"| Data scripts | 155 | {script_count} |")
-    lines.append(f"| `scripted` | 264 | {summary['by_status']['scripted']} |")
-    lines.append(f"| `vanilla` | 345 | {summary['by_status']['vanilla']} |")
-    lines.append(f"| `pending` | 591 | {summary['by_status']['pending']} |")
-    lines.append("| `unsupported` | 0 | 0 |")
-    lines.append("")
-    lane_story_pending = None
-    if lane_path.exists():
-        lane_story_pending = data.load_json(lane_path).get("summary", {}).get(
-            "categories", {}
-        ).get("story_event_decks", {}).get("pending")
-    lines.append(
-        "The previous story backlog was **92 pending cards from a 213-card story deck union**. "
-        f"Incoming deck data expanded that lane to **368 unique cards**; it now has "
-        f"**{lane_story_pending if lane_story_pending is not None else '?'} pending**, "
-        "so the lane totals are not like-for-like. Of the original 92 cards, **38 are now "
-        "`scripted` and 54 remain pending**. The current story lane's pending cards are listed "
-        "with their reasons in `COVERAGE_BY_DECK.md`; overall remaining work is grouped by reason "
-        "below."
-    )
-    lines.append("")
-    lines.append("## Runtime caveats in this batch")
-    lines.append("")
-    lines.append(
-        "- **Generic Equip/Field activation persistence.** The 40 `equip_continuous` / "
-        "`field_continuous` scripts are schema-valid, but `FDuelEngine::ActivateSpell` still "
-        "decides whether a card stays on the field with the legacy `IsEquipName` / "
-        "`IsFieldSpellName` lists. Until A04 generalises `bStays`, these cards only apply when "
-        "the card is already placed/attached; activating them from the hand sends them to the "
-        "Graveyard after resolution."
-    )
-    lines.append(
-        "- **Self-trigger source binding.** Field-scanned triggers such as `on_battle_destroy`, "
-        "`on_sent_to_graveyard`, `on_tribute_summon`, `on_position_change` and `on_summon` still "
-        "consider other card ids on the field. The new attacker hooks use the supported "
-        "`battle_involving_self` predicate where possible, but A04 still needs strict "
-        "self-trigger binding (or an `event_source_is_self` condition) for the remaining cases."
-    )
-    lines.append("")
-
     if lane_path.exists():
         lane_report = data.load_json(lane_path)
         lane_summary = lane_report.get("summary", {})
@@ -403,24 +357,15 @@ def build_report() -> str:
 
     lines.append("## How Tier 0 was identified")
     lines.append("")
+    tier0_engine = sum(1 for entry in tier0 if entry["implementation"] == "engine_cpp")
     lines.append(
-        "The current four decks in `Content/Data/decks.json` contain exactly **137 unique "
-        "cards**. That union is the regression baseline and is assigned Tier 0. Of those "
-        "137, **110 names occur verbatim in `DADuelEngine.cpp`** (109 effect-bearing cards "
-        "plus Harpie Lady, which is a Normal Monster); the other **27** are Normal Monsters "
-        "or the effect-free Fusion Monster 319, handled by generic rules and "
-        "`fusions.json`. The manifest therefore credits 109 `engine_cpp` scripts and 28 "
-        "`vanilla` cards, with zero pending Tier 0 cards."
+        f"The four starter decks in `Content/Data/decks.json` contain **{len(tier0)} unique cards**. "
+        f"That union is the regression baseline and is assigned Tier 0. {tier0_engine} of them are "
+        "implemented by name handlers in `DADuelEngine.cpp`; the others are Normal Monsters, "
+        "effect-free Fusion Monsters or Ritual cards, handled by generic rules, `fusions.json` and "
+        "`rituals.json`."
     )
     lines.append("")
-    lines.append(
-        "This is an attestation of the current C++ baseline, not a claim that those 109 "
-        "cards already have data scripts. When A04 ports the handlers into the effect "
-        "runtime, each one must move from `implementation=engine_cpp` to "
-        "`implementation=data_script` without changing behaviour."
-    )
-    lines.append("")
-
     lines.append("## Tier 0 cards and current status")
     lines.append("")
     tier0_rows: list[list[object]] = []
@@ -521,7 +466,7 @@ def build_report() -> str:
         if contact:
             lines.append("")
             lines.append(
-                "Contact Fusion recipes (data-complete, runtime primitive missing): "
+                "Contact Fusion recipes (banish the materials from the field, no Polymerization): "
                 + ", ".join(f"{item['result']} {item['name']}" for item in contact)
                 + "."
             )
@@ -568,10 +513,8 @@ def build_report() -> str:
     lines.append("## Next batch")
     lines.append("")
     lines.append(
-        "1. Fix the highest-leverage runtime gaps named above: `runtime_special_summon_position` "
-        "(Monster Reborn), `runtime_attack_lock` (Threatening Roar / Messenger of Peace), "
-        "`runtime_standby_side` (Imperial Order / Fairy Box), `runtime_inherent_special_summon` "
-        "(Cyber Dragon), and `runtime_dynamic_stat` (Dark Magician Girl / Machine King)."
+        "1. Script the pending cards in story and opponent decks first, one by one: each needs its "
+        "own piece of runtime support."
     )
     lines.append(
         "2. Add whole-card templates for any remaining single-clause cards in the story lane. "
@@ -609,15 +552,6 @@ def build_report() -> str:
         )
     lines.append(
         f"4. **Fusion 1156 UFOroid Fighter** is unresolved: its text mixes one named material with a generic `1 Warrior-Type monster` slot, which the current recipe model cannot express."
-    )
-    lines.append(
-        "5. **Contact Fusion** (745, 747, 774, 775) and **Power Bond / Fusion Gate** are data-valid but not resolved by the current engine. A04 needs the primitives listed in `RUNTIME_INTERFACE.md`."
-    )
-    lines.append(
-        "6. **Ritual procedures** are complete as data (22/22), but the engine currently resolves only Legendary Flame Lord. A04 must load `rituals.json` and support generic Ritual Summons."
-    )
-    lines.append(
-        "7. Tier 0 is green only because the C++ name handlers still exist. The 109 `engine_cpp` rows are the regression contract for A04's refactor."
     )
     lines.append("")
 
