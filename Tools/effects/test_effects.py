@@ -7,6 +7,8 @@ Run:
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 import tempfile
 import unittest
@@ -52,6 +54,29 @@ class EffectDataTests(unittest.TestCase):
         tier1 = [entry for entry in self.manifest["cards"] if entry["tier"] == 1]
         self.assertEqual(len(tier1), 10)
         self.assertTrue(all(entry["status"] == "scripted" for entry in tier1))
+
+    def test_runtime_schema_and_validator_share_one_vocabulary(self) -> None:
+        """A word only one side knows is a script that validates and then fails to load (or the reverse)."""
+        source = (
+            data.ROOT / "DuelAcademyIsland/Source/DuelAcademyIsland/Private/DAEffectRuntime.cpp"
+        ).read_text(encoding="utf-8")
+        defs = json.loads(
+            (data.ROOT / "DuelAcademyIsland/Content/Data/Effects/schema.json").read_text(encoding="utf-8")
+        )["$defs"]
+
+        def runtime(function: str) -> set[str]:
+            body = source[source.index(f"bool {function}("):]
+            return set(re.findall(r'TEXT\("([^"]+)"\)', body[: body.index("return Known")]))
+
+        self.assertEqual(runtime("IsKnownOp"), set(defs["op"]["enum"]))
+        self.assertEqual(runtime("IsKnownOp"), set(validate_effects.OP_SPECS))
+        self.assertEqual(runtime("IsKnownCostOp"), set(defs["cost"]["properties"]["op"]["enum"]))
+        self.assertEqual(runtime("IsKnownCostOp"), set(validate_effects.COST_SPECS))
+        self.assertEqual(runtime("IsKnownZone"), set(defs["zone"]["enum"]))
+        self.assertEqual(
+            runtime("IsKnownTargetRef"),
+            set(defs["operation"]["properties"]["target"]["oneOf"][1]["enum"]),
+        )
 
     def test_all_scripts_and_recipes_validate(self) -> None:
         report, stats = validate_effects.validate()

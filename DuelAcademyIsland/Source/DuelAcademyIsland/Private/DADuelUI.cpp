@@ -450,6 +450,19 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 	}
 	bStoryOwned = bStoryOwned && !bStoryResultPendingBeforeOpen;
 
+	// A free duel against someone you keep beating brings out their improved
+	// deck.  Story duels name the deck they want, so they are left alone.
+	if (!bStoryOwned && DuelModeString.Equals(TEXT("free"), ESearchCase::IgnoreCase))
+	{
+		const UDAOpponentSubsystem* Opponents = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
+		const UDAProfileSubsystem* Profile = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAProfileSubsystem>() : nullptr;
+		const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(DuelOpponentId) : nullptr;
+		if (Opponent && Profile && Opponent->Decks.Contains(DuelOpponentDeckId))
+		{
+			DuelOpponentDeckId = Opponents->ResolveDeckFor(DuelOpponentId, Profile->GetCounters());
+		}
+	}
+
 	bStoryResultPending = false;
 	bStoryResultWon = false;
 	bStoryResultDraw = false;
@@ -2905,7 +2918,9 @@ void FDADuelUI::DrawDuelDeckSelect()
 	DrawDuelPortrait(DuelOpponentId, DX(1142.0f), DY(35.0f), DS(80.0f), DS(80.0f),
 		FLinearColor(0.88f, 0.58f, 0.26f), 1.0f, true);
 	DrawShadowText(DuelOpponentName.ToUpper(), Gold, DX(1238.0f), DY(38.0f), GetFont(false), 0.95f * DuelScale, false);
-	DrawShadowText(FString::Printf(TEXT("%s DECK  /  8000 LP"), *DuelOpponentDeckId.ToUpper()), Paper, DX(1238.0f), DY(64.0f), GetFont(false), 0.68f * DuelScale, false);
+	const FStarterDeckDef* OpponentDeck = Cards ? Cards->FindDeck(DuelOpponentDeckId) : nullptr;
+	const FString OpponentDeckName = OpponentDeck && !OpponentDeck->Name.IsEmpty() ? OpponentDeck->Name : DuelOpponentDeckId;
+	DrawShadowText(FString::Printf(TEXT("%s  /  8000 LP"), *DuelTrim(OpponentDeckName.ToUpper(), 26)), Paper, DX(1238.0f), DY(64.0f), GetFont(false), 0.68f * DuelScale, false);
 	if (!Cards || !Cards->IsLoaded() || DeckSelectOptions.Num() == 0)
 	{
 		DrawShadowText(TEXT("Card database not loaded (Content/Data/cards.json is missing or invalid)."),

@@ -321,7 +321,7 @@ void ADAInteractable::StartDuel(ADAStudentCharacter* By)
 	{
 		FDAMessage Msg;
 		Msg.Title = TEXT("DUEL!");
-		Msg.Body = FString::Printf(TEXT("%s - choose a starter deck to face %s."), *GetInteractName(), *OpponentName);
+		Msg.Body = FString::Printf(TEXT("%s - choose a Deck to face %s."), *GetInteractName(), *OpponentName);
 		Msg.Accent = FLinearColor(0.3f, 0.85f, 1.f);
 		Msg.Duration = 3.f;
 		Sub->PushMessage(Msg);
