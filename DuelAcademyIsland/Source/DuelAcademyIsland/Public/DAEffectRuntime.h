@@ -301,6 +301,11 @@ public:
 	// AI estimates (DAEffectRuntimeAI.cpp).  An average card is worth 100.
 	/** Net worth of activating this card's scripts for Trigger now; 0 when none can start. */
 	int32 EstimateActivation(const FDuelCard& Card, EDEffectTrigger Trigger) const;
+	/** The card does nothing but change ATK or DEF, so it may be activated in the Damage Step. */
+	bool IsBattleTrick(const FDuelCard& Card) const;
+	/** The changes such a card would make to one battle.  False when it cannot be activated or changes nothing. */
+	bool ProjectBattleTrick(const FDuelCard& Card, int32 AttackerUid, int32 TargetUid, int32& OutAttackerAtk,
+		int32& OutTargetAtk, int32& OutTargetDef, int32& OutCost) const;
 	/** What the card's own on-summon and continuous scripts add to Normal Summoning it. */
 	int32 EstimateSummonEffect(const FDuelCard& Card) const;
 	int32 EstimateCosts(const FDuelCard& Card, EDEffectTrigger Trigger) const;

@@ -38,6 +38,7 @@ SOURCES = [
     "DAEffectRuntime",
     "DAEffectRuntimeAI",
     "DAEffectRuntimeSpecials",
+    "DADuelEngineDamageStep",
     "DAEffectRuntimeSelfTest",
     "DAOpponentSubsystem",
     "DAPuzzleRuntime",

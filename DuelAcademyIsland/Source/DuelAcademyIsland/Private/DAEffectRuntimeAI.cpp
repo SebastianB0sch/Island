@@ -122,6 +122,12 @@ int32 FDAEffectRuntime::ScorePick(const FDuelCard& Card, const TSharedPtr<FJsonO
 			// Attack Position monsters make use of a boost right away.
 			if (Card.Position == EDuelPosition::Attack) Value += 40;
 		}
+		if ((Op == TEXT("modify_atk") || Op == TEXT("modify_def"))
+			&& (Card.Uid == Engine->BattleAttackerUid || Card.Uid == Engine->BattleTargetUid))
+		{
+			// In the Damage Step only the two monsters fighting matter.
+			Value += Win;
+		}
 		return (Card.Controller == Chooser) != IsHarmfulStep(Step, Source) ? Value : -Value;
 	}
 	const int32 Value = Engine->AiCardValue(Card);
@@ -601,6 +607,95 @@ TArray<int32> FDAEffectRuntime::BestTargets(const FDEffectScript& Script, const 
 		Result.Add(Uid);
 	}
 	return Result;
+}
+
+bool FDAEffectRuntime::IsBattleTrick(const FDuelCard& Card) const
+{
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	if (!Scripts) return false;
+	bool bChangesStats = false;
+	for (const FDEffectScript& Script : *Scripts)
+	{
+		if (Script.Trigger != EDEffectTrigger::OnActivate) continue;
+		for (const TSharedPtr<FJsonObject>& Operation : Script.Operations)
+		{
+			const FString Op = ReadString(Operation, TEXT("op"));
+			if (Op == TEXT("modify_atk") || Op == TEXT("modify_def")) bChangesStats = true;
+			else if (Op != TEXT("roll_die") && Op != TEXT("destroy_at_end")) return false;
+		}
+	}
+	return bChangesStats;
+}
+
+bool FDAEffectRuntime::ProjectBattleTrick(const FDuelCard& Card, int32 AttackerUid, int32 TargetUid,
+	int32& OutAttackerAtk, int32& OutTargetAtk, int32& OutTargetDef, int32& OutCost) const
+{
+	OutAttackerAtk = OutTargetAtk = OutTargetDef = OutCost = 0;
+	if (!Engine || !IsBattleTrick(Card)) return false;
+	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::OnActivate);
+	for (const FDEffectScript& Script : *ScriptsByCard.Find(Card.Data.Id))
+	{
+		if (Script.Trigger != EDEffectTrigger::OnActivate || !CanStartScript(Script, Card, Event)) continue;
+		FDEffectContext Context;
+		Context.Script = Script;
+		Context.SourceCard = Card;
+		Context.Event = Event;
+		Context.Chooser = Card.Controller;
+		if (Script.Target.IsValid())
+		{
+			TArray<int32> Resolved;
+			TArray<int32> Candidates;
+			bool bNeedsPrompt = false;
+			int32 Min = 0;
+			int32 Max = 0;
+			FString Prompt;
+			if (!ResolveScriptTarget(Script, Card, Event, Resolved, Candidates, bNeedsPrompt, Context.Chooser, Min, Max, Prompt)) continue;
+			if (bNeedsPrompt)
+			{
+				// It goes on the monster in this battle that it helps: a boost on its own, a drain on the enemy.
+				const bool bHarmful = IsHarmfulStep(FindTargetStep(Script), Card);
+				for (int32 Uid : { AttackerUid, TargetUid })
+				{
+					const FDuelCard* Battler = Uid > 0 ? Engine->FindMonster(Uid) : nullptr;
+					if (Battler && Candidates.Contains(Uid) && (Battler->Controller == Card.Controller) != bHarmful) Resolved = { Uid };
+				}
+			}
+			Context.TargetUids = Resolved;
+			if (Context.TargetUids.Num() == 0) continue;
+		}
+		for (const TSharedPtr<FJsonObject>& Operation : Script.Operations)
+		{
+			const FString Op = ReadString(Operation, TEXT("op"));
+			if (Op != TEXT("modify_atk") && Op != TEXT("modify_def")) continue;
+			TArray<int32> Uids;
+			ResolveOperationTargets(Operation, Context, Card, Event, Uids);
+			for (int32 Uid : { AttackerUid, TargetUid })
+			{
+				const FDuelCard* Battler = Uid > 0 && Uids.Contains(Uid) ? Engine->FindMonster(Uid) : nullptr;
+				if (!Battler) continue;
+				const FString Mode = ReadString(Operation, TEXT("mode"));
+				int32 Amount = ReadInt(Operation, TEXT("amount"), 0);
+				if (Mode == TEXT("per_roll")) Amount *= 3;
+				else if (!Mode.IsEmpty() && Mode != TEXT("flat")) Amount = ComputeDynamicAmount(Operation, Context, *Battler);
+				if (Uid == AttackerUid) OutAttackerAtk += Op == TEXT("modify_atk") ? Amount : 0;
+				else (Op == TEXT("modify_atk") ? OutTargetAtk : OutTargetDef) += Amount;
+			}
+		}
+		for (const TSharedPtr<FJsonObject>& Cost : Script.Costs) OutCost += EstimateStepCost(Cost, Context);
+		for (const TSharedPtr<FJsonObject>& Operation : Script.Operations)
+		{
+			// Limiter Removal pays with the monsters it boosted.
+			if (ReadString(Operation, TEXT("op")) != TEXT("destroy_at_end")) continue;
+			TArray<int32> Uids;
+			ResolveOperationTargets(Operation, Context, Card, Event, Uids);
+			for (int32 Uid : Uids)
+			{
+				if (const FDuelCard* Lost = Engine->FindMonster(Uid)) OutCost += Engine->AiFieldValue(*Lost, Card.Controller);
+			}
+		}
+		return OutAttackerAtk != 0 || OutTargetAtk != 0 || OutTargetDef != 0;
+	}
+	return false;
 }
 
 int32 FDAEffectRuntime::EstimateManualScript(const FDuelCard& Card, int32 ScriptIndex) const

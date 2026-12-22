@@ -572,7 +572,8 @@ private:
 		DeferredScript,
 		KuribohLv10,
 		KuribohFromHand,
-		SetCard
+		SetCard,
+		HandQuickPlay
 	};
 	struct FResponseCandidate
 	{
@@ -614,6 +615,18 @@ private:
 		int32 TrapUid, bool bNegated, bool bRevealed);
 	void DeclareAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
 	void FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
+	void ResolveDirectAttack(EDuelOwner AttackerSide, int32 AttackerUid);
+	// ---- Damage Step (DADuelEngineDamageStep.cpp) ----
+	/** Both duelists may change ATK and DEF until both pass in a row; then Done runs. */
+	void RunDamageStepWindow(EDuelOwner Priority, int32 Passes, TFunction<void()> Done);
+	bool AiAnswerDamageStep(EDuelOwner Side);
+	/** What a battle is worth to Side with these ATK and DEF changes applied. */
+	int32 AiBattleOutcome(const FDuelCard& Attacker, const FDuelCard* Target, EDuelOwner Side,
+		int32 AttackerAtkChange, int32 TargetAtkChange, int32 TargetDefChange) const;
+	/** The gain of the best card Side could play in the Damage Step of this battle; 0 when none helps. */
+	int32 AiBestBattleTrick(EDuelOwner Side, const FDuelCard& Attacker, const FDuelCard* Target, int32& OutCardUid) const;
+	bool bDamageStepWindow = false;
+	bool bDamageStepAnswered = false;
 	void ResolveKuribohLv10(EDuelOwner DefenderSide, EDuelOwner AttackerSide);
 	void ResetMultiAttackAfterNegation(int32 AttackerUid);
 	bool OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon);

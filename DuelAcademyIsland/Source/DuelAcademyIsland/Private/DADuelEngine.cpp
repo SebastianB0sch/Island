@@ -148,6 +148,7 @@ void FDuelEngine::ResetDuelState()
 	ActiveSide = EDuelOwner::Player;
 	Phase = EDuelPhase::Main1;
 	TurnNumber = 0;
+	bDamageStepWindow = false;
 	BattleAttackerUid = 0;
 	BattleTargetUid = 0;
 	BattleFlippedUid = 0;
@@ -3772,6 +3773,45 @@ void FDuelEngine::ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 Attacke
 	FinishAttack(AttackerSide, AttackerUid, FinalTargetUid);
 }
 
+void FDuelEngine::ResolveDirectAttack(EDuelOwner AttackerSide, int32 AttackerUid)
+{
+	FDuelCard* Attacker = FindMonster(AttackerUid);
+	if (bWinnerSet || !Attacker)
+	{
+		return;
+	}
+	const EDuelOwner DefenderSide = Other(AttackerSide);
+	const FString AttackerName = CardName(*Attacker);
+	int32 Damage = GetBattleAtk(*Attacker, nullptr);
+	if (EffectRuntime)
+	{
+		Damage = FMath::FloorToInt(Damage * EffectRuntime->GetBattleDamageMultiplier(Attacker->Uid));
+	}
+	const bool bAsEffect = EffectRuntime && EffectRuntime->DealsEffectDamage(AttackerUid);
+	if (!bAsEffect) Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
+	Log(FString::Printf(TEXT("%s attacks directly for %d damage."), *AttackerName, Damage), TEXT("damage"));
+	const int32 LpBefore = GetSide(DefenderSide).LP;
+	if (bAsEffect) InflictDamage(DefenderSide, Damage, AttackerName);
+	else InflictBattleDamage(DefenderSide, Damage, AttackerName);
+	SideRef(AttackerSide).DirectDamageDealt = FMath::Max(0, LpBefore - GetSide(DefenderSide).LP);
+	if (EffectRuntime && !bAsEffect && !bWinnerSet && GetSide(DefenderSide).LP < LpBefore)
+	{
+		if (FDuelCard* StillAttacker = FindMonster(AttackerUid))
+		{
+			EffectRuntime->OnBattleDamage(DefenderSide, LpBefore - GetSide(DefenderSide).LP, *StillAttacker, nullptr, true);
+		}
+	}
+	if (FDuelCard* StillAttacker = FindMonster(AttackerUid))
+	{
+		if (!bWinnerSet)
+		{
+			AfterAttack(*StillAttacker);
+		}
+	}
+	CheckWinner();
+	AnswerAttackResult();
+}
+
 void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid)
 {
 	if (bWinnerSet)
@@ -3788,39 +3828,14 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 	{
 		return;
 	}
-	const EDuelOwner DefenderSide = Other(AttackerSide);
-	const FString AttackerName = CardName(*Attacker);
-
 	if (!Target)
 	{
-		int32 Damage = GetBattleAtk(*Attacker, nullptr);
-		if (EffectRuntime)
+		BattleAttackerUid = AttackerUid;
+		RunDamageStepWindow(AttackerSide, 0, [this, AttackerSide, AttackerUid]()
 		{
-			Damage = FMath::FloorToInt(Damage * EffectRuntime->GetBattleDamageMultiplier(Attacker->Uid));
-		}
-		const bool bAsEffect = EffectRuntime && EffectRuntime->DealsEffectDamage(AttackerUid);
-		if (!bAsEffect) Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
-		Log(FString::Printf(TEXT("%s attacks directly for %d damage."), *AttackerName, Damage), TEXT("damage"));
-		const int32 LpBefore = GetSide(DefenderSide).LP;
-		if (bAsEffect) InflictDamage(DefenderSide, Damage, AttackerName);
-		else InflictBattleDamage(DefenderSide, Damage, AttackerName);
-		SideRef(AttackerSide).DirectDamageDealt = FMath::Max(0, LpBefore - GetSide(DefenderSide).LP);
-		if (EffectRuntime && !bAsEffect && !bWinnerSet && GetSide(DefenderSide).LP < LpBefore)
-		{
-			if (FDuelCard* StillAttacker = FindMonster(AttackerUid))
-			{
-				EffectRuntime->OnBattleDamage(DefenderSide, LpBefore - GetSide(DefenderSide).LP, *StillAttacker, nullptr, true);
-			}
-		}
-		if (FDuelCard* StillAttacker = FindMonster(AttackerUid))
-		{
-			if (!bWinnerSet)
-			{
-				AfterAttack(*StillAttacker);
-			}
-		}
-		CheckWinner();
-		AnswerAttackResult();
+			ResolveDirectAttack(AttackerSide, AttackerUid);
+			BattleAttackerUid = 0;
+		});
 		return;
 	}
 
@@ -3833,28 +3848,31 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 	const bool bGoesOn = OpenDamageStep(*Attacker, Target);
 	// An effect offered in the Damage Step counts for this battle, so the
 	// damage waits until the player has answered.
-	ContinueAfterPlayerChoices([this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
+	ContinueAfterPlayerChoices([this, bGoesOn, AttackerSide, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
 	{
-		if (bGoesOn && EffectRuntime && !bWinnerSet)
+		RunDamageStepWindow(AttackerSide, bGoesOn ? 0 : 2, [this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
 		{
-			FDuelCard* AttackerNow = FindMonster(AttackerUid);
-			FDuelCard* TargetNow = FindMonster(TargetUid);
-			if (AttackerNow && TargetNow) EffectRuntime->OnDamageCalculated(*AttackerNow, TargetNow);
-		}
-		ContinueAfterPlayerChoices([this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
-		{
-			if (bGoesOn) ResolveBattle(AttackerUid, TargetUid, bWasFaceDown);
-			if (EffectRuntime && !bWinnerSet)
+			if (bGoesOn && EffectRuntime && !bWinnerSet)
 			{
-				EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
-				EffectRuntime->DestroyDoomedBattlers(AttackerCopy, TargetCopy);
+				FDuelCard* AttackerNow = FindMonster(AttackerUid);
+				FDuelCard* TargetNow = FindMonster(TargetUid);
+				if (AttackerNow && TargetNow) EffectRuntime->OnDamageCalculated(*AttackerNow, TargetNow);
 			}
-			BattleAttackerUid = 0;
-			BattleTargetUid = 0;
-			BattleFlippedUid = 0;
-			CheckWinner();
-			OfferOwnTurnResponses();
-			AnswerAttackResult();
+			ContinueAfterPlayerChoices([this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
+			{
+				if (bGoesOn) ResolveBattle(AttackerUid, TargetUid, bWasFaceDown);
+				if (EffectRuntime && !bWinnerSet)
+				{
+					EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
+					EffectRuntime->DestroyDoomedBattlers(AttackerCopy, TargetCopy);
+				}
+				BattleAttackerUid = 0;
+				BattleTargetUid = 0;
+				BattleFlippedUid = 0;
+				CheckWinner();
+				OfferOwnTurnResponses();
+				AnswerAttackResult();
+			});
 		});
 	});
 }
@@ -8167,6 +8185,12 @@ bool FDuelEngine::OpenPlayerResponseWindow(EDuelTimingWindow Window, const FStri
 				Option.Zone = EDuelZone::Monster;
 				Option.ZoneIndex = FindMonsterZone(Card->Controller, Card->Uid);
 			}
+			else if (Candidate.Kind == EResponseKind::HandQuickPlay)
+			{
+				const int32 HandUid = Card->Uid;
+				Option.Zone = EDuelZone::Hand;
+				Option.ZoneIndex = Player.Hand.IndexOfByPredicate([HandUid](const FDuelCard& C) { return C.Uid == HandUid; });
+			}
 			else
 			{
 				Option.Zone = EDuelZone::SpellTrap;
@@ -8179,7 +8203,7 @@ bool FDuelEngine::OpenPlayerResponseWindow(EDuelTimingWindow Window, const FStri
 	Pass.Id = ResponsePassOptionId;
 	Pass.Label = TEXT("Don't respond");
 	Request.Options.Add(Pass);
-	if (ActiveSide == EDuelOwner::Opponent)
+	if (ActiveSide == EDuelOwner::Opponent || Window == EDuelTimingWindow::DamageStep)
 	{
 		FDuelChoiceOption PassTurn;
 		PassTurn.Id = ResponsePassTurnOptionId;
@@ -8316,6 +8340,13 @@ bool FDuelEngine::ActivateResponseCandidate(const FResponseCandidate& Candidate)
 			return false;
 		}
 		return true;
+	}
+	if (Candidate.Kind == EResponseKind::HandQuickPlay)
+	{
+		FString Error;
+		const bool bActivated = ActivateQuickPlayFromHand(Candidate.CardUid, Error);
+		if (!bActivated && !Error.IsEmpty()) Log(Error, TEXT("choice"));
+		return bActivated;
 	}
 	if (Candidate.Kind == EResponseKind::DeferredScript && EffectRuntime)
 	{
@@ -9375,6 +9406,10 @@ EDuelTimingWindow FDuelEngine::GetCurrentTimingWindow() const
 	{
 		return EDuelTimingWindow::None;
 	}
+	if (bDamageStepWindow)
+	{
+		return EDuelTimingWindow::DamageStep;
+	}
 	switch (Phase)
 	{
 	case EDuelPhase::Main1: return EDuelTimingWindow::Main1;
@@ -9419,9 +9454,10 @@ bool FDuelEngine::IsActivationLegal(const FDuelCard& Card, EDuelTimingWindow Win
 	const bool bResponseWindow = IsResponseTimingWindow(Window);
 	const bool bMainWindow = IsMainTimingWindow(Window);
 	// Open game-state windows where Spell Speed 2 cards may be activated
-	// without anything to respond to: the Battle Phase (outside the Damage
-	// Step), and the Standby and End Phases.
+	// without anything to respond to: the Battle Phase, the Standby and End
+	// Phases, and the Damage Step for the few cards allowed there (see below).
 	const bool bOpenSpeed2Window = Window == EDuelTimingWindow::Battle
+		|| Window == EDuelTimingWindow::DamageStep
 		|| Window == EDuelTimingWindow::StandbyPhase
 		|| Window == EDuelTimingWindow::EndPhase;
 	const bool bQuickPlay = Rule.bQuickEffect
@@ -9480,7 +9516,10 @@ bool FDuelEngine::IsActivationLegal(const FDuelCard& Card, EDuelTimingWindow Win
 	{
 		return Fail(TEXT("Counter Traps can only be activated in a response window."));
 	}
-	if (Window == EDuelTimingWindow::DamageStep
+	// Only Counter Traps and cards that change ATK or DEF are fast enough for
+	// the Damage Step, whether they open a chain or answer one.
+	if ((Window == EDuelTimingWindow::DamageStep || (bDamageStepWindow && bResponseWindow && !bCounterTrap))
+		&& !(EffectRuntime && EffectRuntime->IsBattleTrick(Card))
 		&& !Rule.AllowedWindows.Contains(EDuelTimingWindow::DamageStep)
 		&& !Rule.AllowedWindows.Contains(EDuelTimingWindow::Any))
 	{

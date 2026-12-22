@@ -447,6 +447,8 @@ int32 FDuelEngine::AiSetCardBenefit(const FDuelCard& Card)
 		if (Card.Data.Subtype != TEXT("Quick-Play")) return 0;
 		// It answers damage from an own attack, so it belongs in the hand.
 		if (IsName(Card, TEXT("Sebek's Blessing"))) return 0;
+		// A boost may decide this turn's battles; what is left is Set afterwards.
+		if (Phase == EDuelPhase::Main1 && AiWantsBattlePhase() && EffectRuntime && EffectRuntime->IsBattleTrick(Card)) return 0;
 	}
 	else if (!Card.IsTrap())
 	{
@@ -672,6 +674,8 @@ int32 FDuelEngine::AiSpellBenefit(const FDuelCard& Card)
 		return Bearer ? Scaled(60, 0.5f + Profile.Weight(TEXT("equip"), 0.5f)) + Taste : 0;
 	}
 	if (IsFieldSpellCard(Card)) return AiFieldSpellBenefit(Card);
+	// A Quick-Play that only changes ATK or DEF is kept for the Damage Step.
+	if (EffectRuntime && EffectRuntime->IsBattleTrick(Card) && Card.Data.Subtype == TEXT("Quick-Play")) return 0;
 	if (EffectRuntime && EffectRuntime->HasScript(Card.Data.Id))
 	{
 		const int32 Estimate = EffectRuntime->EstimateActivation(Card, EDEffectTrigger::OnActivate);
@@ -1174,7 +1178,7 @@ void FDuelEngine::AiCollectFieldActions(TArray<FAiAction>& Out)
 				Benefit = AiBestAtk(Opp, false) > AiBestAtk(Side, false) ? 60 + AiBestAtk(Opp, false) / 14 - Cost : 0;
 			}
 		}
-		else if (EffectRuntime && EffectRuntime->HasScript(Trap.Data.Id))
+		else if (EffectRuntime && EffectRuntime->HasScript(Trap.Data.Id) && !EffectRuntime->IsBattleTrick(Trap))
 		{
 			Benefit = EffectRuntime->EstimateActivation(Trap, EDEffectTrigger::OnActivate);
 		}
@@ -1246,13 +1250,18 @@ int32 FDuelEngine::AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Tar
 			}
 			else
 			{
-				return 0;
+				int32 Trick = 0;
+				return Scaled(AiBestBattleTrick(Side, Attacker, Target, Trick) / 2, Press);
 			}
 		}
 		else
 		{
 			const int32 Guard = GetDef(*Target);
-			if (Atk <= Guard) return 0;
+			if (Atk <= Guard)
+			{
+				int32 Trick = 0;
+				return Scaled(AiBestBattleTrick(Side, Attacker, Target, Trick) / 2, Press);
+			}
 			const bool bPiercing = IsName(Attacker, TEXT("Spear Dragon"))
 				|| (EffectRuntime && EffectRuntime->HasPiercing(Attacker.Uid));
 			Damage = bPiercing ? Atk - Guard : 0;
@@ -1368,7 +1377,8 @@ void FDuelEngine::AiRespondWithSetCard(EDuelTimingWindow Window)
 	int32 BestBenefit = bDesperate ? MinimumBenefit : 45;
 	for (const FDuelCard& Card : SideRef(EDuelOwner::Opponent).Spells)
 	{
-		if (!Card.IsValid() || !Card.IsTrap() || !EffectRuntime->HasScript(Card.Data.Id)
+		// Cards that only change ATK or DEF wait for the Damage Step.
+		if (!Card.IsValid() || !Card.IsTrap() || !EffectRuntime->HasScript(Card.Data.Id) || EffectRuntime->IsBattleTrick(Card)
 			|| !CanActivateSetCardInWindow(Card, Window))
 		{
 			continue;

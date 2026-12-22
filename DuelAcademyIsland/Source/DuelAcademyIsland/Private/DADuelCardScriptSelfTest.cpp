@@ -3926,6 +3926,131 @@ namespace DADuelSystemsSelfTest
 			B.Settle();
 			Check(B.Has(B.Me().Hand, TEXT("Dark Sage")), TEXT("Dark Sage cannot be Normal Summoned"));
 		}
+		{
+			FBoard B(Db, TEXT("CARD_367"));
+			B.Put(EDuelOwner::Player, TEXT("Reinforcements"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"), EDuelZone::Monster, false, true);
+			B.Start();
+			B.Settle();
+			FString EB;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Gemini Elf")), B.Find(B.Foe().Monsters, TEXT("Summoned Skull")), EB);
+			const bool bAsked = B.Offers(B.Find(B.Me().Spells, TEXT("Reinforcements")));
+			if (bAsked) B.Pick({ B.Find(B.Me().Spells, TEXT("Reinforcements")) });
+			B.Settle();
+			Check(bAsked && !B.Has(B.Foe().Monsters, TEXT("Summoned Skull")) && B.Has(B.Me().Graveyard, TEXT("Reinforcements")), TEXT("Reinforcements in the Damage Step wins a losing battle"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_368"));
+			B.Put(EDuelOwner::Player, TEXT("Castle Walls"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Mystical Elf"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Start();
+			B.Settle();
+			B.Duel.EndTurn();
+			{ int32 Guard = 0;
+			bool bSeen = false;
+			while (!B.Duel.IsOver() && (B.Duel.IsAwaitingAi() || B.Duel.HasPendingChoice()) && Guard++ < 60) { if (B.Offers(B.Find(B.Me().Spells, TEXT("Castle Walls")))) { bSeen = true;
+			B.Choose(1);
+			} else if (B.Duel.HasPendingChoice()) B.Duel.AutoAnswerPendingChoice();
+			else B.Duel.RunOpponentTurn();
+			} };
+			Check(B.Has(B.Me().Monsters, TEXT("Mystical Elf")), TEXT("Castle Walls is offered after a face-down monster is revealed"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_369"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Rush Recklessly")) };
+			B.Start();
+			B.Settle();
+			FString EB;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Gemini Elf")), B.Find(B.Foe().Monsters, TEXT("Summoned Skull")), EB);
+			const bool bAsked = B.Offers(B.Find(B.Me().Hand, TEXT("Rush Recklessly")));
+			if (bAsked) B.Pick({ B.Find(B.Me().Hand, TEXT("Rush Recklessly")) });
+			B.Settle();
+			Check(bAsked && !B.Has(B.Foe().Monsters, TEXT("Summoned Skull")) && B.Foe().LP == 7900, TEXT("Rush Recklessly is offered from the hand"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_370"));
+			B.Put(EDuelOwner::Player, TEXT("Dust Tornado"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Messenger of Peace"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			FString EB;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Gemini Elf")), B.Find(B.Foe().Monsters, TEXT("Mystical Elf")), EB);
+			Check(!B.Offers(B.Find(B.Me().Spells, TEXT("Dust Tornado"))), TEXT("a Trap that changes no stats is not offered in the Damage Step"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_371"));
+			B.Put(EDuelOwner::Opponent, TEXT("Reinforcements"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("La Jinn the Mystical Genie of the Lamp"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Gemini Elf"), TEXT("La Jinn the Mystical Genie of the Lamp"));
+			Check(!B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && B.Has(B.Foe().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp")) && B.Has(B.Foe().Graveyard, TEXT("Reinforcements")) && B.Me().LP == 7600, TEXT("the opponent answers in the Damage Step"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_372"));
+			B.Put(EDuelOwner::Opponent, TEXT("Reinforcements"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Blue-Eyes White Dragon"));
+			B.Put(EDuelOwner::Opponent, TEXT("La Jinn the Mystical Genie of the Lamp"));
+			B.Start();
+			B.Settle();
+			B.Hit(TEXT("Blue-Eyes White Dragon"), TEXT("La Jinn the Mystical Genie of the Lamp"));
+			Check(B.Has(B.Foe().Spells, TEXT("Reinforcements")) && !B.Has(B.Foe().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp")), TEXT("the opponent keeps its Trap when nothing would change"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_373"));
+			B.Setup.OpponentLp = 2300;
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Rush Recklessly")) };
+			B.Start();
+			B.Settle();
+			FString EB;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Gemini Elf")), 0, EB);
+			const bool bAsked = B.Offers(B.Find(B.Me().Hand, TEXT("Rush Recklessly")));
+			if (bAsked) B.Pick({ B.Find(B.Me().Hand, TEXT("Rush Recklessly")) });
+			B.Settle();
+			Check(bAsked && B.Duel.IsOver(), TEXT("a boost can finish a direct attack"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_374"));
+			B.Put(EDuelOwner::Player, TEXT("Seven Tools of the Bandit"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Reinforcements"), EDuelZone::SpellTrap, true);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("La Jinn the Mystical Genie of the Lamp"));
+			B.Start();
+			B.Settle();
+			FString EB;
+			B.Duel.EnterBattlePhase();
+			B.Duel.Attack(B.Find(B.Me().Monsters, TEXT("Gemini Elf")), B.Find(B.Foe().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp")), EB);
+			const bool bAsked = B.Offers(B.Find(B.Me().Spells, TEXT("Seven Tools of the Bandit")));
+			if (bAsked) B.Pick({ B.Find(B.Me().Spells, TEXT("Seven Tools of the Bandit")) });
+			B.Settle();
+			Check(bAsked && B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && !B.Has(B.Foe().Monsters, TEXT("La Jinn the Mystical Genie of the Lamp")), TEXT("a Counter Trap answers a Damage Step card"));
+		}
+	}
+
+	static void TestCardScripts16(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		{
+			FBoard B(Db, TEXT("CARD_375"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Player, TEXT("Summoned Skull"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Rush Recklessly")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(!B.Has(B.Me().Monsters, TEXT("Summoned Skull")) && B.Has(B.Foe().Graveyard, TEXT("Rush Recklessly")), TEXT("the opponent attacks with a trick in hand"));
+		}
 	}
 
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
@@ -3945,5 +4070,6 @@ namespace DADuelSystemsSelfTest
 		TestCardScripts13(Db, Check);
 		TestCardScripts14(Db, Check);
 		TestCardScripts15(Db, Check);
+		TestCardScripts16(Db, Check);
 	}
 }
