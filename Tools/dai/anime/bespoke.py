@@ -85,7 +85,7 @@ def comb(hr, design):
 def hair_style(design, cid):
     """The clump-hair options (clumphair.build reads them) of a design."""
     h = design["hair"]
-    return dict(style=dict(h.get("sections", {})), author=cid, accent=h.get("accent"), accent2=h.get("accent_tip"),
+    return dict(sculpt="sculpt" in h, style=dict(h.get("sections", {})), author=cid, accent=h.get("accent"), accent2=h.get("accent_tip"),
                 tie=h.get("tie"), ombre=h.get("ombre", (0.17, 0.12)), highlight=h.get("sheen_color"),
                 sheen=h.get("sheen", 0.55), seed=h.get("seed", 11), res=h.get("res", 2),
                 min_chain=h.get("min_chain", 0.045), cap=h.get("cap", (0.27, 0.52, 0.72)))

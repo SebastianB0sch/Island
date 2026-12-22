@@ -11,7 +11,7 @@ template rather than from a preset look.
 
 1. **Add a design** to `hero.DESIGNS` (or a new module the registry imports): `key`, `base` (`vroid_a` /
    `vroid_b` girls, `vroid_c` boys), `female`, `height` (cm), `tint`, `hair`, `face`, `colors`, `wear`.
-   Copy the closest protagonist and change it; the helper functions (`_fringe`, `_strand`, `_mirror_az`,
+   Copy the closest protagonist and change it; the helper functions (`_fringe`, `_strand`,
    `_coat`, `_strap`) are there to be reused.
 2. **Add a cast entry** for it in `cast.py` (name, dorm, height, an atelier fallback design) - or point an
    existing slot at it by giving the slot's id a design in `hero.DESIGNS`.
@@ -52,6 +52,30 @@ Garments added for the protagonists, available to every design:
 | style `motif=dict(..., h=...)` | border patterns (always give `h`) |
 | style `crest=dict(u, v, size, color, outline, rim)` | a large emblem painted on a garment (the back of a coat: `u=0.5`), with an ink rim so it reads on any dorm colour |
 | `spikes=dict(..., symmetric=True)` | recipe spikes staggered inside their fan (always set it - see the learnings) |
+
+## Sculpted hair
+
+The highest tier, used by the heroine: `hair=dict(..., sculpt=dict(...))` replaces the combed recipes with hair
+modelled clump by clump (`Tools/dai/anime/sculpthair.py`; the style is `HEROINE_SCULPT` in `hero.py`).
+
+![The heroine's sculpted hair](renders/heroine_hair.jpg)
+
+| Key | What it holds |
+|---|---|
+| `clumps` | one dict each: `az` (root), `s` (ring the scalp part ends on), `pts` [(az deg, metres from the head's axis, height m)], `w`, `t`, `tips` [(start, sideways, drop, width share)], `twist`, `taper`, `inner`, `mirror` |
+| `paint` | `root` / `mid` / `tip` / `glow` / `inner` colours, `shadow`, `strand_light`, `ring`, `ring_core`, and the heights `ring_z`, `z_mid`, `z_tip`, `z_inner` |
+| `ties`, `bow`, `clips`, `gold`, `tie` | the hair tie, a ribbon bow and faceted clips |
+
+What the build does with it:
+
+- **Geometry.** A ridged cross-section, a swell below the root, a pointed taper and secondary tips. The clumps are
+  ordinary hair locks, so they get spring-bone chains and body collision.
+- **One atlas, painted in head space.** Every clump has its own tile, painted from each texel's 3D position, so
+  the angel ring and the colour grade run unbroken across clumps. Overlap shade is ray cast and painted in.
+- **Fringe shadow.** Ray cast onto the forehead, into a face texture of the character's own.
+
+The paint is baked: the highlight does not move with the camera. Heights are absolute, on the base the style was
+made for (`vroid_a`), so another base needs its own points.
 
 ## Learnings
 

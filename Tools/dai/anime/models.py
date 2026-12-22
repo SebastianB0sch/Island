@@ -812,6 +812,8 @@ def build_model(cid, entry, key_name, log=print):
             from . import bespoke
             repaint = bespoke.repaint_for(bespoke.default_design(entry))
         merge_face_parts(key, face_obj, log, repaint=repaint)
+        from . import clumphair
+        clumphair.finish(key, log)
         add_face_outline(face_obj, entry.get("outline", 0.0022) * 0.8, log)
     if hidden_skin is not None:
         wardrobe.strip_skin(body, hidden_skin)       # the skin under the clothes (nothing left to poke through)

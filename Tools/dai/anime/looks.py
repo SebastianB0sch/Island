@@ -240,7 +240,7 @@ def look(model, hair, iris, outfit=None, colors=None, hairdo=None, female=None, 
 # varied per look: _hair(recipe, <section edits>, <options>). Options (not hair.py sections): ombre
 # (start, length in metres from the crown of the fade into the second hair colour), accent / accent2 (colour
 # of the locks a section marks accent=...), tie (hair-tie colour), highlight, seed, cap, outline.
-_OPTIONS = ("ombre", "accent", "accent2", "tie", "highlight", "seed", "cap", "outline", "sheen", "res", "min_chain",
+_OPTIONS = ("sculpt", "ombre", "accent", "accent2", "tie", "highlight", "seed", "cap", "outline", "sheen", "res", "min_chain",
             "author")
 
 

@@ -522,6 +522,20 @@ class AtelierCastTests(unittest.TestCase):
             self.assertLessEqual(set(spec.get("expression", {})), morphs, cid)
             self.assertLessEqual(set(spec.get("tint", ())), {"jacket", "hair"}, cid)
 
+    def test_sculpted_hair_curves_and_highlight_profile(self) -> None:
+        import numpy as np
+        from dai.anime import hero, sculpthair
+        path = sculpthair._catmull([(0, 0, 0), (1, 0, 0), (1, 2, 0)], 31)
+        np.testing.assert_allclose(path[[0, -1]], [(0, 0, 0), (1, 2, 0)], atol=1e-9)
+        step = np.linalg.norm(np.diff(path, axis=0), axis=1)
+        self.assertLess(step.max() / step.min(), 1.2)                     # evenly spaced along the curve
+        teeth = sculpthair._noise_az(np.array([-180.0, 180.0, 0.0]), 5, 46)
+        self.assertAlmostEqual(float(teeth[0]), float(teeth[1]))             # the angel ring closes on itself
+        style = hero.DESIGNS["heroine"]["hair"]["sculpt"]
+        for clump in style["clumps"]:
+            self.assertGreaterEqual(len(clump["pts"]), 2)
+            self.assertGreater(clump["w"], 0.0)
+
     def test_looks_wear_clump_hair_recipes(self) -> None:
         from dai.anime import looks
         from dai.anime.atelier import styles

@@ -12,8 +12,8 @@ so the dorm switch recolours the coat. The generic students keep student_m1 / f1
             fitted black high-collar top; a leather strap over the left shoulder with a buckle and a card pouch,
             a belt stack, a thigh strap, fingerless gloves and an armoured duel-disk bracer on the bare right
             forearm
-  heroine   the same colours in a long layered cut parted the other way, half up with a tail at the crown and
-            long face-framing locks; amber eyes ringed in copper with an extra sparkle and a confident smile. The
+  heroine   the same colours in sculpted hair (sculpthair.py): a long layered cut, half up under a ribbon, long
+            face-framing locks, a gold clip; amber eyes ringed in copper with an extra sparkle and a confident smile. The
             coat mirrored (right sleeve) and cropped higher with a cinched waist, a pleated skirt, thigh-highs,
             a thigh strap on the bare thigh, the strap over the right shoulder, the bracer on the left forearm
 
@@ -53,18 +53,6 @@ def _fringe(az, s1, sweep, free, width, bump=0.0, **kw):
 def _strand(az, s1, sweep, free, **kw):
     return dict(az=az, s0=0.06, s1=s1, free=free, sweep=sweep, loft=(0.017, 0.027), width=0.030, thick=0.30,
                 gravity=0.50, forward=0.28, curl=0.4, kind="fringe", strand=True, **kw)
-
-
-def _mirror_az(locks):
-    """The same locks parted the other way (azimuth and sweep negated)."""
-    out = []
-    for lk in locks:
-        lk = dict(lk)
-        lk["az"] = -lk["az"]
-        if "sweep" in lk:
-            lk["sweep"] = -lk["sweep"]
-        out.append(lk)
-    return out
 
 
 # parted over the left brow; the long middle lock falls between the eyes
@@ -160,38 +148,92 @@ HERO["wear"] = [
 
 
 # --------------------------------------------------------------------------- the heroine
-HEROINE_FRINGE = [dict(lk, s1=lk["s1"] - 0.015, free=lk["free"] * 0.8) for lk in _mirror_az(HERO_FRINGE[:9])] + [
-    _strand(-12.0, 0.440, 0.10, 0.026),
-    _strand(4.0, 0.450, 0.05, 0.028),
-    _strand(40.0, 0.490, 0.08, 0.030, over_eye=True),
+def _c(az, s, pts, w, **kw):
+    return dict(az=az, s=s, pts=pts, w=w, **kw)
+
+
+# Sculpted hair (sculpthair.py): a long, layered "starfall" cut. Points are (azimuth deg, metres from the head's
+# axis, height m on the girls' base: crown 1.56, brows 1.44, eyes 1.41, chin 1.31, waist 1.0).
+FRINGE_R = dict(root=0.02, loft=(0.010, 0.022), kind="fringe", collide=False)
+HEROINE_SCULPT = [
+    # -- fringe, parted a little right of centre; every point ends above the lids except between the eyes
+    _c(-16, 0.30, [(6, 0.140, 1.490), (15, 0.140, 1.452), (20, 0.136, 1.428)], 0.064,
+       tips=[(0.55, -0.014, -0.002, 0.45)], **FRINGE_R),
+    _c(-12, 0.30, [(-2, 0.142, 1.487), (2, 0.141, 1.440), (-1, 0.136, 1.392)], 0.040,
+       tips=[(0.55, 0.010, -0.010, 0.45)], t=0.008, **FRINGE_R),
+    _c(-22, 0.30, [(-18, 0.139, 1.488), (-13, 0.139, 1.455), (-8, 0.135, 1.430)], 0.056,
+       tips=[(0.55, 0.012, 0.0, 0.42)], **FRINGE_R),
+    _c(8, 0.28, [(22, 0.138, 1.494), (32, 0.134, 1.460), (37, 0.128, 1.432)], 0.064,
+       tips=[(0.50, -0.013, -0.004, 0.45)], **FRINGE_R),
+    _c(-30, 0.30, [(-32, 0.136, 1.488), (-36, 0.133, 1.452), (-38, 0.127, 1.428)], 0.062,
+       tips=[(0.50, 0.013, -0.002, 0.45)], **FRINGE_R),
+    # the two long points that frame the outer corners of the eyes
+    _c(24, 0.30, [(42, 0.136, 1.480), (52, 0.130, 1.420), (52, 0.122, 1.355)], 0.056,
+       tips=[(0.55, -0.012, -0.004, 0.45)], **FRINGE_R),
+    _c(-40, 0.30, [(-48, 0.134, 1.478), (-54, 0.128, 1.420), (-54, 0.120, 1.360)], 0.056,
+       tips=[(0.55, 0.012, -0.004, 0.45)], **FRINGE_R),
+    # -- face-framing locks: long S curves past the collar, turning in and out again
+    _c(56, 0.34, [(64, 0.122, 1.420), (58, 0.112, 1.315), (50, 0.108, 1.240), (50, 0.125, 1.160),
+                  (55, 0.140, 1.105)], 0.052, t=0.012, tips=[(0.60, 0.022, 0.0, 0.42), (0.72, -0.014, 0.010, 0.30)]),
+    _c(-58, 0.34, [(-66, 0.122, 1.420), (-60, 0.112, 1.315), (-52, 0.108, 1.245), (-52, 0.124, 1.170),
+                   (-58, 0.138, 1.120)], 0.050, t=0.012, tips=[(0.60, -0.022, 0.0, 0.42), (0.72, 0.014, 0.010, 0.30)]),
+    # -- sides: over the ears, then swept back behind the shoulders (the arms stay clear)
+    _c(72, 0.34, [(80, 0.122, 1.420), (86, 0.122, 1.330), (100, 0.124, 1.255), (122, 0.150, 1.205),
+                  (132, 0.182, 1.195)], 0.072, tips=[(0.68, -0.012, 0.012, 0.36)], mirror=True, twist=0.4),
+    _c(88, 0.32, [(98, 0.128, 1.420), (110, 0.126, 1.310), (130, 0.140, 1.200), (142, 0.168, 1.100),
+                  (140, 0.196, 1.060)], 0.082, tips=[(0.66, 0.016, 0.004, 0.36)], mirror=True, twist=0.3),
+    # -- crown: broad clumps from the parting that close the dome
+    _c(40, 0.40, [(50, 0.116, 1.450), (60, 0.114, 1.390)], 0.078, root=0.0, mirror=True, taper=0.55),
+    _c(100, 0.42, [(112, 0.122, 1.440), (122, 0.120, 1.375)], 0.084, root=0.0, mirror=True, taper=0.55),
+    _c(150, 0.44, [(156, 0.142, 1.435), (160, 0.136, 1.350)], 0.090, root=0.0, mirror=True, taper=0.55),
+    _c(180, 0.44, [(180, 0.146, 1.435), (180, 0.140, 1.340)], 0.092, root=0.0, taper=0.55),
 ]
+# -- the long back: an inner copper layer under an outer layer, past the waist. Every clump runs an S (in at the
+# nape, out over the shoulder blades, in at the waist, flicked out at the end) and the ends stream a little to
+# her left, so the mass reads as one movement instead of a curtain
+for _az, _z, _end in ((128, 0.990, 118), (152, 0.905, 140), (180, 0.875, 166), (-152, 0.930, -168),
+                      (-128, 1.005, -146)):
+    HEROINE_SCULPT.append(_c(_az, 0.52, [(_az, 0.116, 1.330), (_az, 0.134, 1.205), (_az, 0.150, 1.085),
+                                         ((_az + _end) / 2, 0.146, _z + 0.075), (_end, 0.188, _z)], 0.100,
+                             t=0.012, inner=True, taper=0.46, tips=[(0.66, 0.034, -0.004, 0.40)], line=0.8))
+for _az, _z, _end, _r, _w, _flip in ((142, 0.985, 128, 0.215, 0.092, 1), (165, 0.900, 148, 0.222, 0.104, -1),
+                                     (-166, 0.880, 172, 0.205, 0.112, 1), (-142, 0.945, -162, 0.218, 0.096, -1),
+                                     (-124, 1.070, -142, 0.205, 0.078, 1), (122, 1.060, 104, 0.212, 0.074, -1)):
+    HEROINE_SCULPT.append(_c(_az, 0.46, [(_az, 0.134, 1.350), (_az - 4 * _flip, 0.146, 1.235),
+                                         (_az + 3 * _flip, 0.168, 1.125), (_az, 0.160, _z + 0.085),
+                                         ((_az + _end) / 2 + (180 if abs(_az - _end) > 180 else 0), 0.180, _z + 0.012),
+                                         (_end, _r, _z + 0.030)], _w, t=0.014, root=0.10,
+                             tips=[(0.62, -0.022 * _flip, 0.006, 0.40), (0.76, 0.013 * _flip, -0.004, 0.26)],
+                             twist=0.22 * _flip))
+# -- half up: a tail tied at the back of the crown, falling over the long hair
+for _az, _d, _z, _w, _flip in ((168, 0.190, 1.130, 0.092, 1), (180, 0.198, 1.040, 0.104, -1),
+                               (-168, 0.188, 1.095, 0.092, -1)):
+    HEROINE_SCULPT.append(_c(180, 0.28, [(180, 0.162, 1.505), (_az, 0.168, 1.420), (_az, 0.152, 1.310),
+                                         (_az + 4 * _flip, 0.166, 1.215), (_az + 12 * _flip, _d, _z)], _w,
+                             t=0.014, root=0.14, loft=(0.012, 0.024), sector=_az,
+                             tips=[(0.60, 0.030 * _flip, 0.0, 0.40)], twist=0.5 * _flip))
+# -- loose strands and the antenna lock that break the silhouette
+HEROINE_SCULPT += [
+    _c(62, 0.34, [(74, 0.130, 1.420), (70, 0.126, 1.300), (66, 0.132, 1.210), (68, 0.142, 1.140)], 0.014, t=0.005,
+       mirror=True, taper=0.6, line=0.6),
+    _c(14, 0.045, [(12, 0.022, 1.590), (28, 0.050, 1.603), (40, 0.070, 1.586)], 0.015, t=0.003, root=0.035,
+       loft=(0.002, 0.004), collide=False, taper=0.8, kind="short", line=0.6, face=(0.0, -1.0, 0.25)),
+]
+
+HEROINE_PAINT = dict(
+    root=(0.105, 0.115, 0.215), mid=(0.160, 0.190, 0.360), tip=(0.250, 0.420, 0.660), glow=(0.520, 0.780, 0.900),
+    inner=(0.820, 0.420, 0.240), shadow=(0.050, 0.045, 0.130), strand_light=(0.420, 0.520, 0.800),
+    ring=(0.420, 0.580, 0.920), ring_core=(0.800, 0.900, 1.000), ring_z=1.515, z_mid=1.340, z_tip=1.150,
+    z_inner=1.330)
 
 HEROINE = dict(
     key="Heroine", base="vroid_a", female=True, height=163, tint=("jacket",),
-    hair=dict(HAIR_COMMON, seed=23, sections=dict(
-        spikes=dict(n=11, lift=0.28, free=0.050, rings=(0.22, 0.38), start=58.0, flare=0.70, gravity=0.30, symmetric=True,
-                    droop=0.10, width=0.060, curl=0.4, side_tame=0.70),
-        back=dict(to=0.72, free=0.34, n=12, start=100.0, taper=0.14, layers=2, flare=0.05, curl=0.6, wave=0.20,
-                  width=1.60),
-        # half up: a tail tied high at the back of the crown
-        tails=[dict(at=(180.0, 0.30), n=6, free=0.26, direction=(0.0, 0.75, 0.30), wave=0.25, gravity=0.34,
-                    spread=0.016, width=0.044, accent=[1, 4])],
-        ahoge=dict(free=0.060, az=0.22)),
-        locks=HEROINE_FRINGE + [
-            # long face-framing locks to the collarbone, turning in
-            dict(az=-58.0, s0=0.08, s1=0.60, free=0.11, loft=(0.015, 0.020), width=0.046, thick=0.26,
-                 gravity=0.45, forward=0.22, curl=-0.8, flare=0.05, wave=0.25),
-            dict(az=-50.0, s0=0.10, s1=0.58, free=0.07, loft=(0.016, 0.022), width=0.046, thick=0.26,
-                 gravity=0.48, forward=0.22, curl=-0.9, flare=0.03, wave=0.2),
-            dict(az=58.0, s0=0.08, s1=0.60, free=0.09, loft=(0.015, 0.020), width=0.046, thick=0.26,
-                 gravity=0.45, forward=0.22, curl=-0.8, flare=0.05, wave=0.25),
-            # long sides, the inner one copper
-            dict(az=84.0, s0=0.06, s1=0.66, free=0.16, loft=(0.012, 0.020), width=0.066, thick=0.26, gravity=0.42,
-                 flare=0.05, curl=0.6, forward=0.06, mirror=True, asym=1.05, wave=0.2),
-            # (short: a long copper lock shows through the back hair as torn patches at the shoulders)
-            dict(az=94.0, s0=0.06, s1=0.64, free=0.09, loft=(0.012, 0.013), width=0.066, thick=0.26, gravity=0.42,
-                 flare=0.03, curl=0.4, forward=0.04, mirror=True, asym=1.05, accent=True),
-        ]),
+    hair=dict(HAIR_COMMON, seed=23, sections={},
+              sculpt=dict(clumps=HEROINE_SCULPT, paint=HEROINE_PAINT, tie=CORD, outline=0.0017,
+                          ties=((180.0, 0.28, (0.0, 0.55, -0.75), 0.026),),
+                          # a ribbon bow over the half-up tie, a gold card-suit clip holding the fringe
+                          bow=dict(at=(180.0, 0.27), lift=0.034, size=0.050),
+                          clips=((50.0, 0.34, 0.040, 0.019), (60.0, 0.39, 0.040, 0.013)), gold=GOLD)),
     face=dict(iris=(0.92, 0.62, 0.20), iris_ring=(0.82, 0.32, 0.16), sparkle=True, lash=1.2,
               expression=dict(Fun=0.06, BrowAngry=0.06), face_shape=dict(chin=0.004), earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, skirt=INK, pants=INK, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
