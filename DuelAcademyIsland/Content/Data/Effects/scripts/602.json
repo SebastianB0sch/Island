@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "card_id": 602,
+  "name": "Destiny Board",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately.",
+  "notes": [
+    "Letters are placed in order at the end of each opponent's turn."
+  ],
+  "scripts": [
+    {
+      "id": "602_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    },
+    {
+      "id": "602_letter_l",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Spirit Message \"L\"",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"A\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"L\"",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    },
+    {
+      "id": "602_letter_a",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Spirit Message \"A\"",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"N\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"A\"",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    },
+    {
+      "id": "602_letter_n",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Spirit Message \"N\"",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"I\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"N\"",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    },
+    {
+      "id": "602_letter_i",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Spirit Message \"I\"",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"I\"",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    },
+    {
+      "id": "602_fate",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "win_duel",
+          "reason": "Destiny Board"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"I\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"N\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"A\"",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Spirit Message \"L\"",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "At the end of each of your opponent's turns, place 1 \"Spirit Message\" card from your hand or your Deck face-up to the field. If it is from your Deck, then shuffle your Deck. If \"Spirit Message\" cards \"I\", \"N\", \"A\" and \"L\" are all on thefield in their proper order, you are declared the winner. If any of the cards are destroyed or removed from the field while constructing the message, they are all sent to your Graveyard immediately."
+    }
+  ]
+}

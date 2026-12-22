@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 1098,
+  "name": "Good Goblin Housekeeping",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Draw a number of cards from your Deck equal to the number of \"Good Goblin Housekeeping\" cards in your Graveyard ð1, select 1 card from your hand, and return it to the bottom of your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1098_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Good Goblin Housekeeping"
+        },
+        {
+          "op": "draw",
+          "amount": 1,
+          "count": 0,
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "name": "Good Goblin Housekeeping"
+          },
+          "player": "self",
+          "reason": "Good Goblin Housekeeping"
+        },
+        {
+          "op": "return_to_deck",
+          "target": {
+            "zone": "self_hand",
+            "count": 1
+          },
+          "reason": "Good Goblin Housekeeping"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Draw a number of cards from your Deck equal to the number of \"Good Goblin Housekeeping\" cards in your Graveyard ð1, select 1 card from your hand, and return it to the bottom of your Deck."
+    }
+  ]
+}

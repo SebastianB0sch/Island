@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 808,
+  "name": "The Spell Absorbing Life",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip all face-down Defense Position Monster Cards on the field face-up. Flip Effects are not activated at this time. Increase your Life Points by 400 points for each Effect Monster Card on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "808_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": false
+            }
+          },
+          "position": "face_up"
+        },
+        {
+          "op": "gain_lp",
+          "amount": 400,
+          "player": "self",
+          "reason": "The Spell Absorbing Life",
+          "mode": "per_card",
+          "count_zone": "all_monsters",
+          "count_filter": {
+            "effect_monster": true
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "all_monsters",
+        "count_min": 1
+      },
+      "source_text": "Flip all face-down Defense Position Monster Cards on the field face-up. Flip Effects are not activated at this time. Increase your Life Points by 400 points for each Effect Monster Card on the field."
+    }
+  ]
+}

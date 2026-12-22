@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 765,
+  "name": "Demotion",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Downgrade the monster equipped with this card by 2 Levels.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "765_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "Downgrade the monster equipped with this card by 2 Levels."
+    },
+    {
+      "id": "765_lower",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_level",
+          "target": "$equipped",
+          "amount": -2
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Downgrade the monster equipped with this card by 2 Levels."
+    }
+  ]
+}

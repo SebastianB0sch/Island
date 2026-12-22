@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 924,
+  "name": "Begone, Knave!",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When a monster inflicts Battle Damage to a player, return the monster to its owner's hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "924_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "When a monster inflicts Battle Damage to a player, return the monster to its owner's hand."
+    },
+    {
+      "id": "924_begone",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$event_source",
+          "reason": "Begone, Knave!"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true
+      },
+      "source_text": "When a monster inflicts Battle Damage to a player, return the monster to its owner's hand."
+    }
+  ]
+}

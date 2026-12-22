@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "card_id": 769,
+  "name": "Wave-Motion Cannon",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Send this card on the field to the Graveyard during your Main Phase. Inflict Direct Damage to your opponent's Life Points equal to the number of your Standby Phases that have passed after this card was activated x 1000 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "769_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Send this card on the field to the Graveyard during your Main Phase. Inflict Direct Damage to your opponent's Life Points equal to the number of your Standby Phases that have passed after this card was activated x 1000 points."
+    },
+    {
+      "id": "769_charge",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "wave",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "Send this card on the field to the Graveyard during your Main Phase. Inflict Direct Damage to your opponent's Life Points equal to the number of your Standby Phases that have passed after this card was activated x 1000 points."
+    },
+    {
+      "id": "769_fire",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Wave-Motion Cannon",
+          "mode": "per_counter",
+          "counter": "wave"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "has_counter": {
+          "counter": "wave",
+          "min": 1
+        }
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": "$self"
+        }
+      ],
+      "source_text": "Send this card on the field to the Graveyard during your Main Phase. Inflict Direct Damage to your opponent's Life Points equal to the number of your Standby Phases that have passed after this card was activated x 1000 points."
+    }
+  ]
+}

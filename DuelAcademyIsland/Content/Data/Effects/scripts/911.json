@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 911,
+  "name": "Ryu Kokki",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If a monster that battles with this monster is a Warrior or Spellcaster-Type monster, destroy that monster at the end of the Damage Step.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "911_crush",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$battle_opponent",
+          "reason": "Ryu Kokki"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "any": [
+            {
+              "monster_type": "Warrior"
+            },
+            {
+              "monster_type": "Spellcaster"
+            }
+          ]
+        }
+      },
+      "source_text": "If a monster that battles with this monster is a Warrior or Spellcaster-Type monster, destroy that monster at the end of the Damage Step."
+    }
+  ]
+}

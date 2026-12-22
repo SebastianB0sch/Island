@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 820,
+  "name": "D. D. Warrior Lady",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card battles another monster, after Damage Calculation you can remove the opponent's monster and this card from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "820_rift",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$battle_opponent",
+          "reason": "D. D. Warrior Lady"
+        },
+        {
+          "op": "banish",
+          "target": "$self",
+          "reason": "D. D. Warrior Lady"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "source_text": "When this card battles another monster, after Damage Calculation you can remove the opponent's monster and this card from play."
+    }
+  ]
+}

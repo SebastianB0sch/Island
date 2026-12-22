@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 551,
+  "name": "Card of Safe Return",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When a monster is Special Summoned to the field from your Graveyard, you can draw 1 card from your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "551_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "When a monster is Special Summoned to the field from your Graveyard, you can draw 1 card from your Deck."
+    },
+    {
+      "id": "551_draw",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Card of Safe Return"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "custom": "summoned_from_graveyard",
+        "field_scan": true,
+        "controller": "self"
+      },
+      "source_text": "When a monster is Special Summoned to the field from your Graveyard, you can draw 1 card from your Deck."
+    }
+  ]
+}

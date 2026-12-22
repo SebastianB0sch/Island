@@ -93,6 +93,8 @@ struct FDEffectEvent
 	bool bDamageStep = false;
 	/** First card of a draw: "each time you draw a card (or cards)". */
 	bool bFirstOfBatch = true;
+	/** The card was drawn in the Draw Phase. */
+	bool bDrawPhase = false;
 	FString SourceZoneAtEvent;
 	FString CustomContext;
 };
@@ -503,6 +505,8 @@ private:
 	TArray<FString> DeclareOptions(const FString& Mode) const;
 	FString BestDeclaration(const FString& Mode, const TArray<FString>& Options, EDuelOwner Side) const;
 	/** One entry per special operation that moves whole groups of cards. */
+	/** Puts the looked-at cards back in the order their viewer picks, top card first. */
+	void ArrangeDeckTop(const FDuelCard& Source, EDuelOwner DeckSide, const TArray<int32>& Remaining, const TArray<int32>& Ordered);
 	bool ExecuteDeckOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context);
 	FString TriggerToString(EDEffectTrigger Trigger) const;
 	EDEffectTrigger TriggerFromString(const FString& Value) const;
@@ -550,6 +554,8 @@ private:
 	bool ResolveCostTargets(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context,
 		TArray<int32>& OutUids) const;
 
+	/** The script has something to target and its costs can be paid. */
+	bool CanBegin(const FDEffectScript& Script, const FDuelCard& SourceCard, const FDEffectEvent& Event) const;
 	bool TryStartScript(const FDEffectScript& Script, const FDuelCard& SourceCard, const FDEffectEvent& Event);
 	/** True when this player Trap should wait for a response window instead of firing. */
 	bool ShouldDeferPlayerTrap(const FDEffectScript& Script, const FDuelCard& SourceCard) const;

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "card_id": 1124,
+  "name": "Batteryman AA",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If all \"Batteryman AA\"(s) on your side of the field are in Attack Position, increase the ATK of this card by 1000 points for each \"Batteryman AA\" on your side of the field. If all \"Batteryman AA\"(s) on your side of the field are in Defense Position, increase the DEF of this card by 1000 points for each \"Batteryman AA\" on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1124_charge",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Batteryman AA",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Batteryman AA",
+              "face_up": true,
+              "position": "defense"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "If all \"Batteryman AA\"(s) on your side of the field are in Attack Position, increase the ATK of this card by 1000 points for each \"Batteryman AA\" on your side of the field. If all \"Batteryman AA\"(s) on your side of the field are in Defense Position, increase the DEF of this card by 1000 points for each \"Batteryman AA\" on your side of the field."
+    },
+    {
+      "id": "1124_store",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Batteryman AA",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Batteryman AA",
+              "face_up": true,
+              "position": "attack"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "If all \"Batteryman AA\"(s) on your side of the field are in Attack Position, increase the ATK of this card by 1000 points for each \"Batteryman AA\" on your side of the field. If all \"Batteryman AA\"(s) on your side of the field are in Defense Position, increase the DEF of this card by 1000 points for each \"Batteryman AA\" on your side of the field."
+    }
+  ]
+}

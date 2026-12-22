@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 771,
+  "name": "Thunder of Ruler",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card during your opponent's Standby Phase. During the turn this card is activated, your opponent cannot perform his/her Battle Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "771_rule",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "skip_phase",
+          "player": "opponent",
+          "mode": "battle",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "turn": "opponent"
+      },
+      "source_text": "You can only activate this card during your opponent's Standby Phase. During the turn this card is activated, your opponent cannot perform his/her Battle Phase."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 1010,
+  "name": "Mobius the Frost Monarch",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is Tribute Summoned successfully, you can destroy up to 2 Spell or Trap Cards on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1010_frost",
+      "trigger": "on_tribute_summon",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Mobius the Frost Monarch"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "any_spell_trap",
+        "count": {
+          "min": 1,
+          "max": 2
+        }
+      },
+      "source_text": "When this card is Tribute Summoned successfully, you can destroy up to 2 Spell or Trap Cards on the field."
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "card_id": 882,
+  "name": "Tower of Babel",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time you or your opponent activates a Spell Card, put 1 Spell Counter on this card. When the 4th Spell Counter is put on this card, destroy this card and inflict 3000 points of damage to the player that activated the Spell Card at that time.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "882_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time you or your opponent activates a Spell Card, put 1 Spell Counter on this card. When the 4th Spell Counter is put on this card, destroy this card and inflict 3000 points of damage to the player that activated the Spell Card at that time."
+    },
+    {
+      "id": "882_fall_own",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Tower of Babel"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 3000,
+          "player": "self",
+          "reason": "Tower of Babel"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap",
+          "has_counter": {
+            "counter": "spell",
+            "min": 3
+          }
+        },
+        "field_scan": true,
+        "controller": "self"
+      },
+      "source_text": "Each time you or your opponent activates a Spell Card, put 1 Spell Counter on this card. When the 4th Spell Counter is put on this card, destroy this card and inflict 3000 points of damage to the player that activated the Spell Card at that time."
+    },
+    {
+      "id": "882_fall_foe",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Tower of Babel"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 3000,
+          "player": "opponent",
+          "reason": "Tower of Babel"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap",
+          "has_counter": {
+            "counter": "spell",
+            "min": 3
+          }
+        },
+        "field_scan": true,
+        "controller": "opponent"
+      },
+      "source_text": "Each time you or your opponent activates a Spell Card, put 1 Spell Counter on this card. When the 4th Spell Counter is put on this card, destroy this card and inflict 3000 points of damage to the player that activated the Spell Card at that time."
+    },
+    {
+      "id": "882_stack",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "spell",
+          "amount": 1,
+          "max": 3
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true
+      },
+      "source_text": "Each time you or your opponent activates a Spell Card, put 1 Spell Counter on this card. When the 4th Spell Counter is put on this card, destroy this card and inflict 3000 points of damage to the player that activated the Spell Card at that time."
+    }
+  ]
+}

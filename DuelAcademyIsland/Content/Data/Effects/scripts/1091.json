@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "card_id": 1091,
+  "name": "Spiral Spear Strike",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\" or \"Gaia the Dragon Champion\" on your side of the field attacks a Defense Position monster, if the ATK of that card is higher than the DEF of the Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If \"Gaia the Dragon Champion\" inflicts Battle Damage with this effect, draw 2 cards from your Deck and discard 1 card from your hand.",
+  "notes": [
+    "Any battle damage Gaia the Dragon Champion deals while attacking a monster earns the draw."
+  ],
+  "scripts": [
+    {
+      "id": "1091_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "When \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\" or \"Gaia the Dragon Champion\" on your side of the field attacks a Defense Position monster, if the ATK of that card is higher than the DEF of the Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If \"Gaia the Dragon Champion\" inflicts Battle Damage with this effect, draw 2 cards from your Deck and discard 1 card from your hand."
+    },
+    {
+      "id": "1091_spear",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "piercing",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "any": [
+                {
+                  "name": "Gaia The Fierce Knight"
+                },
+                {
+                  "name": "Swift Gaia the Fierce Knight"
+                },
+                {
+                  "name": "Gaia the Dragon Champion"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "When \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\" or \"Gaia the Dragon Champion\" on your side of the field attacks a Defense Position monster, if the ATK of that card is higher than the DEF of the Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If \"Gaia the Dragon Champion\" inflicts Battle Damage with this effect, draw 2 cards from your Deck and discard 1 card from your hand."
+    },
+    {
+      "id": "1091_spoils",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "self",
+          "reason": "Spiral Spear Strike"
+        },
+        {
+          "op": "discard",
+          "count": 1,
+          "player": "self",
+          "reason": "Spiral Spear Strike"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "custom": "damage_to_opponent",
+        "attack_direct": false,
+        "event_source": {
+          "name": "Gaia the Dragon Champion",
+          "controller": "self"
+        }
+      },
+      "source_text": "When \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\" or \"Gaia the Dragon Champion\" on your side of the field attacks a Defense Position monster, if the ATK of that card is higher than the DEF of the Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If \"Gaia the Dragon Champion\" inflicts Battle Damage with this effect, draw 2 cards from your Deck and discard 1 card from your hand."
+    }
+  ]
+}

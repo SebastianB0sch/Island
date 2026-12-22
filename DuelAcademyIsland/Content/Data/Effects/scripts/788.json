@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 788,
+  "name": "Magical Plant Mandragola",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Put 1 Spell Counter on each face-up card on the field that you can put a Spell Counter on.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "788_seed",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": {
+            "zone": "all_cards",
+            "count": "all",
+            "filter": {
+              "holds_counters": true,
+              "face_up": true
+            }
+          },
+          "counter": "spell",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Put 1 Spell Counter on each face-up card on the field that you can put a Spell Counter on."
+    }
+  ]
+}

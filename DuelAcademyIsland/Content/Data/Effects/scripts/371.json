@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 371,
+  "name": "Chain Destruction",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when a monster with an ATK of 2000 points or less is summoned (including Special Summon). This monster is not destroyed, but all Monster Cards of the same name in the summoning player's hand and Deck are destroyed. The summoning player's Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "371_wreck",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "send_to_grave",
+          "target": {
+            "zone": "opponent_hand",
+            "count": "all",
+            "filter": {
+              "ref": "same_name"
+            }
+          },
+          "reason": "Chain Destruction"
+        },
+        {
+          "op": "send_to_grave",
+          "target": {
+            "zone": "opponent_deck",
+            "count": "all",
+            "filter": {
+              "ref": "same_name"
+            }
+          },
+          "reason": "Chain Destruction"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "atk_max": 2000,
+        "face_up": true
+      },
+      "source_text": "You can activate this card when a monster with an ATK of 2000 points or less is summoned (including Special Summon). This monster is not destroyed, but all Monster Cards of the same name in the summoning player's hand and Deck are destroyed. The summoning player's Deck is then shuffled."
+    }
+  ]
+}

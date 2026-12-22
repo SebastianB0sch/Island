@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "card_id": 1094,
+  "name": "Re-Fusion",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Pay 800 Life Points. Select 1 Fusion Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play.",
+  "notes": [
+    "Destroying this card removes the equipped monster from play."
+  ],
+  "scripts": [
+    {
+      "id": "1094_revive",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "attack",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        },
+        {
+          "op": "equip",
+          "target": "$last"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Fusion Monster"
+        }
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 800
+        }
+      ],
+      "source_text": "Pay 800 Life Points. Select 1 Fusion Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play."
+    },
+    {
+      "id": "1094_lapse",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$equipped",
+          "reason": "Re-Fusion"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Re-Fusion",
+        "event_source_is_self": true
+      },
+      "source_text": "Pay 800 Life Points. Select 1 Fusion Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play."
+    }
+  ]
+}

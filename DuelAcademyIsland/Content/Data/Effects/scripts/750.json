@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 750,
+  "name": "Drillago",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When there are only face-up monsters with ATK 1600 or more on your opponent's side of the field, this monster can attack your opponent's Life Points directly.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "750_tunnel",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "face_up": true,
+              "atk_min": 1600
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "face_up": false
+            },
+            "count_max": 0
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "face_up": true,
+              "atk_max": 1599
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "When there are only face-up monsters with ATK 1600 or more on your opponent's side of the field, this monster can attack your opponent's Life Points directly."
+    }
+  ]
+}

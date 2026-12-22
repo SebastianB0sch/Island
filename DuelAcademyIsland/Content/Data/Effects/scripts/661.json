@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 661,
+  "name": "Dragon's Rage",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, when Dragon-Type monsters on your side of the field attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "661_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "As long as this card remains face-up on the field, when Dragon-Type monsters on your side of the field attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points."
+    },
+    {
+      "id": "661_rage",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "piercing",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "monster_type": "Dragon",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "As long as this card remains face-up on the field, when Dragon-Type monsters on your side of the field attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points."
+    }
+  ]
+}

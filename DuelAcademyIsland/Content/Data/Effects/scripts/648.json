@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "card_id": 648,
+  "name": "Throwstone Unit",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 Warrior-Type monster on your side of the field as a Tribute to destroy 1 face-up monster on the field whose DEF is equal to or lower than the ATK of this monster.",
+  "notes": [
+    "Compares with its printed 900 ATK."
+  ],
+  "scripts": [
+    {
+      "id": "648_hurl",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Throwstone Unit"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "monster_type": "Warrior"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "def_max": 900
+        }
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "monster_type": "Warrior"
+            }
+          }
+        }
+      ],
+      "source_text": "Offer 1 Warrior-Type monster on your side of the field as a Tribute to destroy 1 face-up monster on the field whose DEF is equal to or lower than the ATK of this monster."
+    }
+  ]
+}

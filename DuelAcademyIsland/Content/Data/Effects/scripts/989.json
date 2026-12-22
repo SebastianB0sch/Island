@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 989,
+  "name": "The Third Sarcophagus",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be placed on the field by the effect of \"The First Sarcophagus\".",
+  "notes": [
+    "Placed by The First Sarcophagus."
+  ],
+  "scripts": [
+    {
+      "id": "989_chain",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "any": [
+              {
+                "count_zone": "self_spell_trap",
+                "count_filter": {
+                  "name": "The First Sarcophagus",
+                  "face_up": true
+                },
+                "count_max": 0
+              },
+              {
+                "count_zone": "self_spell_trap",
+                "count_filter": {
+                  "name": "The Second Sarcophagus",
+                  "face_up": true
+                },
+                "count_max": 0
+              }
+            ]
+          }
+        ]
+      },
+      "source_text": "This card can only be placed on the field by the effect of \"The First Sarcophagus\"."
+    }
+  ]
+}

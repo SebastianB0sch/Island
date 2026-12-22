@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "card_id": 923,
+  "name": "Curse of Darkness",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time a Spell Card is activated, the controller of that Spell Card takes 1000 points of damage.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "923_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time a Spell Card is activated, the controller of that Spell Card takes 1000 points of damage."
+    },
+    {
+      "id": "923_own",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "self",
+          "reason": "Curse of Darkness"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "self"
+      },
+      "source_text": "Each time a Spell Card is activated, the controller of that Spell Card takes 1000 points of damage."
+    },
+    {
+      "id": "923_foe",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Curse of Darkness"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "opponent"
+      },
+      "source_text": "Each time a Spell Card is activated, the controller of that Spell Card takes 1000 points of damage."
+    }
+  ]
+}

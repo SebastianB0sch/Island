@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 126,
+  "name": "Stop Defense",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 of your opponent's monsters and switch it to Attack Position. If the card is face-down, flip it face-up. If the card has a flip effect, it is activated immediately.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "126_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "attack",
+          "mode": "flip"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "not": {
+            "position": "attack"
+          }
+        }
+      },
+      "source_text": "Select 1 of your opponent's monsters and switch it to Attack Position. If the card is face-down, flip it face-up. If the card has a flip effect, it is activated immediately."
+    }
+  ]
+}

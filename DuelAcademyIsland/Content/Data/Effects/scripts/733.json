@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "card_id": 733,
+  "name": "Gravekeeper's Cannonholder",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer one monster that includes \"Gravekeeper's\" in its card name on your side of the field as a Tribute to cause 700 points of Direct Damage to your opponent's Life Points. However, you cannot offer this card itself or any other \"Gravekeeper's Cannonholder\" with this card's effect as a Tribute. Neither can monsters used for a Tribute Summon or offered as Tributes due to other cards' effects be offered.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "733_fire",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 700,
+          "player": "opponent",
+          "reason": "Gravekeeper's Cannonholder"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name_contains": "Gravekeeper's",
+              "not": {
+                "name": "Gravekeeper's Cannonholder"
+              }
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name_contains": "Gravekeeper's",
+              "not": {
+                "name": "Gravekeeper's Cannonholder"
+              }
+            }
+          }
+        }
+      ],
+      "source_text": "Offer one monster that includes \"Gravekeeper's\" in its card name on your side of the field as a Tribute to cause 700 points of Direct Damage to your opponent's Life Points. However, you cannot offer this card itself or any other \"Gravekeeper's Cannonholder\" with this card's effect as a Tribute. Neither can monsters used for a Tribute Summon or offered as Tributes due to other cards' effects be offered."
+    }
+  ]
+}

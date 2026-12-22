@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "card_id": 803,
+  "name": "Exhausting Spell",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Remove all Spell Counters on both sides of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "803_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "mode": "all"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Remove all Spell Counters on both sides of the field."
+    }
+  ]
+}

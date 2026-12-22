@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "card_id": 1101,
+  "name": "Elemental Burst",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Tribute 1 each of WIND, WATER, FIRE, and EARTH monsters on your side of the field to activate this card. Destroy all cards on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1101_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_field_cards",
+            "count": "all"
+          },
+          "reason": "Elemental Burst"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "attribute": "WIND"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "attribute": "WATER"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "attribute": "FIRE"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "attribute": "EARTH"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "attribute": "WIND"
+            }
+          }
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "attribute": "WATER"
+            }
+          }
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "attribute": "FIRE"
+            }
+          }
+        },
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "attribute": "EARTH"
+            }
+          }
+        }
+      ],
+      "source_text": "Tribute 1 each of WIND, WATER, FIRE, and EARTH monsters on your side of the field to activate this card. Destroy all cards on your opponent's side of the field."
+    }
+  ]
+}

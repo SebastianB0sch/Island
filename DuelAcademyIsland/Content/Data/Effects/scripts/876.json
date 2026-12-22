@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 876,
+  "name": "Primal Seed",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when there is a \"Black Luster Soldier - Envoy of the Beginning\" or \"Chaos Emperor Dragon - Envoy of the End\" on the field. Add 2 of your cards that are removed from play to your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "876_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": {
+            "zone": "self_banished",
+            "count": 2
+          },
+          "reason": "Primal Seed"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "any": [
+              {
+                "count_zone": "all_monsters",
+                "count_filter": {
+                  "name": "Black Luster Soldier - Envoy of the Beginning"
+                },
+                "count_min": 1
+              },
+              {
+                "count_zone": "all_monsters",
+                "count_filter": {
+                  "name": "Chaos Emperor Dragon - Envoy of the End"
+                },
+                "count_min": 1
+              }
+            ]
+          },
+          {
+            "banished_min": 2
+          }
+        ]
+      },
+      "source_text": "You can only activate this card when there is a \"Black Luster Soldier - Envoy of the Beginning\" or \"Chaos Emperor Dragon - Envoy of the End\" on the field. Add 2 of your cards that are removed from play to your hand."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 628,
+  "name": "Royal Command",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Negates the activation and effects of all Flip Effect monsters.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "628_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Negates the activation and effects of all Flip Effect monsters."
+    },
+    {
+      "id": "628_command",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "lock_activation",
+          "player": "both",
+          "mode": "flip"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Negates the activation and effects of all Flip Effect monsters."
+    }
+  ]
+}

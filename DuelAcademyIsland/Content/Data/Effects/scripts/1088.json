@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "card_id": 1088,
+  "name": "Gatling Dragon",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Barrel Dragon\" + \"Blowback Dragon\" Toss a coin 3 times. Destroy a number of monsters on the field equal to the number of Heads. This effect can only be used once per turn, during your Main Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1088_toss",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 3,
+          "success_min": 1,
+          "success_max": 3
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "any_monster",
+            "count": 1
+          },
+          "reason": "Gatling Dragon",
+          "if_roll": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "any_monster",
+            "count": 2
+          },
+          "reason": "Gatling Dragon",
+          "if_roll": {
+            "min": 2,
+            "max": 2
+          }
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "any_monster",
+            "count": 3
+          },
+          "reason": "Gatling Dragon",
+          "if_roll": {
+            "min": 3,
+            "max": 3
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "\"Barrel Dragon\" + \"Blowback Dragon\" Toss a coin 3 times. Destroy a number of monsters on the field equal to the number of Heads. This effect can only be used once per turn, during your Main Phase."
+    }
+  ]
+}

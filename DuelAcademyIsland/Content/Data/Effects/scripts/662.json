@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 662,
+  "name": "Burst Breath",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 Dragon-Type monster on your side of the field as a Tribute to destroy all face-up monsters on the field whose DEF is equal to or lower than the ATK of the Tribute monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "662_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "ref": "def_at_most_atk"
+            }
+          },
+          "reason": "Burst Breath"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "monster_type": "Dragon"
+        },
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "monster_type": "Dragon"
+            }
+          }
+        }
+      ],
+      "source_text": "Offer 1 Dragon-Type monster on your side of the field as a Tribute to destroy all face-up monsters on the field whose DEF is equal to or lower than the ATK of the Tribute monster."
+    }
+  ]
+}

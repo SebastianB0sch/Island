@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 675,
+  "name": "Fiber Jar",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Both players unite all their respective cards on the field, in their hands, and in their Graveyards with their respective Decks and shuffle them. Then both players draw 5 cards from their shuffled Decks.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "675_reset",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "reset_duelists",
+          "count": 5
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Both players unite all their respective cards on the field, in their hands, and in their Graveyards with their respective Decks and shuffle them. Then both players draw 5 cards from their shuffled Decks."
+    }
+  ]
+}

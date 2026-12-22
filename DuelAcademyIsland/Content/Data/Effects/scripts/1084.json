@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 1084,
+  "name": "Gearfried the Swordmaster",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by the effect of \"Release Restraint\". When this card is equipped with an Equip Card, destroy 1 monster on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1084_release",
+      "trigger": "on_equip",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Gearfried the Swordmaster"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Gearfried the Swordmaster",
+        "is_self": true
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by the effect of \"Release Restraint\". When this card is equipped with an Equip Card, destroy 1 monster on your opponent's side of the field."
+    }
+  ]
+}

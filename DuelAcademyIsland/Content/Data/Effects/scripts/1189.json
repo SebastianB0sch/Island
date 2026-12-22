@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 1189,
+  "name": "Fire Darts",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when you have no cards in your hand. Roll a six-sided die 3 times, and inflict damage to your opponent's Life Points equal to the total result of the die rolls x 100 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1189_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Fire Darts",
+          "mode": "per_roll"
+        },
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Fire Darts",
+          "mode": "per_roll"
+        },
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Fire Darts",
+          "mode": "per_roll"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "hand_max": 0
+      },
+      "source_text": "You can only activate this card when you have no cards in your hand. Roll a six-sided die 3 times, and inflict damage to your opponent's Life Points equal to the total result of the die rolls x 100 points."
+    }
+  ]
+}

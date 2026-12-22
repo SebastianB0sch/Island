@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 899,
+  "name": "Enraged Battle Ox",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on your side of the field, when Beast, Beast-Warrior and Winged Beast-Type monsters on your side of the field attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "899_rampage",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "piercing",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "any": [
+                {
+                  "monster_type": "Beast"
+                },
+                {
+                  "monster_type": "Beast-Warrior"
+                },
+                {
+                  "monster_type": "Winged Beast"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "As long as this card remains face-up on your side of the field, when Beast, Beast-Warrior and Winged Beast-Type monsters on your side of the field attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points."
+    }
+  ]
+}

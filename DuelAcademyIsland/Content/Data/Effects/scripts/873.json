@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 873,
+  "name": "Chaos Greed",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when 4 or more of your cards are removed from play and there are no cards in your Graveyard. Draw 2 cards from your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "873_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "self",
+          "reason": "Chaos Greed"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "banished_min": 4
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "You can only activate this card when 4 or more of your cards are removed from play and there are no cards in your Graveyard. Draw 2 cards from your Deck."
+    }
+  ]
+}

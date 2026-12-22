@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 1195,
+  "name": "Magical Explosion",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when you have no cards in your hand. Inflict 200 points of damage to your opponent's Life Points for each Spell Card in your Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1195_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 200,
+          "player": "opponent",
+          "reason": "Magical Explosion",
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "card_type": "Spell"
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "hand_max": 0
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "card_type": "Spell"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "You can only activate this card when you have no cards in your hand. Inflict 200 points of damage to your opponent's Life Points for each Spell Card in your Graveyard."
+    }
+  ]
+}

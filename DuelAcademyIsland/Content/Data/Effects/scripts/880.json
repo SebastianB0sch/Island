@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 880,
+  "name": "Soul Absorption",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time a card is removed from play, the controller of this card increases his/her Life Points by 500 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "880_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Each time a card is removed from play, the controller of this card increases his/her Life Points by 500 points."
+    },
+    {
+      "id": "880_absorb",
+      "trigger": "on_banished",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 500,
+          "player": "self",
+          "reason": "Soul Absorption"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true
+      },
+      "source_text": "Each time a card is removed from play, the controller of this card increases his/her Life Points by 500 points."
+    }
+  ]
+}

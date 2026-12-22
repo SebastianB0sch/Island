@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "card_id": 814,
+  "name": "Mirage Knight",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Special Summoned by the effect of \"Dark Flare Knight\". When this card battles another monster, during damage calculation increase the ATK of this card by the original ATK of the opponent's monster. During the End Phase after this card was involved in battle, remove this card from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "814_mirror",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 0,
+          "mode": "base_atk",
+          "of": "$battle_opponent"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "source_text": "This card can only be Special Summoned by the effect of \"Dark Flare Knight\". When this card battles another monster, during damage calculation increase the ATK of this card by the original ATK of the opponent's monster. During the End Phase after this card was involved in battle, remove this card from play."
+    },
+    {
+      "id": "814_fade",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy_at_end",
+          "target": "$self",
+          "mode": "banish"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "source_text": "This card can only be Special Summoned by the effect of \"Dark Flare Knight\". When this card battles another monster, during damage calculation increase the ATK of this card by the original ATK of the opponent's monster. During the End Phase after this card was involved in battle, remove this card from play."
+    }
+  ]
+}

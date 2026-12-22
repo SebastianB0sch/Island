@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 987,
+  "name": "The Law of the Normal",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when there are 5 face-up Level 2 or lower Normal Monsters on your side of the field. Both players discard all cards in their hands, and destroy all cards on the field except Level 2 or lower Normal Monsters.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "987_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "both",
+          "mode": "all",
+          "reason": "The Law of the Normal"
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_cards",
+            "count": "all",
+            "filter": {
+              "is_self": false,
+              "not": {
+                "card_type": "Normal Monster",
+                "level_max": 2,
+                "face_up": true
+              }
+            }
+          },
+          "reason": "The Law of the Normal"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "card_type": "Normal Monster",
+          "level_max": 2,
+          "face_up": true
+        },
+        "count_min": 5
+      },
+      "source_text": "You can only activate this card when there are 5 face-up Level 2 or lower Normal Monsters on your side of the field. Both players discard all cards in their hands, and destroy all cards on the field except Level 2 or lower Normal Monsters."
+    }
+  ]
+}

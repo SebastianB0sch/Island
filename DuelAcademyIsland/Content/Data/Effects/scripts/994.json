@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "card_id": 994,
+  "name": "Labyrinth of Nightmare",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During the End Phase of each turn, change the Battle Positions of all face-up monsters on the turn player's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "994_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "During the End Phase of each turn, change the Battle Positions of all face-up monsters on the turn player's side of the field."
+    },
+    {
+      "id": "994_own",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "During the End Phase of each turn, change the Battle Positions of all face-up monsters on the turn player's side of the field."
+    },
+    {
+      "id": "994_foe",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "During the End Phase of each turn, change the Battle Positions of all face-up monsters on the turn player's side of the field."
+    }
+  ]
+}

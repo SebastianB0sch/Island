@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "card_id": 438,
+  "name": "Painful Choice",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 5 cards from your Deck and show them to your opponent. Your opponent must select 1 card that will be added to your hand. Discard the remaining cards to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "438_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "offer_cards",
+          "count": 5
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "deck_min": 5
+      },
+      "source_text": "Select 5 cards from your Deck and show them to your opponent. Your opponent must select 1 card that will be added to your hand. Discard the remaining cards to the Graveyard."
+    }
+  ]
+}

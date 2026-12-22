@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 596,
+  "name": "Meteor of Destruction",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 1000 points of damage to your opponent's Life Points. You cannot activate this card if your opponent's Life Points are 3000 or less.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "596_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Meteor of Destruction"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "not": {
+          "opponent_lp_max": 3000
+        }
+      },
+      "source_text": "Inflict 1000 points of damage to your opponent's Life Points. You cannot activate this card if your opponent's Life Points are 3000 or less."
+    }
+  ]
+}

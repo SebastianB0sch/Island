@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 42,
+  "name": "Catapult Turtle",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 monster on your side of the field as a Tribute to inflict Direct Damage equal to half of the Tribute monster's ATK to your opponent's Life Points.  Monsters used for a Tribute Summon or that are offered as Tributes due to other cards' effects are excluded.",
+  "notes": [
+    "May launch itself."
+  ],
+  "scripts": [
+    {
+      "id": "42_launch",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Catapult Turtle",
+          "mode": "atk",
+          "of": "$cost",
+          "divisor": 2
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Offer 1 monster on your side of the field as a Tribute to inflict Direct Damage equal to half of the Tribute monster's ATK to your opponent's Life Points.  Monsters used for a Tribute Summon or that are offered as Tributes due to other cards' effects are excluded."
+    }
+  ]
+}

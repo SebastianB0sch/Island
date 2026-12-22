@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 631,
+  "name": "Blind Destruction",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Standby Phase, roll 1 six-sided die once. Destroy any monsters whose Level Stars are equal to the number rolled. If the number is \"6\", destroy all face-up Level 6 or higher monsters on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "631_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "During your Standby Phase, roll 1 six-sided die once. Destroy any monsters whose Level Stars are equal to the number rolled. If the number is \"6\", destroy all face-up Level 6 or higher monsters on the field."
+    },
+    {
+      "id": "631_blast",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "level_is_roll": true
+            }
+          },
+          "reason": "Blind Destruction"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "During your Standby Phase, roll 1 six-sided die once. Destroy any monsters whose Level Stars are equal to the number rolled. If the number is \"6\", destroy all face-up Level 6 or higher monsters on the field."
+    }
+  ]
+}

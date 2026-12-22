@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 71,
+  "name": "Big Eye",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: See the 5 cards from the top of your Deck, arrange them in any order desired, and replace them on top of the Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "71_foresee",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "look_at_deck",
+          "count": 5,
+          "player": "self",
+          "mode": "rearrange"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: See the 5 cards from the top of your Deck, arrange them in any order desired, and replace them on top of the Deck."
+    }
+  ]
+}

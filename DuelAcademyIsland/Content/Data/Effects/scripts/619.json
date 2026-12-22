@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 619,
+  "name": "Bazoo the Soul-Eater",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can remove up to 3 monsters in your Graveyard from play to increase the ATK of this monster by 300 points for each card removed from play until the end of your opponent's next turn. This effect can only be used once during your turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "619_devour",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 300,
+          "mode": "per_cost"
+        }
+      ],
+      "duration": "until_end_of_next_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": {
+              "min": 1,
+              "max": 3
+            },
+            "filter": {
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "source_text": "You can remove up to 3 monsters in your Graveyard from play to increase the ATK of this monster by 300 points for each card removed from play until the end of your opponent's next turn. This effect can only be used once during your turn."
+    }
+  ]
+}

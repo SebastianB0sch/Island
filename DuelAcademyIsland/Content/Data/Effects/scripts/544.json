@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "card_id": 544,
+  "name": "Mask of Brutality",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "A monster equipped with this card increases its ATK by 1000 points and decreases its DEF by 1000 points. Pay 1000 Life Points during each of your Standby Phases. If you cannot, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "544_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "A monster equipped with this card increases its ATK by 1000 points and decreases its DEF by 1000 points. Pay 1000 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "544_rage",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": -1000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "A monster equipped with this card increases its ATK by 1000 points and decreases its DEF by 1000 points. Pay 1000 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "544_upkeep_fail",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Mask of Brutality"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_max": 1000
+      },
+      "source_text": "A monster equipped with this card increases its ATK by 1000 points and decreases its DEF by 1000 points. Pay 1000 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "544_upkeep",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "pay_lp",
+          "amount": 1000
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_min": 1001
+      },
+      "source_text": "A monster equipped with this card increases its ATK by 1000 points and decreases its DEF by 1000 points. Pay 1000 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 952,
+  "name": "Monster Gate",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 monster on your side of the field as a Tribute. Pick up cards from your Deck until you pick up a monster that can be Normal Summoned, and Special Summon it. Send any other cards picked up to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "952_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "excavate_monster",
+          "player": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Offer 1 monster on your side of the field as a Tribute. Pick up cards from your Deck until you pick up a monster that can be Normal Summoned, and Special Summon it. Send any other cards picked up to the Graveyard."
+    }
+  ]
+}

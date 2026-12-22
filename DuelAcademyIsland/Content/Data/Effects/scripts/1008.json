@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 1008,
+  "name": "Ninja Grandmaster Sasuke",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card attacks a face-up Defense Position monster, destroy the monster with this card's effect without applying damage calculation.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1008_strike",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attack_target",
+          "reason": "Ninja Grandmaster Sasuke"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {
+          "position": "defense"
+        }
+      },
+      "source_text": "If this card attacks a face-up Defense Position monster, destroy the monster with this card's effect without applying damage calculation."
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "card_id": 647,
+  "name": "Fatal Abacus",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, each time 1 Monster Card is sent from the field to the Graveyard, inflict 500 points of Direct Damage per card to the respective card owners' Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "647_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "As long as this card remains face-up on the field, each time 1 Monster Card is sent from the field to the Graveyard, inflict 500 points of Direct Damage per card to the respective card owners' Life Points."
+    },
+    {
+      "id": "647_own",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "self",
+          "reason": "Fatal Abacus"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "custom": "sent_from_field_to_graveyard",
+        "card_type": "Monster",
+        "controller": "self"
+      },
+      "source_text": "As long as this card remains face-up on the field, each time 1 Monster Card is sent from the field to the Graveyard, inflict 500 points of Direct Damage per card to the respective card owners' Life Points."
+    },
+    {
+      "id": "647_foe",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Fatal Abacus"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "custom": "sent_from_field_to_graveyard",
+        "card_type": "Monster",
+        "controller": "opponent"
+      },
+      "source_text": "As long as this card remains face-up on the field, each time 1 Monster Card is sent from the field to the Graveyard, inflict 500 points of Direct Damage per card to the respective card owners' Life Points."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 474,
+  "name": "Nobleman of Crossout",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy 1 face-down monster and remove it from play. If the monster is a Flip Effect Monster, both players must check their respective Decks and remove all monsters of the same name from play. Then shuffle the Decks.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "474_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$target",
+          "reason": "Nobleman of Crossout"
+        },
+        {
+          "op": "banish",
+          "target": {
+            "zone": "deck",
+            "count": "all",
+            "filter": {
+              "flip_effect": true,
+              "ref": "same_name"
+            }
+          },
+          "reason": "Nobleman of Crossout"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": false
+        }
+      },
+      "source_text": "Destroy 1 face-down monster and remove it from play. If the monster is a Flip Effect Monster, both players must check their respective Decks and remove all monsters of the same name from play. Then shuffle the Decks."
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "card_id": 357,
+  "name": "Blue-Eyes Toon Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster.",
+  "notes": [
+    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+  ],
+  "scripts": [
+    {
+      "id": "357_direct",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Toon World",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "name_contains": "Toon"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster."
+    },
+    {
+      "id": "357_fade",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "name": "Toon World",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster."
+    },
+    {
+      "id": "357_slow",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$self",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "summoned_this_turn": true
+      },
+      "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster."
+    },
+    {
+      "id": "357_cost",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_cost",
+          "amount": 500
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be summoned unless \"Toon World\" is on the field. This card cannot attack in the same turn that it is summoned. Pay 500 Life Points each time this monster attacks. When \"Toon World\" is destroyed, this card is also destroyed. If your opponent doesn't control a Toon monster on the field, this card may inflict Direct Damage to your opponent's Life Points. If a Toon monster is on your opponent's side of the field, your attacks must target the Toon monster."
+    }
+  ]
+}

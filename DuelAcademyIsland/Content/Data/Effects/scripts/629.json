@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 629,
+  "name": "Graverobber's Retribution",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During each of your Standby Phases, inflict 100 points of Direct Damage to your opponent's Life Points for each of your opponent's Monster Cards that have been removed from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "629_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "During each of your Standby Phases, inflict 100 points of Direct Damage to your opponent's Life Points for each of your opponent's Monster Cards that have been removed from play."
+    },
+    {
+      "id": "629_burn",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Graverobber's Retribution",
+          "mode": "per_card",
+          "count_zone": "opponent_banished",
+          "count_filter": {
+            "card_type": "Monster"
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "During each of your Standby Phases, inflict 100 points of Direct Damage to your opponent's Life Points for each of your opponent's Monster Cards that have been removed from play."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 155,
+  "name": "Dark-Piercing Light",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip all of your opponent's face-down Monster Cards on the field face-up.  The effect of the monsters will activate at this time.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "155_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": false
+            }
+          },
+          "position": "face_up",
+          "mode": "flip"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_monster",
+        "count_filter": {
+          "face_up": false
+        },
+        "count_min": 1
+      },
+      "source_text": "Flip all of your opponent's face-down Monster Cards on the field face-up.  The effect of the monsters will activate at this time."
+    }
+  ]
+}

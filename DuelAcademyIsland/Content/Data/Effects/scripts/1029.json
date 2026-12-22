@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "card_id": 1029,
+  "name": "Heavy Slump",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when your opponent has 8 or more cards in his/her hand. Your opponent adds his/her hand to the Deck, shuffles it, and draws 2 cards.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1029_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": {
+            "zone": "opponent_hand",
+            "count": "all"
+          },
+          "reason": "Heavy Slump"
+        },
+        {
+          "op": "shuffle",
+          "player": "opponent"
+        },
+        {
+          "op": "draw",
+          "count": 2,
+          "player": "opponent",
+          "reason": "Heavy Slump"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "opponent_hand_min": 8
+      },
+      "source_text": "You can only activate this card when your opponent has 8 or more cards in his/her hand. Your opponent adds his/her hand to the Deck, shuffles it, and draws 2 cards."
+    }
+  ]
+}

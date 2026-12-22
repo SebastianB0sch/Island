@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 1061,
+  "name": "Mokey Mokey King",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Mokey Mokey\" + \"Mokey Mokey\" + \"Mokey Mokey\" When this card is removed from the field, you can Special Summon as many \"Mokey Mokey\" as possible from your Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1061_scatter",
+      "trigger": "on_removed_from_field",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": {
+              "min": 1,
+              "max": 3
+            },
+            "filter": {
+              "name": "Mokey Mokey"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Mokey Mokey King",
+        "event_source_is_self": true
+      },
+      "source_text": "\"Mokey Mokey\" + \"Mokey Mokey\" + \"Mokey Mokey\" When this card is removed from the field, you can Special Summon as many \"Mokey Mokey\" as possible from your Graveyard."
+    }
+  ]
+}

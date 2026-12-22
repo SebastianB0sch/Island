@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 1024,
+  "name": "Inferno Fire Blast",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 face-up \"Red-Eyes B. Dragon\" on your side of the field to activatre this card. Inflict damage to your opponent's Life Points equal to the original ATK of the selected \"Red-Eyes B. Dragon\". \"Red-Eyes B. Dragon\" cannot attack during the turn you use this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1024_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Inferno Fire Blast",
+          "mode": "base_atk",
+          "of": "$target"
+        },
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "name": "Red-Eyes B. Dragon",
+              "face_up": true
+            }
+          },
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
+          "name": "Red-Eyes B. Dragon",
+          "face_up": true
+        }
+      },
+      "source_text": "Select 1 face-up \"Red-Eyes B. Dragon\" on your side of the field to activatre this card. Inflict damage to your opponent's Life Points equal to the original ATK of the selected \"Red-Eyes B. Dragon\". \"Red-Eyes B. Dragon\" cannot attack during the turn you use this card."
+    }
+  ]
+}

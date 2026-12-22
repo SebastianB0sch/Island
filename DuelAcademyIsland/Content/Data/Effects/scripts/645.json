@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 645,
+  "name": "Ryu-Kishin Clown",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is Summoned (including Flip Summon and Special Summon), select 1 face-up monster on the field and change its battle position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "645_jest",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "When this card is Summoned (including Flip Summon and Special Summon), select 1 face-up monster on the field and change its battle position."
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "card_id": 1069,
+  "name": "Fuh-Rin-Ka-Zan",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when there are at least 1 monster each of WIND, WATER, FIRE and EARTH Attributes face-up on the field. Select and apply 1 of the following effects:ð®Destroy all monsters on your opponent's side of the field.ð®Destroy all Spell and Trap Cards on your opponent's side of the field.ð®Randomly discard 2 cards from your opponent's hand.ð®Draw 2 cards.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1069_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Destroy all opponent's monsters",
+              "operations": [
+                {
+                  "op": "destroy",
+                  "target": {
+                    "zone": "opponent_monster",
+                    "count": "all"
+                  },
+                  "reason": "Fuh-Rin-Ka-Zan"
+                }
+              ],
+              "condition": {
+                "count_zone": "opponent_monster",
+                "count_min": 1
+              }
+            },
+            {
+              "label": "Destroy all opponent's Spell and Trap Cards",
+              "operations": [
+                {
+                  "op": "destroy",
+                  "target": {
+                    "zone": "opponent_spell_trap",
+                    "count": "all"
+                  },
+                  "reason": "Fuh-Rin-Ka-Zan"
+                }
+              ],
+              "condition": {
+                "count_zone": "opponent_spell_trap",
+                "count_min": 1
+              }
+            },
+            {
+              "label": "Discard 2 random cards from the opponent's hand",
+              "operations": [
+                {
+                  "op": "discard",
+                  "player": "opponent",
+                  "mode": "random",
+                  "count": 2,
+                  "reason": "Fuh-Rin-Ka-Zan"
+                }
+              ],
+              "condition": {
+                "opponent_hand_min": 1
+              }
+            },
+            {
+              "label": "Draw 2 cards",
+              "operations": [
+                {
+                  "op": "draw",
+                  "count": 2,
+                  "player": "self",
+                  "reason": "Fuh-Rin-Ka-Zan"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "WIND",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "WATER",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "FIRE",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "EARTH",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "You can only activate this card when there are at least 1 monster each of WIND, WATER, FIRE and EARTH Attributes face-up on the field. Select and apply 1 of the following effects:ð®Destroy all monsters on your opponent's side of the field.ð®Destroy all Spell and Trap Cards on your opponent's side of the field.ð®Randomly discard 2 cards from your opponent's hand.ð®Draw 2 cards."
+    }
+  ]
+}

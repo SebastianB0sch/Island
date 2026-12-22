@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 1027,
+  "name": "Spirit Barrier",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as a monster(s) remain(s) on your side of the field, battle damage to the controller of this card becomes 0.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1027_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "As long as a monster(s) remain(s) on your side of the field, battle damage to the controller of this card becomes 0."
+    },
+    {
+      "id": "1027_barrier",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "prevent_battle_damage",
+          "player": "self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "As long as a monster(s) remain(s) on your side of the field, battle damage to the controller of this card becomes 0."
+    }
+  ]
+}

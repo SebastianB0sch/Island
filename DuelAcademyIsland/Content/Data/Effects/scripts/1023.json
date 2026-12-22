@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 1023,
+  "name": "Mind Wipe",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card if your opponent has 3 or less cards in his/her hand. Your opponent adds his/her hand to the Deck and shuffles it, then draws the same of number of cards he/she added to the Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1023_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": {
+            "zone": "opponent_hand",
+            "count": "all"
+          },
+          "reason": "Mind Wipe"
+        },
+        {
+          "op": "shuffle",
+          "player": "opponent"
+        },
+        {
+          "op": "draw",
+          "amount": 1,
+          "count": 0,
+          "mode": "per_last",
+          "player": "opponent",
+          "reason": "Mind Wipe"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "opponent_hand_min": 1,
+        "opponent_hand_max": 3
+      },
+      "source_text": "You can only activate this card if your opponent has 3 or less cards in his/her hand. Your opponent adds his/her hand to the Deck and shuffles it, then draws the same of number of cards he/she added to the Deck."
+    }
+  ]
+}

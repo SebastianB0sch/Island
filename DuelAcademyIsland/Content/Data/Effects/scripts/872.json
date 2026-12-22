@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 872,
+  "name": "Chaos End",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when 7 or more of your cards are removed from play. Destroy all Monster Cards on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "872_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all"
+          },
+          "reason": "Chaos End"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "banished_min": 7
+      },
+      "source_text": "You can only activate this card when 7 or more of your cards are removed from play. Destroy all Monster Cards on the field."
+    }
+  ]
+}

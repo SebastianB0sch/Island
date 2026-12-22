@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "card_id": 998,
+  "name": "Peten the Dark Clown",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is sent to your Graveyard, remove this card from play to Special Summon 1 \"Peten the Dark Clown\" from your hand or Deck.",
+  "notes": [
+    "Another copy in the Graveyard may also answer."
+  ],
+  "scripts": [
+    {
+      "id": "998_vanish",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Peten the Dark Clown",
+              "is_self": false
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Peten the Dark Clown",
+        "event_source_is_self": true
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": "$self"
+        }
+      ],
+      "source_text": "When this card is sent to your Graveyard, remove this card from play to Special Summon 1 \"Peten the Dark Clown\" from your hand or Deck."
+    }
+  ]
+}

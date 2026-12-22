@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "card_id": 393,
+  "name": "Ancient Telescope",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "See the top 5 cards of your opponent's Deck. Return the cards to the Deck in the same order.",
+  "notes": [
+    "Shows the top of the Deck without changing it."
+  ],
+  "scripts": [
+    {
+      "id": "393_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "look_at_deck",
+          "count": 5,
+          "player": "opponent"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "See the top 5 cards of your opponent's Deck. Return the cards to the Deck in the same order."
+    }
+  ]
+}

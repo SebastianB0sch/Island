@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 182,
+  "name": "Mechanical Spider",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Any DARK monster attacked by this card is automatically destroyed. Damage calculations apply.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "182_venom",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attack_target",
+          "reason": "Mechanical Spider"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {
+          "attribute": "DARK"
+        }
+      },
+      "source_text": "Any DARK monster attacked by this card is automatically destroyed. Damage calculations apply."
+    }
+  ]
+}

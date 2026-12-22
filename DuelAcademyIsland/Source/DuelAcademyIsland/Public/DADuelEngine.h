@@ -322,9 +322,11 @@ public:
 	 * Self-test helper: Games interactive duels with response windows on.
 	 * The player side plays random legal actions through the public API and
 	 * answers every question at random; the summary ends in RESULT PASS when
-	 * no opponent turn stalls and every state invariant holds.
+	 * no opponent turn stalls and every state invariant holds.  With
+	 * bRandomDecks both decks are drawn from the whole card pool, so every
+	 * scripted card meets every other one sooner or later.
 	 */
-	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games);
+	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false);
 
 	// -----------------------------------------------------------------------
 	// Choices / targeting (additive; no pending choice means legacy auto-play)
@@ -712,6 +714,8 @@ private:
 	/** Turn-end bookkeeping that counts whole turns. */
 	void CloseTurn(EDuelOwner Side);
 	bool bBattlePhaseThisTurn = false;
+	/** What dealt the most recent damage. */
+	FString LastDamageReason;
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */
 	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner = true);
 	/** Both duelists lose Life Points at the same moment, so it can end in a draw. */

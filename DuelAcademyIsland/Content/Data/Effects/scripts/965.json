@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 965,
+  "name": "Return Zombie",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Standby Phase, if this card is in the Graveyard and you have no cards in your Hand, you may add this card to your Hand by paying 500 Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "965_crawl",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$self",
+          "reason": "Return Zombie"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "zone": "self_graveyard",
+        "turn": "self",
+        "hand_max": 0
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 500
+        }
+      ],
+      "source_text": "During your Standby Phase, if this card is in the Graveyard and you have no cards in your Hand, you may add this card to your Hand by paying 500 Life Points."
+    }
+  ]
+}

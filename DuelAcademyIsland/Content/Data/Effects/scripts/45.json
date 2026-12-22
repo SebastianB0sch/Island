@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 45,
+  "name": "Crass Clown",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is changed from Defense Position to Attack Position, return 1 monster on your opponent's side of the field to the owner's hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "45_jeer",
+      "trigger": "on_position_change",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$target",
+          "reason": "Crass Clown"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "position": "attack",
+        "name": "Crass Clown"
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "When this card is changed from Defense Position to Attack Position, return 1 monster on your opponent's side of the field to the owner's hand."
+    }
+  ]
+}

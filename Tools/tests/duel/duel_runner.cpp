@@ -1,6 +1,6 @@
 // Command-line host for the shipped duel engine; see build.py.
 //
-//   duel_runner --content <Content dir> rules | effects | puzzles | selftest [N] | interactive [N]
+//   duel_runner --content <Content dir> rules | effects | puzzles | selftest [N] | interactive [N] | stress [N]
 
 #include "DADuelEngine.h"
 #include "DADuelRulesSelfTest.h"
@@ -54,6 +54,7 @@ int main(int Argc, char** Argv)
 	if (Suite == "puzzles") return Report(FDAPuzzleSelfTest::Run(&Database));
 	if (Suite == "selftest") return Text(FDuelEngine::RunSelfTest(&Database, N > 0 ? N : 200));
 	if (Suite == "interactive") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100));
+	if (Suite == "stress") return Text(FDuelEngine::RunInteractiveSelfTest(&Database, N > 0 ? N : 100, true));
 	std::fprintf(stderr, "unknown suite '%s'\n", Suite.c_str());
 	return 2;
 }

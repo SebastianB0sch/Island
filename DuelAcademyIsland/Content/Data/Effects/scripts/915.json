@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "card_id": 915,
+  "name": "Dedication through Light and Darkness",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card by offering \"Dark Magician\" on your side of the field as a Tribute. Select 1 \"Dark Magician of Chaos\" from your hand, your Graveyard or your Deck and Special Summon it.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "915_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Dark Magician of Chaos"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Dark Magician"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_hand_deck_graveyard",
+            "count_filter": {
+              "name": "Dark Magician of Chaos"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Dark Magician"
+            }
+          }
+        }
+      ],
+      "source_text": "You can only activate this card by offering \"Dark Magician\" on your side of the field as a Tribute. Select 1 \"Dark Magician of Chaos\" from your hand, your Graveyard or your Deck and Special Summon it."
+    }
+  ]
+}

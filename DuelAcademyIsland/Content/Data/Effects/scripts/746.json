@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "card_id": 746,
+  "name": "Z-Metal Tank",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"X-Head Cannon\" or \"Y-Dragon Head\" as an Equip Spell Card, OR change it back to a monster in face-up Attack Position. When equipped to a monster by this card's effect, that monster's ATK/DEF is increased by 600 points. (1 monster can only be equipped with 1 Union Monster at a time. If the monster that this card is equipped to is destroyed in battle, this card is destroyed instead.)",
+  "notes": [
+    "The engine destroys the Union monster instead of its bearer in battle."
+  ],
+  "scripts": [
+    {
+      "id": "746_join",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "union_equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "any": [
+            {
+              "name": "X-Head Cannon"
+            },
+            {
+              "name": "Y-Dragon Head"
+            }
+          ]
+        }
+      },
+      "source_text": "Equip this card to X-Head Cannon or Y-Dragon Head."
+    },
+    {
+      "id": "746_part",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "union_unequip",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Return this card to the Monster Zone."
+    },
+    {
+      "id": "746_boost",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$equipped",
+          "amount": 600,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$equipped",
+          "amount": 600,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"X-Head Cannon\" or \"Y-Dragon Head\" as an Equip Spell Card, OR change it back to a monster in face-up Attack Position. When equipped to a monster by this card's effect, that monster's ATK/DEF is increased by 600 points. (1 monster can only be equipped with 1 Union Monster at a time. If the monster that this card is equipped to is destroyed in battle, this card is destroyed instead.)"
+    }
+  ]
+}

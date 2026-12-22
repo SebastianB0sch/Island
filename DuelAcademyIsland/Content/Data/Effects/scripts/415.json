@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 415,
+  "name": "Wall of Illusion",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The monster attacking this creature is returned to its owner's hand. Any damage resulting from the attack is calculated normally.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "415_bounce",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$attacker",
+          "reason": "Wall of Illusion"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked"
+      },
+      "source_text": "The monster attacking this creature is returned to its owner's hand. Any damage resulting from the attack is calculated normally."
+    }
+  ]
+}

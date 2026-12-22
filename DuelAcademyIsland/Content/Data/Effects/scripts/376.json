@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 376,
+  "name": "Tragedy",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when a monster on your opponent's side of the field in face-up Attack Position is changed to face-up Defense Position. Destroy all Defense Position monsters on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "376_tragedy",
+      "trigger": "on_position_change",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "position": "defense"
+            }
+          },
+          "reason": "Tragedy"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "position": "defense"
+      },
+      "source_text": "You can only activate this card when a monster on your opponent's side of the field in face-up Attack Position is changed to face-up Defense Position. Destroy all Defense Position monsters on your opponent's side of the field."
+    }
+  ]
+}

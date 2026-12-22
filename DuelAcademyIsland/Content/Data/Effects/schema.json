@@ -174,7 +174,9 @@
         "on_lp_gain",
         "on_damage_taken",
         "on_spell_activated",
-        "on_trap_activated"
+        "on_trap_activated",
+        "on_banished",
+        "on_equip"
       ]
     },
     "duration": {
@@ -187,7 +189,8 @@
         "until_leave_field",
         "permanent",
         "lingering",
-        "until_end_of_damage_step"
+        "until_end_of_damage_step",
+        "until_end_of_next_turn"
       ]
     },
     "condition": {
@@ -446,6 +449,53 @@
         },
         "opponent_lp_max": {
           "type": "integer"
+        },
+        "ref": {
+          "enum": [
+            "same_name",
+            "same_level",
+            "level_plus_3",
+            "def_at_most_atk",
+            "def_below_atk",
+            "other_card"
+          ],
+          "description": "Compares the card with the tributed cost, else the first target, else the event card."
+        },
+        "lp_deficit_min": {
+          "type": "integer"
+        },
+        "lp_lead_min": {
+          "type": "integer"
+        },
+        "opponent_hand_min": {
+          "type": "integer"
+        },
+        "opponent_hand_max": {
+          "type": "integer"
+        },
+        "side_counters_min": {
+          "type": "integer"
+        },
+        "same_name_min": {
+          "type": "integer"
+        },
+        "flip_effect": {
+          "type": "boolean"
+        },
+        "effect_monster": {
+          "type": "boolean"
+        },
+        "token": {
+          "type": "boolean"
+        },
+        "declared": {
+          "type": "boolean"
+        },
+        "holds_counters": {
+          "type": "boolean"
+        },
+        "special_summoned": {
+          "type": "boolean"
         }
       }
     },
@@ -509,7 +559,8 @@
         },
         "pick": {
           "enum": [
-            "highest_atk"
+            "highest_atk",
+            "highest_def"
           ],
           "description": "Keeps only the best cards among those that pass the filter."
         }
@@ -585,7 +636,8 @@
                 "$attack_target",
                 "$equipped",
                 "$battle_opponent",
-                "$last"
+                "$last",
+                "$event_source"
               ]
             }
           ]
@@ -618,7 +670,8 @@
             "face_down",
             "face_up",
             "top",
-            "bottom"
+            "bottom",
+            "choose"
           ]
         },
         "attribute": {
@@ -694,8 +747,7 @@
           "$ref": "#/$defs/condition"
         },
         "multiplier": {
-          "type": "integer",
-          "minimum": 1
+          "type": "integer"
         },
         "divisor": {
           "type": "integer",
@@ -738,7 +790,8 @@
             "$attack_target",
             "$equipped",
             "$battle_opponent",
-            "$last"
+            "$last",
+            "$event_source"
           ],
           "description": "The card whose stats an atk/def/base_* mode reads."
         },
@@ -768,6 +821,33 @@
         "def": {
           "type": "integer",
           "minimum": 0
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "operations"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "condition": {
+                "$ref": "#/$defs/condition"
+              },
+              "operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/operation"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -830,11 +910,15 @@
         },
         "reason": {
           "type": "string"
+        },
+        "mode": {
+          "type": "string"
         }
       }
     },
     "op": {
       "enum": [
+        "absorb",
         "add_counter",
         "allow_fusion",
         "attack_cost",
@@ -842,14 +926,18 @@
         "attack_lock",
         "attack_response_lock",
         "banish",
+        "banish_all",
         "battle_damage_modifier",
         "battle_damage_zero",
+        "battle_phase_lock",
         "battle_position_lock",
         "change_position",
+        "choose",
         "control",
         "control_lock",
         "copy",
         "damage",
+        "declare",
         "declare_name",
         "destroy",
         "destroy_at_end",
@@ -862,6 +950,7 @@
         "end_battle_phase",
         "equip",
         "excavate",
+        "excavate_monster",
         "extra_attack",
         "fusion",
         "gain_lp",
@@ -873,19 +962,23 @@
         "mill",
         "modify_atk",
         "modify_def",
+        "modify_level",
         "must_attack",
         "negate",
         "negate_activation",
         "negate_attack",
         "negate_battle_victims",
         "none",
+        "offer_cards",
         "pay_lp",
         "piercing",
         "place_counter",
+        "place_face_up",
         "prevent_battle_damage",
         "redirect_attack",
         "redirect_battle_damage",
         "remove_counter",
+        "reset_duelists",
         "return_to_deck",
         "return_to_extra",
         "return_to_hand",
@@ -907,10 +1000,13 @@
         "summon_lock",
         "summon_response_lock",
         "summon_token",
+        "swap_deck_and_graveyard",
         "take_control",
         "toss_coin",
         "union_equip",
-        "union_unequip"
+        "union_unequip",
+        "win_countdown",
+        "win_duel"
       ]
     }
   }

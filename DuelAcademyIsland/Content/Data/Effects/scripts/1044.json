@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 1044,
+  "name": "Sasuke Samurai #4",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card battles a monster, toss a coin and call heads or tails before damage calculation. If you call it right, destroy the opponent's monster with this effect.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1044_toss",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "destroy",
+              "target": "$battle_opponent",
+              "reason": "Sasuke Samurai #4"
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "source_text": "If this card battles a monster, toss a coin and call heads or tails before damage calculation. If you call it right, destroy the opponent's monster with this effect."
+    }
+  ]
+}

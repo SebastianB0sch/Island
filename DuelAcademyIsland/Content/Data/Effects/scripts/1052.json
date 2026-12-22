@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 1052,
+  "name": "Invasion of Flames",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is Normal Summoned successfully, no Trap Cards can be activated.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1052_silence",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "summon_response_lock",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "When this card is Normal Summoned successfully, no Trap Cards can be activated."
+    }
+  ]
+}

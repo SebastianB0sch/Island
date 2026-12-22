@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "card_id": 1072,
+  "name": "Castle Gate",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be destroyed during battle. When this card is face up in Attack Position, sacrificing one Monster on your Field that is level 5 or below will inflict damage on your opponent's Life Points equal to that monster's original ATK. This effect can only be used once per turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1072_wall",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "battle"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be destroyed during battle. When this card is face up in Attack Position, sacrificing one Monster on your Field that is level 5 or below will inflict damage on your opponent's Life Points equal to that monster's original ATK. This effect can only be used once per turn."
+    },
+    {
+      "id": "1072_hurl",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Castle Gate",
+          "mode": "base_atk",
+          "of": "$cost"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase",
+            "position": "attack"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "level_max": 5
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "level_max": 5
+            }
+          }
+        }
+      ],
+      "source_text": "This card cannot be destroyed during battle. When this card is face up in Attack Position, sacrificing one Monster on your Field that is level 5 or below will inflict damage on your opponent's Life Points equal to that monster's original ATK. This effect can only be used once per turn."
+    }
+  ]
+}

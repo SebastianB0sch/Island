@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 931,
+  "name": "D. D. Assailant",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is destroyed as a result of battle with your opponent's monster, remove from play both this card and the opponent's monster that destroyed this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "931_rift",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$battle_opponent",
+          "reason": "D. D. Assailant"
+        },
+        {
+          "op": "banish",
+          "target": "$self",
+          "reason": "D. D. Assailant"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "D. D. Assailant"
+      },
+      "source_text": "When this card is destroyed as a result of battle with your opponent's monster, remove from play both this card and the opponent's monster that destroyed this card."
+    }
+  ]
+}

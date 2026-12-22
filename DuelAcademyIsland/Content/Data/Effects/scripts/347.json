@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 347,
+  "name": "Gear Golem the Moving Fortress",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Pay 800 Life Points. This card can attack your opponent's Life Points directly this turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "347_advance",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 800
+        }
+      ],
+      "source_text": "Pay 800 Life Points. This card can attack your opponent's Life Points directly this turn."
+    }
+  ]
+}

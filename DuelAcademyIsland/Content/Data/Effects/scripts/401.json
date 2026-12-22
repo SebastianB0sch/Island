@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 401,
+  "name": "Change of Heart",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select and control 1 opposing monster (regardless of position) on the field until the end of your turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "401_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "take_control",
+          "target": "$target"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "Select and control 1 opposing monster (regardless of position) on the field until the end of your turn."
+    }
+  ]
+}

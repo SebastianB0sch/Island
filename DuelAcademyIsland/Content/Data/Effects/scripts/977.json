@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 977,
+  "name": "Nubian Guard",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can return 1 Continuous Spell Card from your Graveyard to the top of your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "977_recall",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": "$target",
+          "destination": "deck_top",
+          "reason": "Nubian Guard"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Spell",
+          "subtype": "Continuous"
+        }
+      },
+      "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can return 1 Continuous Spell Card from your Graveyard to the top of your Deck."
+    }
+  ]
+}

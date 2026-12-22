@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 54,
+  "name": "Dream Clown",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is changed from Attack Position to Defense Position, select and destroy 1 monster on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "54_jeer",
+      "trigger": "on_position_change",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Dream Clown"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "position": "defense",
+        "name": "Dream Clown"
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "When this card is changed from Attack Position to Defense Position, select and destroy 1 monster on your opponent's side of the field."
+    }
+  ]
+}

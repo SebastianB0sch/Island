@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "card_id": 1183,
+  "name": "Fusion Recovery",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Add 1 \"Polymerization\", and 1 Fusion Material Monster that was used for a Fusion Summon, from your Graveyard to your hand.",
+  "notes": [
+    "Any monster in the Graveyard may be taken as the Fusion Material."
+  ],
+  "scripts": [
+    {
+      "id": "1183_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Polymerization"
+            }
+          }
+        },
+        {
+          "op": "return_to_hand",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Polymerization"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "Add 1 \"Polymerization\", and 1 Fusion Material Monster that was used for a Fusion Summon, from your Graveyard to your hand."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 747,
+  "name": "XYZ-Dragon Cannon",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"X-Head Cannon\" + \"Y-Dragon Head\" + \"Z-Metal Tank\" This monster can only be Special Summoned by removing from play the above monsters on your side of the field. You do not use \"Polymerization\" to Special Summon this monster from your Fusion Deck. Discard 1 card from your hand to destroy 1 card on your opponent's side of the field.",
+  "notes": [
+    "The engine performs the contact fusion."
+  ],
+  "scripts": [
+    {
+      "id": "747_cannon",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "XYZ-Dragon Cannon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "hand_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "opponent_field_cards",
+        "count": 1
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "\"X-Head Cannon\" + \"Y-Dragon Head\" + \"Z-Metal Tank\" This monster can only be Special Summoned by removing from play the above monsters on your side of the field. You do not use \"Polymerization\" to Special Summon this monster from your Fusion Deck. Discard 1 card from your hand to destroy 1 card on your opponent's side of the field."
+    }
+  ]
+}

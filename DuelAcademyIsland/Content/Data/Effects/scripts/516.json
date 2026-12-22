@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 516,
+  "name": "Injection Fairy Lily",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card's effect can be activated only during the Damage Step of either player's turn. Pay 2000 Life Points to increase the ATK of this monster by 3000 points only during the Damage Step.",
+  "notes": [
+    "Offered in the Damage Step of either player's turn when it battles a monster."
+  ],
+  "scripts": [
+    {
+      "id": "516_inject",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 3000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {}
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 2000
+        }
+      ],
+      "source_text": "This card's effect can be activated only during the Damage Step of either player's turn. Pay 2000 Life Points to increase the ATK of this monster by 3000 points only during the Damage Step."
+    }
+  ]
+}

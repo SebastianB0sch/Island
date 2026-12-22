@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "card_id": 1117,
+  "name": "Megarock Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by removing from play a Rock-Type monster(s) in your Graveyard. The original ATK and DEF of this card become the number of Rock-Type monsters you removed from play when you Special Summoned this card x 700 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1117_rise",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        },
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 700,
+          "mode": "per_cost"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 700,
+          "mode": "per_cost"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "monster_type": "Rock"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": {
+              "min": 1,
+              "max": 20
+            },
+            "filter": {
+              "monster_type": "Rock"
+            }
+          }
+        }
+      ],
+      "source_text": "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by removing from play a Rock-Type monster(s) in your Graveyard. The original ATK and DEF of this card become the number of Rock-Type monsters you removed from play when you Special Summoned this card x 700 points."
+    }
+  ]
+}

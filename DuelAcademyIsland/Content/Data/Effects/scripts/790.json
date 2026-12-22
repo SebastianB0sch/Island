@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "card_id": 790,
+  "name": "Royal Magical Library",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card (max. 3). Remove 3 Spell Counters from this card to draw 1 card from your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "790_charge",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "spell",
+          "amount": 1,
+          "max": 3
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        },
+        "field_scan": true
+      },
+      "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card (max. 3). Remove 3 Spell Counters from this card to draw 1 card from your Deck."
+    },
+    {
+      "id": "790_read",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Royal Magical Library"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_counter": {
+          "counter": "spell",
+          "min": 3
+        }
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 3
+        }
+      ],
+      "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card (max. 3). Remove 3 Spell Counters from this card to draw 1 card from your Deck."
+    }
+  ]
+}

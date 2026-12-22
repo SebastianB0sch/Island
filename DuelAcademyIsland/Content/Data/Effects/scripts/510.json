@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 510,
+  "name": "Kryuel",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is sent to the Graveyard as a result of battle, toss a coin and call it. If you call it right, destroy 1 monster on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "510_curse",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "destroy",
+              "target": {
+                "zone": "opponent_monster",
+                "count": 1
+              },
+              "reason": "Kryuel"
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Kryuel"
+      },
+      "source_text": "When this card is sent to the Graveyard as a result of battle, toss a coin and call it. If you call it right, destroy 1 monster on your opponent's side of the field."
+    }
+  ]
+}

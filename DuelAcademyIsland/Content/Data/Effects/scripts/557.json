@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 557,
+  "name": "Gravity Bind",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "All monsters of Level 4 or higher cannot attack. Their positions may still be changed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "557_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "All monsters of Level 4 or higher cannot attack. Their positions may still be changed."
+    },
+    {
+      "id": "557_bind",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "level_min": 4
+            }
+          },
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "All monsters of Level 4 or higher cannot attack. Their positions may still be changed."
+    }
+  ]
+}

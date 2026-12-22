@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "card_id": 472,
+  "name": "Imperial Order",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, negate the effects of all Spell Cards. Pay 700 Life Points during each of your Standby Phases. If you cannot, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "472_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "As long as this card remains face-up on the field, negate the effects of all Spell Cards. Pay 700 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "472_order",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "lock_activation",
+          "player": "both",
+          "mode": "spell_effect"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "As long as this card remains face-up on the field, negate the effects of all Spell Cards. Pay 700 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "472_upkeep_fail",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Imperial Order"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_max": 700
+      },
+      "source_text": "As long as this card remains face-up on the field, negate the effects of all Spell Cards. Pay 700 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    },
+    {
+      "id": "472_upkeep",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "pay_lp",
+          "amount": 700
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self",
+        "lp_min": 701
+      },
+      "source_text": "As long as this card remains face-up on the field, negate the effects of all Spell Cards. Pay 700 Life Points during each of your Standby Phases. If you cannot, this card is destroyed."
+    }
+  ]
+}

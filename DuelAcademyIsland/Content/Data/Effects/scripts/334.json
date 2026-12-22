@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "card_id": 334,
+  "name": "Thousand-Eyes Restrict",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Relinquished\" + \"Thousand-Eyes Idol\" As long as this card remains face-up on the field, other monsters cannot change their positions or attack. This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Thousand-Eyes Restrict\". You may use this effect only once per turn and can equip \"Thousand-Eyes Restrict\" with only 1 monster at a time. When \"Thousand-Eyes Restrict\" is destroyed in battle, the equipped monster is destroyed instead of \"Thousand-Eyes Restrict\".",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "334_absorb",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "absorb",
+          "target": "$target"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "custom": "equipped_to_source",
+              "card_type": "Monster"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "\"Relinquished\" + \"Thousand-Eyes Idol\" As long as this card remains face-up on the field, other monsters cannot change their positions or attack. This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Thousand-Eyes Restrict\". You may use this effect only once per turn and can equip \"Thousand-Eyes Restrict\" with only 1 monster at a time. When \"Thousand-Eyes Restrict\" is destroyed in battle, the equipped monster is destroyed instead of \"Thousand-Eyes Restrict\"."
+    },
+    {
+      "id": "334_powers",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 0,
+          "mode": "equipped_atk"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 0,
+          "mode": "equipped_def"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Relinquished\" + \"Thousand-Eyes Idol\" As long as this card remains face-up on the field, other monsters cannot change their positions or attack. This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Thousand-Eyes Restrict\". You may use this effect only once per turn and can equip \"Thousand-Eyes Restrict\" with only 1 monster at a time. When \"Thousand-Eyes Restrict\" is destroyed in battle, the equipped monster is destroyed instead of \"Thousand-Eyes Restrict\"."
+    },
+    {
+      "id": "334_gaze",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "is_self": false
+            }
+          },
+          "mode": "cannot_attack"
+        },
+        {
+          "op": "battle_position_lock",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "is_self": false
+            }
+          },
+          "mode": "cannot_change"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Relinquished\" + \"Thousand-Eyes Idol\" As long as this card remains face-up on the field, other monsters cannot change their positions or attack. This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Thousand-Eyes Restrict\". You may use this effect only once per turn and can equip \"Thousand-Eyes Restrict\" with only 1 monster at a time. When \"Thousand-Eyes Restrict\" is destroyed in battle, the equipped monster is destroyed instead of \"Thousand-Eyes Restrict\"."
+    }
+  ]
+}

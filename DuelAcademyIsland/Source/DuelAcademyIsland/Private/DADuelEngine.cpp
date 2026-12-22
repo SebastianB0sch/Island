@@ -4910,6 +4910,7 @@ void FDuelEngine::AttachEquip(FDuelCard& Equip, FDuelCard& Target)
 	if (EffectRuntime)
 	{
 		EffectRuntime->RecomputeContinuous();
+		EffectRuntime->OnEquipped(Equip, Target);
 	}
 }
 
@@ -5001,6 +5002,7 @@ void FDuelEngine::CloseTurn(EDuelOwner Side)
 
 int32 FDuelEngine::InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner)
 {
+	LastDamageReason = Reason;
 	if (Amount <= 0 || bWinnerSet)
 	{
 		return 0;

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 441,
+  "name": "Banisher of the Light",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, any card sent to the Graveyard is removed from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "441_banish",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "banish_all"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "As long as this card remains face-up on the field, any card sent to the Graveyard is removed from play."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 709,
+  "name": "Toon Table of Contents",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Add 1 card from your Deck to your hand that includes \"Toon\" in its card name, or is named \"Manga Ryu-Ran\".",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "709_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "search",
+          "target": "$target",
+          "destination": "hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "any": [
+            {
+              "name_contains": "Toon"
+            },
+            {
+              "name": "Manga Ryu-Ran"
+            }
+          ]
+        }
+      },
+      "source_text": "Add 1 card from your Deck to your hand that includes \"Toon\" in its card name, or is named \"Manga Ryu-Ran\"."
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "card_id": 1190,
+  "name": "Spiritual Earth Art - Kurogane",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Tribute 1 EARTH monster on your side of the field. Special Summon 1 Level 4 or lower EARTH monster from your Graveyard, except the Tributed monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1190_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "attribute": "EARTH",
+              "level_max": 4,
+              "ref": "other_card",
+              "card_type": "Monster"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "attribute": "EARTH"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "attribute": "EARTH",
+              "level_max": 4,
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "attribute": "EARTH"
+            }
+          }
+        }
+      ],
+      "source_text": "Tribute 1 EARTH monster on your side of the field. Special Summon 1 Level 4 or lower EARTH monster from your Graveyard, except the Tributed monster."
+    }
+  ]
+}

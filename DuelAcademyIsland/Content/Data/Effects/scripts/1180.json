@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "card_id": 1180,
+  "name": "Batteryman C",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If all \"Batteryman C\"(s) on your side of the field are in Attack Position, increase the ATK of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field. If all \"Batteryman C\"(s) on your side of the field are in Defense Position, increase the DEF of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1180_charge",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "monster_type": "Machine",
+              "face_up": true
+            }
+          },
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Batteryman C",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Batteryman C",
+              "face_up": true,
+              "position": "defense"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "If all \"Batteryman C\"(s) on your side of the field are in Attack Position, increase the ATK of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field. If all \"Batteryman C\"(s) on your side of the field are in Defense Position, increase the DEF of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field."
+    },
+    {
+      "id": "1180_store",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_def",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "monster_type": "Machine",
+              "face_up": true
+            }
+          },
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Batteryman C",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Batteryman C",
+              "face_up": true,
+              "position": "attack"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "If all \"Batteryman C\"(s) on your side of the field are in Attack Position, increase the ATK of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field. If all \"Batteryman C\"(s) on your side of the field are in Defense Position, increase the DEF of all Machine-Type monsters on your side of the field by 500 points for each \"Batteryman C\" on your side of the field."
+    }
+  ]
+}

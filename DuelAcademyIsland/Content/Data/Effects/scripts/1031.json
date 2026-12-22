@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 1031,
+  "name": "Tricky",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can be Special Summoned from your Hand by discarding one other card from your Hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1031_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "hand_min": 2
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "is_self": false
+            }
+          }
+        }
+      ],
+      "source_text": "This card can be Special Summoned from your Hand by discarding one other card from your Hand."
+    }
+  ]
+}

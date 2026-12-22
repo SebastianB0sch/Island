@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "card_id": 281,
+  "name": "Eternal Rest",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroys all monsters equipped with Equip Cards.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "281_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "equipped_min": 1
+            }
+          },
+          "reason": "Eternal Rest"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "all_monsters",
+        "count_filter": {
+          "equipped_min": 1
+        },
+        "count_min": 1
+      },
+      "source_text": "Destroys all monsters equipped with Equip Cards."
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 359,
+  "name": "The Last Warrior from Another Planet",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Zombyra the Dark\" + \"Maryokutai\" When this card is Special Summoned, destroy all monsters on your side of the field except this card. As long as this card remains face-up on the field, both player cannot Summon (including Flip Summon or Special Summon) any monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "359_solo",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "is_self": false
+            }
+          },
+          "reason": "The Last Warrior from Another Planet"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "\"Zombyra the Dark\" + \"Maryokutai\" When this card is Special Summoned, destroy all monsters on your side of the field except this card. As long as this card remains face-up on the field, both player cannot Summon (including Flip Summon or Special Summon) any monster."
+    },
+    {
+      "id": "359_ban",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "summon_lock",
+          "player": "both",
+          "mode": "both"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Zombyra the Dark\" + \"Maryokutai\" When this card is Special Summoned, destroy all monsters on your side of the field except this card. As long as this card remains face-up on the field, both player cannot Summon (including Flip Summon or Special Summon) any monster."
+    }
+  ]
+}

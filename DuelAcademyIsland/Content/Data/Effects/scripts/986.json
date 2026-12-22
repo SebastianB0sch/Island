@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "card_id": 986,
+  "name": "7",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When there are 3 face-up \"7\" cards on your side of the field, draw 3 cards from your Deck. Then destroy all \"7\" cards. When this card is sent directly from the field to your Graveyard, increase your Life Points by \"7\"00 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "986_jackpot",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 3,
+          "player": "self",
+          "reason": "7"
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_spell_trap",
+            "count": "all",
+            "filter": {
+              "name": "7",
+              "face_up": true
+            }
+          },
+          "reason": "7"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_spell_trap",
+        "count_filter": {
+          "name": "7",
+          "face_up": true,
+          "is_self": false
+        },
+        "count_min": 2
+      },
+      "source_text": "When there are 3 face-up \"7\" cards on your side of the field, draw 3 cards from your Deck. Then destroy all \"7\" cards. When this card is sent directly from the field to your Graveyard, increase your Life Points by \"7\"00 points."
+    },
+    {
+      "id": "986_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_spell_trap",
+        "count_filter": {
+          "name": "7",
+          "face_up": true,
+          "is_self": false
+        },
+        "count_max": 1
+      },
+      "source_text": "When there are 3 face-up \"7\" cards on your side of the field, draw 3 cards from your Deck. Then destroy all \"7\" cards. When this card is sent directly from the field to your Graveyard, increase your Life Points by \"7\"00 points."
+    },
+    {
+      "id": "986_bonus",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 700,
+          "player": "self",
+          "reason": "7"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "7",
+        "event_source_is_self": true,
+        "custom": "sent_from_field_to_graveyard"
+      },
+      "source_text": "When there are 3 face-up \"7\" cards on your side of the field, draw 3 cards from your Deck. Then destroy all \"7\" cards. When this card is sent directly from the field to your Graveyard, increase your Life Points by \"7\"00 points."
+    }
+  ]
+}

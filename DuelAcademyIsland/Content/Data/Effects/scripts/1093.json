@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "card_id": 1093,
+  "name": "Fulfillment of the Contract",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Pay 800 Life Points. Select 1 Ritual Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play.",
+  "notes": [
+    "Destroying this card removes the equipped monster from play."
+  ],
+  "scripts": [
+    {
+      "id": "1093_revive",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "attack",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        },
+        {
+          "op": "equip",
+          "target": "$last"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Ritual Monster"
+        }
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 800
+        }
+      ],
+      "source_text": "Pay 800 Life Points. Select 1 Ritual Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play."
+    },
+    {
+      "id": "1093_lapse",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$equipped",
+          "reason": "Fulfillment of the Contract"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Fulfillment of the Contract",
+        "event_source_is_self": true
+      },
+      "source_text": "Pay 800 Life Points. Select 1 Ritual Monster from your Graveyard, Special Summon it to your side of the field and equip it with this card. When this card is destroyed, remove the equipped monster from play."
+    }
+  ]
+}

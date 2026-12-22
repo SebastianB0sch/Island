@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 211,
+  "name": "Cockroach Knight",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card has been sent to the Graveyard, it is returned to the top of the Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "211_return",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": "$self",
+          "destination": "deck_top",
+          "reason": "Cockroach Knight"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Cockroach Knight",
+        "event_source_is_self": true
+      },
+      "source_text": "When this card has been sent to the Graveyard, it is returned to the top of the Deck."
+    }
+  ]
+}

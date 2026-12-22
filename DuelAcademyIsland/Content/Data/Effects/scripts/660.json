@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 660,
+  "name": "Troop Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is destroyed and sent to the Graveyard, take 1 \"Troop Dragon\" from your Deck and Special Summon it to the field in face-up Attack or Defense Position. The Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "660_troop",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Troop Dragon",
+        "event_source_is_self": true
+      },
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "name": "Troop Dragon"
+        }
+      },
+      "source_text": "When this card is destroyed and sent to the Graveyard, take 1 \"Troop Dragon\" from your Deck and Special Summon it to the field in face-up Attack or Defense Position. The Deck is then shuffled."
+    }
+  ]
+}

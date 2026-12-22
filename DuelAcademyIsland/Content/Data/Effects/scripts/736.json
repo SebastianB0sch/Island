@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "card_id": 736,
+  "name": "Dark Room of Nightmare",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time you inflict damage other than Battle Damage to your opponent's Life Points, inflict 300 points of Direct Damage to your opponent's Life Points. This card's effect is not applied to the effect of \"Dark Room of Nightmare\".",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "736_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Each time you inflict damage other than Battle Damage to your opponent's Life Points, inflict 300 points of Direct Damage to your opponent's Life Points. This card's effect is not applied to the effect of \"Dark Room of Nightmare\"."
+    },
+    {
+      "id": "736_echo",
+      "trigger": "on_damage_taken",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Dark Room of Nightmare"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "custom": "effect_damage_to_opponent"
+      },
+      "source_text": "Each time you inflict damage other than Battle Damage to your opponent's Life Points, inflict 300 points of Direct Damage to your opponent's Life Points. This card's effect is not applied to the effect of \"Dark Room of Nightmare\"."
+    }
+  ]
+}

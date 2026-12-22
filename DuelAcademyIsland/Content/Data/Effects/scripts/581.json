@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 581,
+  "name": "Fire Sorcerer",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Randomly select 2 cards from your hand and remove them from play to inflict 800 points of Direct Damage to your opponent's Life Points.",
+  "notes": [
+    "Its controller picks the two cards."
+  ],
+  "scripts": [
+    {
+      "id": "581_ritual",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_hand",
+            "count": 2
+          },
+          "reason": "Fire Sorcerer"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 800,
+          "player": "opponent",
+          "reason": "Fire Sorcerer"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster",
+        "hand_min": 2
+      },
+      "source_text": "FLIP: Randomly select 2 cards from your hand and remove them from play to inflict 800 points of Direct Damage to your opponent's Life Points."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 714,
+  "name": "Card of Sanctity",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each player draws cards until they have 6 cards in their hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "714_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 6,
+          "mode": "until",
+          "player": "self",
+          "reason": "Card of Sanctity"
+        },
+        {
+          "op": "draw",
+          "count": 6,
+          "mode": "until",
+          "player": "opponent",
+          "reason": "Card of Sanctity"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Each player draws cards until they have 6 cards in their hand."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 1137,
+  "name": "Minefield Eruption",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 1000 points of damage to your opponent's Life Points for each face-up \"Mine Golem\" on your side of the field. After that, destroy all face-up \"Mine Golem\"(s) on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1137_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Minefield Eruption",
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Mine Golem",
+            "face_up": true
+          }
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "name": "Mine Golem",
+              "face_up": true
+            }
+          },
+          "reason": "Minefield Eruption"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "name": "Mine Golem",
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "Inflict 1000 points of damage to your opponent's Life Points for each face-up \"Mine Golem\" on your side of the field. After that, destroy all face-up \"Mine Golem\"(s) on your side of the field."
+    }
+  ]
+}

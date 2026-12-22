@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "card_id": 358,
+  "name": "Satellite Cannon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be destroyed in battles with monsters that are Level 7 or below. This card receives an additional 1000 ATK Points each time you reach an End Phase. After each attack, this card's ATK returns to 0.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "358_shield",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "battle"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "level_max": 7
+        }
+      },
+      "source_text": "This card cannot be destroyed in battles with monsters that are Level 7 or below. This card receives an additional 1000 ATK Points each time you reach an End Phase. After each attack, this card's ATK returns to 0."
+    },
+    {
+      "id": "358_charge",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self"
+      },
+      "source_text": "This card cannot be destroyed in battles with monsters that are Level 7 or below. This card receives an additional 1000 ATK Points each time you reach an End Phase. After each attack, this card's ATK returns to 0."
+    },
+    {
+      "id": "358_vent",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 0,
+          "mode": "become"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking"
+      },
+      "source_text": "This card cannot be destroyed in battles with monsters that are Level 7 or below. This card receives an additional 1000 ATK Points each time you reach an End Phase. After each attack, this card's ATK returns to 0."
+    }
+  ]
+}

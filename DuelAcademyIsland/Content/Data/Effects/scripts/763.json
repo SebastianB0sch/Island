@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "card_id": 763,
+  "name": "Paladin of White Dragon",
+  "card_type": "Ritual Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster can only be Ritual Summoned with the Ritual Spell Card, \"White Dragon Ritual\" You must also offer monsters whose total Level Stars equal 4 or more as a Tribute from the field or your hand. When this monster attacks a face-down Defense Position monster, destroy the face-down monster immediately with this card's effect without flipping it face-up or damage calculation. You can Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or your Deck by offering this card as a Tribute during your Main Phase. (\"Blue-Eyes White Dragon\" cannot attack during that turn.)",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "763_pierce",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attack_target",
+          "reason": "Paladin of White Dragon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {
+          "position": "face_down"
+        }
+      },
+      "source_text": "This monster can only be Ritual Summoned with the Ritual Spell Card, \"White Dragon Ritual\" You must also offer monsters whose total Level Stars equal 4 or more as a Tribute from the field or your hand. When this monster attacks a face-down Defense Position monster, destroy the face-down monster immediately with this card's effect without flipping it face-up or damage calculation. You can Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or your Deck by offering this card as a Tribute during your Main Phase. (\"Blue-Eyes White Dragon\" cannot attack during that turn.)"
+    },
+    {
+      "id": "763_call",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Blue-Eyes White Dragon"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        },
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "name": "Blue-Eyes White Dragon"
+            }
+          },
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "any": [
+              {
+                "count_zone": "self_hand",
+                "count_filter": {
+                  "name": "Blue-Eyes White Dragon"
+                },
+                "count_min": 1
+              },
+              {
+                "count_zone": "self_deck",
+                "count_filter": {
+                  "name": "Blue-Eyes White Dragon"
+                },
+                "count_min": 1
+              }
+            ]
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": "$self"
+        }
+      ],
+      "source_text": "This monster can only be Ritual Summoned with the Ritual Spell Card, \"White Dragon Ritual\" You must also offer monsters whose total Level Stars equal 4 or more as a Tribute from the field or your hand. When this monster attacks a face-down Defense Position monster, destroy the face-down monster immediately with this card's effect without flipping it face-up or damage calculation. You can Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or your Deck by offering this card as a Tribute during your Main Phase. (\"Blue-Eyes White Dragon\" cannot attack during that turn.)"
+    }
+  ]
+}
