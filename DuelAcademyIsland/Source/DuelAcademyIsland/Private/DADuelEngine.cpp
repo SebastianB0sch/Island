@@ -172,6 +172,8 @@ void FDuelEngine::ResetDuelState()
 	bScenarioActive = false;
 	ActiveScenario = FDuelScenario();
 	ScenarioPlayerTurns = 0;
+	DuelTurnLimit = 0;
+	DuelTimeLimitSeconds = 0.f;
 	ScenarioElapsedSeconds = 0.f;
 
 	AnteState.bTransferred = false;
@@ -395,12 +397,17 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 
 	// Puzzle/exam turn limits count player turns only, which is how the GBA
 	// timed duels describe their limit.
-	if (bScenarioActive && Side == EDuelOwner::Player)
+	if (Side == EDuelOwner::Player)
 	{
 		++ScenarioPlayerTurns;
-		if (ActiveScenario.TurnLimit > 0 && ScenarioPlayerTurns > ActiveScenario.TurnLimit)
+		if (bScenarioActive && ActiveScenario.TurnLimit > 0 && ScenarioPlayerTurns > ActiveScenario.TurnLimit)
 		{
 			EndDuel(EDuelOwner::Opponent, TEXT("The turn limit was reached."));
+			return;
+		}
+		if (DuelTurnLimit > 0 && ScenarioPlayerTurns > DuelTurnLimit)
+		{
+			EndDuelOnLifePoints(TEXT("The turn limit was reached."));
 			return;
 		}
 	}
@@ -978,6 +985,16 @@ void FDuelEngine::EndDuelAsDraw(const FString& Reason)
 	FinalizeResultStats();
 	ResolveAnteOnDuelEnd();
 	FinishDuelBookkeeping();
+}
+
+void FDuelEngine::EndDuelOnLifePoints(const FString& Reason)
+{
+	if (Player.LP == Opponent.LP)
+	{
+		EndDuelAsDraw(Reason);
+		return;
+	}
+	EndDuel(Player.LP > Opponent.LP ? EDuelOwner::Player : EDuelOwner::Opponent, Reason);
 }
 
 void FDuelEngine::FinishDuelBookkeeping()
@@ -9781,20 +9798,32 @@ bool FDuelEngine::StartScenario(const FDuelScenario& Scenario, FString& OutError
 
 int32 FDuelEngine::GetScenarioTurnsRemaining() const
 {
-	if (!bScenarioActive || ActiveScenario.TurnLimit <= 0)
-	{
-		return 0;
-	}
-	return FMath::Max(0, ActiveScenario.TurnLimit - ScenarioPlayerTurns);
+	const int32 Limit = GetTurnLimit();
+	return Limit > 0 ? FMath::Max(0, Limit - ScenarioPlayerTurns) : 0;
+}
+
+void FDuelEngine::SetDuelLimits(int32 MaxPlayerTurns, float MaxSeconds)
+{
+	DuelTurnLimit = FMath::Max(0, MaxPlayerTurns);
+	DuelTimeLimitSeconds = FMath::Max(0.f, MaxSeconds);
 }
 
 bool FDuelEngine::CheckScenarioTimeout(float ElapsedSeconds)
 {
-	if (!bScenarioActive || bWinnerSet)
+	if (bWinnerSet)
 	{
 		return false;
 	}
 	ScenarioElapsedSeconds = FMath::Max(ScenarioElapsedSeconds, ElapsedSeconds);
+	if (!bScenarioActive)
+	{
+		if (DuelTimeLimitSeconds > 0.f && ScenarioElapsedSeconds > DuelTimeLimitSeconds)
+		{
+			EndDuelOnLifePoints(TEXT("The time limit was reached."));
+			return true;
+		}
+		return false;
+	}
 	if (ActiveScenario.TimeLimitSeconds > 0.f && ScenarioElapsedSeconds > ActiveScenario.TimeLimitSeconds)
 	{
 		EndDuel(EDuelOwner::Opponent, TEXT("The time limit was reached."));

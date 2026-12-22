@@ -114,6 +114,17 @@ struct FDAEDeckSaveData
 	TArray<FDAEDeck> Decks;
 };
 
+/** One deck on the duel screen's deck picker. */
+struct FDADuelDeckOption
+{
+	/** Deck.Id is the id the duel engine resolves. */
+	FStarterDeckDef Deck;
+	/** The player's own deck, as opposed to a shipped starter deck. */
+	bool bPlayerDeck = false;
+	/** Why the deck cannot duel; empty for a legal deck. */
+	FString Problem;
+};
+
 UCLASS()
 class DUELACADEMYISLAND_API UDADeckLogic : public UGameInstanceSubsystem, public IDASavePayloadProvider, public IDAProfileDeckInterface
 {
@@ -153,6 +164,18 @@ public:
 	FString GetActiveDeckId() const override { return ActiveDeckId; }
 
 	const FDAEDeck* GetActiveDeck() const;
+
+	// ----------------------------------------------------------------- duels
+
+	/**
+	 * Decks the duel screen can offer: the player's own decks (active first),
+	 * then the shipped starter decks.  Legal player decks are registered with
+	 * the card database, so the returned id can go straight to FDuelEngine.
+	 */
+	TArray<FDADuelDeckOption> GetDuelDeckOptions() const;
+
+	/** Registers the active deck for a duel; fails with the reason it is not legal. */
+	bool PrepareActiveDuelDeck(FString& OutDuelDeckId, FString& OutError) const;
 
 	// ------------------------------------------------------------ validation
 

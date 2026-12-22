@@ -606,6 +606,57 @@ FDuelRulesSelfTestReport FDuelRulesSelfTest::Run(UCardDatabaseSubsystem* Databas
 		}
 	}
 
+	// ---- limited duels (practical exam) -----------------------------------
+	{
+		auto PlayOut = [](FDuelEngine& Duel)
+		{
+			FString Ignored;
+			for (int32 Step = 0; Step < 400 && !Duel.IsOver(); ++Step)
+			{
+				if (Duel.HasPendingChoice())
+				{
+					Duel.AutoAnswerPendingChoice(&Ignored);
+				}
+				else if (Duel.IsAwaitingAi())
+				{
+					Duel.RunOpponentTurn();
+				}
+				else if (Duel.IsAwaitingDiscard())
+				{
+					Duel.DiscardFromHand(Duel.GetSide(EDuelOwner::Player).Hand[0].Uid, Ignored);
+				}
+				else
+				{
+					Duel.EndTurn();
+				}
+			}
+		};
+		FDuelEngine Limited(Database, 48);
+		Limited.Start(TEXT("fire"), TEXT("water"));
+		Limited.SetDuelLimits(2, 60.f);
+		Report.Check(!Limited.IsScenarioActive() && Limited.GetScenarioTurnsRemaining() == 1,
+			TEXT("a limited duel counts the player's first turn"));
+		PlayOut(Limited);
+		const int32 PlayerLp = Limited.GetSide(EDuelOwner::Player).LP;
+		const int32 OpponentLp = Limited.GetSide(EDuelOwner::Opponent).LP;
+		Report.Check(Limited.IsOver() && Limited.GetScenarioPlayerTurnsTaken() == 3
+			&& Limited.GetResultStats().EndReason.Contains(TEXT("turn limit")),
+			TEXT("a limited duel stops when the player's turns run out"));
+		Report.Check(Limited.IsDraw() ? PlayerLp == OpponentLp
+			: (Limited.GetWinner() == EDuelOwner::Player) == (PlayerLp > OpponentLp),
+			TEXT("a duel stopped by its turn limit is decided on Life Points"));
+
+		FDuelEngine Timed(Database, 49);
+		Timed.Start(TEXT("fire"), TEXT("water"));
+		Report.Check(!Timed.CheckScenarioTimeout(100000.f), TEXT("an ordinary duel has no time limit"));
+		FDuelEngine TimeLimited(Database, 49);
+		TimeLimited.Start(TEXT("fire"), TEXT("water"));
+		TimeLimited.SetDuelLimits(0, 60.f);
+		Report.Check(!TimeLimited.CheckScenarioTimeout(59.f), TEXT("a time-limited duel runs until its limit"));
+		Report.Check(TimeLimited.CheckScenarioTimeout(61.f) && TimeLimited.IsDraw(),
+			TEXT("a duel stopped by its time limit at equal Life Points is a draw"));
+	}
+
 	// ---- draw semantics / simultaneous endings ---------------------------
 	{
 		const FCardRecord* Sparks = FindRecordByPredicate(Database, [](const FCardRecord& Card)

@@ -1071,6 +1071,110 @@ bool UDADeckLogic::SetActiveDeck(const FString& DeckId, FString& OutError)
 	return true;
 }
 
+namespace
+{
+	/** A player deck may share its id with the starter it came from, so duels use a prefixed id. */
+	FStarterDeckDef MakeDuelDeck(const FDAEDeck& Deck, bool bActive)
+	{
+		FStarterDeckDef Result;
+		Result.Id = TEXT("player:") + Deck.Id;
+		Result.Name = Deck.Name;
+		Result.Subtitle = bActive ? TEXT("Your active Deck") : TEXT("Your Deck");
+		Result.Description = TEXT("Built in the Deck Editor from the cards you own.");
+		Result.Accent = TEXT("#e6c65c");
+		Result.Cards = Deck.Main;
+		Result.Extra = Deck.Extra;
+		return Result;
+	}
+
+	/** The first rule the deck breaks, with the card's name where there is one. */
+	FString DescribeDeckProblem(const TArray<FDAEDeckError>& Errors, const UCardDatabaseSubsystem* Database)
+	{
+		if (Errors.Num() == 0)
+		{
+			return TEXT("This Deck is not legal.");
+		}
+		const FCardRecord* Card = Database && Errors[0].CardId > 0 ? Database->FindCard(Errors[0].CardId) : nullptr;
+		return Card ? FString::Printf(TEXT("%s: %s"), *Card->Name, *Errors[0].Message) : Errors[0].Message;
+	}
+}
+
+TArray<FDADuelDeckOption> UDADeckLogic::GetDuelDeckOptions() const
+{
+	TArray<FDADuelDeckOption> Options;
+	UGameInstance* GI = GetGameInstance();
+	UCardDatabaseSubsystem* Database = GI ? GI->GetSubsystem<UCardDatabaseSubsystem>() : nullptr;
+	if (!Database)
+	{
+		return Options;
+	}
+
+	auto AddPlayerDeck = [this, Database, &Options](const FDAEDeck& Deck, bool bActive)
+	{
+		FDADuelDeckOption Option;
+		Option.Deck = MakeDuelDeck(Deck, bActive);
+		Option.bPlayerDeck = true;
+		TArray<FDAEDeckError> Errors;
+		if (!ValidateDeck(Deck, Errors))
+		{
+			Option.Problem = DescribeDeckProblem(Errors, Database);
+		}
+		else if (!Database->RegisterDeck(Option.Deck))
+		{
+			Option.Problem = TEXT("This Deck could not be prepared for a duel.");
+		}
+		Options.Add(MoveTemp(Option));
+	};
+
+	const FDAEDeck* Active = GetActiveDeck();
+	if (Active)
+	{
+		AddPlayerDeck(*Active, true);
+	}
+	for (const FDAEDeck& Deck : PlayerDecks)
+	{
+		if (&Deck != Active)
+		{
+			AddPlayerDeck(Deck, false);
+		}
+	}
+	for (const FStarterDeckDef& Starter : Database->GetDecks())
+	{
+		FDADuelDeckOption Option;
+		Option.Deck = Starter;
+		Options.Add(MoveTemp(Option));
+	}
+	return Options;
+}
+
+bool UDADeckLogic::PrepareActiveDuelDeck(FString& OutDuelDeckId, FString& OutError) const
+{
+	OutDuelDeckId.Reset();
+	OutError.Reset();
+	UGameInstance* GI = GetGameInstance();
+	UCardDatabaseSubsystem* Database = GI ? GI->GetSubsystem<UCardDatabaseSubsystem>() : nullptr;
+	const FDAEDeck* Active = GetActiveDeck();
+	if (!Database || !Active)
+	{
+		OutError = TEXT("You have no active Deck.");
+		return false;
+	}
+	TArray<FDAEDeckError> Errors;
+	if (!ValidateDeck(*Active, Errors))
+	{
+		OutError = DescribeDeckProblem(Errors, Database);
+		return false;
+	}
+	const FStarterDeckDef Deck = MakeDuelDeck(*Active, true);
+	if (!Database->RegisterDeck(Deck))
+	{
+		OutError = TEXT("Your active Deck could not be prepared for a duel.");
+		return false;
+	}
+	OutDuelDeckId = Deck.Id;
+	return true;
+}
+
 TArray<FStarterDeckDef> UDADeckLogic::GetStarterDecks() const
 {
 	UGameInstance* GI = GetGameInstance();

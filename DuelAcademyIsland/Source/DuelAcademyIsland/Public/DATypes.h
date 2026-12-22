@@ -38,6 +38,13 @@ struct FDAMessage
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	FString Body;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
+	FLinearColor Accent = FLinearColor(1.f, 0.75f, 0.2f);
+
+	/** Seconds the panel stays up (0 = until dismissed). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
+	float Duration = 8.f;
 };
 
 /**
@@ -72,13 +79,6 @@ struct FDARiderTargets
 	float HeadRoll = 0.f;
 	/** cm the hips sink below their seated / standing height (legs soaking up a landing). */
 	float Sink = 0.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
-	FLinearColor Accent = FLinearColor(1.f, 0.75f, 0.2f);
-
-	/** Seconds the panel stays up (0 = until dismissed). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
-	float Duration = 8.f;
 };
 
 namespace DuelAcademy

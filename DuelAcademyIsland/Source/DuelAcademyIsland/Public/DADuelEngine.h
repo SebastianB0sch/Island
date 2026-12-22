@@ -453,8 +453,16 @@ public:
 	const FDuelScenario& GetActiveScenario() const { return ActiveScenario; }
 	int32 GetScenarioPlayerTurnsTaken() const { return ScenarioPlayerTurns; }
 	int32 GetScenarioTurnsRemaining() const;
+	/** Player turns the duel allows; 0 when it has no turn limit. */
+	int32 GetTurnLimit() const { return bScenarioActive ? ActiveScenario.TurnLimit : DuelTurnLimit; }
 	float GetScenarioElapsedSeconds() const { return ScenarioElapsedSeconds; }
 	bool CheckScenarioTimeout(float ElapsedSeconds);
+	/**
+	 * Limits an ordinary duel to MaxPlayerTurns of the player's turns and
+	 * MaxSeconds (0 = no limit).  When a limit runs out the duelist with more
+	 * Life Points wins and equal Life Points are a draw.  Call after Start.
+	 */
+	void SetDuelLimits(int32 MaxPlayerTurns, float MaxSeconds);
 	bool IsScenarioObjectiveComplete() const;
 	void Surrender();
 
@@ -617,6 +625,8 @@ private:
 	void CheckWinner();
 	void EndDuel(EDuelOwner WinnerSide, const FString& Reason);
 	void EndDuelAsDraw(const FString& Reason);
+	/** Ends a limited duel on Life Points. */
+	void EndDuelOnLifePoints(const FString& Reason);
 	/** Shared end-of-duel cleanup: prompts, deferred activation and chain links. */
 	void FinishDuelBookkeeping();
 
@@ -997,6 +1007,8 @@ private:
 	bool bScenarioActive = false;
 	FDuelScenario ActiveScenario;
 	int32 ScenarioPlayerTurns = 0;
+	int32 DuelTurnLimit = 0;
+	float DuelTimeLimitSeconds = 0.f;
 	float ScenarioElapsedSeconds = 0.f;
 	bool bScenarioObjectiveComplete = false;
 

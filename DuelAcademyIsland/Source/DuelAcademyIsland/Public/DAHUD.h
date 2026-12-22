@@ -64,6 +64,10 @@ public:
 
 	/** Starts the exam's timed puzzle as a fixed scenario without a deck picker. */
 	bool StartExamTimedDuel(const FDuelScenario& Scenario, FString& OutError);
+	/** Starts the exam's practical duel with the player's active deck. */
+	bool StartExamPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+		int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
+	/** True while the timed puzzle or the practical duel is on screen. */
 	bool IsExamTimedDuelOpen() const;
 	bool ConsumeExamTimedDuelResult(FDAScenarioDuelResult& OutResult);
 	void AbortExamTimedDuel();

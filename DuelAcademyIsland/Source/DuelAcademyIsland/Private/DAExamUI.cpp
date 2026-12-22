@@ -4,6 +4,7 @@
 
 #include "DACalendarSubsystem.h"
 #include "DAHUD.h"
+#include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DAPuzzleRuntime.h"
 #include "DATitleSystem.h"
@@ -110,6 +111,11 @@ void FDAExamUI::Open(int32 InMonthIndex, int32 Seed)
 				*Exam->GetAttemptToken(), *Exam->GetSelectedPuzzleId());
 		}
 	}
+	else if (Exam->GetPhase() == EDAExamPhase::Practical)
+	{
+		ADAHUD* HUD = OwnerHUD.Get();
+		bPracticalDuelActive = HUD && HUD->IsExamTimedDuelOpen();
+	}
 	PlaySfx(TEXT("A_UIClick"), 0.45f);
 }
 
@@ -124,6 +130,15 @@ void FDAExamUI::Close()
 	if (bTimedDuelActive)
 	{
 		CancelTimedDuel();
+	}
+	if (bPracticalDuelActive)
+	{
+		// Leaving mid-duel still scores what the player showed so far.
+		if (ADAHUD* HUD = OwnerHUD.Get())
+		{
+			HUD->AbortExamTimedDuel();
+		}
+		PollPracticalDuel();
 	}
 	bOpen = false;
 	HitTargets.Reset();
@@ -532,6 +547,88 @@ void FDAExamUI::StartPractical()
 	}
 }
 
+void FDAExamUI::LaunchPracticalDuel()
+{
+	if (!Exam || bPracticalDuelActive || Exam->GetPhase() != EDAExamPhase::Practical)
+	{
+		return;
+	}
+	ADAHUD* HUD = OwnerHUD.Get();
+	if (!HUD)
+	{
+		SetStatus(TEXT("The HUD is unavailable."), true);
+		return;
+	}
+	const FString OpponentId = Exam->GetPracticalOpponent();
+	FString Error;
+	if (!HUD->StartExamPracticalDuel(OpponentId, GetPracticalOpponentName(), Exam->GetPracticalDeck(),
+		Exam->GetPracticalTurnLimit(), static_cast<float>(Exam->GetPracticalTimeLimit()), Error))
+	{
+		SetStatus(Error.IsEmpty() ? TEXT("Could not start the practical duel.") : Error, true);
+		return;
+	}
+	bPracticalDuelActive = true;
+	SetStatus(TEXT("Practical duel started."), false);
+}
+
+void FDAExamUI::PollPracticalDuel()
+{
+	if (!bPracticalDuelActive || !Exam)
+	{
+		return;
+	}
+	ADAHUD* HUD = OwnerHUD.Get();
+	if (!HUD)
+	{
+		bPracticalDuelActive = false;
+		return;
+	}
+	FDAScenarioDuelResult DuelResult;
+	if (HUD->ConsumeExamTimedDuelResult(DuelResult))
+	{
+		bPracticalDuelActive = false;
+		if (HUD->IsDuelOpen())
+		{
+			HUD->CloseDuel();
+		}
+		RestoreExamInputMode();
+		RecordPracticalDuel(DuelResult.Stats);
+	}
+	else if (!HUD->IsExamTimedDuelOpen())
+	{
+		bPracticalDuelActive = false;
+		SetStatus(TEXT("Practical duel closed before a result."), true);
+	}
+}
+
+void FDAExamUI::RecordPracticalDuel(const FDuelResultStats& Stats)
+{
+	if (!Exam || Exam->GetPhase() != EDAExamPhase::Practical)
+	{
+		return;
+	}
+	Exam->RecordPracticalStats(Stats.BattleDamageDealt, Stats.MonstersDestroyedByBattle,
+		Stats.FusionSummons, Stats.RitualSummons, Stats.SpecialSummons,
+		Stats.SpellsActivated, Stats.TrapsActivated);
+	// One duel per exam: the finished section cannot collect a second one.
+	FString Error;
+	if (!Exam->FinishPractical(Error))
+	{
+		SetStatus(Error.IsEmpty() ? TEXT("Could not finish the practical.") : Error, true);
+		return;
+	}
+	SyncPanelFromPhase();
+	SetStatus(FString::Printf(TEXT("Practical scored: %d points."), Exam->GetPracticalPoints()), false);
+}
+
+FString FDAExamUI::GetPracticalOpponentName() const
+{
+	const FString OpponentId = Exam ? Exam->GetPracticalOpponent() : FString();
+	const UDAOpponentSubsystem* Opponents = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
+	const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(OpponentId) : nullptr;
+	return Opponent && !Opponent->Name.IsEmpty() ? Opponent->Name : OpponentId;
+}
+
 void FDAExamUI::FinishPracticalAndResult()
 {
 	if (!Exam)
@@ -714,6 +811,11 @@ void FDAExamUI::Update(float DeltaSeconds)
 		PollTimedDuel();
 		return;
 	}
+	if (bPracticalDuelActive)
+	{
+		PollPracticalDuel();
+		return;
+	}
 	if (!PlayerOwner)
 	{
 		return;
@@ -825,18 +927,22 @@ void FDAExamUI::Update(float DeltaSeconds)
 	}
 	if (Panel == EPanel::Practical)
 	{
-		if (Phase == EDAExamPhase::Practical)
+		// Enter takes the panel's main button; the zero-point way out needs a click.
+		if (PlayerOwner->WasInputKeyJustPressed(EKeys::Enter) || PlayerOwner->WasInputKeyJustPressed(EKeys::SpaceBar)
+			|| PlayerOwner->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
 		{
-			if (PlayerOwner->WasInputKeyJustPressed(EKeys::Enter) || PlayerOwner->WasInputKeyJustPressed(EKeys::SpaceBar)
-				|| PlayerOwner->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)
-				|| PlayerOwner->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+			if (Phase == EDAExamPhase::Practical)
+			{
+				LaunchPracticalDuel();
+			}
+			else if (Phase == EDAExamPhase::PracticalDone)
 			{
 				FinishPracticalAndResult();
 			}
 		}
-		else if (Phase == EDAExamPhase::PracticalDone)
+		else if (PlayerOwner->WasInputKeyJustPressed(EKeys::LeftMouseButton))
 		{
-			FinishPracticalAndResult();
+			HandleClickAtMouse();
 		}
 		return;
 	}
@@ -900,6 +1006,10 @@ void FDAExamUI::HandleHit(const FDAUIHitTarget& Hit)
 	else if (Hit.Action == TEXT("begin_practical"))
 	{
 		StartPractical();
+	}
+	else if (Hit.Action == TEXT("launch_practical"))
+	{
+		LaunchPracticalDuel();
 	}
 	else if (Hit.Action == TEXT("finish_practical"))
 	{
@@ -1099,8 +1209,20 @@ void FDAExamUI::DrawPractical()
 		}
 	}
 
-	DrawButton(TEXT("FINISH PRACTICAL"), TEXT("finish_practical"), X + 30.f * S, Y + H - 72.f * S,
-		300.f * S, 46.f * S);
+	if (Exam && Exam->GetPhase() == EDAExamPhase::Practical)
+	{
+		DrawText(TEXT("Duel with your active Deck. Every objective you complete scores, win or lose."),
+			X + 30.f * S, Y + H - 104.f * S, ExamMuted, 0.74f);
+		DrawButton(FString::Printf(TEXT("DUEL %s"), *GetPracticalOpponentName().ToUpper()), TEXT("launch_practical"),
+			X + 30.f * S, Y + H - 72.f * S, 300.f * S, 46.f * S);
+		DrawButton(TEXT("CONTINUE WITHOUT DUELING (0)"), TEXT("finish_practical"),
+			X + 350.f * S, Y + H - 72.f * S, 380.f * S, 46.f * S);
+	}
+	else
+	{
+		DrawButton(TEXT("SEE EXAM RESULT"), TEXT("finish_practical"), X + 30.f * S, Y + H - 72.f * S,
+			300.f * S, 46.f * S);
+	}
 }
 
 void FDAExamUI::DrawResult()
@@ -1218,7 +1340,9 @@ void FDAExamUI::DrawFooter()
 			: TEXT("ENTER begin practical   ESC close exam");
 		break;
 	case EPanel::Practical:
-		Hint = TEXT("ENTER finish practical   ESC close");
+		Hint = Exam && Exam->GetPhase() == EDAExamPhase::Practical
+			? TEXT("ENTER start the practical duel   ESC close exam")
+			: TEXT("ENTER see the exam result   ESC close exam");
 		break;
 	case EPanel::Result:
 		Hint = TEXT("ENTER / ESC close");

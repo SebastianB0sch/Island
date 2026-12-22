@@ -412,6 +412,7 @@ void FDADuelUI::NotifyDuelFinished(bool bPlayerWon)
 		ScenarioDuelResult.SecondsUsed = DuelScenarioElapsed;
 		ScenarioDuelResult.ScenarioId = DuelEngine ? DuelEngine->GetActiveScenario().Id : FString();
 		ScenarioDuelResult.EndReason = Stats.EndReason;
+		ScenarioDuelResult.Stats = Stats;
 		bScenarioResultValid = true;
 	}
 
@@ -459,6 +460,8 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 
 	DuelMode = EDuelUiMode::DeckSelect;
 	DeckSelectPage = 0;
+	const UDADeckLogic* DeckLogic = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDADeckLogic>() : nullptr;
+	DeckSelectOptions = DeckLogic ? DeckLogic->GetDuelDeckOptions() : TArray<FDADuelDeckOption>();
 	DuelEngine.Reset();
 	DuelSelectedUid = 0;
 	DuelTributeHandUid = 0;
@@ -508,6 +511,16 @@ void FDADuelUI::RequestDuelBattlePhase()
 		return;
 	}
 	DuelEngine->EnterBattlePhase();
+}
+
+void FDADuelUI::ChooseDuelDeck(int32 OptionIndex)
+{
+	if (!DeckSelectOptions.IsValidIndex(OptionIndex) || !DeckSelectOptions[OptionIndex].Problem.IsEmpty())
+	{
+		PlayCue(OwnerHUD.Get(), EDASfx::Deny, 0.6f);
+		return;
+	}
+	StartDuelWithDeck(FString(DeckSelectOptions[OptionIndex].Deck.Id));
 }
 
 void FDADuelUI::StartDuelWithDeck(const FString& DeckId)
@@ -707,6 +720,47 @@ bool FDADuelUI::StartScenarioDuel(const FDuelScenario& Scenario, const FString& 
 	return true;
 }
 
+bool FDADuelUI::StartPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+	const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, FString& OutError)
+{
+	OutError.Reset();
+	if (IsOpen())
+	{
+		OutError = TEXT("A duel screen is already open.");
+		return false;
+	}
+	UCardDatabaseSubsystem* Cards = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCardDatabaseSubsystem>() : nullptr;
+	if (!Cards || !Cards->IsLoaded())
+	{
+		OutError = TEXT("Card database is not loaded.");
+		return false;
+	}
+	if (!Cards->FindDeck(PlayerDeckId) || !Cards->FindDeck(OpponentDeckId))
+	{
+		OutError = TEXT("A Deck for the practical duel is missing.");
+		return false;
+	}
+
+	PlayerOwner = OwnerHUD.IsValid() ? OwnerHUD->GetOwningPlayerController() : nullptr;
+	DuelOpponentId = OpponentId;
+	DuelOpponentName = OpponentName;
+	DuelOpponentDeckId = OpponentDeckId;
+	DuelModeString = TEXT("exam_practical");
+	bDuelAwardDP = false;
+	bDuelOpenedForStory = false;
+	DuelResultTitle.Empty();
+	DuelResultMessage.Empty();
+	StartDuelWithDeck(PlayerDeckId);
+	if (DuelMode != EDuelUiMode::Duel || !DuelEngine)
+	{
+		OutError = TEXT("The practical duel could not start.");
+		return false;
+	}
+	DuelEngine->SetDuelLimits(TurnLimit, TimeLimitSeconds);
+	bDuelScenarioActive = true;
+	return true;
+}
+
 bool FDADuelUI::ConsumeScenarioDuelResult(FDAScenarioDuelResult& OutResult)
 {
 	if (!bScenarioResultValid)
@@ -731,7 +785,8 @@ void FDADuelUI::AbortScenarioDuel()
 		ScenarioDuelResult.TurnsUsed = DuelEngine ? DuelEngine->GetScenarioPlayerTurnsTaken() : 0;
 		ScenarioDuelResult.SecondsUsed = DuelScenarioElapsed;
 		ScenarioDuelResult.ScenarioId = DuelEngine ? DuelEngine->GetActiveScenario().Id : DuelOpponentId;
-		ScenarioDuelResult.EndReason = TEXT("The timed puzzle was cancelled.");
+		ScenarioDuelResult.EndReason = TEXT("The exam duel was cancelled.");
+		ScenarioDuelResult.Stats = DuelEngine ? DuelEngine->GetResultStats() : FDuelResultStats();
 		bScenarioResultValid = true;
 	}
 	CloseDuel();
@@ -750,14 +805,15 @@ void FDADuelUI::CloseDuel()
 		bDuelOpenedForStory = false;
 	}
 
-	const bool bNotifyStory = bStoryResultPending;
+	// An exam duel answers the exam screen, never a story duel that is waiting.
+	const bool bNotifyStory = bStoryResultPending && !bDuelScenarioActive;
 	const bool bStoryWon = bStoryResultWon;
 	const bool bStoryDraw = bStoryResultDraw;
 	bStoryResultPending = false;
 	// Day flow: a duel that recorded a result spends a third of the school
 	// day. Puzzle/exam scenarios keep their own clock (captured before the
 	// scenario state is torn down below).
-	const bool bSpendDuelTime = bNotifyStory && !bDuelScenarioActive;
+	const bool bSpendDuelTime = bNotifyStory;
 	const FString TimedDuelMode = DuelModeString;
 
 	// A scenario closed before its result screen still produces one terminal
@@ -770,6 +826,7 @@ void FDADuelUI::CloseDuel()
 		ScenarioDuelResult.SecondsUsed = DuelScenarioElapsed;
 		ScenarioDuelResult.ScenarioId = DuelEngine ? DuelEngine->GetActiveScenario().Id : DuelOpponentId;
 		ScenarioDuelResult.EndReason = TEXT("The duel was closed before a result.");
+		ScenarioDuelResult.Stats = DuelEngine ? DuelEngine->GetResultStats() : FDuelResultStats();
 		bScenarioResultValid = true;
 	}
 	bDuelScenarioActive = false;
@@ -1332,9 +1389,9 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 		if (PlayerOwner)
 		{
 			UCardDatabaseSubsystem* Cards = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCardDatabaseSubsystem>() : nullptr;
-			if (Cards && Cards->GetDecks().Num() > 0)
+			if (Cards && DeckSelectOptions.Num() > 0)
 			{
-				const TArray<FStarterDeckDef>& Decks = Cards->GetDecks();
+				const TArray<FDADuelDeckOption>& Decks = DeckSelectOptions;
 				// U4: the picker paginates beyond one row of panels; number keys
 				// address the decks visible on the current page only.
 				const int32 PageCount = DeckSelectPageCount(Decks.Num());
@@ -1349,7 +1406,7 @@ void FDADuelUI::UpdateDuel(float DeltaSeconds)
 					if (Decks.IsValidIndex(DeckIndex)
 						&& PlayerOwner->WasInputKeyJustPressed(DeckNumberKeys[Slot]))
 					{
-						StartDuelWithDeck(Decks[DeckIndex].Id);
+						ChooseDuelDeck(DeckIndex);
 						break;
 					}
 				}
@@ -2505,7 +2562,7 @@ void FDADuelUI::HandleDuelHit(const FString& Action, int32 Value, const FString&
 	{
 		if (Action == TEXT("deck"))
 		{
-			StartDuelWithDeck(Payload);
+			ChooseDuelDeck(Value);
 		}
 		else if (Action == TEXT("back"))
 		{
@@ -2832,14 +2889,14 @@ void FDADuelUI::DrawDuelDeckSelect()
 
 	DrawDuelPortrait(TEXT("player"), DX(70.0f), DY(26.0f), DS(72.0f), DS(72.0f), AccentCyan, 1.0f, true);
 	DrawShadowText(TEXT("DUEL ACADEMY ISLAND"), Gold, DX(158.0f), DY(34.0f), GetFont(false), 0.82f * DuelScale, false);
-	DrawShadowText(TEXT("CHOOSE YOUR STARTER DECK"), Paper, DX(158.0f), DY(60.0f), GetFont(true), 1.32f * DuelScale, false);
+	DrawShadowText(TEXT("CHOOSE YOUR DECK"), Paper, DX(158.0f), DY(60.0f), GetFont(true), 1.32f * DuelScale, false);
 	if (Cards && Cards->IsLoaded())
 	{
-		const FString DeckCountLine = DeckSelectPageCount(Cards->GetDecks().Num()) > 1
-			? FString::Printf(TEXT("%s is waiting for a duel. %d starter decks spread over %d pages."),
-				*DuelOpponentName, Cards->GetDecks().Num(), DeckSelectPageCount(Cards->GetDecks().Num()))
-			: FString::Printf(TEXT("%s is waiting for a duel. Choose one of %d starter decks."),
-				*DuelOpponentName, Cards->GetDecks().Num());
+		const FString DeckCountLine = DeckSelectPageCount(DeckSelectOptions.Num()) > 1
+			? FString::Printf(TEXT("%s is waiting for a duel. %d Decks spread over %d pages."),
+				*DuelOpponentName, DeckSelectOptions.Num(), DeckSelectPageCount(DeckSelectOptions.Num()))
+			: FString::Printf(TEXT("%s is waiting for a duel. Choose one of %d Decks."),
+				*DuelOpponentName, DeckSelectOptions.Num());
 		DrawShadowText(DeckCountLine, Muted, DX(158.0f), DY(104.0f), GetFont(false), 0.8f * DuelScale, false);
 	}
 
@@ -2849,15 +2906,15 @@ void FDADuelUI::DrawDuelDeckSelect()
 		FLinearColor(0.88f, 0.58f, 0.26f), 1.0f, true);
 	DrawShadowText(DuelOpponentName.ToUpper(), Gold, DX(1238.0f), DY(38.0f), GetFont(false), 0.95f * DuelScale, false);
 	DrawShadowText(FString::Printf(TEXT("%s DECK  /  8000 LP"), *DuelOpponentDeckId.ToUpper()), Paper, DX(1238.0f), DY(64.0f), GetFont(false), 0.68f * DuelScale, false);
-	if (!Cards || !Cards->IsLoaded() || Cards->GetDecks().Num() == 0)
+	if (!Cards || !Cards->IsLoaded() || DeckSelectOptions.Num() == 0)
 	{
 		DrawShadowText(TEXT("Card database not loaded (Content/Data/cards.json is missing or invalid)."),
 			FLinearColor(0.95f, 0.5f, 0.4f), DX(1238.0f), DY(88.0f), GetFont(false), 0.58f * DuelScale, false);
 	}
 	else
 	{
-		const int32 PageFirst = DeckSelectPageFirstDeck(FMath::Clamp(DeckSelectPage, 0, DeckSelectPageCount(Cards->GetDecks().Num()) - 1));
-		const int32 PageSlots = FMath::Min(DeckSelectPageSize, Cards->GetDecks().Num() - PageFirst);
+		const int32 PageFirst = DeckSelectPageFirstDeck(FMath::Clamp(DeckSelectPage, 0, DeckSelectPageCount(DeckSelectOptions.Num()) - 1));
+		const int32 PageSlots = FMath::Min(DeckSelectPageSize, DeckSelectOptions.Num() - PageFirst);
 		DrawShadowText(FString::Printf(TEXT("Click a deck or press 1-%d. Esc returns."), PageSlots),
 			Muted, DX(1238.0f), DY(88.0f), GetFont(false), 0.58f * DuelScale, false);
 	}
@@ -2871,10 +2928,10 @@ void FDADuelUI::DrawDuelDeckSelect()
 		return;
 	}
 
-	const TArray<FStarterDeckDef>& Decks = Cards->GetDecks();
+	const TArray<FDADuelDeckOption>& Decks = DeckSelectOptions;
 	if (Decks.Num() == 0)
 	{
-		DrawShadowText(TEXT("No starter decks defined in Content/Data/cards.json."),
+		DrawShadowText(TEXT("No Decks are available (Content/Data/decks.json is missing or invalid)."),
 			FLinearColor(0.95f, 0.5f, 0.4f), DX(70.0f), DY(160.0f), GetFont(false), 0.9f * DuelScale, false);
 		return;
 	}
@@ -2911,7 +2968,9 @@ void FDADuelUI::DrawDuelDeckSelect()
 		{
 			continue;
 		}
-		const FStarterDeckDef& Deck = Decks[DeckIndex];
+		const FDADuelDeckOption& Option = Decks[DeckIndex];
+		const FStarterDeckDef& Deck = Option.Deck;
+		const bool bLegal = Option.Problem.IsEmpty();
 		const float PX = 70.0f + Row * Stride;
 		const float PY = 160.0f;
 		const float PW = PanelW;
@@ -2932,7 +2991,7 @@ void FDADuelUI::DrawDuelDeckSelect()
 			DrawRect(Accent, AX, AY, AW, 4.0f);
 		}
 
-		DrawShadowText(Deck.Name.ToUpper(), Accent, DX(PX + 22.0f), DY(PY + 20.0f), GetFont(true), 1.05f * DuelScale, false);
+		DrawShadowText(DuelTrim(Deck.Name.ToUpper(), FMath::Max(12, TrimChars * 2 / 3)), Accent, DX(PX + 22.0f), DY(PY + 20.0f), GetFont(true), 1.05f * DuelScale, false);
 		DrawShadowText(Deck.Subtitle.ToUpper(), Muted, DX(PX + 22.0f), DY(PY + 52.0f), GetFont(false), 0.7f * DuelScale, false);
 		DrawShadowText(FString::Printf(TEXT("%d MAIN  /  %d EXTRA"), Deck.Cards.Num(), Deck.Extra.Num()),
 			Paper, DX(PX + 22.0f), DY(PY + 76.0f), GetFont(false), 0.62f * DuelScale, false);
@@ -2980,9 +3039,15 @@ void FDADuelUI::DrawDuelDeckSelect()
 		const bool bHoverButton = DuelMousePosition.X >= DX(PX + 20.0f) && DuelMousePosition.X <= DX(PX + PW - 20.0f)
 			&& DuelMousePosition.Y >= DY(ButtonY) && DuelMousePosition.Y <= DY(ButtonY + 44.0f);
 		DrawPanel(DX(PX + 20.0f), DY(ButtonY), DS(PW - 40.0f), DS(44.0f),
-			bHoverButton ? Accent * 0.9f : FLinearColor(0.03f, 0.06f, 0.09f, 0.98f), Accent);
-		DrawShadowText(FString::Printf(TEXT("DUEL %s   [%d]"), *DuelOpponentName.ToUpper(), Row + 1),
-			Accent, DX(PX + PW * 0.5f), DY(ButtonY + 12.0f), GetFont(false), 0.88f * DuelScale, true);
+			bHoverButton && bLegal ? Accent * 0.9f : FLinearColor(0.03f, 0.06f, 0.09f, 0.98f), bLegal ? Accent : Muted);
+		if (!bLegal)
+		{
+			DrawWrappedText(Option.Problem, DX(PX + 22.0f), DY(ButtonY - 44.0f), DS(PW - 44.0f),
+				GetFont(false), 0.6f * DuelScale, FLinearColor(0.95f, 0.5f, 0.4f), 2.0f);
+		}
+		DrawShadowText(bLegal ? FString::Printf(TEXT("DUEL %s   [%d]"), *DuelOpponentName.ToUpper(), Row + 1)
+			: FString(TEXT("NOT READY TO DUEL")),
+			bLegal ? Accent : Muted, DX(PX + PW * 0.5f), DY(ButtonY + 12.0f), GetFont(false), 0.88f * DuelScale, true);
 		AddDuelHit(TEXT("deck"), DeckIndex, DX(PX), DY(PY), DS(PW), DS(PH), Deck.Id);
 	}
 
@@ -4051,7 +4116,11 @@ void FDADuelUI::DrawDuelLog()
 		DrawShadowText(DuelTrim(Entry.Message, 50), LogColor, DX(42.0f), DY(LogY), GetFont(false), 0.58f * DuelScale, false);
 		LogY += 38.0f;
 	}
-	DrawShadowText(FString::Printf(TEXT("TURN %d   %s"), DuelEngine->GetTurnNumber(), *DuelEngine->GetPhaseLabel()),
+	const int32 TurnLimit = DuelEngine->GetTurnLimit();
+	const FString LimitLabel = TurnLimit > 0
+		? FString::Printf(TEXT("   YOUR TURNS %d / %d"), FMath::Min(DuelEngine->GetScenarioPlayerTurnsTaken(), TurnLimit), TurnLimit)
+		: FString();
+	DrawShadowText(FString::Printf(TEXT("TURN %d   %s%s"), DuelEngine->GetTurnNumber(), *DuelEngine->GetPhaseLabel(), *LimitLabel),
 		Muted, DX(42.0f), DY(842.0f), GetFont(false), 0.6f * DuelScale, false);
 }
 

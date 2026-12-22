@@ -1795,6 +1795,25 @@ namespace
 		Report.CheckTrue(DeckLogic->SetActiveDeck(StarterId, StarterError), TEXT("legal starter deck becomes active"));
 		Report.CheckTrue(DeckLogic->GetActiveDeckId() == StarterId, TEXT("active deck switches to the starter copy"));
 
+		// The duel screen offers the player's decks, and the engine resolves the edited list.
+		{
+			const TArray<FDADuelDeckOption> DuelDecks = DeckLogic->GetDuelDeckOptions();
+			const FDAEDeck* ActiveDeck = DeckLogic->GetActiveDeck();
+			Report.CheckTrue(ActiveDeck && DuelDecks.Num() > 0 && DuelDecks[0].bPlayerDeck && DuelDecks[0].Problem.IsEmpty()
+				&& DuelDecks[0].Deck.Cards == ActiveDeck->Main, TEXT("the active deck is the first duel deck"));
+			const FStarterDeckDef* Registered = DuelDecks.Num() > 0 ? Database->FindDeck(DuelDecks[0].Deck.Id) : nullptr;
+			Report.CheckTrue(ActiveDeck && Registered && Registered->Cards == ActiveDeck->Main,
+				TEXT("the duel engine can deal the player's deck"));
+			Report.CheckTrue(DuelDecks.ContainsByPredicate([](const FDADuelDeckOption& Option) { return !Option.bPlayerDeck; }),
+				TEXT("starter decks stay available for duels"));
+			Report.CheckTrue(LimitDeckId.IsEmpty() || DuelDecks.ContainsByPredicate([&LimitDeckId](const FDADuelDeckOption& Option)
+				{ return Option.Deck.Id.EndsWith(LimitDeckId) && !Option.Problem.IsEmpty(); }),
+				TEXT("an underfilled deck is listed with its problem"));
+			FString DuelDeckId;
+			Report.CheckTrue(DeckLogic->PrepareActiveDuelDeck(DuelDeckId, EditError) && Database->FindDeck(DuelDeckId),
+				TEXT("the practical exam can use the active deck"));
+		}
+
 		FString CopyId;
 		FString CopyError;
 		Report.CheckTrue(DeckLogic->CopyDeck(StarterId, TEXT("Starter Copy 2"), CopyId, CopyError), TEXT("starter deck copy succeeds"));

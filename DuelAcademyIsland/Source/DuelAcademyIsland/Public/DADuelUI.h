@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DADeckLogic.h"
 #include "DADuelEngine.h"
 
 class ADAHUD;
@@ -78,7 +79,7 @@ struct FDuelFx
 	}
 };
 
-/** Terminal payload for a fixed-scenario duel (exam timed puzzles). */
+/** Terminal payload for a duel run by the exam screen (timed puzzle or practical). */
 struct FDAScenarioDuelResult
 {
 	bool bSolved = false;
@@ -87,6 +88,8 @@ struct FDAScenarioDuelResult
 	float SecondsUsed = 0.0f;
 	FString ScenarioId;
 	FString EndReason;
+	/** What the player did in the duel; the practical exam scores these counters. */
+	FDuelResultStats Stats;
 };
 
 /**
@@ -133,6 +136,8 @@ public:
 	void OpenDeckSelect(const FString& OpponentId = TEXT("jaden"), const FString& OpponentName = TEXT("Jaden Yuki"),
 		const FString& OpponentDeckId = TEXT("jaden"), const FString& Mode = TEXT("free"), bool bInAwardDP = true);
 	void StartDuelWithDeck(const FString& DeckId);
+	/** Starts the duel with a deck from the picker; an illegal deck is refused. */
+	void ChooseDuelDeck(int32 OptionIndex);
 	/** Enters the Battle Phase, or says why the first turn has none. */
 	void RequestDuelBattlePhase();
 
@@ -142,6 +147,13 @@ public:
 	 * ConsumeScenarioDuelResult, so the caller can close the result screen first.
 	 */
 	bool StartScenarioDuel(const FDuelScenario& Scenario, const FString& Mode, bool bInAwardDP, FString& OutError);
+	/**
+	 * Starts the practical exam: an ordinary duel with the player's active deck
+	 * that stops after TurnLimit player turns or TimeLimitSeconds.  The result
+	 * is held for ConsumeScenarioDuelResult, like a scenario's.
+	 */
+	bool StartPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+		const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
 	bool IsScenarioDuelActive() const { return bDuelScenarioActive; }
 	bool ConsumeScenarioDuelResult(FDAScenarioDuelResult& OutResult);
 	/** Records a cancelled duel as a loss, then closes the board. */
@@ -331,6 +343,8 @@ private:
 
 	// U4: deck picker page for decks beyond the single row's page size.
 	int32 DeckSelectPage = 0;
+	/** Decks on the picker, read from the deck logic when it opens. */
+	TArray<FDADuelDeckOption> DeckSelectOptions;
 
 	/** One unique token per duel; guards profile rewards against duplicate notification. */
 	FString DuelResultToken;
