@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 1028,
+  "name": "Ninjitsu Art of Decoy",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 face-up monster on your side of the field that includes \"Ninja\" in its card name to activate this card. As long as this card remains face-up on the field, the selected monster is not destroyed as a result of battle (damage calculation is applied normally).",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1028_decoy",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
+          "name_contains": "Ninja",
+          "face_up": true
+        }
+      },
+      "source_text": "Select 1 face-up monster on your side of the field that includes \"Ninja\" in its card name to activate this card. As long as this card remains face-up on the field, the selected monster is not destroyed as a result of battle (damage calculation is applied normally)."
+    },
+    {
+      "id": "1028_shield",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$equipped",
+          "mode": "battle"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Select 1 face-up monster on your side of the field that includes \"Ninja\" in its card name to activate this card. As long as this card remains face-up on the field, the selected monster is not destroyed as a result of battle (damage calculation is applied normally)."
+    }
+  ]
+}

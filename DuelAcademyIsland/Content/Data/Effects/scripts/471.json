@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 471,
+  "name": "Respect Play",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During their respective turns, each player must show their opponent their hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "471_respect",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "reveal_hand",
+          "player": "turn_player"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "During their respective turns, each player must show their opponent their hand."
+    }
+  ]
+}

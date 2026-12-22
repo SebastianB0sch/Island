@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "card_id": 823,
+  "name": "Contract with Exodia",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when you have \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", and \"Left Leg of the Forbidden One\" in your Graveyard. Special Summon 1 \"Exodia Necross\" from your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "823_pact",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "attack",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Exodia the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Right Arm of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Right Leg of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Left Arm of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Left Leg of the Forbidden One"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "self_hand",
+        "count": 1,
+        "filter": {
+          "name": "Exodia Necross"
+        }
+      },
+      "source_text": "You can only activate this card when you have \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", and \"Left Leg of the Forbidden One\" in your Graveyard. Special Summon 1 \"Exodia Necross\" from your hand."
+    }
+  ]
+}

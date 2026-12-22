@@ -3,9 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DADeckLogic.h"
 #include "DADuelEngine.h"
 
 class ADAHUD;
+class APlayerController;
 class UCanvas;
 class UFont;
 class UWorld;
@@ -78,7 +80,7 @@ struct FDuelFx
 	}
 };
 
-/** Terminal payload for a fixed-scenario duel (exam timed puzzles). */
+/** Terminal payload for a duel run by the exam screen (timed puzzle or practical). */
 struct FDAScenarioDuelResult
 {
 	bool bSolved = false;
@@ -87,6 +89,8 @@ struct FDAScenarioDuelResult
 	float SecondsUsed = 0.0f;
 	FString ScenarioId;
 	FString EndReason;
+	/** What the player did in the duel; the practical exam scores these counters. */
+	FDuelResultStats Stats;
 };
 
 /**
@@ -130,9 +134,15 @@ public:
 	 */
 	static bool ComputeStoryDuelClosedWithoutResult(bool bOwnedByStoryAtOpen, bool bResultRecordedAtClose, bool bWasOpenAtClose);
 
+	/** The open picker answers a duel request; it is used up once the duel has a result. */
+	void SetDuelRequest(const FString& ContactId);
 	void OpenDeckSelect(const FString& OpponentId = TEXT("jaden"), const FString& OpponentName = TEXT("Jaden Yuki"),
 		const FString& OpponentDeckId = TEXT("jaden"), const FString& Mode = TEXT("free"), bool bInAwardDP = true);
 	void StartDuelWithDeck(const FString& DeckId);
+	/** Starts the duel with a deck from the picker; an illegal deck is refused. */
+	void ChooseDuelDeck(int32 OptionIndex);
+	/** Enters the Battle Phase, or says why the first turn has none. */
+	void RequestDuelBattlePhase();
 
 	/**
 	 * Starts a fixed authored scenario (puzzle/exam) without a deck picker and
@@ -140,6 +150,13 @@ public:
 	 * ConsumeScenarioDuelResult, so the caller can close the result screen first.
 	 */
 	bool StartScenarioDuel(const FDuelScenario& Scenario, const FString& Mode, bool bInAwardDP, FString& OutError);
+	/**
+	 * Starts the practical exam: an ordinary duel with the player's active deck
+	 * that stops after TurnLimit player turns or TimeLimitSeconds.  The result
+	 * is held for ConsumeScenarioDuelResult, like a scenario's.
+	 */
+	bool StartPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+		const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
 	bool IsScenarioDuelActive() const { return bDuelScenarioActive; }
 	bool ConsumeScenarioDuelResult(FDAScenarioDuelResult& OutResult);
 	/** Records a cancelled duel as a loss, then closes the board. */
@@ -182,9 +199,10 @@ private:
 	void DrawShadowText(const FString& Text, const FLinearColor& Color, float X, float Y, UFont* Font,
 		float Scale, bool bCenter = false, bool bApplyDuelBoost = true);
 	float DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, UFont* Font, float Scale,
-		const FLinearColor& Color, float LineSpacing = 4.0f);
+		const FLinearColor& Color, float LineSpacing = 4.0f, int32 MaxLines = 0, bool bCenter = false);
 	float DuelTextScale(float Scale) const;
-	FString DuelTrim(const FString& Text, int32 MaxLength) const;
+	/** Shortens text to what fits in Width board units at this size; short text comes back whole. */
+	FString DuelFit(const FString& Text, float Width, float Scale, bool bLarge = false) const;
 
 	void PlaySfx(const TCHAR* SoundName, float Volume = 1.0f) const;
 	void ShowToast(const FString& Text, FLinearColor Color = FLinearColor::White);
@@ -246,7 +264,7 @@ private:
 	void DrawDuelFxSummon(const FDuelFx& Fx, float T);
 	void DrawDuelFxSpellTrap(const FDuelFx& Fx, float T);
 	void DrawDuelFxAttack(const FDuelFx& Fx, float T);
-	void DrawDuelFxDamage(const FDuelFx& Fx, float T);
+	void DrawDuelFxDamage(const FDuelFx& Fx, float T, float OffsetX);
 	void DrawDuelFxDestroy(const FDuelFx& Fx, float T, float Ease);
 	void DrawDuelFxTransfer(const FDuelFx& Fx, float T, float Ease, const FLinearColor& SideColor);
 	void DrawDuelFxPosition(const FDuelFx& Fx, float T);
@@ -291,7 +309,9 @@ private:
 	TSet<int32> DuelChoiceCardUids;
 
 	int32 DuelTributeHandUid = 0;
+	/** Whether the Tributes being chosen are for a Set rather than a face-up Summon. */
 	bool bDuelTributeSet = false;
+	bool IsDuelTributeMode() const { return DuelTributeHandUid != 0; }
 	TSet<int32> DuelTributeUids;
 	EDuelPileType DuelPileType = EDuelPileType::None;
 	EDuelOwner DuelPileOwner = EDuelOwner::Player;
@@ -299,6 +319,8 @@ private:
 	float DuelMessageTimer = 0.0f;
 	float DuelResultEnterTime = 0.0f;
 	FString DuelMessage;
+	/** The turn the message belongs to; it does not outlive that turn. */
+	int32 DuelMessageTurn = 0;
 	FLinearColor DuelMessageColor = FLinearColor(0.95f, 0.74f, 0.38f, 1.0f);
 	bool bDuelResultWon = false;
 	bool bDuelResultNotified = false;
@@ -312,6 +334,8 @@ private:
 	TArray<FDuelHitTarget> DuelHitTargets;
 
 	FString DuelOpponentId = TEXT("jaden");
+	/** The mail contact whose request (or the player's challenge) this duel answers. */
+	FString DuelRequestContactId;
 	FString DuelOpponentName = TEXT("Jaden Yuki");
 	FString DuelOpponentDeckId = TEXT("jaden");
 	FString DuelModeString = TEXT("free");
@@ -327,6 +351,8 @@ private:
 
 	// U4: deck picker page for decks beyond the single row's page size.
 	int32 DeckSelectPage = 0;
+	/** Decks on the picker, read from the deck logic when it opens. */
+	TArray<FDADuelDeckOption> DeckSelectOptions;
 
 	/** One unique token per duel; guards profile rewards against duplicate notification. */
 	FString DuelResultToken;

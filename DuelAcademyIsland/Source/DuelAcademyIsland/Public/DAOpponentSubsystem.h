@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DADuelRules.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "DASaveGame.h"
 #include "DAOpponentSubsystem.generated.h"
@@ -479,6 +480,10 @@ public:
 	const FDAOpponentDef* FindOpponent(const FString& OpponentId) const;
 	const FDAOpponentDeckDef* FindDeck(const FString& DeckId) const;
 	const FDAIProfileDef* FindAIProfile(const FString& ProfileId) const;
+	/** The engine-side form of a profile definition. */
+	static FDuelAiProfile MakeDuelAiProfile(const FDAIProfileDef& Definition);
+	/** The profile an opponent duels with; the engine's defaults when none is assigned. */
+	FDuelAiProfile GetDuelAiProfileFor(const FString& OpponentId) const;
 
 	/** Raw deck arrays for an A04/A06 adapter; false when the deck id is unknown. */
 	bool GetDeckCards(const FString& DeckId, TArray<int32>& OutMain, TArray<int32>& OutExtra) const;
@@ -495,10 +500,6 @@ public:
 	/** Dorm/title/flag/day gate. Empty reason on success. */
 	bool IsDuelistUnlocked(const FString& OpponentId, const FString& PlayerTitle, const FString& PlayerDorm,
 		const TSet<FString>& Flags, int32 DayIndex, FString& OutReason) const;
-
-	/** Whether the opponent is scheduled in this zone/interior at this weekday/period. */
-	bool CanDuelAtLocation(const FString& OpponentId, const FString& Zone, const FString& Interior,
-		const FString& Weekday, const FString& Period, FString& OutReason) const;
 
 	/** Returns the default deck or the highest satisfied evolution deck. */
 	FString ResolveDeckFor(const FString& OpponentId, const TMap<FString, int32>& Counters) const;

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 575,
+  "name": "Thousand Knives",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when you have a face-up \"Dark Magician\" on your side of the field. Destroy 1 monster on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "575_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Thousand Knives"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "name": "Dark Magician",
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "You can only activate this card when you have a face-up \"Dark Magician\" on your side of the field. Destroy 1 monster on your opponent's side of the field."
+    }
+  ]
+}

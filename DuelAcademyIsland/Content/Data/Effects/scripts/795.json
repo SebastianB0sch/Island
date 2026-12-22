@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "card_id": 795,
+  "name": "Pitch-Black Power Stone",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "After activation, put 3 Spell Counters on this card. During each of your turns you can move 1 of this card's Spell Counters to another face-up card on the field that you can put a Spell Counter on. When there are no Spell Counters on this card, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "795_load",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "spell",
+          "amount": 3,
+          "max": 3
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "After activation, put 3 Spell Counters on this card. During each of your turns you can move 1 of this card's Spell Counters to another face-up card on the field that you can put a Spell Counter on. When there are no Spell Counters on this card, this card is destroyed."
+    },
+    {
+      "id": "795_move",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "remove_counter",
+          "target": "$self",
+          "counter": "spell",
+          "count": 1
+        },
+        {
+          "op": "add_counter",
+          "target": "$target",
+          "counter": "spell",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "has_counter": {
+          "counter": "spell",
+          "min": 1
+        }
+      },
+      "target": {
+        "zone": "all_cards",
+        "count": 1,
+        "filter": {
+          "is_self": false,
+          "holds_counters": true,
+          "face_up": true
+        }
+      },
+      "source_text": "After activation, put 3 Spell Counters on this card. During each of your turns you can move 1 of this card's Spell Counters to another face-up card on the field that you can put a Spell Counter on. When there are no Spell Counters on this card, this card is destroyed."
+    },
+    {
+      "id": "795_spent",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "not": {
+          "any": [
+            {
+              "has_counter": {
+                "counter": "spell",
+                "min": 1
+              }
+            },
+            {
+              "summoned_this_turn": true
+            }
+          ]
+        }
+      },
+      "source_text": "After activation, put 3 Spell Counters on this card. During each of your turns you can move 1 of this card's Spell Counters to another face-up card on the field that you can put a Spell Counter on. When there are no Spell Counters on this card, this card is destroyed."
+    }
+  ]
+}

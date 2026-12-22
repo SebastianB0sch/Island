@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 944,
+  "name": "Piranha Army",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The Battle Damage this card inflicts by attacking your opponent's Life Points directly is doubled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "944_frenzy",
+      "trigger": "on_attack_declared",
+      "operations": [
+        {
+          "op": "battle_damage_modifier",
+          "target": "$self",
+          "mode": "double"
+        }
+      ],
+      "duration": "until_end_of_battle_phase",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "attack_direct": true
+      },
+      "source_text": "The Battle Damage this card inflicts by attacking your opponent's Life Points directly is doubled."
+    }
+  ]
+}

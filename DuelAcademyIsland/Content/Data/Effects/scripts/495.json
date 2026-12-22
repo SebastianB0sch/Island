@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 495,
+  "name": "Gift of The Mystical Elf",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Increase your Life Points by 300 points for each monster on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "495_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 300,
+          "player": "self",
+          "reason": "Gift of The Mystical Elf",
+          "mode": "per_card",
+          "count_zone": "all_monsters"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "all_monsters",
+        "count_min": 1
+      },
+      "source_text": "Increase your Life Points by 300 points for each monster on the field."
+    }
+  ]
+}

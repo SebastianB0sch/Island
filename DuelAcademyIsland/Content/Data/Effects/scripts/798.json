@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 798,
+  "name": "Senri Eye",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During each of your Standby Phases, you can see 1 card on the top of your opponent's Deck and return it to its original position by paying 100 Life Points. Your opponent cannot see the card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "798_see",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "look_at_deck",
+          "count": 1,
+          "player": "opponent"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "self"
+          },
+          {
+            "lp_min": 101
+          },
+          {
+            "count_zone": "opponent_deck",
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 100
+        }
+      ],
+      "source_text": "During each of your Standby Phases, you can see 1 card on the top of your opponent's Deck and return it to its original position by paying 100 Life Points. Your opponent cannot see the card."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 336,
+  "name": "Blast Sphere",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When your opponent attacks this monster in face-down Defense Position, this card is treated as an Equip Card and is used to equip the attacking monster (damage is not calculated). The equipped monster and this card are destroyed during your opponent's next Standby Phase. Your opponent then receives Direct Damage equal to the equipped monster's ATK.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "336_latch",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "equip_to_attacker"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked",
+        "source": {
+          "position": "face_down"
+        }
+      },
+      "source_text": "When your opponent attacks this monster in face-down Defense Position, this card is treated as an Equip Card and is used to equip the attacking monster (damage is not calculated). The equipped monster and this card are destroyed during your opponent's next Standby Phase. Your opponent then receives Direct Damage equal to the equipped monster's ATK."
+    },
+    {
+      "id": "336_detonate",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "equipped_monster",
+            "count": 1
+          }
+        },
+        {
+          "op": "destroy",
+          "target": "$self"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "mode": "atk",
+          "of": "$equipped",
+          "player": "opponent",
+          "reason": "Blast Sphere"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "When your opponent attacks this monster in face-down Defense Position, this card is treated as an Equip Card and is used to equip the attacking monster (damage is not calculated). The equipped monster and this card are destroyed during your opponent's next Standby Phase. Your opponent then receives Direct Damage equal to the equipped monster's ATK."
+    }
+  ]
+}

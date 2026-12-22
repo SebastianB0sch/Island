@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "card_id": 716,
+  "name": "Hidden Soldier",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Can be activated when your opponent Summons or Flip Summons a Monster. Special Summons 1 DARK monster Level 4 or lower from your Hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "716_ambush_normal_summon",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent"
+      },
+      "target": {
+        "zone": "self_hand",
+        "count": 1,
+        "filter": {
+          "attribute": "DARK",
+          "level_max": 4,
+          "card_type": "Monster"
+        }
+      },
+      "source_text": "Can be activated when your opponent Summons or Flip Summons a Monster. Special Summons 1 DARK monster Level 4 or lower from your Hand."
+    },
+    {
+      "id": "716_ambush_flip_summon",
+      "trigger": "on_flip_summon",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent"
+      },
+      "target": {
+        "zone": "self_hand",
+        "count": 1,
+        "filter": {
+          "attribute": "DARK",
+          "level_max": 4,
+          "card_type": "Monster"
+        }
+      },
+      "source_text": "Can be activated when your opponent Summons or Flip Summons a Monster. Special Summons 1 DARK monster Level 4 or lower from your Hand."
+    }
+  ]
+}

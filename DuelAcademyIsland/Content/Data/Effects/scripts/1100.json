@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 1100,
+  "name": "D.D. Dynamite",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 300 points of damage to your opponent's Life Points for each of your opponent's cards that has been removed from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1100_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "D.D. Dynamite",
+          "mode": "per_card",
+          "count_zone": "opponent_banished"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_banished",
+        "count_min": 1
+      },
+      "source_text": "Inflict 300 points of damage to your opponent's Life Points for each of your opponent's cards that has been removed from play."
+    }
+  ]
+}

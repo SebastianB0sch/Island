@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "card_id": 1194,
+  "name": "A Rival Appears!",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 face-up monster on your opponent's side of the field. Special Summon from your hand 1 monster that has the same Level as the selected monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1194_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "ref": "same_level",
+              "card_type": "Monster"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "hand_min": 1
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "Select 1 face-up monster on your opponent's side of the field. Special Summon from your hand 1 monster that has the same Level as the selected monster."
+    }
+  ]
+}

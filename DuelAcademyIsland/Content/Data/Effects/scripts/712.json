@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "card_id": 712,
+  "name": "Toon Cannon Soldier",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. Tribute 1 monster on your side of the field to inflict 500 points of damage to your opponent's Life Points.",
+  "notes": [
+    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+  ],
+  "scripts": [
+    {
+      "id": "712_direct",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Toon World",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "name_contains": "Toon"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. Tribute 1 monster on your side of the field to inflict 500 points of damage to your opponent's Life Points."
+    },
+    {
+      "id": "712_fade",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "name": "Toon World",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. Tribute 1 monster on your side of the field to inflict 500 points of damage to your opponent's Life Points."
+    },
+    {
+      "id": "712_slow",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$self",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "summoned_this_turn": true
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. Tribute 1 monster on your side of the field to inflict 500 points of damage to your opponent's Life Points."
+    },
+    {
+      "id": "712_cannon",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Toon Cannon Soldier"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. Tribute 1 monster on your side of the field to inflict 500 points of damage to your opponent's Life Points."
+    }
+  ]
+}

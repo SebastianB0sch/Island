@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "card_id": 868,
+  "name": "Black Luster Soldier - Envoy of the Beginning",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Special Summoned by removing 1 LIGHT and 1 DARK monster in your Graveyard from play. Once during each of your turns, you can select and activate 1 of the following effects:ð®Remove 1 monster on the field from play. If you activate this effect, this card cannot attack during this turn.ð®If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "868_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "attribute": "DARK",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            }
+          }
+        },
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "attribute": "DARK",
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "source_text": "This card can only be Special Summoned by removing 1 LIGHT and 1 DARK monster in your Graveyard from play. Once during each of your turns, you can select and activate 1 of the following effects:ð®Remove 1 monster on the field from play. If you activate this effect, this card cannot attack during this turn.ð®If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row."
+    },
+    {
+      "id": "868_erase",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$target",
+          "reason": "Black Luster Soldier - Envoy of the Beginning"
+        },
+        {
+          "op": "attack_lock",
+          "target": "$self",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_attacked": false
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1
+      },
+      "source_text": "This card can only be Special Summoned by removing 1 LIGHT and 1 DARK monster in your Graveyard from play. Once during each of your turns, you can select and activate 1 of the following effects:ð®Remove 1 monster on the field from play. If you activate this effect, this card cannot attack during this turn.ð®If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row."
+    },
+    {
+      "id": "868_again",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "extra_attack",
+          "target": "$self",
+          "count": 1
+        }
+      ],
+      "duration": "until_end_of_battle_phase",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "custom": "self_attacking"
+      },
+      "source_text": "This card can only be Special Summoned by removing 1 LIGHT and 1 DARK monster in your Graveyard from play. Once during each of your turns, you can select and activate 1 of the following effects:ð®Remove 1 monster on the field from play. If you activate this effect, this card cannot attack during this turn.ð®If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row."
+    }
+  ]
+}

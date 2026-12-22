@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 1148,
+  "name": "Gyroid",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Once per turn, if this card would be destroyed as a result of battle, it is not destroyed. (Damage calculation is applied normally).",
+  "notes": [
+    "Once per turn."
+  ],
+  "scripts": [
+    {
+      "id": "1148_spin",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "battle_once_per_turn"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "Once per turn, if this card would be destroyed as a result of battle, it is not destroyed. (Damage calculation is applied normally)."
+    }
+  ]
+}

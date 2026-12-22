@@ -1986,31 +1986,32 @@
   },
   {
     "result": 1156,
-    "materials": [],
+    "materials": [
+      1151
+    ],
     "fusionTypes": [
       "Polymerization",
       "Power Bond",
       "Fusion Gate"
     ],
     "name": "UFOroid Fighter",
-    "confidence": "unresolved",
+    "confidence": "high",
     "source": {
       "type": "card_text",
       "card_id": 1156,
       "field": "description",
-      "method": "unresolved",
+      "method": "mixed_materials",
       "override": false
     },
-    "status": "unresolved",
+    "status": "resolved",
     "materialNames": [
       "UFOroid",
       "1 Warrior-Type monster"
     ],
-    "engineReady": false,
-    "notes": [
-      "Mixed specific/generic material slot is not representable by the current engine recipe model: 1 Warrior-Type monster"
-    ],
-    "reason": "Mixed specific/generic material slot is not representable by the current engine recipe model: 1 Warrior-Type monster"
+    "engineReady": true,
+    "notes": [],
+    "materialsType": "Warrior",
+    "anyCount": 1
   },
   {
     "result": 1157,

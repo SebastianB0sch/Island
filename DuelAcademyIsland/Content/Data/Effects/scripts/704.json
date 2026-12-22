@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 704,
+  "name": "Statue of the Wicked",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card is destroyed and sent to the Graveyard when face-down, you may Special Summon one \"Wicked Token\" (Fiend-Type/DARK/4 Stars/ATK 1000/DEF 1000) in Attack or Defense Position to your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "704_token",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 1,
+          "player": "self",
+          "name": "Wicked Token",
+          "monster_type": "Fiend",
+          "attribute": "DARK",
+          "level": 4,
+          "atk": 1000,
+          "def": 1000
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Statue of the Wicked",
+        "event_source_is_self": true,
+        "face_up": false
+      },
+      "source_text": "If this card is destroyed and sent to the Graveyard when face-down, you may Special Summon one \"Wicked Token\" (Fiend-Type/DARK/4 Stars/ATK 1000/DEF 1000) in Attack or Defense Position to your side of the field."
+    }
+  ]
+}

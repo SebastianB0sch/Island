@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "card_id": 792,
+  "name": "Tribe-Infecting Virus",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Discard 1 card from your hand and declare 1 Type of monster to destroy all face-up monsters of the declared Type on both sides of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "792_plague",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "declare",
+          "mode": "field_type"
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "declared": true
+            }
+          },
+          "reason": "Tribe-Infecting Virus"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Discard 1 card from your hand and declare 1 Type of monster to destroy all face-up monsters of the declared Type on both sides of the field."
+    }
+  ]
+}

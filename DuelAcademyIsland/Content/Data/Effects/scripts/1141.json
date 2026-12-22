@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "card_id": 1141,
+  "name": "Token Feastevil",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when a Token(s) is Special Summoned. Destroy all Tokens on the field, and inflict 300 points of damage to your opponent's Life Points for each destroyed Token.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1141_feast",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "token": true
+            }
+          },
+          "reason": "Token Feastevil"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Token Feastevil",
+          "mode": "per_last"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "token": true
+      },
+      "source_text": "You can only activate this card when a Token(s) is Special Summoned. Destroy all Tokens on the field, and inflict 300 points of damage to your opponent's Life Points for each destroyed Token."
+    }
+  ]
+}

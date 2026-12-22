@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 996,
+  "name": "Pyramid of Light",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this face-up card is removed from your side of the field, destroy \"Andro Sphinx\" and \"Sphinx Teleia\" on your side of the field and remove them from play.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "996_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "If this face-up card is removed from your side of the field, destroy \"Andro Sphinx\" and \"Sphinx Teleia\" on your side of the field and remove them from play."
+    },
+    {
+      "id": "996_fall",
+      "trigger": "on_removed_from_field",
+      "operations": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "any": [
+                {
+                  "name": "Andro Sphinx"
+                },
+                {
+                  "name": "Sphinx Teleia"
+                }
+              ]
+            }
+          },
+          "reason": "Pyramid of Light"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Pyramid of Light",
+        "event_source_is_self": true
+      },
+      "source_text": "If this face-up card is removed from your side of the field, destroy \"Andro Sphinx\" and \"Sphinx Teleia\" on your side of the field and remove them from play."
+    }
+  ]
+}

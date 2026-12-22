@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "card_id": 847,
+  "name": "Altar for Tribute",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 monster on your side of the field and send it to the Graveyard. Increase your Life Points by an amount equal to the original ATK of the monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "847_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "player": "self",
+          "reason": "Altar for Tribute",
+          "mode": "base_atk",
+          "of": "$cost"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Select 1 monster on your side of the field and send it to the Graveyard. Increase your Life Points by an amount equal to the original ATK of the monster."
+    }
+  ]
+}

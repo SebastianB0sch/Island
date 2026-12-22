@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "card_id": 815,
+  "name": "Exodia Necross",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Special Summoned by the effect of \"Contract with Exodia\". This card is not destroyed as a result of battle at any time or by the effects of Spell or Trap Cards. During each of your Standby Phases, increase the ATK of this card by 500 points. This card is destroyed when you do not have all 5 of these cards in your Graveyard: \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\".",
+  "notes": [
+    "Protected from every destruction while the five pieces are in the Graveyard; effects of monsters are included, which the card text does not grant."
+  ],
+  "scripts": [
+    {
+      "id": "815_bound",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "count_zone": "self_graveyard",
+                  "count_filter": {
+                    "name": "Exodia the Forbidden One"
+                  },
+                  "count_min": 1
+                },
+                {
+                  "count_zone": "self_graveyard",
+                  "count_filter": {
+                    "name": "Right Arm of the Forbidden One"
+                  },
+                  "count_min": 1
+                },
+                {
+                  "count_zone": "self_graveyard",
+                  "count_filter": {
+                    "name": "Right Leg of the Forbidden One"
+                  },
+                  "count_min": 1
+                },
+                {
+                  "count_zone": "self_graveyard",
+                  "count_filter": {
+                    "name": "Left Arm of the Forbidden One"
+                  },
+                  "count_min": 1
+                },
+                {
+                  "count_zone": "self_graveyard",
+                  "count_filter": {
+                    "name": "Left Leg of the Forbidden One"
+                  },
+                  "count_min": 1
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "source_text": "This card can only be Special Summoned by the effect of \"Contract with Exodia\". This card is not destroyed as a result of battle at any time or by the effects of Spell or Trap Cards. During each of your Standby Phases, increase the ATK of this card by 500 points. This card is destroyed when you do not have all 5 of these cards in your Graveyard: \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\"."
+    },
+    {
+      "id": "815_immortal",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "cannot_be_destroyed"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Exodia the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Right Arm of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Right Leg of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Left Arm of the Forbidden One"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "name": "Left Leg of the Forbidden One"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "This card can only be Special Summoned by the effect of \"Contract with Exodia\". This card is not destroyed as a result of battle at any time or by the effects of Spell or Trap Cards. During each of your Standby Phases, increase the ATK of this card by 500 points. This card is destroyed when you do not have all 5 of these cards in your Graveyard: \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\"."
+    },
+    {
+      "id": "815_grow",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self"
+      },
+      "source_text": "This card can only be Special Summoned by the effect of \"Contract with Exodia\". This card is not destroyed as a result of battle at any time or by the effects of Spell or Trap Cards. During each of your Standby Phases, increase the ATK of this card by 500 points. This card is destroyed when you do not have all 5 of these cards in your Graveyard: \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\"."
+    }
+  ]
+}

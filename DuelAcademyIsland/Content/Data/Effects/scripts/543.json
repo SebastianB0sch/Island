@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "card_id": 543,
+  "name": "Mask of the Accursed",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The monster equipped with this card cannot attack. In addition, the player controlling the equipped monster must take damage of 500 Life Points during each of your Standby Phases.",
+  "notes": [
+    "The damage goes to the opponent of this card's controller."
+  ],
+  "scripts": [
+    {
+      "id": "543_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "The monster equipped with this card cannot attack. In addition, the player controlling the equipped monster must take damage of 500 Life Points during each of your Standby Phases."
+    },
+    {
+      "id": "543_bind",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$equipped",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "The monster equipped with this card cannot attack. In addition, the player controlling the equipped monster must take damage of 500 Life Points during each of your Standby Phases."
+    },
+    {
+      "id": "543_burn",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Mask of the Accursed"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "The monster equipped with this card cannot attack. In addition, the player controlling the equipped monster must take damage of 500 Life Points during each of your Standby Phases."
+    }
+  ]
+}

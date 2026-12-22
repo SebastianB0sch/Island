@@ -169,7 +169,15 @@
         "on_battle_destroy_by_attacker",
         "on_position_change",
         "on_tribute_summon",
-        "inherent_summon"
+        "inherent_summon",
+        "on_damage_step_end",
+        "on_lp_gain",
+        "on_damage_taken",
+        "on_spell_activated",
+        "on_trap_activated",
+        "on_banished",
+        "on_equip",
+        "on_set"
       ]
     },
     "duration": {
@@ -181,7 +189,9 @@
         "while_face_up",
         "until_leave_field",
         "permanent",
-        "lingering"
+        "lingering",
+        "until_end_of_damage_step",
+        "until_end_of_next_turn"
       ]
     },
     "condition": {
@@ -415,6 +425,88 @@
         },
         "field_scan": {
           "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/condition"
+        },
+        "battle_opponent": {
+          "$ref": "#/$defs/condition"
+        },
+        "event_source": {
+          "$ref": "#/$defs/condition"
+        },
+        "is_self": {
+          "type": "boolean"
+        },
+        "level_is_roll": {
+          "type": "boolean"
+        },
+        "summoned_this_turn": {
+          "type": "boolean"
+        },
+        "monster_deficit_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "opponent_lp_max": {
+          "type": "integer"
+        },
+        "ref": {
+          "enum": [
+            "same_name",
+            "same_level",
+            "level_plus_3",
+            "def_at_most_atk",
+            "def_below_atk",
+            "other_card"
+          ],
+          "description": "Compares the card with the tributed cost, else the first target, else the event card."
+        },
+        "lp_deficit_min": {
+          "type": "integer"
+        },
+        "lp_lead_min": {
+          "type": "integer"
+        },
+        "opponent_hand_min": {
+          "type": "integer"
+        },
+        "opponent_hand_max": {
+          "type": "integer"
+        },
+        "side_counters_min": {
+          "type": "integer"
+        },
+        "same_name_min": {
+          "type": "integer"
+        },
+        "flip_effect": {
+          "type": "boolean"
+        },
+        "effect_monster": {
+          "type": "boolean"
+        },
+        "token": {
+          "type": "boolean"
+        },
+        "declared": {
+          "type": "boolean"
+        },
+        "holds_counters": {
+          "type": "boolean"
+        },
+        "special_summoned": {
+          "type": "boolean"
+        },
+        "summoned_by": {
+          "type": "string",
+          "description": "The card whose effect Special Summoned this monster."
+        },
+        "battle_destroyed_this_turn": {
+          "type": "boolean"
+        },
+        "fusion_material": {
+          "type": "boolean"
         }
       }
     },
@@ -437,6 +529,10 @@
             },
             {
               "const": "all"
+            },
+            {
+              "const": "last",
+              "description": "As many as the previous operation moved."
             },
             {
               "type": "object",
@@ -475,6 +571,13 @@
         },
         "reveal": {
           "type": "boolean"
+        },
+        "pick": {
+          "enum": [
+            "highest_atk",
+            "highest_def"
+          ],
+          "description": "Keeps only the best cards among those that pass the filter."
         }
       }
     },
@@ -517,7 +620,12 @@
         "equipped_monster",
         "self_all",
         "opponent_all",
-        "all_cards_and_hands"
+        "all_cards_and_hands",
+        "self_hand_deck_graveyard",
+        "self_field_cards",
+        "opponent_field_cards",
+        "self_hand_deck",
+        "self_hand_deck_extra"
       ]
     },
     "operation": {
@@ -543,7 +651,11 @@
                 "$trigger",
                 "$attacker",
                 "$attack_target",
-                "$equipped"
+                "$equipped",
+                "$battle_opponent",
+                "$last",
+                "$event_source",
+                "$tied"
               ]
             }
           ]
@@ -552,7 +664,10 @@
           "enum": [
             "self",
             "opponent",
-            "both"
+            "both",
+            "any",
+            "turn_player",
+            "tied_controller"
           ]
         },
         "amount": {
@@ -576,7 +691,8 @@
             "face_down",
             "face_up",
             "top",
-            "bottom"
+            "bottom",
+            "choose"
           ]
         },
         "attribute": {
@@ -652,8 +768,7 @@
           "$ref": "#/$defs/condition"
         },
         "multiplier": {
-          "type": "integer",
-          "minimum": 1
+          "type": "integer"
         },
         "divisor": {
           "type": "integer",
@@ -684,6 +799,76 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/operation"
+          }
+        },
+        "of": {
+          "enum": [
+            "$self",
+            "$target",
+            "$cost",
+            "$trigger",
+            "$attacker",
+            "$attack_target",
+            "$equipped",
+            "$battle_opponent",
+            "$last",
+            "$event_source",
+            "$tied"
+          ],
+          "description": "The card whose stats an atk/def/base_* mode reads."
+        },
+        "if_last": {
+          "$ref": "#/$defs/condition"
+        },
+        "if_roll": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          }
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "atk": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "def": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "operations"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "condition": {
+                "$ref": "#/$defs/condition"
+              },
+              "operations": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/operation"
+                }
+              }
+            }
           }
         }
       }
@@ -747,72 +932,126 @@
         },
         "reason": {
           "type": "string"
+        },
+        "mode": {
+          "type": "string"
         }
       }
     },
     "op": {
       "enum": [
+        "absorb",
         "add_counter",
         "allow_fusion",
+        "attack_cost",
         "attack_directly",
+        "attack_in_defense",
         "attack_lock",
+        "attack_response_lock",
         "banish",
+        "banish_all",
+        "battle_damage_as_effect",
         "battle_damage_modifier",
         "battle_damage_zero",
+        "battle_phase_lock",
         "battle_position_lock",
+        "become_monster",
         "change_position",
+        "choose",
         "control",
+        "control_lock",
         "copy",
         "damage",
+        "declare",
         "declare_name",
         "destroy",
+        "destroy_at_end",
         "destroy_replace",
         "destruction_replacement",
+        "dice_duel",
         "discard",
+        "doom_battlers",
         "draw",
+        "draw_lock",
+        "effect_damage_zero",
+        "end_battle_phase",
         "equip",
+        "equip_to_attacker",
         "excavate",
+        "excavate_monster",
         "extra_attack",
+        "extra_attributes",
         "fusion",
         "gain_lp",
+        "hand_play_cost",
         "heal",
         "inflict_damage",
         "inherent_special_summon",
         "lock_activation",
+        "lock_card",
+        "lock_zones",
         "look_at_deck",
         "mill",
         "modify_atk",
         "modify_def",
+        "modify_level",
         "must_attack",
         "negate",
         "negate_activation",
         "negate_attack",
+        "negate_battle_victims",
+        "no_face_down_monsters",
+        "none",
+        "offer_cards",
+        "offer_revival",
+        "pay_lp",
+        "peek_hand",
         "piercing",
         "place_counter",
+        "place_face_up",
         "prevent_battle_damage",
+        "recycle_monsters",
         "redirect_attack",
         "redirect_battle_damage",
         "remove_counter",
+        "reset_duelists",
         "return_to_deck",
         "return_to_extra",
         "return_to_hand",
         "reveal",
+        "reveal_hand",
         "ritual",
         "roll_die",
         "search",
+        "self_destruct",
         "send_to_grave",
         "send_to_graveyard",
         "set",
+        "set_attribute",
+        "set_type",
+        "shield_from_attacks",
         "shuffle",
+        "skip_draw",
         "skip_phase",
+        "skip_turn",
         "special_summon",
         "spirit_return",
         "summon",
         "summon_lock",
+        "summon_response_lock",
+        "summon_token",
+        "swap_deck_and_graveyard",
         "take_control",
+        "tie",
         "toss_coin",
+        "trap_haste",
+        "tribute",
+        "tribute_lock",
         "union_equip",
-        "union_unequip"
+        "union_unequip",
+        "win_countdown",
+        "win_duel",
+        "zone_die"
       ]
     }
   }

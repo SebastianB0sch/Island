@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 424,
+  "name": "Gravekeeper's Servant",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time your opponent attacks with a monster, the opponent must send 1 card from the top of his/her Deck to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "424_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Each time your opponent attacks with a monster, the opponent must send 1 card from the top of his/her Deck to the Graveyard."
+    },
+    {
+      "id": "424_grave",
+      "trigger": "on_attack_declared",
+      "operations": [
+        {
+          "op": "mill",
+          "count": 1,
+          "player": "opponent",
+          "reason": "Gravekeeper's Servant"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "custom": "attack_declared_against_controller",
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true
+      },
+      "source_text": "Each time your opponent attacks with a monster, the opponent must send 1 card from the top of his/her Deck to the Graveyard."
+    }
+  ]
+}

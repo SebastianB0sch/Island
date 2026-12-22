@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "card_id": 1111,
+  "name": "Ancient Gear Golem",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Special Summoned. When this card attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If this card attacks, your opponent cannot activate any Spell or Trap Cards until the end of the Damage Step.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1111_pierce",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "piercing",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Special Summoned. When this card attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If this card attacks, your opponent cannot activate any Spell or Trap Cards until the end of the Damage Step."
+    },
+    {
+      "id": "1111_lock",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_response_lock",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Special Summoned. When this card attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. If this card attacks, your opponent cannot activate any Spell or Trap Cards until the end of the Damage Step."
+    }
+  ]
+}

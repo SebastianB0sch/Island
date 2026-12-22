@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 349,
+  "name": "The Fiend Megacyber",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If your opponent has 2 or more monsters than you have on the field, you can Special Summon this card from your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "349_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "monster_deficit_min": 2
+          }
+        ]
+      },
+      "source_text": "If your opponent has 2 or more monsters than you have on the field, you can Special Summon this card from your hand."
+    }
+  ]
+}

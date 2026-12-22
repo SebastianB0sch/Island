@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 470,
+  "name": "Light of Intervention",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Monster Cards cannot be Set face-down. Monsters Set in Defense Position are Normal Summoned in face-up Defense Position.",
+  "notes": [
+    "A monster that would be Set is Normal Summoned in face-up Defense Position."
+  ],
+  "scripts": [
+    {
+      "id": "470_light",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "no_face_down_monsters"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Monster Cards cannot be Set face-down. Monsters Set in Defense Position are Normal Summoned in face-up Defense Position."
+    }
+  ]
+}

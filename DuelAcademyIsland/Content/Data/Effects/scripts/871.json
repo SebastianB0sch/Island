@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "card_id": 871,
+  "name": "Ojama Delta Hurricane!!",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when \"Ojama Green\", \"Ojama Yellow\" and \"Ojama Black\" are face-up on your side of the field. Destroy all cards on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "871_sweep",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all"
+          },
+          "reason": "Ojama Delta Hurricane!!"
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_spell_trap",
+            "count": "all"
+          },
+          "reason": "Ojama Delta Hurricane!!"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Ojama Green",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Ojama Yellow",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Ojama Black",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "You can only activate this card when \"Ojama Green\", \"Ojama Yellow\" and \"Ojama Black\" are face-up on your side of the field. Destroy all cards on your opponent's side of the field."
+    }
+  ]
+}

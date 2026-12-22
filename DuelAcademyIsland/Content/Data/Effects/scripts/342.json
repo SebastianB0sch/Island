@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 342,
+  "name": "Panther Warrior",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot attack unless you offer 1 of your monsters on the field as a Tribute.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "342_cost",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_cost",
+          "mode": "tribute",
+          "count": 1
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot attack unless you offer 1 of your monsters on the field as a Tribute."
+    }
+  ]
+}

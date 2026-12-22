@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 784,
+  "name": "Apprentice Magician",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is successfully Normal Summoned, Flip Summoned, or Special Summoned, put 1 Spell Counter on a face-up card on the field that you can put a Spell Counter on. If this card is destroyed in battle, you can select 1 Spellcaster-Type monster Level 2 or lower from your deck and Special Summon it on the field in face-down Defense Position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "784_teach",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$target",
+          "counter": "spell",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "all_cards",
+        "count": 1,
+        "filter": {
+          "holds_counters": true,
+          "face_up": true
+        }
+      },
+      "source_text": "When this card is successfully Normal Summoned, Flip Summoned, or Special Summoned, put 1 Spell Counter on a face-up card on the field that you can put a Spell Counter on. If this card is destroyed in battle, you can select 1 Spellcaster-Type monster Level 2 or lower from your deck and Special Summon it on the field in face-down Defense Position."
+    },
+    {
+      "id": "784_recruit",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "monster_type": "Spellcaster",
+              "level_max": 2
+            }
+          },
+          "position": "face_down",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Apprentice Magician"
+      },
+      "source_text": "When this card is successfully Normal Summoned, Flip Summoned, or Special Summoned, put 1 Spell Counter on a face-up card on the field that you can put a Spell Counter on. If this card is destroyed in battle, you can select 1 Spellcaster-Type monster Level 2 or lower from your deck and Special Summon it on the field in face-down Defense Position."
+    }
+  ]
+}

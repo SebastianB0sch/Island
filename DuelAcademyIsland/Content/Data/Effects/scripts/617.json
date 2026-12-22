@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 617,
+  "name": "Kycoo the Ghost Destroyer",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time this card inflicts battle damage to your opponent's Life Points, you can remove up to 2 monsters in your opponent's Graveyard from play. In addition, as long as this card remains face-up on the field, your opponent cannot remove any cards in either Graveyard from play.",
+  "notes": [
+    "The ban on removing cards from the Graveyard is not enforced."
+  ],
+  "scripts": [
+    {
+      "id": "617_exorcise",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "opponent_graveyard",
+            "count": {
+              "min": 1,
+              "max": 2
+            },
+            "filter": {
+              "card_type": "Monster"
+            }
+          },
+          "reason": "Kycoo the Ghost Destroyer"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "Each time this card inflicts battle damage to your opponent's Life Points, you can remove up to 2 monsters in your opponent's Graveyard from play. In addition, as long as this card remains face-up on the field, your opponent cannot remove any cards in either Graveyard from play."
+    }
+  ]
+}

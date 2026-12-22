@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "card_id": 554,
+  "name": "Burning Land",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroys all Field Spell Cards on the field. In addition, both players take 500 points of Direct Damage during each of their respective Standby Phases.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "554_scorch",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_spell_traps",
+            "count": "all",
+            "filter": {
+              "subtype": "Field"
+            }
+          },
+          "reason": "Burning Land"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Destroys all Field Spell Cards on the field. In addition, both players take 500 points of Direct Damage during each of their respective Standby Phases."
+    },
+    {
+      "id": "554_burn_own",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "self",
+          "reason": "Burning Land"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "Destroys all Field Spell Cards on the field. In addition, both players take 500 points of Direct Damage during each of their respective Standby Phases."
+    },
+    {
+      "id": "554_burn_foe",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Burning Land"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "Destroys all Field Spell Cards on the field. In addition, both players take 500 points of Direct Damage during each of their respective Standby Phases."
+    }
+  ]
+}

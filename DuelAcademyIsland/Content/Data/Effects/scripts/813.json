@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 813,
+  "name": "Dark Flare Knight",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Dark Magician\" + \"Flame Swordsman\" Any damage to the controller of this card from battle involving this monster becomes 0. When this card is destroyed and sent to the Graveyard as a result of battle, Special Summon 1 \"Mirage Knight\" from your hand or Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "813_veil",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "battle_damage_zero",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Dark Magician\" + \"Flame Swordsman\" Any damage to the controller of this card from battle involving this monster becomes 0. When this card is destroyed and sent to the Graveyard as a result of battle, Special Summon 1 \"Mirage Knight\" from your hand or Deck."
+    },
+    {
+      "id": "813_call",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Mirage Knight"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Dark Flare Knight"
+      },
+      "source_text": "\"Dark Magician\" + \"Flame Swordsman\" Any damage to the controller of this card from battle involving this monster becomes 0. When this card is destroyed and sent to the Graveyard as a result of battle, Special Summon 1 \"Mirage Knight\" from your hand or Deck."
+    }
+  ]
+}

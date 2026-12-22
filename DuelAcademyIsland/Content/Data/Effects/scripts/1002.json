@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "card_id": 1002,
+  "name": "Inferno Tempest",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When you take 4000 or more Battle Damage from one attack, you can activate this card. Remove all monsters in each player's Deck and Graveyard from play. These monsters cannot be used again during this Duel.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1002_tempest",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "deck",
+            "count": "all",
+            "filter": {
+              "card_type": "Monster"
+            }
+          }
+        },
+        {
+          "op": "banish",
+          "target": {
+            "zone": "graveyard",
+            "count": "all",
+            "filter": {
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "heavy_battle_damage"
+      },
+      "source_text": "When you take 4000 or more Battle Damage from one attack, you can activate this card. Remove all monsters in each player's Deck and Graveyard from play. These monsters cannot be used again during this Duel."
+    }
+  ]
+}

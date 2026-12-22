@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 767,
+  "name": "Poison of the Old Man",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select and activate 1 of the following effects:ð®Increases your Life Points by 1200 points.ð®Inflict 800 points of Direct Damage to your opponent's Life Point.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "767_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Gain 1200 Life Points",
+              "operations": [
+                {
+                  "op": "gain_lp",
+                  "amount": 1200,
+                  "player": "self",
+                  "reason": "Poison of the Old Man"
+                }
+              ]
+            },
+            {
+              "label": "Inflict 800 damage",
+              "operations": [
+                {
+                  "op": "inflict_damage",
+                  "amount": 800,
+                  "player": "opponent",
+                  "reason": "Poison of the Old Man"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Select and activate 1 of the following effects:ð®Increases your Life Points by 1200 points.ð®Inflict 800 points of Direct Damage to your opponent's Life Point."
+    }
+  ]
+}

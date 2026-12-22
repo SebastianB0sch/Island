@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 452,
+  "name": "Ceremonial Bell",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, you and your opponent must show your respective hands to each other.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "452_bell",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "reveal_hand",
+          "player": "both"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "As long as this card remains face-up on the field, you and your opponent must show your respective hands to each other."
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 980,
+  "name": "Absorbing Kid from the Sky",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card destroys a monster and sends it to the Graveyard as a result of battle, increase your Life Points by the Level of the destroyed monster x 300 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "980_heal",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 300,
+          "player": "self",
+          "reason": "Absorbing Kid from the Sky",
+          "mode": "base_level",
+          "of": "$trigger"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self"
+      },
+      "source_text": "When this card destroys a monster and sends it to the Graveyard as a result of battle, increase your Life Points by the Level of the destroyed monster x 300 points."
+    }
+  ]
+}

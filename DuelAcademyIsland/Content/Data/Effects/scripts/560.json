@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 560,
+  "name": "Hayabusa Knight",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster can attack twice during the same Battle Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "560_twice",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "extra_attack",
+          "target": "$self",
+          "count": 1
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This monster can attack twice during the same Battle Phase."
+    }
+  ]
+}

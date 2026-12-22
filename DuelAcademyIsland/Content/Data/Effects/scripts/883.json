@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 883,
+  "name": "Chain Disappearance",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when a monster with an ATK of 1000 or less is Normal Summoned, Flip Summoned or Special Summoned. Remove the monster from play and your opponent removes all monsters of the same name in his/her hand and Deck from play. His/her Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "883_vanish",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$trigger",
+          "reason": "Chain Disappearance"
+        },
+        {
+          "op": "banish",
+          "target": {
+            "zone": "opponent_hand",
+            "count": "all",
+            "filter": {
+              "ref": "same_name"
+            }
+          },
+          "reason": "Chain Disappearance"
+        },
+        {
+          "op": "banish",
+          "target": {
+            "zone": "opponent_deck",
+            "count": "all",
+            "filter": {
+              "ref": "same_name"
+            }
+          },
+          "reason": "Chain Disappearance"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "atk_max": 1000,
+        "face_up": true
+      },
+      "source_text": "You can only activate this card when a monster with an ATK of 1000 or less is Normal Summoned, Flip Summoned or Special Summoned. Remove the monster from play and your opponent removes all monsters of the same name in his/her hand and Deck from play. His/her Deck is then shuffled."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 701,
+  "name": "Book of Taiyou",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip 1 face-down monster on the field into face-up Attack Position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "701_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "attack",
+          "mode": "flip"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": false
+        }
+      },
+      "source_text": "Flip 1 face-down monster on the field into face-up Attack Position."
+    }
+  ]
+}

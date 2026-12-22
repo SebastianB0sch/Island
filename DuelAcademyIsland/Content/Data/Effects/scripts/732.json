@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 732,
+  "name": "Gravekeeper's Vassal",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The Battle Damage this card inflicts to your opponent's Life Points is treated as the Effect Damage of this card.",
+  "notes": [
+    "Cards that answer battle damage do not react to it; cards that prevent effect damage do."
+  ],
+  "scripts": [
+    {
+      "id": "732_shade",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "battle_damage_as_effect"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "The Battle Damage this card inflicts to your opponent's Life Points is treated as the Effect Damage of this card."
+    }
+  ]
+}

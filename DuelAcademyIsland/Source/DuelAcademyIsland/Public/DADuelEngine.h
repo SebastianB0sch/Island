@@ -34,7 +34,8 @@ enum class EDuelAction : uint8
 	FlipSummon,
 	ChangePosition,
 	ActivateEffect,
-	ActivateTrap
+	ActivateTrap,
+	ContactFusion
 };
 
 struct FDuelActionInfo
@@ -65,6 +66,43 @@ struct FDuelCard
 	int32 EquippedToUid = 0;
 	int32 TiedToUid = 0;
 	int32 Counters = 0;
+	/** ATK gained for as long as the card stays on the field (Power Bond). */
+	int32 AtkBonus = 0;
+	/** The zone the card was in before it last moved. */
+	EDuelZone LastZone = EDuelZone::None;
+	/** A Token exists only on the field: it vanishes when it leaves. */
+	bool bToken = false;
+	bool bNoTributeSummon = false;
+	/** Damage to the controller when the Token is destroyed (Ojama Trio). */
+	int32 TokenDamage = 0;
+	/** Attributes the card has besides its own (Elemental Mistress Doriado). */
+	TArray<FString> ExtraAttributes;
+	/** The printed Type and Attribute while an effect replaces them; empty otherwise. */
+	FString PrintedType;
+	FString PrintedAttribute;
+	/** Data differs from the printed card until it leaves the field (Trap Monsters, UFOroid Fighter). */
+	bool bAlteredData = false;
+	/** This card can never declare an attack (Metal Reflect Slime, Tricky Token). */
+	bool bCannotAttack = false;
+	/** The card whose effect last Special Summoned this monster ("restored with Monster Reborn"). */
+	FString SummonedBy;
+	/** The turn this monster was destroyed by battle, while it lies in the Graveyard. */
+	int32 BattleDestroyedTurn = -1;
+	/** Sent to the Graveyard as Fusion Material (Supply). */
+	bool bFusionMaterial = false;
+
+	/** An Attribute given by an effect replaces every other one. */
+	bool HasAttribute(const FString& Attribute) const
+	{
+		return Data.Attribute == Attribute || (PrintedAttribute.IsEmpty() && ExtraAttributes.Contains(Attribute));
+	}
+	void RestoreIdentity()
+	{
+		if (!PrintedType.IsEmpty()) Data.MonsterType = PrintedType;
+		if (!PrintedAttribute.IsEmpty()) Data.Attribute = PrintedAttribute;
+		PrintedType.Empty();
+		PrintedAttribute.Empty();
+	}
 
 	bool IsValid() const { return Uid > 0; }
 	bool IsMonster() const { return Data.CardType.Contains(TEXT("Monster")); }
@@ -72,6 +110,19 @@ struct FDuelCard
 	bool IsTrap() const { return Data.CardType == TEXT("Trap"); }
 	bool IsFusion() const { return Data.CardType.Contains(TEXT("Fusion")); }
 	bool IsRitual() const { return Data.CardType.Contains(TEXT("Ritual")); }
+};
+
+struct FDuelTokenSpec
+{
+	FString Name;
+	FString MonsterType;
+	FString Attribute;
+	int32 Level = 1;
+	int32 Atk = 0;
+	int32 Def = 0;
+	int32 DestroyDamage = 0;
+	bool bNoTributeSummon = false;
+	bool bCannotAttack = false;
 };
 
 struct FDuelSide
@@ -89,7 +140,29 @@ struct FDuelSide
 	FDuelCard Field;
 	bool bNormalSummoned = false;
 	bool bBattleDamageZeroThisTurn = false;
-	bool bSkipDraw = false;
+	/** Draw Phases this side still has to skip. */
+	int32 SkipDraws = 0;
+	/** Hino-Kagu-Tsuchi: the hand is discarded before the next draw. */
+	bool bDiscardHandNextDraw = false;
+	/** Damage this side takes in its own End Phase (Power Bond). */
+	int32 EndPhaseDamage = 0;
+	/** Battle Phases this side still has to skip. */
+	int32 SkipBattles = 0;
+	/** Turns left until this side wins (Final Countdown), 0 when not running. */
+	int32 WinCountdown = 0;
+	/** Kuriboh: the battle damage of the current attack becomes 0. */
+	bool bAttackDamageZero = false;
+	/** Whole turns and Standby Phases this side still has to skip (Gamble, Solomon's Lawbook). */
+	int32 SkipTurns = 0;
+	int32 SkipStandbys = 0;
+	/** The turn in which this side cannot Summon or Set monsters (Non Aggression Area). */
+	int32 SummonLockTurn = -1;
+	/** Direct damage this side's last attack did, until something else happens (Sebek's Blessing). */
+	int32 DirectDamageDealt = 0;
+	/** Battle damage this side took from the last attack (Inferno Tempest). */
+	int32 BattleDamageTaken = 0;
+	/** Per Monster Zone: the face-up card that keeps it closed, or 0. */
+	TArray<int32> ZoneLocks;
 };
 
 struct FDuelLogEntry
@@ -180,6 +253,12 @@ public:
 
 	void Start(const FString& PlayerDeckId, const FString& OpponentDeckId = TEXT("jaden"),
 		const FString& OpponentName = TEXT("Jaden Yuki"), const FString& OpponentCharacterId = TEXT("jaden"));
+	/** Call before Start().  The default keeps the player first. */
+	void SetFirstTurn(EDuelFirstTurn InFirstTurn) { FirstTurn = InFirstTurn; }
+	/** The duelist who took (or takes) turn 1. */
+	EDuelOwner GetFirstSide() const { return FirstSide; }
+	/** The duelist who goes first cannot attack on turn 1; scenarios have no such turn. */
+	bool IsBattlePhaseAllowed() const;
 
 	bool IsStarted() const { return bStarted; }
 	bool IsOver() const { return bWinnerSet; }
@@ -242,7 +321,22 @@ public:
 	int32 GetBattleAtk(const FDuelCard& Card, const FDuelCard* Target) const;
 	int32 GetEffectiveLevel(const FDuelCard& Card) const;
 	int32 GetTributeCount(const FDuelCard& Card) const;
+	/** The most cards a hand may hold at the end of the turn. */
+	int32 GetHandLimit(EDuelOwner Side) const;
+	/** Battle damage after an Equip Spell that sets it to a fixed amount. */
+	int32 ReplaceBattleDamage(int32 Amount, int32 SourceUid, EDuelOwner Receiver) const;
 	bool HasUmi(EDuelOwner Side) const;
+	/** Ground Collapse / Ojama King: nothing can be placed in this Monster Zone. */
+	bool IsZoneLocked(EDuelOwner Side, int32 Zone) const;
+	void LockZone(EDuelOwner Side, int32 Zone, int32 SourceUid);
+	/** Mask of Restrict: nobody can Tribute anything. */
+	bool IsTributeLocked() const;
+	/** This side's hand has to be shown to the other duelist. */
+	bool IsHandRevealed(EDuelOwner Side) const;
+	/** Light of Intervention: monsters are Set face-up. */
+	bool MustSetFaceUp() const;
+	/** The card was Set this turn and has to wait for the next one. */
+	bool IsSetTooRecently(const FDuelCard& Card) const;
 
 	TArray<FDuelActionInfo> GetHandActions(int32 Uid);
 	TArray<FDuelActionInfo> GetMonsterActions(int32 Uid);
@@ -262,6 +356,10 @@ public:
 	bool FlipSummon(int32 Uid, FString& OutError);
 	bool ChangePosition(int32 Uid, FString& OutError);
 	bool ActivateMonsterEffect(int32 Uid, FString& OutError);
+	/** Uses a face-up Field Spell that offers an action (Fusion Gate). */
+	bool ActivateFieldEffect(int32 Uid, FString& OutError);
+	/** Fuses by banishing the materials from the field (XYZ-Dragon Cannon). */
+	bool ContactFusion(int32 MaterialUid, FString& OutError);
 	bool Attack(int32 AttackerUid, int32 TargetUid, FString& OutError);
 	bool ExecuteAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, FString& OutError);
 
@@ -279,9 +377,11 @@ public:
 	 * Self-test helper: Games interactive duels with response windows on.
 	 * The player side plays random legal actions through the public API and
 	 * answers every question at random; the summary ends in RESULT PASS when
-	 * no opponent turn stalls and every state invariant holds.
+	 * no opponent turn stalls and every state invariant holds.  With
+	 * bRandomDecks both decks are drawn from the whole card pool, so every
+	 * scripted card meets every other one sooner or later.
 	 */
-	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games);
+	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false);
 
 	// -----------------------------------------------------------------------
 	// Choices / targeting (additive; no pending choice means legacy auto-play)
@@ -404,8 +504,16 @@ public:
 	const FDuelScenario& GetActiveScenario() const { return ActiveScenario; }
 	int32 GetScenarioPlayerTurnsTaken() const { return ScenarioPlayerTurns; }
 	int32 GetScenarioTurnsRemaining() const;
+	/** Player turns the duel allows; 0 when it has no turn limit. */
+	int32 GetTurnLimit() const { return bScenarioActive ? ActiveScenario.TurnLimit : DuelTurnLimit; }
 	float GetScenarioElapsedSeconds() const { return ScenarioElapsedSeconds; }
 	bool CheckScenarioTimeout(float ElapsedSeconds);
+	/**
+	 * Limits an ordinary duel to MaxPlayerTurns of the player's turns and
+	 * MaxSeconds (0 = no limit).  When a limit runs out the duelist with more
+	 * Life Points wins and equal Life Points are a draw.  Call after Start.
+	 */
+	void SetDuelLimits(int32 MaxPlayerTurns, float MaxSeconds);
 	bool IsScenarioObjectiveComplete() const;
 	void Surrender();
 
@@ -427,6 +535,10 @@ public:
 	void ResetResultStats() { ResultStats.Reset(); }
 	/** Mark story/exam/ante mode; call after Start/StartScenario. */
 	void SetDuelMode(const FString& InMode) { ResultStats.Mode = InMode; }
+
+	/** How the AI plays Side.  Kept across Start/StartScenario. */
+	void SetAiProfile(EDuelOwner Side, const FDuelAiProfile& Profile);
+	const FDuelAiProfile& GetAiProfile(EDuelOwner Side) const { return AiProfile(Side); }
 
 	/** Debug helper used by the -DADuelResultWin / -DADuelResultLoss screenshots. */
 	void DebugFinishDuel(bool bPlayerWins);
@@ -459,7 +571,9 @@ private:
 		CounterTrap,
 		DeferredScript,
 		KuribohLv10,
-		SetCard
+		KuribohFromHand,
+		SetCard,
+		HandQuickPlay
 	};
 	struct FResponseCandidate
 	{
@@ -480,6 +594,8 @@ private:
 	void CollectSetCardResponses(EDuelTimingWindow Window, TArray<FResponseCandidate>& OutCandidates, int32 ExcludeUid = 0);
 	/** Adds the effect runtime's deferred event-triggered player Traps. */
 	void CollectDeferredScriptResponses(TArray<FResponseCandidate>& OutCandidates);
+	/** Where a card is and what the player may know about it, as an option in a question. */
+	FString DescribeChoiceCard(const FDuelCard& Card) const;
 	FString DescribeResponseCard(const FDuelCard& Card) const;
 	bool IsPlayerPassingThisTurn() const { return PlayerPassTurn == TurnNumber; }
 	/** Runs Fn now, or once no player question is pending any more. */
@@ -499,7 +615,20 @@ private:
 	void ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
 	void ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed,
 		int32 TrapUid, bool bNegated, bool bRevealed);
+	void DeclareAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
 	void FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid);
+	void ResolveDirectAttack(EDuelOwner AttackerSide, int32 AttackerUid);
+	// ---- Damage Step (DADuelEngineDamageStep.cpp) ----
+	/** Both duelists may change ATK and DEF until both pass in a row; then Done runs. */
+	void RunDamageStepWindow(EDuelOwner Priority, int32 Passes, TFunction<void()> Done);
+	bool AiAnswerDamageStep(EDuelOwner Side);
+	/** What a battle is worth to Side with these ATK and DEF changes applied. */
+	int32 AiBattleOutcome(const FDuelCard& Attacker, const FDuelCard* Target, EDuelOwner Side,
+		int32 AttackerAtkChange, int32 TargetAtkChange, int32 TargetDefChange) const;
+	/** The gain of the best card Side could play in the Damage Step of this battle; 0 when none helps. */
+	int32 AiBestBattleTrick(EDuelOwner Side, const FDuelCard& Attacker, const FDuelCard* Target, int32& OutCardUid) const;
+	bool bDamageStepWindow = false;
+	bool bDamageStepAnswered = false;
 	void ResolveKuribohLv10(EDuelOwner DefenderSide, EDuelOwner AttackerSide);
 	void ResetMultiAttackAfterNegation(int32 AttackerUid);
 	bool OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon);
@@ -508,15 +637,24 @@ private:
 	void OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(bool, bool)> OnDone);
 	/** OnDone(bNegated); the player's Magic Jammer / chain responses are offered first. */
 	void OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(bool)> OnDone);
-	void ActivatePlayerSevenTools(int32 TrapUid, TFunction<void(bool)> OnDone);
-	void ActivatePlayerMagicJammer(int32 TrapUid, TFunction<void(bool)> OnDone);
+	// ---- counters (DADuelEngineCounters.cpp) ----
+	/** True when Card may negate Activated right now and its cost can be paid. */
+	bool CanCounterWith(const FDuelCard& Card, EDuelOwner Side, const FDuelCard& Activated) const;
+	/** Every card Side could negate Activated with. */
+	TArray<int32> CollectCounterCards(EDuelOwner Side, const FDuelCard& Activated) const;
+	void AddCounterCandidates(const FDuelCard& Activated, EResponseKind Kind, TArray<FResponseCandidate>& OutCandidates) const;
+	/** Pays for the counter and negates; OnDone(true) once the activation is negated. */
+	void ActivateCounterCard(int32 CounterUid, EDuelOwner Side, const FDuelCard& Activated, TFunction<void(bool)> OnDone);
+	bool TryCounterCard(EDuelOwner Defender, const FDuelCard* Activated);
+	void DiscardKuriboh(EDuelOwner Side);
 	bool OpenPhaseResponseWindow(EDuelTimingWindow Window, const FString& Prompt);
 	/** Offers leftover deferred event Traps (for example from a nested summon). */
 	bool OfferDeferredScriptResponses();
+	/** Offers the player's Set Traps that answer what the player's own action just caused. */
+	void OfferOwnTurnResponses();
 	void FinishActivatedSpell(int32 Uid, EDuelOwner Side, bool bFieldSpell);
 	void ResolveActivatedTrap(int32 Uid, EDuelOwner Side);
 	void DrainOpponentChoices();
-	bool RunAiMainStep(int32 Step);
 
 	// ---- player-directed legacy targeting ----
 	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. */
@@ -542,6 +680,9 @@ private:
 	FDuelCard MakeCard(int32 CardId, EDuelOwner Owner, bool bExtra);
 	void ShuffleSide(FDuelSide& Side);
 	void StartTurn(EDuelOwner Side);
+	void QueueOpponentFirstTurn();
+	/** "You draw" / "Jaden Yuki draws" for the duel log. */
+	FString SideDoes(EDuelOwner Side, const TCHAR* Verb) const;
 	void Draw(EDuelOwner Side, int32 Count, bool bSilent = false);
 	void FinishPlayerTurn();
 	void StartOpponentTurnInternal();
@@ -550,6 +691,8 @@ private:
 	void CheckWinner();
 	void EndDuel(EDuelOwner WinnerSide, const FString& Reason);
 	void EndDuelAsDraw(const FString& Reason);
+	/** Ends a limited duel on Life Points. */
+	void EndDuelOnLifePoints(const FString& Reason);
 	/** Shared end-of-duel cleanup: prompts, deferred activation and chain links. */
 	void FinishDuelBookkeeping();
 
@@ -563,6 +706,29 @@ private:
 	/** Normalizes a card before it leaves any zone for Hand/Banish/Deck. */
 	void NormalizeOutbound(FDuelCard& Card, bool bFaceUp);
 	bool RemoveFromZone(FDuelCard& OutCard, int32 Uid);
+	/** Undoes everything that changed what the card is while it was on the field. */
+	/** A change of control does not give an altered monster its printed stats back. */
+	void KeepAlteredData(FDuelCard& Card, const FDuelCard& Before) const;
+	/** Chain Energy: what playing or Setting a card from the hand costs. */
+	bool CanAffordHandPlay(EDuelOwner Side) const;
+	void PayHandPlayCost(EDuelOwner Side);
+	void AfterMonsterSet(int32 Uid);
+	void RunStandbyPhase(EDuelOwner Side);
+	/** True when this side has to skip the turn it was about to begin; the turn is counted. */
+	bool ConsumeSkippedTurn(EDuelOwner Side);
+	/** Monsters destroyed between Begin and End fell at the same time (Theinen the Great Sphinx). */
+	void BeginDestroyGroup() { ++DestroyGroupDepth; }
+	void EndDestroyGroup();
+	void OfferTheinen(EDuelOwner Side);
+	/** Divine Wrath: true when the effect of Source waits for, or was settled by, OnDone(bNegated). */
+	bool OfferMonsterNegation(const FDuelCard& Source, TFunction<void(bool)> OnDone);
+	void AnswerAttackResult();
+	void AiAnswerAttackResult();
+	int32 DestroyGroupDepth = 0;
+	TArray<TPair<EDuelOwner, FString>> DestroyGroupVictims;
+	/** The engine's own monster effect is resuming after nobody negated it. */
+	bool bMonsterEffectUncontested = false;
+	void RestorePrintedData(FDuelCard& Card) const;
 	bool PlaceMonster(EDuelOwner Side, FDuelCard Card, bool bFaceUp, EDuelPosition Position, int32 Zone = -1);
 	bool PlaceSpellTrap(EDuelOwner Side, FDuelCard Card, bool bFaceUp, bool bFieldZone = false);
 	void MoveToGrave(FDuelCard Card, const FString& Reason = FString(), bool bFromField = false);
@@ -579,6 +745,8 @@ private:
 	int32 EmptyMonsterZone(EDuelOwner Side) const;
 	int32 EmptySpellZone(EDuelOwner Side) const;
 	int32 CountMonsters(EDuelOwner Side) const;
+	/** Monsters that can be offered for a Tribute Summon (some Tokens cannot). */
+	int32 CountTributes(EDuelOwner Side) const;
 	int32 CountSpells(EDuelOwner Side) const;
 	TArray<FDuelCard*> OwnMonsters(EDuelOwner Side);
 	TArray<FDuelCard*> FaceUpMonsters(EDuelOwner Side);
@@ -590,6 +758,10 @@ private:
 	int32 FindMonsterZone(EDuelOwner Side, int32 Uid) const;
 	int32 FindSpellZone(EDuelOwner Side, int32 Uid) const;
 	FString CardName(const FDuelCard& Card) const;
+	/** A face-down card of the opponent: the player may see that it is there, not what it is. */
+	static bool IsSecretCard(const FDuelCard& Card);
+	/** The card's name, or "a Set monster" / "a Set card" while it is secret. */
+	FString PublicCardName(const FDuelCard& Card) const;
 	bool IsName(const FDuelCard& Card, const TCHAR* Name) const;
 	bool IsHarpieLady(const FDuelCard& Card) const;
 	bool IsElementalHero(const FDuelCard& Card) const;
@@ -611,7 +783,8 @@ private:
 	// ---- summoning ----
 	bool CanSpecialSummon(const FDuelCard& Card);
 	FString SpecialSummonLabel(const FDuelCard& Card) const;
-	bool PerformSpecialSummon(FDuelCard& Card, EDuelOwner Side);
+	/** Places the hand monster once its Special Summon cost is paid. */
+	void CompleteSpecialSummon(EDuelOwner Side, int32 Uid);
 	void OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount = 0, bool bFlipSummon = false);
 	void TriggerEndPhaseEffects(EDuelOwner Side);
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
@@ -622,7 +795,9 @@ private:
 
 	// ---- battle ----
 	bool CanAttack(const FDuelCard& Card) const;
-	void ResolveBattle(FDuelCard& Attacker, FDuelCard* Target);
+	/** Turns the target over and lets Damage Step effects answer; false when the battle is already settled. */
+	bool OpenDamageStep(FDuelCard& Attacker, FDuelCard* Target);
+	void ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFaceDown);
 	void ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 SourceUid, int32 ReceiverCardUid);
 	void AfterAttack(FDuelCard& Attacker);
 	FDuelCard* PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target);
@@ -631,6 +806,7 @@ private:
 	void TriggerFlipEffect(FDuelCard& Card, EDuelOwner Side);
 	/** Returns true when the card was actually moved to the Graveyard/Banished pile. */
 	bool DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Attacker, bool bWasFaceDown, const FString& Reason);
+	void SendResolvedTrap(int32 Uid);
 	void DestroySpellTrap(FDuelCard& Card, bool bByEffect);
 	void DestroyAllMonsters(const FString& Reason);
 	void DestroyAllSpellTraps(bool bByEffect);
@@ -639,8 +815,46 @@ private:
 	void AttachEquip(FDuelCard& Equip, FDuelCard& Target);
 	void CleanupEquips(FDuelCard& Card);
 	void ReturnControl(FDuelCard& Card);
+	/** Moves a monster to Side's field; false when it cannot change control. */
+	bool TakeControl(int32 Uid, EDuelOwner Side);
+	/** The battle position that suits a monster arriving on Side's field. */
+	EDuelPosition PreferredSummonPosition(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Asks Chooser to pick one of several named options (the AI takes Default). */
+	void RequestOption(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<FString>& Labels,
+		int32 Default, TFunction<void(int32)> OnPicked);
+	void SkipBattlePhases(EDuelOwner Side, int32 Count);
+	/** Turn-end bookkeeping that counts whole turns. */
+	void CloseTurn(EDuelOwner Side);
+	bool bBattlePhaseThisTurn = false;
+	/** The monsters fighting right now, and the one that was turned face-up by it. */
+	int32 BattleAttackerUid = 0;
+	int32 BattleTargetUid = 0;
+	int32 BattleFlippedUid = 0;
+	/** A Set Trap whose activation was already announced, although it is turned over only when it resolves. */
+	int32 AnnouncedTrapUid = 0;
+	/** What dealt the most recent damage. */
+	FString LastDamageReason;
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */
-	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
+	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner = true);
+	/** Both duelists lose Life Points at the same moment, so it can end in a draw. */
+	void InflictDamageToBoth(int32 Amount, const FString& Reason);
+	/** What a card's text says about the ways it may be summoned. */
+	struct FSummonRules
+	{
+		bool bNoNormalSummon = false;
+		bool bNoSpecialSummon = false;
+		bool bNeedsToonWorld = false;
+	};
+	const FSummonRules& GetSummonRules(const FDuelCard& Card) const;
+	mutable TMap<int32, FSummonRules> SummonRulesCache;
+	bool bDrawPhaseDraw = false;
+	bool HasFaceUpCard(EDuelOwner Side, const TCHAR* Name) const;
+	bool HasExodia(EDuelOwner Side) const;
+	void NotifyDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle);
+	void EndBattlePhaseByEffect();
+	void SummonTokens(EDuelOwner Side, const FDuelTokenSpec& Spec, int32 Count);
+	/** Marauding Captain and friends: false when the monster may not be chosen. */
+	bool CanBeAttackTarget(const FDuelCard& Target) const;
 	void InflictBattleDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void GainLp(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void PayLp(EDuelOwner Side, int32 Amount, const FString& Reason);
@@ -654,29 +868,137 @@ private:
 	bool IsLegacyAttackTrapName(const FString& Name) const;
 	bool ActivateTrapInternal(FDuelCard& Trap, EDuelOwner Side, bool bAutomatic);
 	void ResolveTrap(FDuelCard& Trap);
-	bool TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender);
-	bool TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender);
-	bool ActivateRitual();
+	/** Activated is the card being answered; the AI weighs its worth (null = always counter). */
+	bool TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
+	bool TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated = nullptr);
 	bool PerformFusion(const FString& FusionType);
 	bool FindFusionOption(EDuelOwner Side, const FString& FusionType, int32* OutResult, TArray<int32>* OutMaterialUids) const;
+	TArray<int32> ThunderGiantTargets(const FDuelCard& Giant) const;
+	struct FFusionOption
+	{
+		int32 RecipeIndex = 0;
+		int32 ResultUid = 0;
+		int32 ResultId = 0;
+		/** The cheapest legal materials. */
+		TArray<int32> Materials;
+		int32 Score = 0;
+	};
+	struct FRitualOption
+	{
+		int32 MonsterUid = 0;
+		int32 Levels = 0;
+		/** Contract with the Abyss: the Levels have to match exactly. */
+		bool bExact = false;
+		int32 Score = 0;
+	};
+	static bool IsFusionSpellName(const FString& Name);
+	bool IsRitualSpell(const FDuelCard& Card) const;
+	/** What it hurts Side to give this card up. */
+	int32 MaterialCost(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Best option first. */
+	TArray<FFusionOption> CollectFusionOptions(EDuelOwner Side, const FString& FusionType) const;
+	bool FindFusionMaterials(EDuelOwner Side, const FString& FusionType, int32 RecipeIndex, TArray<int32>& OutUids) const;
+	void CollectSlotCandidates(EDuelOwner Side, const FString& FusionType, int32 RecipeIndex, int32 SlotIndex,
+		const TArray<int32>& Picked, TArray<int32>& OutUids, int32& OutCount) const;
+	bool PerformFusionFor(EDuelOwner Side, const FDuelCard& Source, const FString& FusionType);
+	void ChooseFusionMaterials(EDuelOwner Side, const FDuelCard& Source, const FString& FusionType,
+		const FFusionOption& Option, const TArray<int32>& Picked);
+	void CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids);
+	void PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual);
+	/** Summon triggers and responses, once the battle position is settled. */
+	void FinishSpecialProcedure(EDuelOwner Side, int32 Uid, bool bRitual);
+	bool CanUseFusionGate(const FDuelCard& Card, EDuelOwner Side) const;
+	bool UseFusionGateFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanContactFuseWith(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Best option first; only monsters whose Tributes are available. */
+	TArray<FRitualOption> CollectRitualOptions(EDuelOwner Side, const FDuelCard& Spell) const;
+	/** The cheapest Tributes that complete Picked; empty when Picked is already enough. */
+	bool PlanRitualTributes(EDuelOwner Side, const FRitualOption& Option, const TArray<int32>& Picked, TArray<int32>& OutUids) const;
+	bool PerformRitualFor(EDuelOwner Side, const FDuelCard& Spell);
+	void ChooseRitualTributes(EDuelOwner Side, const FDuelCard& Spell, const FRitualOption& Option, const TArray<int32>& Picked);
+	void CompleteRitual(EDuelOwner Side, int32 MonsterUid, const TArray<int32>& TributeUids);
 	bool HasEquipTarget(EDuelOwner Side, const FString& Name) const;
 	FDuelCard* ChooseEquipTarget(EDuelOwner Side, const FString& Name);
 	TArray<FDuelActionInfo> GetMonsterEffectActionsFor(const FDuelCard& Card);
 	bool CanActivateMonsterEffect(const FDuelCard& Card);
 	bool IsNormalSummonLocked(const FDuelCard& Card) const;
 
-	// ---- AI ----
+	// ---- AI (DADuelEngineAI.cpp) ----
+	/** One kind of thing the AI can do in a Main Phase. */
+	enum class EAiActionKind : uint8
+	{
+		None,
+		Spell,
+		NormalSummon,
+		SpecialSummon,
+		FlipSummon,
+		MonsterEffect,
+		SetCard,
+		SetTrap,
+		ChangePosition,
+		FieldFusion,
+		ContactFusion
+	};
+	struct FAiAction
+	{
+		EAiActionKind Kind = EAiActionKind::None;
+		int32 Uid = 0;
+		int32 Score = 0;
+		TArray<int32> TributeUids;
+		bool bSet = false;
+	};
+	/** Plays the active side's Main Phase to the end (or until a player question suspends it). */
 	void AiPlayMainPhase();
-	void AiPlayBattlePhase();
-	void AiNormalSummon();
-	void AiSetTraps();
-	void AiActivateSpells();
+	/** Performs the single best remaining Main Phase action; false when nothing is worth doing. */
+	bool AiTakeMainAction();
+	void AiCollectSpellActions(TArray<FAiAction>& Out);
+	void AiCollectSummonActions(TArray<FAiAction>& Out);
+	void AiCollectFieldActions(TArray<FAiAction>& Out);
+	bool AiPerform(const FAiAction& Action);
+	void AiPerformNormalSummon(const FAiAction& Action);
+	bool AiSetSpellTrap(int32 Uid);
 	void AiActivateSpellCard(FDuelCard& Card);
-	void AiActivateMonsterEffects();
-	void AiActivateManualTraps();
+	void AiPlayBattlePhase();
+	/** True when at least one attack this Battle Phase is worth declaring. */
+	bool AiWantsBattlePhase() const;
+	/** Worth of one attack; Target == nullptr is a direct attack.  <= 0 means do not. */
+	int32 AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Target) const;
+	/** Lets the AI answer the player's play with a Set card it activates by choice. */
+	void AiRespondWithSetCard(EDuelTimingWindow Window);
+	/** Whether the AI spends a counter Trap on this activation. */
+	bool AiWantsToCounter(EDuelOwner Side, const FDuelCard* Activated) const;
 	void AiDiscardToLimit();
-	bool AiAttackWith(FDuelCard& Attacker);
+	const FDuelAiProfile& AiProfile(EDuelOwner Side) const;
+	float AiWeight(EDuelOwner Side, const TCHAR* Key, float Default) const { return AiProfile(Side).Weight(Key, Default); }
+	int32 AiTasteBonus(const FDuelCard& Card) const;
+	/** Worth of holding a card, on a scale where an average card is 100. */
 	int32 AiCardValue(const FDuelCard& Card) const;
+	/** Worth of a card on the field to its controller, as Viewer can see it. */
+	int32 AiFieldValue(const FDuelCard& Card, EDuelOwner Viewer) const;
+	int32 AiBoardValue(EDuelOwner Side, EDuelOwner Viewer, bool bMonsters, bool bSpells) const;
+	int32 AiBestAtk(EDuelOwner Side, bool bAttackPositionOnly) const;
+	int32 AiLowestHandValue(EDuelOwner Side, int32 ExceptUid) const;
+	int32 AiSpellBenefit(const FDuelCard& Card);
+	int32 AiFieldSpellBenefit(const FDuelCard& Card);
+	/** Worth of the best Fusion Summon of this kind, 0 when there is none. */
+	int32 AiFusionBenefit(EDuelOwner Side, const FString& FusionType) const;
+	int32 AiMonsterEffectBenefit(const FDuelCard& Card);
+	int32 AiSetCardBenefit(const FDuelCard& Card);
+	int32 AiRemovalBenefit(EDuelOwner Side, const FDuelCard& Target) const;
+	int32 AiSummonValue(const FDuelCard& Card, EDuelOwner Side, bool bSet) const;
+	bool AiChooseTributes(EDuelOwner Side, int32 Count, TArray<int32>& OutUids, int32& OutCost, int32& OutBestAtk) const;
+	bool AiHasFlipEffect(const FDuelCard& Card) const;
+	/** False for a Spell/Trap that has neither an engine handler nor a script. */
+	bool HasCardEffect(const FDuelCard& Card) const;
+	static bool IsCounterCardName(const FString& Name);
+	/** False on the first turn of a normal duel: the opening duelist cannot attack. */
+
+	// ---- side-neutral versions of the player's field actions ----
+	bool SpecialSummonFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool FlipSummonFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanFlipSummon(const FDuelCard& Card) const;
+	bool ChangePositionFor(EDuelOwner Side, int32 Uid, FString& OutError);
+	bool CanChangePosition(const FDuelCard& Card) const;
 
 	/**
 	 * The tail of the player's End-Phase handoff (turn-end log, END PHASE
@@ -691,7 +1013,7 @@ private:
 	 */
 	void ContinueDeferredPlayerHandoff();
 
-	void OnSpellActivated();
+	void OnSpellActivated(const FDuelCard& Spell);
 	FDuelVisualEvent& EmitVisual(EDuelVisualEventType Type, EDuelOwner Side, const FDuelCard* Card = nullptr,
 		int32 Amount = 0, const FString& Text = FString(), bool bFaceDown = false,
 		const FDuelVisualEventTargetInfo* TargetInfo = nullptr);
@@ -758,20 +1080,28 @@ private:
 		BattleStart,
 		Battle,
 		BattleEnd,
+		Main2,
 		EndPhase,
 		EndWindow,
 		Handoff
 	};
 	/** Where a suspended opponent turn resumes. */
 	EAiTurnStage AiTurnStage = EAiTurnStage::Idle;
-	int32 AiMainStep = 0;
 	int32 AiStepRepeats = 0;
+	/** How often each (card, action) was tried this turn, so no idea is retried forever. */
+	TMap<int32, int32> AiAttempts;
+	EDuelFirstTurn FirstTurn = EDuelFirstTurn::Player;
+	EDuelOwner FirstSide = EDuelOwner::Player;
+	FDuelAiProfile PlayerAiProfile;
+	FDuelAiProfile OpponentAiProfile;
 
 	FDuelBannedListRuleset BannedList;
 
 	bool bScenarioActive = false;
 	FDuelScenario ActiveScenario;
 	int32 ScenarioPlayerTurns = 0;
+	int32 DuelTurnLimit = 0;
+	float DuelTimeLimitSeconds = 0.f;
 	float ScenarioElapsedSeconds = 0.f;
 	bool bScenarioObjectiveComplete = false;
 

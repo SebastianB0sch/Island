@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 1087,
+  "name": "Abare Ushioni",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Toss a coin and call it. If you call it right, inflict 1000 points of damage to your opponent's Life Points. If you call it wrong, you take 1000 points of damage. You can only use this effect once per turn, during your Main Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1087_toss",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "inflict_damage",
+              "amount": 1000,
+              "player": "opponent",
+              "reason": "Abare Ushioni"
+            }
+          ],
+          "failure_operations": [
+            {
+              "op": "inflict_damage",
+              "amount": 1000,
+              "player": "self",
+              "reason": "Abare Ushioni"
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "Toss a coin and call it. If you call it right, inflict 1000 points of damage to your opponent's Life Points. If you call it wrong, you take 1000 points of damage. You can only use this effect once per turn, during your Main Phase."
+    }
+  ]
+}

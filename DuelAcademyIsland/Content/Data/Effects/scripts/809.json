@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 809,
+  "name": "Metal Reflect Slime",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card becomes a Monster card when activated (Aqua-Type/WATER/10 Star/ATK 0/DEF 3000), and is Special Summoned into your Monster Card Zone in Defense Position. This card cannot attack. (Also treated as a Trap Card).",
+  "notes": [
+    "Occupies a Monster Card Zone; it is a Trap Card again everywhere else."
+  ],
+  "scripts": [
+    {
+      "id": "809_become",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "become_monster",
+          "monster_type": "Aqua",
+          "attribute": "WATER",
+          "level": 10,
+          "atk": 0,
+          "def": 3000,
+          "position": "defense",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "free_monster_zone"
+      },
+      "source_text": "This card becomes a Monster card when activated (Aqua-Type/WATER/10 Star/ATK 0/DEF 3000), and is Special Summoned into your Monster Card Zone in Defense Position. This card cannot attack. (Also treated as a Trap Card)."
+    }
+  ]
+}

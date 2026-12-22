@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 799,
+  "name": "Emblem of Dragon Destroyer",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Add 1 \"Buster Blader\" from your Deck or your Graveyard to your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "799_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "search",
+          "target": "$target",
+          "destination": "hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_hand_deck_graveyard",
+        "count": 1,
+        "filter": {
+          "name": "Buster Blader",
+          "not": {
+            "zone": "self_hand"
+          }
+        }
+      },
+      "source_text": "Add 1 \"Buster Blader\" from your Deck or your Graveyard to your hand."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 671,
+  "name": "Reversal of Graves",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "To activate, pay 1000 Life Points when there is 15 or more cards in your Graveyard. Each player exchanges the cards in their Graveyard with their Deck. Finally, cards from the Graveyard are shuffled and set as the Deck Zone.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "671_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "swap_deck_and_graveyard"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "graveyard_min": 15
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 1000
+        }
+      ],
+      "source_text": "To activate, pay 1000 Life Points when there is 15 or more cards in your Graveyard. Each player exchanges the cards in their Graveyard with their Deck. Finally, cards from the Graveyard are shuffled and set as the Deck Zone."
+    }
+  ]
+}

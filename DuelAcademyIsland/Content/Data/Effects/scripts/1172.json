@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "card_id": 1172,
+  "name": "Giant Kozaky",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If there is no face-up \"Kozaky\" on the field, destroy this card. If this face-up card on the field is destroyed, inflict damage to the current controller's Life Points equal to the original ATK of this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1172_crush",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "name": "Kozaky",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "If there is no face-up \"Kozaky\" on the field, destroy this card. If this face-up card on the field is destroyed, inflict damage to the current controller's Life Points equal to the original ATK of this card."
+    },
+    {
+      "id": "1172_burn",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "self",
+          "reason": "Giant Kozaky",
+          "mode": "base_atk",
+          "of": "$self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Giant Kozaky",
+        "event_source_is_self": true
+      },
+      "source_text": "If there is no face-up \"Kozaky\" on the field, destroy this card. If this face-up card on the field is destroyed, inflict damage to the current controller's Life Points equal to the original ATK of this card."
+    }
+  ]
+}

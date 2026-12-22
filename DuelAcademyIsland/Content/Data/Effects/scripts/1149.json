@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 1149,
+  "name": "Steamroid",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card attacks your opponent's monster, increase the ATK of this card by 500 points during the Damage Step only. If this card is attacked by your opponent's monster, decrease the ATK of this card by 500 points during the Damage Step only.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1149_steam",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {}
+      },
+      "source_text": "If this card attacks your opponent's monster, increase the ATK of this card by 500 points during the Damage Step only. If this card is attacked by your opponent's monster, decrease the ATK of this card by 500 points during the Damage Step only."
+    },
+    {
+      "id": "1149_stall",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": -500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked"
+      },
+      "source_text": "If this card attacks your opponent's monster, increase the ATK of this card by 500 points during the Damage Step only. If this card is attacked by your opponent's monster, decrease the ATK of this card by 500 points during the Damage Step only."
+    }
+  ]
+}

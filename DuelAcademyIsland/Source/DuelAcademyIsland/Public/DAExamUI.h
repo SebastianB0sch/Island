@@ -13,6 +13,8 @@
 
 DECLARE_MULTICAST_DELEGATE(FDAExamUIClosedSignature);
 
+struct FDuelResultStats;
+
 class FDAExamUI : public FDAUIScreen
 {
 public:
@@ -39,6 +41,7 @@ public:
 	bool HasResult() const;
 	int32 GetMonthIndex() const { return MonthIndex; }
 	bool IsTimedDuelActive() const { return bTimedDuelActive; }
+	bool IsPracticalDuelActive() const { return bPracticalDuelActive; }
 
 	FDAExamUIClosedSignature OnClosed;
 
@@ -63,11 +66,16 @@ private:
 	void FinishTimedResult(bool bSolved, int32 TurnsUsed, float SecondsUsed);
 	void RestoreExamInputMode();
 	void StartPractical();
+	void LaunchPracticalDuel();
+	void PollPracticalDuel();
+	/** Scores what the player showed in the practical duel and closes the section. */
+	void RecordPracticalDuel(const FDuelResultStats& Stats);
 	void FinishPracticalAndResult();
 	void HandleClickAtMouse();
 	void HandleHit(const FDAUIHitTarget& Hit);
 	void SetStatus(const FString& Message, bool bError = false);
 
+	FString GetPracticalOpponentName() const;
 	FString GetMonthLabel() const;
 	FString GetPhaseLabel() const;
 	FString GetTimerLabel() const;
@@ -103,6 +111,7 @@ private:
 	bool bOpen = false;
 	bool bOutcomeApplied = false;
 	bool bTimedDuelActive = false;
+	bool bPracticalDuelActive = false;
 	FString TimedDuelToken;
 	int32 TimedTurnLimit = 0;
 	int32 TimedTimeLimit = 0;

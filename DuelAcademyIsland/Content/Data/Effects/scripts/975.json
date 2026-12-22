@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 975,
+  "name": "Aswan Apparition",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can return 1 Trap Card from your Graveyard to the top of your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "975_recall",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": "$target",
+          "destination": "deck_top",
+          "reason": "Aswan Apparition"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Trap"
+        }
+      },
+      "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can return 1 Trap Card from your Graveyard to the top of your Deck."
+    }
+  ]
+}

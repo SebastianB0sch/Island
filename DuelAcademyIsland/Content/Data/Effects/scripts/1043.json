@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 1043,
+  "name": "Roc from the Valley of Haze",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is sent directly from your hand to the Graveyard, add this card to the Deck and shuffle it.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1043_return",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": "$self",
+          "reason": "Roc from the Valley of Haze"
+        },
+        {
+          "op": "shuffle",
+          "player": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "sent_from_hand"
+      },
+      "source_text": "When this card is sent directly from your hand to the Graveyard, add this card to the Deck and shuffle it."
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "card_id": 486,
+  "name": "Kiseitai",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When your opponent's monster attacks this card in face-down Defense Position, the attacking monster is equipped with this card (damage calculations are canceled). Treat this card as an Equip Spell Card. During each of your opponent's Standby Phases, increase your Life Points by half of the ATK of the monster equipped with this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "486_latch",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "equip_to_attacker"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked",
+        "source": {
+          "position": "face_down"
+        }
+      },
+      "source_text": "When your opponent's monster attacks this card in face-down Defense Position, the attacking monster is equipped with this card (damage calculations are canceled). Treat this card as an Equip Spell Card. During each of your opponent's Standby Phases, increase your Life Points by half of the ATK of the monster equipped with this card."
+    },
+    {
+      "id": "486_drain",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "mode": "half_atk",
+          "of": "$equipped",
+          "player": "self",
+          "reason": "Kiseitai"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "When your opponent's monster attacks this card in face-down Defense Position, the attacking monster is equipped with this card (damage calculations are canceled). Treat this card as an Equip Spell Card. During each of your opponent's Standby Phases, increase your Life Points by half of the ATK of the monster equipped with this card."
+    }
+  ]
+}

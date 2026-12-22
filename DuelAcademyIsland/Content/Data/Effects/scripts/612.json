@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 612,
+  "name": "Mystical Beast Serket",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card is destroyed unless you have \"Cathedral of Nobles\" on your Field. Each time this card destroys a Monster in battle, that Monster is removed from play, and this card receives a 500 point ATK bonus.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "612_needs_shrine",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Cathedral of Nobles",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card is destroyed unless you have \"Cathedral of Nobles\" on your Field. Each time this card destroys a Monster in battle, that Monster is removed from play, and this card receives a 500 point ATK bonus."
+    },
+    {
+      "id": "612_feast",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "banish",
+          "target": "$trigger",
+          "reason": "Mystical Beast Serket"
+        },
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self"
+      },
+      "source_text": "This card is destroyed unless you have \"Cathedral of Nobles\" on your Field. Each time this card destroys a Monster in battle, that Monster is removed from play, and this card receives a 500 point ATK bonus."
+    }
+  ]
+}

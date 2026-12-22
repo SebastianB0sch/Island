@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 505,
+  "name": "Sebek's Blessing",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when your Monster Card inflicts Direct Damage to your opponent's Life Points. Increase your own Life Points by an amount equal to the Direct Damage you inflicted to your opponent.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "505_bless",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "mode": "direct_damage_dealt",
+          "player": "self",
+          "reason": "Sebek's Blessing"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "direct_damage_dealt"
+      },
+      "source_text": "You can activate this card when your Monster Card inflicts Direct Damage to your opponent's Life Points. Increase your own Life Points by an amount equal to the Direct Damage you inflicted to your opponent."
+    }
+  ]
+}

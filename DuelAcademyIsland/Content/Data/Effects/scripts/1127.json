@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "card_id": 1127,
+  "name": "Reshef the Dark Being",
+  "card_type": "Ritual Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Final Ritual of the Ancients\". Discard 1 Spell Card from your hand. Take control of 1 monster on your opponent's side of the field until the End Phase. You can only use this effect once per turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1127_bind",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "take_control",
+          "target": "$target"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_hand",
+            "count_filter": {
+              "card_type": "Spell"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "card_type": "Spell"
+            }
+          }
+        }
+      ],
+      "source_text": "This card can only be Ritual Summoned with the Ritual Spell Card, \"Final Ritual of the Ancients\". Discard 1 Spell Card from your hand. Take control of 1 monster on your opponent's side of the field until the End Phase. You can only use this effect once per turn."
+    }
+  ]
+}

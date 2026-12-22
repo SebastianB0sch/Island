@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "card_id": 957,
+  "name": "Light of Judgment",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Activate this card by discarding 1 LIGHT Monster Card from your hand to the Graveyard while \"The Sanctuary in the Sky\" is on the field. Select 1 card on the field controlled by your opponent or 1 card in your opponent's hand, and send it to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "957_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Send 1 card on the opponent's field to the Graveyard",
+              "operations": [
+                {
+                  "op": "send_to_grave",
+                  "target": {
+                    "zone": "opponent_field_cards",
+                    "count": 1
+                  },
+                  "reason": "Light of Judgment"
+                }
+              ],
+              "condition": {
+                "count_zone": "opponent_field_cards",
+                "count_min": 1
+              }
+            },
+            {
+              "label": "Send 1 card from the opponent's hand to the Graveyard",
+              "operations": [
+                {
+                  "op": "send_to_grave",
+                  "target": {
+                    "zone": "opponent_hand",
+                    "count": 1
+                  },
+                  "reason": "Light of Judgment"
+                }
+              ],
+              "condition": {
+                "opponent_hand_min": 1
+              }
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "name": "The Sanctuary in the Sky",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_hand",
+            "count_filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1,
+            "filter": {
+              "attribute": "LIGHT",
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "source_text": "Activate this card by discarding 1 LIGHT Monster Card from your hand to the Graveyard while \"The Sanctuary in the Sky\" is on the field. Select 1 card on the field controlled by your opponent or 1 card in your opponent's hand, and send it to the Graveyard."
+    }
+  ]
+}

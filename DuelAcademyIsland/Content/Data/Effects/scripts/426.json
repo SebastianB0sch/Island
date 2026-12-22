@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 426,
+  "name": "Toll",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, both you and your opponent must pay 500 Life Points per monster to attack.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "426_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "As long as this card remains face-up on the field, both you and your opponent must pay 500 Life Points per monster to attack."
+    },
+    {
+      "id": "426_toll",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_cost",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all"
+          },
+          "amount": 500
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "As long as this card remains face-up on the field, both you and your opponent must pay 500 Life Points per monster to attack."
+    }
+  ]
+}

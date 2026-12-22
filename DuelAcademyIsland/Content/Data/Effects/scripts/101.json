@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 101,
+  "name": "Dark Artist",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The DEF of this monster is decreased by half when attacked by LIGHT monsters.",
+  "notes": [
+    "Half of its printed 1400 DEF."
+  ],
+  "scripts": [
+    {
+      "id": "101_glare",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": -700,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked",
+        "battle_opponent": {
+          "attribute": "LIGHT"
+        }
+      },
+      "source_text": "The DEF of this monster is decreased by half when attacked by LIGHT monsters."
+    }
+  ]
+}

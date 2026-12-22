@@ -6,6 +6,7 @@
 // unchanged by the move.
 
 #include "DADuelEngine.h"
+#include "DAEffectRuntime.h"
 
 #include "DACardRecords.h"
 #include "DADuelRulesSelfTest.h"
@@ -84,7 +85,7 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 	{
 		AddError(TEXT("Active side is not a valid duelist."));
 	}
-	if (bAwaitingDiscard && Player.Hand.Num() <= HandLimit)
+	if (bAwaitingDiscard && Player.Hand.Num() <= GetHandLimit(EDuelOwner::Player))
 	{
 		AddError(TEXT("A discard is pending even though the player is at or below the hand limit."));
 	}
@@ -110,7 +111,7 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 			AddError(FString::Printf(TEXT("%s %s contains a card with no instance uid."), SideName, Zone));
 			return;
 		}
-		if (Card.Data.Id <= 0)
+		if (Card.Data.Id <= 0 && !Card.bToken)
 		{
 			AddError(FString::Printf(TEXT("%s %s uid %d has no card id."), SideName, Zone, Card.Uid));
 		}
@@ -208,7 +209,8 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 				continue;
 			}
 			CheckCard(Card, Side, TEXT("Spell & Trap Zone"), true, false, false);
-			if (!Card.IsSpell() && !Card.IsTrap())
+			// Union Monsters and absorbed monsters sit here as Equip Cards.
+			if (!Card.IsSpell() && !Card.IsTrap() && !FindMonster(Card.EquippedToUid))
 			{
 				AddError(FString::Printf(TEXT("%s Spell & Trap Zone %d contains a non-Spell/Trap uid %d."),
 					SideName, I, Card.Uid));
@@ -346,7 +348,7 @@ namespace
 			{
 				for (const FDuelCard& Card : Cards)
 				{
-					if (Card.IsValid() && Card.Owner == Owner)
+					if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 					{
 						++Count;
 					}
@@ -359,14 +361,14 @@ namespace
 			CountArray(Side.Extra);
 			for (const FDuelCard& Card : Side.Monsters)
 			{
-				if (Card.IsValid() && Card.Owner == Owner)
+				if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 				{
 					++Count;
 				}
 			}
 			for (const FDuelCard& Card : Side.Spells)
 			{
-				if (Card.IsValid() && Card.Owner == Owner)
+				if (Card.IsValid() && !Card.bToken && Card.Owner == Owner)
 				{
 					++Count;
 				}
@@ -909,13 +911,20 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 					break;
 				}
 				Duel.EndBattlePhase();
+				Duel.AiPlayMainPhase();
+				AnswerPending();
+				FlushChain();
+				if (Duel.IsOver())
+				{
+					break;
+				}
 				ObservePhase();
 				// EndTurn routes the hand limit and the End-Phase effects
 				// through FinishPlayerTurn like a player-driven duel.
 				Duel.EndTurn();
 				if (Duel.IsAwaitingDiscard())
 				{
-					while (Duel.IsAwaitingDiscard() && Duel.Player.Hand.Num() > HandLimit)
+					while (Duel.IsAwaitingDiscard() && Duel.Player.Hand.Num() > Duel.GetHandLimit(EDuelOwner::Player))
 					{
 						FString DiscardError;
 						if (!Duel.DiscardFromHand(Duel.Player.Hand[0].Uid, DiscardError))
@@ -1015,7 +1024,39 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 // player API, every question answered at random.
 // ---------------------------------------------------------------------------
 
-FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games)
+namespace
+{
+	/** Two copies of random effect cards plus a few plain monsters to fight with. */
+	void BuildRandomDeck(const UCardDatabaseSubsystem& Database, const FDAEffectRuntime* Effects, FRandomStream& Rng,
+		TArray<int32>& OutDeck, TArray<int32>& OutExtra, TArray<int32>& OutHand)
+	{
+		TArray<int32> Scripted;
+		TArray<int32> Plain;
+		TArray<int32> Extra;
+		for (const auto& Pair : Database.GetCards())
+		{
+			const FCardRecord& Card = Pair.Value;
+			if (Card.CardType.Contains(TEXT("Fusion"))) Extra.Add(Pair.Key);
+			else if (Card.CardType == TEXT("Normal Monster")) { if (Card.Level <= 4) Plain.Add(Pair.Key); }
+			else if (!Effects || Effects->HasScript(Pair.Key) || Rng.FRand() < 0.2f) Scripted.Add(Pair.Key);
+		}
+		Scripted.Sort();
+		Plain.Sort();
+		Extra.Sort();
+		while (OutDeck.Num() < 30) OutDeck.Add(Scripted[Rng.RandRange(0, Scripted.Num() - 1)]);
+		while (OutDeck.Num() < 40) OutDeck.Add(Plain[Rng.RandRange(0, Plain.Num() - 1)]);
+		while (OutExtra.Num() < 12) OutExtra.Add(Extra[Rng.RandRange(0, Extra.Num() - 1)]);
+		while (OutHand.Num() < 5)
+		{
+			const int32 Index = Rng.RandRange(0, OutDeck.Num() - 1);
+			OutHand.Add(OutDeck[Index]);
+			OutDeck.RemoveAt(Index);
+		}
+		for (int32 Index = OutDeck.Num() - 1; Index > 0; --Index) OutDeck.Swap(Index, Rng.RandRange(0, Index));
+	}
+}
+
+FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks)
 {
 	if (!Database)
 	{
@@ -1028,12 +1069,32 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 	int32 Windows = 0;
 	int32 Prompts = 0;
 	int32 Finished = 0;
+	int32 ScriptsRun = 0;
+	int32 ScriptsFailed = 0;
 
 	for (int32 Game = 0; Game < RequestedGames; ++Game)
 	{
 		FDuelEngine Duel(Database, 9000 + Game * 13);
 		FRandomStream Rng(777 + Game);
-		Duel.Start(Starters[Game % 3], TEXT("jaden"));
+		if (bRandomDecks)
+		{
+			FDuelScenario Setup;
+			Setup.Id = TEXT("random_decks");
+			Setup.Name = Setup.Id;
+			Setup.Mode = TEXT("duel");
+			Setup.bDrawOnFirstTurn = true;
+			Setup.Seed = 9000 + Game * 13;
+			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.PlayerDeck, Setup.PlayerExtra, Setup.PlayerHand);
+			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.OpponentDeck, Setup.OpponentExtra, Setup.OpponentHand);
+			FString StartError;
+			if (!Duel.StartScenario(Setup, StartError))
+			{
+				++Stalls;
+				UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d: %s"), Game, *StartError);
+				continue;
+			}
+		}
+		else Duel.Start(Starters[Game % 3], TEXT("jaden"));
 		const int32 PlayerCards = SelfTestCountOwnedCards(Duel.Player, Duel.Opponent, EDuelOwner::Player);
 		const int32 OpponentCards = SelfTestCountOwnedCards(Duel.Player, Duel.Opponent, EDuelOwner::Opponent);
 		bool bGameFailed = false;
@@ -1144,6 +1205,10 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 						Candidates.Add({ EDuelAction::ActivateTrap, Card.Uid, 0, true });
 					}
 				}
+				if (Duel.Player.Field.IsValid() && Duel.GetSpellTrapActions(Duel.Player.Field.Uid).Num() > 0)
+				{
+					Candidates.Add({ EDuelAction::ActivateEffect, Duel.Player.Field.Uid, 0, true });
+				}
 				for (const FDuelCard& Card : Duel.Player.Monsters)
 				{
 					if (!Card.IsValid())
@@ -1182,7 +1247,11 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 				case EDuelAction::SetSpellTrap: Duel.SetSpellTrap(Chosen.Uid, ActionError); break;
 				case EDuelAction::FlipSummon: Duel.FlipSummon(Chosen.Uid, ActionError); break;
 				case EDuelAction::ChangePosition: Duel.ChangePosition(Chosen.Uid, ActionError); break;
-				case EDuelAction::ActivateEffect: Duel.ActivateMonsterEffect(Chosen.Uid, ActionError); break;
+				case EDuelAction::ActivateEffect:
+					if (Chosen.bSetCard) Duel.ActivateFieldEffect(Chosen.Uid, ActionError);
+					else Duel.ActivateMonsterEffect(Chosen.Uid, ActionError);
+					break;
+				case EDuelAction::ContactFusion: Duel.ContactFusion(Chosen.Uid, ActionError); break;
 				case EDuelAction::ActivateTrap: Duel.ActivateSetTrap(Chosen.Uid, ActionError); break;
 				default: break;
 				}
@@ -1257,12 +1326,28 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 		{
 			++Finished;
 		}
+		else
+		{
+			UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d: still running at turn %d."), Game, Duel.GetTurnNumber());
+		}
+		if (Duel.EffectRuntime.IsValid())
+		{
+			ScriptsRun += Duel.EffectRuntime->GetExecutedScriptCount();
+			ScriptsFailed += Duel.EffectRuntime->GetFailedScriptCount();
+			if (Duel.EffectRuntime->GetFailedScriptCount() > 0)
+			{
+				for (const FDuelLogEntry& Entry : Duel.GetLog())
+				{
+					if (Entry.Message.Contains(TEXT(" failed: "))) UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d: %s"), Game, *Entry.Message);
+				}
+			}
+		}
 	}
 
 	const bool bPass = Stalls == 0 && InvariantFailures == 0;
 	return FString::Printf(
-		TEXT("Interactive duel self-test: %d games, %d finished, %d stalls, invariant failures %d, %d prompts answered (%d response windows), RESULT %s"),
-		RequestedGames, Finished, Stalls, InvariantFailures, Prompts, Windows, bPass ? TEXT("PASS") : TEXT("FAIL"));
+		TEXT("Interactive duel self-test: %d games, %d finished, %d stalls, invariant failures %d, %d prompts answered (%d response windows), %d card effects (%d failed), RESULT %s"),
+		RequestedGames, Finished, Stalls, InvariantFailures, Prompts, Windows, ScriptsRun, ScriptsFailed, bPass ? TEXT("PASS") : TEXT("FAIL"));
 }
 
 

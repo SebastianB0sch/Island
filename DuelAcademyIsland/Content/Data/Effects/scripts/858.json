@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 858,
+  "name": "Spirit of the Pot of Greed",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is in face-up Attack Position on the field, if a player activates \"Pot of Greed\", he/she can draw 1 more card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "858_own",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Spirit of the Pot of Greed"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "field_scan": true,
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster",
+          "position": "attack"
+        },
+        "controller": "self",
+        "name": "Pot of Greed"
+      },
+      "source_text": "When this card is in face-up Attack Position on the field, if a player activates \"Pot of Greed\", he/she can draw 1 more card."
+    },
+    {
+      "id": "858_foe",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "opponent",
+          "reason": "Spirit of the Pot of Greed"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "field_scan": true,
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster",
+          "position": "attack"
+        },
+        "controller": "opponent",
+        "name": "Pot of Greed"
+      },
+      "source_text": "When this card is in face-up Attack Position on the field, if a player activates \"Pot of Greed\", he/she can draw 1 more card."
+    }
+  ]
+}

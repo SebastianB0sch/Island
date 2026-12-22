@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "card_id": 950,
+  "name": "Mystik Wok",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 monster on your side of the field as a Tribute. Select the ATK or DEF of the Tributed monster, and increase your Life Points by the same amount.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "950_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Gain Life Points equal to its ATK",
+              "operations": [
+                {
+                  "op": "gain_lp",
+                  "amount": 0,
+                  "player": "self",
+                  "reason": "Mystik Wok",
+                  "mode": "atk",
+                  "of": "$cost"
+                }
+              ]
+            },
+            {
+              "label": "Gain Life Points equal to its DEF",
+              "operations": [
+                {
+                  "op": "gain_lp",
+                  "amount": 0,
+                  "player": "self",
+                  "reason": "Mystik Wok",
+                  "mode": "def",
+                  "of": "$cost"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Offer 1 monster on your side of the field as a Tribute. Select the ATK or DEF of the Tributed monster, and increase your Life Points by the same amount."
+    }
+  ]
+}

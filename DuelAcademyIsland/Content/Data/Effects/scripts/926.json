@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 926,
+  "name": "Robbin' Zombie",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time 1 monster on your side of the field inflicts Battle Damage to your opponent's Life Points, your opponent sends 1 card from the top of his/her Deck to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "926_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Each time 1 monster on your side of the field inflicts Battle Damage to your opponent's Life Points, your opponent sends 1 card from the top of his/her Deck to the Graveyard."
+    },
+    {
+      "id": "926_mill",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "mill",
+          "count": 1,
+          "player": "opponent",
+          "reason": "Robbin' Zombie"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent",
+        "field_scan": true
+      },
+      "source_text": "Each time 1 monster on your side of the field inflicts Battle Damage to your opponent's Life Points, your opponent sends 1 card from the top of his/her Deck to the Graveyard."
+    }
+  ]
+}

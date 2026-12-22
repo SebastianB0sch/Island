@@ -1,6 +1,7 @@
 #include "DAEffectRuntime.h"
 
 #include "DACardRecords.h"
+#include "DAEffectScriptJson.h"
 #include "DuelAcademyIsland.h"
 
 #include "Dom/JsonObject.h"
@@ -11,48 +12,13 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+using namespace DAEffectJson;
+
 namespace
 {
 	/** Bounds for effect-driven event cascades so a trigger loop cannot stall a duel. */
 	constexpr int32 MaxPendingEffectEvents = 64;
 	constexpr int32 MaxEffectEventsPerCascade = 128;
-
-	FString ReadString(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const FString& Default = FString())
-	{
-		FString Value;
-		if (Object.IsValid() && Object->TryGetStringField(Key, Value))
-		{
-			return Value;
-		}
-		return Default;
-	}
-
-	int32 ReadInt(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, int32 Default = 0)
-	{
-		// D9: script-read ints are clamped well past any legal value (LP
-		// amounts, draw counts, counters, card ids) so malformed JSON cannot
-		// produce runaway or implementation-defined truncation values.
-		double Number = 0.0;
-		if (Object.IsValid() && Object->TryGetNumberField(Key, Number))
-		{
-			if (!FMath::IsFinite(Number))
-			{
-				return Default;
-			}
-			return static_cast<int32>(FMath::Clamp(Number, -1.0e9, 1.0e9));
-		}
-		return Default;
-	}
-
-	bool ReadBool(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, bool Default = false)
-	{
-		bool bValue = Default;
-		if (Object.IsValid() && Object->TryGetBoolField(Key, bValue))
-		{
-			return bValue;
-		}
-		return Default;
-	}
 
 	bool ScriptHasOperation(const FDEffectScript& Script, const TCHAR* Operation)
 	{
@@ -185,7 +151,20 @@ namespace
 			TEXT("roll_die"), TEXT("search"), TEXT("send_to_grave"), TEXT("send_to_graveyard"), TEXT("set"),
 			TEXT("shuffle"), TEXT("skip_phase"), TEXT("special_summon"), TEXT("spirit_return"),
 			TEXT("summon"), TEXT("summon_lock"), TEXT("take_control"), TEXT("control"), TEXT("toss_coin"),
-			TEXT("union_equip"), TEXT("union_unequip"), TEXT("damage")
+			TEXT("union_equip"), TEXT("union_unequip"), TEXT("damage"),
+			TEXT("none"), TEXT("pay_lp"), TEXT("skip_draw"), TEXT("destroy_at_end"), TEXT("end_battle_phase"), TEXT("summon_token"),
+			TEXT("effect_damage_zero"), TEXT("attack_response_lock"), TEXT("summon_response_lock"),
+			TEXT("attack_cost"), TEXT("shield_from_attacks"), TEXT("control_lock"), TEXT("negate_battle_victims"),
+			TEXT("self_destruct"), TEXT("draw_lock"),
+			TEXT("choose"), TEXT("declare"), TEXT("absorb"), TEXT("place_face_up"), TEXT("win_duel"),
+			TEXT("win_countdown"), TEXT("banish_all"), TEXT("battle_phase_lock"), TEXT("modify_level"),
+			TEXT("excavate_monster"), TEXT("offer_cards"), TEXT("swap_deck_and_graveyard"), TEXT("reset_duelists"),
+			TEXT("set_type"), TEXT("set_attribute"), TEXT("extra_attributes"), TEXT("attack_in_defense"),
+			TEXT("hand_play_cost"), TEXT("reveal_hand"), TEXT("no_face_down_monsters"), TEXT("tribute_lock"),
+			TEXT("trap_haste"), TEXT("lock_card"), TEXT("battle_damage_as_effect"),
+			TEXT("equip_to_attacker"), TEXT("skip_turn"), TEXT("peek_hand"), TEXT("recycle_monsters"), TEXT("tie"),
+			TEXT("lock_zones"), TEXT("become_monster"), TEXT("dice_duel"), TEXT("zone_die"), TEXT("doom_battlers"),
+			TEXT("offer_revival"), TEXT("tribute")
 		};
 		return Known.Contains(Op);
 	}
@@ -205,7 +184,8 @@ namespace
 	{
 		static const TSet<FString> Known = {
 			TEXT("$self"), TEXT("$target"), TEXT("$cost"), TEXT("$trigger"),
-			TEXT("$attacker"), TEXT("$attack_target"), TEXT("$equipped")
+			TEXT("$attacker"), TEXT("$attack_target"), TEXT("$equipped"),
+			TEXT("$battle_opponent"), TEXT("$last"), TEXT("$event_source"), TEXT("$tied")
 		};
 		return Known.Contains(Value);
 	}
@@ -222,7 +202,8 @@ namespace
 			TEXT("attacking_monster"), TEXT("attack_target"), TEXT("trigger_source"), TEXT("chain_link"),
 			TEXT("banished"), TEXT("graveyard"), TEXT("deck"), TEXT("hand"), TEXT("extra"),
 			TEXT("deck_top"), TEXT("equipped_monster"), TEXT("self_all"), TEXT("opponent_all"),
-			TEXT("all_cards_and_hands")
+			TEXT("all_cards_and_hands"), TEXT("self_hand_deck_graveyard"), TEXT("self_hand_deck"), TEXT("self_hand_deck_extra"),
+			TEXT("self_field_cards"), TEXT("opponent_field_cards")
 		};
 		return Known.Contains(Zone);
 	}
@@ -240,7 +221,13 @@ namespace
 			TEXT("count_min"), TEXT("count_max"), TEXT("equipped_min"), TEXT("tribute_min"),
 			TEXT("graveyard_min"), TEXT("banished_min"), TEXT("deck_min"), TEXT("extra_min"),
 			TEXT("monster_min"), TEXT("spell_trap_min"), TEXT("damage_step"), TEXT("attack_direct"),
-			TEXT("has_attacked"), TEXT("is_turn_player"), TEXT("event_source_is_self"), TEXT("field_scan")
+			TEXT("has_attacked"), TEXT("is_turn_player"), TEXT("event_source_is_self"), TEXT("field_scan"),
+			TEXT("source"), TEXT("battle_opponent"), TEXT("is_self"), TEXT("level_is_roll"),
+			TEXT("summoned_this_turn"), TEXT("monster_deficit_min"), TEXT("event_source"), TEXT("opponent_lp_max"),
+			TEXT("ref"), TEXT("flip_effect"), TEXT("effect_monster"), TEXT("token"), TEXT("declared"),
+			TEXT("lp_deficit_min"), TEXT("lp_lead_min"), TEXT("opponent_hand_min"), TEXT("opponent_hand_max"),
+			TEXT("side_counters_min"), TEXT("holds_counters"), TEXT("special_summoned"), TEXT("same_name_min"),
+			TEXT("summoned_by"), TEXT("battle_destroyed_this_turn"), TEXT("fusion_material")
 		};
 		return Known.Contains(Key);
 	}
@@ -253,7 +240,32 @@ namespace
 			|| Custom == TEXT("damage_step")
 			|| Custom == TEXT("inherent_summon")
 			|| Custom == TEXT("opponent_activation")
-			|| Custom == TEXT("attack_declared_against_controller");
+			|| Custom == TEXT("attack_declared_against_controller")
+			|| Custom == TEXT("self_attacking")
+			|| Custom == TEXT("self_attacked")
+			|| Custom == TEXT("attacker_atk_below_self_def")
+			|| Custom == TEXT("damage_to_opponent")
+			|| Custom == TEXT("damage_to_self")
+			|| Custom == TEXT("equipped_dealt_damage")
+			|| Custom == TEXT("first_of_draw")
+			|| Custom == TEXT("lp_gain_by_self")
+			|| Custom == TEXT("equipped_to_source")
+			|| Custom == TEXT("sent_from_hand")
+			|| Custom == TEXT("equipped_is_event_source")
+			|| Custom == TEXT("discarded")
+			|| Custom == TEXT("effect_damage_to_opponent")
+			|| Custom == TEXT("returned_to_hand")
+			|| Custom == TEXT("draw_phase")
+			|| Custom == TEXT("attacker_loses_to_defender")
+			|| Custom == TEXT("ritual_spell")
+			|| Custom == TEXT("spirit_monster")
+			|| Custom == TEXT("free_monster_zone")
+			|| Custom == TEXT("two_free_monster_zones")
+			|| Custom == TEXT("can_tribute")
+			|| Custom == TEXT("tie_broken")
+			|| Custom == TEXT("direct_damage_dealt")
+			|| Custom == TEXT("heavy_battle_damage")
+			|| Custom == TEXT("summoned_from_graveyard");
 	}
 
 	bool ValidateConditionJson(const TSharedPtr<FJsonObject>& Condition, FString& OutError, int32 Depth = 0)
@@ -304,10 +316,11 @@ namespace
 				return false;
 			}
 		}
-		const TSharedPtr<FJsonObject>* CountFilter = nullptr;
-		if (Condition->TryGetObjectField(TEXT("count_filter"), CountFilter) && CountFilter && CountFilter->IsValid())
+		for (const TCHAR* Key : { TEXT("count_filter"), TEXT("source"), TEXT("battle_opponent"), TEXT("event_source") })
 		{
-			if (!ValidateConditionJson(*CountFilter, OutError, Depth + 1))
+			const TSharedPtr<FJsonObject>* Nested = nullptr;
+			if (Condition->TryGetObjectField(Key, Nested) && Nested && Nested->IsValid()
+				&& !ValidateConditionJson(*Nested, OutError, Depth + 1))
 			{
 				return false;
 			}
@@ -422,6 +435,18 @@ namespace
 					return false;
 				}
 			}
+			const TSharedPtr<FJsonObject>* IfLast = nullptr;
+			if (Op->TryGetObjectField(TEXT("if_last"), IfLast) && IfLast && IfLast->IsValid()
+				&& !ValidateConditionJson(*IfLast, OutError))
+			{
+				return false;
+			}
+			const FString StatSource = ReadString(Op, TEXT("of"));
+			if (!StatSource.IsEmpty() && !IsKnownTargetRef(StatSource))
+			{
+				OutError = FString::Printf(TEXT("reads the stats of unknown reference '%s'"), *StatSource);
+				return false;
+			}
 			const FString Destination = ReadString(Op, TEXT("destination"));
 			if (!Destination.IsEmpty() && !IsKnownZone(Destination))
 			{
@@ -439,6 +464,29 @@ namespace
 							Value.IsValid() ? *Value->AsString() : TEXT(""));
 						return false;
 					}
+				}
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+			if (OpName == TEXT("choose") && (!Op->TryGetArrayField(TEXT("options"), Options) || !Options || Options->Num() == 0))
+			{
+				OutError = TEXT("offers a choice without options");
+				return false;
+			}
+			for (int32 I = 0; Options && I < Options->Num(); ++I)
+			{
+				const TSharedPtr<FJsonObject> Option = (*Options)[I].IsValid() ? (*Options)[I]->AsObject() : nullptr;
+				const TArray<TSharedPtr<FJsonValue>>* Steps = nullptr;
+				const TSharedPtr<FJsonObject>* When = nullptr;
+				if (!Option.IsValid() || ReadString(Option, TEXT("label")).IsEmpty()
+					|| !Option->TryGetArrayField(TEXT("operations"), Steps) || !Steps)
+				{
+					OutError = TEXT("offers an option without a label or operations");
+					return false;
+				}
+				if (!ValidateOperationJsonArray(*Steps, OutError, Depth + 1)
+					|| (Option->TryGetObjectField(TEXT("condition"), When) && When && !ValidateConditionJson(*When, OutError)))
+				{
+					return false;
 				}
 			}
 			for (const TCHAR* BranchKey : { TEXT("success_operations"), TEXT("failure_operations") })
@@ -489,7 +537,35 @@ bool FDAEffectRuntime::LoadDefaultScripts(FString& OutError)
 		OutError = FString::Printf(TEXT("Effect script directory '%s' does not exist."), *Directory);
 		return false;
 	}
-	return LoadScriptsFromDirectory(Directory, OutError);
+	// In a running game one bad file must only cost that one card its effect, not
+	// every scripted card in the duel.
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Directory / TEXT("*.json")), true, false);
+	Files.Sort();
+	OutError.Empty();
+	int32 Loaded = 0;
+	int32 Skipped = 0;
+	for (const FString& File : Files)
+	{
+		FString JsonText;
+		FString FileError;
+		if (!FFileHelper::LoadFileToString(JsonText, *(Directory / File)))
+		{
+			FileError = TEXT("could not be read");
+		}
+		else if (LoadScriptJsonText(JsonText, FileError))
+		{
+			++Loaded;
+			continue;
+		}
+		++Skipped;
+		OutError += FString::Printf(TEXT("%s%s: %s"), OutError.IsEmpty() ? TEXT("") : TEXT("; "), *File, *FileError);
+	}
+	if (Loaded == 0 && Skipped == 0)
+	{
+		OutError = FString::Printf(TEXT("No effect scripts found in '%s'."), *Directory);
+	}
+	return Loaded > 0 && Skipped == 0;
 }
 
 bool FDAEffectRuntime::LoadScriptsFromDirectory(const FString& Directory, FString& OutError)
@@ -766,6 +842,7 @@ void FDAEffectRuntime::ResetForNewDuel()
 	PreventBattleDamageSides.Reset();
 	BattleDamageZeroUids.Reset();
 	BattleDamageMultipliers.Reset();
+	DepartedCounters.Reset();
 	ContinuousBattleDamageMultipliers.Reset();
 	CannotAttackUids.Reset();
 	CannotAttackUidsThisTurn.Reset();
@@ -780,6 +857,16 @@ void FDAEffectRuntime::ResetForNewDuel()
 	PreventBattleDestructionUids.Reset();
 	BanishInsteadOfGraveUids.Reset();
 	SpiritReturnUids.Reset();
+	ControlReturnUids.Reset();
+	EndPhaseDepartures.Reset();
+	EndPhaseDestroyUids.Reset();
+	DeclaredValues.Reset();
+	ContinuousLevelModifiers.Reset();
+	bGraveyardSealed = false;
+	bBattlePhaseLocked = false;
+	bSpellEffectsNegated = false;
+	bFlipEffectsNegated = false;
+	ReferenceCard = FDuelCard();
 	ContinuousCannotAttackUids.Reset();
 	ContinuousMustAttackUids.Reset();
 	ContinuousDirectAttackAllowedUids.Reset();
@@ -799,6 +886,15 @@ void FDAEffectRuntime::ResetForNewDuel()
 	SpecialSummonLockSides.Reset();
 	ContinuousNormalSummonLockSides.Reset();
 	ContinuousSpecialSummonLockSides.Reset();
+	DamageStepProtectedUids.Reset();
+	UsedBattleProtectionUids.Reset();
+	NegatedUids.Reset();
+	EndPhaseDestroyUids.Reset();
+	AttackLockUntilTurn.Reset();
+	DelayedDestroys.Reset();
+	DoomBattlerUids.Reset();
+	ResetContinuousMarks();
+	LastMovedUid = 0;
 	LastRandomResult = 0;
 	LastRandomResults.Reset();
 	bTrapActivationLocked = false;
@@ -814,6 +910,34 @@ void FDAEffectRuntime::ResetForNewDuel()
 	PromptCount = 0;
 	ExecutedScripts = 0;
 	FailedScripts = 0;
+}
+
+void FDAEffectRuntime::ResetContinuousMarks()
+{
+	BattleOncePerTurnUids.Reset();
+	AttackResponseLockUids.Reset();
+	SummonResponseLockUids.Reset();
+	ShieldedFromAttackUids.Reset();
+	ControlLockUids.Reset();
+	NegateVictimUids.Reset();
+	NegateFlipVictimUids.Reset();
+	SelfDestructUids.Reset();
+	DrawLockSides.Reset();
+	AttackLpCosts.Reset();
+	AttackTributeCosts.Reset();
+	PreventEffectDamageSides.Reset();
+	TrapLockSides.Reset();
+	SpellLockSides.Reset();
+	QuickPlayLockSides.Reset();
+	bTributeLocked = false;
+	bFaceDownSetLocked = false;
+	bTurnPlayerHandRevealed = false;
+	HandPlayCost = 0;
+	RevealedHandSides.Reset();
+	TrapHasteSides.Reset();
+	DefenseAttackUids.Reset();
+	EffectDamageUids.Reset();
+	LockedCardNames.Reset();
 }
 
 void FDAEffectRuntime::ResetTestStats()
@@ -869,6 +993,13 @@ FString FDAEffectRuntime::TriggerToString(EDEffectTrigger Trigger) const
 	case EDEffectTrigger::OnAttackTarget: return TEXT("on_attack_target");
 	case EDEffectTrigger::OnDamageStep: return TEXT("on_damage_step");
 	case EDEffectTrigger::OnDamageCalculated: return TEXT("on_damage_calculated");
+	case EDEffectTrigger::OnDamageStepEnd: return TEXT("on_damage_step_end");
+	case EDEffectTrigger::OnLpGain: return TEXT("on_lp_gain");
+	case EDEffectTrigger::OnDamageTaken: return TEXT("on_damage_taken");
+	case EDEffectTrigger::OnSpellActivated: return TEXT("on_spell_activated");
+	case EDEffectTrigger::OnTrapActivated: return TEXT("on_trap_activated");
+	case EDEffectTrigger::OnBanished: return TEXT("on_banished");
+	case EDEffectTrigger::OnEquip: return TEXT("on_equip");
 	case EDEffectTrigger::OnBattleDamage: return TEXT("on_battle_damage");
 	case EDEffectTrigger::OnBattleDestroy: return TEXT("on_battle_destroy");
 	case EDEffectTrigger::OnBattleDestroyByAttacker: return TEXT("on_battle_destroy_by_attacker");
@@ -878,6 +1009,7 @@ FString FDAEffectRuntime::TriggerToString(EDEffectTrigger Trigger) const
 	case EDEffectTrigger::OnPositionChange: return TEXT("on_position_change");
 	case EDEffectTrigger::OnDraw: return TEXT("on_draw");
 	case EDEffectTrigger::OnStandby: return TEXT("on_standby");
+	case EDEffectTrigger::OnSet: return TEXT("on_set");
 	case EDEffectTrigger::OnMain: return TEXT("on_main");
 	case EDEffectTrigger::OnEnd: return TEXT("on_end");
 	case EDEffectTrigger::OnChain: return TEXT("on_chain");
@@ -910,6 +1042,13 @@ EDEffectTrigger FDAEffectRuntime::TriggerFromString(const FString& Value) const
 		{ TEXT("on_attack_target"), EDEffectTrigger::OnAttackTarget },
 		{ TEXT("on_damage_step"), EDEffectTrigger::OnDamageStep },
 		{ TEXT("on_damage_calculated"), EDEffectTrigger::OnDamageCalculated },
+		{ TEXT("on_damage_step_end"), EDEffectTrigger::OnDamageStepEnd },
+		{ TEXT("on_lp_gain"), EDEffectTrigger::OnLpGain },
+		{ TEXT("on_damage_taken"), EDEffectTrigger::OnDamageTaken },
+		{ TEXT("on_spell_activated"), EDEffectTrigger::OnSpellActivated },
+		{ TEXT("on_trap_activated"), EDEffectTrigger::OnTrapActivated },
+		{ TEXT("on_banished"), EDEffectTrigger::OnBanished },
+		{ TEXT("on_equip"), EDEffectTrigger::OnEquip },
 		{ TEXT("on_battle_damage"), EDEffectTrigger::OnBattleDamage },
 		{ TEXT("on_battle_destroy"), EDEffectTrigger::OnBattleDestroy },
 		{ TEXT("on_battle_destroy_by_attacker"), EDEffectTrigger::OnBattleDestroyByAttacker },
@@ -919,6 +1058,7 @@ EDEffectTrigger FDAEffectRuntime::TriggerFromString(const FString& Value) const
 		{ TEXT("on_position_change"), EDEffectTrigger::OnPositionChange },
 		{ TEXT("on_draw"), EDEffectTrigger::OnDraw },
 		{ TEXT("on_standby"), EDEffectTrigger::OnStandby },
+		{ TEXT("on_set"), EDEffectTrigger::OnSet },
 		{ TEXT("on_main"), EDEffectTrigger::OnMain },
 		{ TEXT("on_end"), EDEffectTrigger::OnEnd },
 		{ TEXT("on_chain"), EDEffectTrigger::OnChain },
@@ -992,6 +1132,7 @@ void FDAEffectRuntime::OnDuelStart()
 void FDAEffectRuntime::OnTurnStart(EDuelOwner Side)
 {
 	UsedThisTurn.Reset();
+	UsedBattleProtectionUids.Reset();
 	ResetTurnRestrictions();
 	FDEffectEvent Event;
 	Event.Trigger = EDEffectTrigger::OnTurnStart;
@@ -1002,15 +1143,57 @@ void FDAEffectRuntime::OnTurnStart(EDuelOwner Side)
 	RecomputeContinuous();
 }
 
-void FDAEffectRuntime::OnDraw(EDuelOwner Side, const FDuelCard& Card)
+void FDAEffectRuntime::OnDraw(EDuelOwner Side, const FDuelCard& Card, bool bFirstOfBatch)
 {
 	FDEffectEvent Event;
+	Event.bFirstOfBatch = bFirstOfBatch;
 	Event.Trigger = EDEffectTrigger::OnDraw;
 	Event.SourceCard = Card;
 	Event.EventCard = Card;
 	Event.SourceController = Side;
 	Event.EventController = Side;
 	Event.SummonType = TEXT("draw");
+	Event.bDrawPhase = Engine && Engine->bDrawPhaseDraw;
+	FireEvent(Event);
+	// The hand grew: Muka Muka and friends count it.
+	RecomputeContinuous();
+}
+
+void FDAEffectRuntime::OnLpGained(EDuelOwner Side, int32 Amount)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnLpGain;
+	Event.SourceController = Side;
+	Event.EventController = Side;
+	Event.DamageReceiver = Side;
+	Event.DamageAmount = Amount;
+	FireEvent(Event);
+}
+
+void FDAEffectRuntime::OnCardActivated(EDuelOwner Side, bool bTrap, const FDuelCard* Card)
+{
+	FDEffectEvent Event;
+	Event.Trigger = bTrap ? EDEffectTrigger::OnTrapActivated : EDEffectTrigger::OnSpellActivated;
+	if (Card)
+	{
+		Event.SourceCard = *Card;
+		Event.EventCard = *Card;
+	}
+	Event.SourceController = Side;
+	Event.EventController = Side;
+	FireEvent(Event);
+}
+
+void FDAEffectRuntime::OnDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnDamageTaken;
+	Event.SourceController = Side;
+	Event.EventController = Side;
+	Event.DamageReceiver = Side;
+	Event.DamageAmount = Amount;
+	Event.bByBattle = bByBattle;
+	Event.Reason = Engine ? Engine->LastDamageReason : FString();
 	FireEvent(Event);
 }
 
@@ -1020,6 +1203,18 @@ void FDAEffectRuntime::OnStandby(EDuelOwner Side)
 	Event.Trigger = EDEffectTrigger::OnStandby;
 	Event.SourceController = Side;
 	Event.EventController = Side;
+	FireEvent(Event);
+}
+
+void FDAEffectRuntime::OnMonsterSet(const FDuelCard& Card)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnSet;
+	Event.SourceCard = Card;
+	Event.EventCard = Card;
+	Event.SourceController = Card.Controller;
+	Event.EventController = Card.Controller;
+	Event.SummonType = TEXT("set");
 	FireEvent(Event);
 }
 
@@ -1036,10 +1231,13 @@ void FDAEffectRuntime::OnMain(EDuelOwner Side)
 void FDAEffectRuntime::OnBattleStart(EDuelOwner Side)
 {
 	FDEffectEvent Event;
+	// "During the Battle Phase" effects switch on with the phase.
+	RecomputeContinuous();
 	Event.Trigger = EDEffectTrigger::OnBattleStart;
 	Event.SourceController = Side;
 	Event.EventController = Side;
 	FireEvent(Event);
+	RecomputeContinuous();
 }
 
 void FDAEffectRuntime::OnBattleEnd()
@@ -1094,6 +1292,47 @@ void FDAEffectRuntime::OnEnd(EDuelOwner Side)
 		}
 	}
 
+	const TArray<int32> Borrowed = ControlReturnUids.Array();
+	ControlReturnUids.Reset();
+	for (int32 Uid : Borrowed)
+	{
+		if (FDuelCard* Card = Engine && !Engine->bWinnerSet ? Engine->FindMonster(Uid) : nullptr) Engine->ReturnControl(*Card);
+	}
+	const TMap<int32, FString> Departures = EndPhaseDepartures;
+	EndPhaseDepartures.Reset();
+	for (const TPair<int32, FString>& Pair : Departures)
+	{
+		FDuelCard Copy;
+		if (!Engine || Engine->bWinnerSet || !Engine->FindMonster(Pair.Key) || !Engine->RemoveFromZone(Copy, Pair.Key)) continue;
+		Engine->CleanupEquips(Copy);
+		Engine->Log(FString::Printf(TEXT("%s leaves the field at the end of the turn."), *CardName(Copy)), TEXT("effect"));
+		if (Pair.Value == TEXT("banish")) Engine->MoveToBanished(Copy);
+		else
+		{
+			Copy.bExtra = Copy.bExtra || Pair.Value == TEXT("return_to_extra");
+			Engine->MoveToDeckBottom(Copy);
+		}
+	}
+
+	if (Engine)
+	{
+		for (const TPair<int32, int32>& Pair : DelayedDestroys)
+		{
+			if (Engine->TurnNumber >= Pair.Value) EndPhaseDestroyUids.Add(Pair.Key);
+		}
+	}
+	const TArray<int32> Doomed = EndPhaseDestroyUids.Array();
+	EndPhaseDestroyUids.Reset();
+	for (int32 Uid : Doomed)
+	{
+		FDuelCard* Card = Engine && !Engine->bWinnerSet ? Engine->FindMonster(Uid) : nullptr;
+		if (Card) Engine->DestroyMonster(*Card, false, nullptr, false, TEXT("end of the turn"));
+	}
+	if (Engine && Engine->bWinnerSet)
+	{
+		return;
+	}
+
 	FDEffectEvent Event;
 	Event.Trigger = EDEffectTrigger::OnTurnEnd;
 	Event.SourceController = Side;
@@ -1108,6 +1347,7 @@ void FDAEffectRuntime::OnEnd(EDuelOwner Side)
 
 void FDAEffectRuntime::OnSummon(FDuelCard& Card, bool bSpecial, bool bFlipSummon, int32 TributeCount)
 {
+	NegatedUids.Remove(Card.Uid);
 	FDEffectEvent Event;
 	Event.SourceCard = Card;
 	Event.EventCard = Card;
@@ -1150,6 +1390,11 @@ void FDAEffectRuntime::OnFlip(FDuelCard& Card)
 	Event.EventCard = Card;
 	Event.SourceController = Card.Controller;
 	Event.EventController = Card.Controller;
+	if (Engine)
+	{
+		Event.AttackerUid = Engine->BattleAttackerUid;
+		Event.AttackTargetUid = Engine->BattleTargetUid;
+	}
 	FireEvent(Event);
 }
 
@@ -1215,6 +1460,7 @@ void FDAEffectRuntime::OnAttackDeclared(FDuelCard& Attacker, FDuelCard* Target)
 	Event.EventController = Attacker.Controller;
 	Event.AttackerUid = Attacker.Uid;
 	Event.AttackTargetUid = Target ? Target->Uid : 0;
+	Event.bDirectAttack = Target == nullptr;
 	Event.Reason = TEXT("attack declared");
 	FireEvent(Event);
 }
@@ -1261,6 +1507,31 @@ void FDAEffectRuntime::OnDamageCalculated(FDuelCard& Attacker, FDuelCard* Target
 	Event.bDamageStep = true;
 	Event.Reason = TEXT("damage calculation");
 	FireEvent(Event);
+}
+
+void FDAEffectRuntime::OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard& Target)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnDamageStepEnd;
+	Event.SourceCard = Attacker;
+	Event.EventCard = Target;
+	Event.SourceController = Attacker.Controller;
+	Event.EventController = Target.Controller;
+	Event.AttackerUid = Attacker.Uid;
+	Event.AttackTargetUid = Target.Uid;
+	Event.bDamageStep = true;
+	Event.Reason = TEXT("end of the damage step");
+	FireEvent(Event);
+
+	DamageStepProtectedUids.Reset();
+	for (int32 I = LingeringModifiers.Num() - 1; I >= 0; --I)
+	{
+		if (LingeringModifiers[I].Duration == TEXT("until_end_of_damage_step"))
+		{
+			LingeringModifiers.RemoveAt(I);
+		}
+	}
+	RecomputeContinuous();
 }
 
 void FDAEffectRuntime::OnBattleDamage(EDuelOwner Receiver, int32 Amount, FDuelCard& Attacker, FDuelCard* Target, bool bDirect)
@@ -1337,6 +1608,11 @@ void FDAEffectRuntime::OnDestroyed(const FDuelCard& Card, bool bByBattle, const 
 	Event.EventController = Card.Controller;
 	Event.Reason = Reason;
 	Event.bByBattle = bByBattle;
+	if (bByBattle && Engine)
+	{
+		Event.AttackerUid = Engine->BattleAttackerUid;
+		Event.AttackTargetUid = Engine->BattleTargetUid;
+	}
 	Event.bFromField = true;
 	FireEvent(Event);
 
@@ -1345,6 +1621,7 @@ void FDAEffectRuntime::OnDestroyed(const FDuelCard& Card, bool bByBattle, const 
 		Event.Trigger = EDEffectTrigger::OnBattleDestroy;
 		FireEvent(Event);
 	}
+	FireLeftField(Card);
 
 	// The engine tells us the actual destination.  A destruction replaced by
 	// banish/return still fires on_destroy, but it must not masquerade as a
@@ -1374,9 +1651,20 @@ void FDAEffectRuntime::OnSentToGraveyard(const FDuelCard& Card, bool bFromField,
 	Event.Reason = Reason;
 	Event.bFromField = bFromField;
 	FireEvent(Event);
+	if (bFromField) FireLeftField(Card);
 }
 
 void FDAEffectRuntime::OnCardLeftField(const FDuelCard& Card)
+{
+	if (Card.LastZone == EDuelZone::Monster || Card.LastZone == EDuelZone::SpellTrap || Card.LastZone == EDuelZone::Field)
+	{
+		FireLeftField(Card);
+	}
+	ClearCardState(Card.Uid);
+	RecomputeContinuous();
+}
+
+void FDAEffectRuntime::FireLeftField(const FDuelCard& Card)
 {
 	FDEffectEvent Event;
 	Event.Trigger = EDEffectTrigger::OnRemovedFromField;
@@ -1386,8 +1674,29 @@ void FDAEffectRuntime::OnCardLeftField(const FDuelCard& Card)
 	Event.EventController = Card.Controller;
 	Event.bFromField = true;
 	FireEvent(Event);
-	ClearCardState(Card.Uid);
-	RecomputeContinuous();
+}
+
+void FDAEffectRuntime::OnBanished(const FDuelCard& Card)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnBanished;
+	Event.SourceCard = Card;
+	Event.EventCard = Card;
+	Event.SourceController = Card.Controller;
+	Event.EventController = Card.Controller;
+	Event.Reason = TEXT("banished");
+	FireEvent(Event);
+}
+
+void FDAEffectRuntime::OnEquipped(const FDuelCard& Equip, const FDuelCard& Bearer)
+{
+	FDEffectEvent Event;
+	Event.Trigger = EDEffectTrigger::OnEquip;
+	Event.SourceCard = Equip;
+	Event.EventCard = Bearer;
+	Event.SourceController = Equip.Controller;
+	Event.EventController = Bearer.Controller;
+	FireEvent(Event);
 }
 
 int32 FDAEffectRuntime::FireEvent(const FDEffectEvent& Event)
@@ -1433,7 +1742,49 @@ int32 FDAEffectRuntime::FireEventInternal(const FDEffectEvent& Event, bool bRequ
 	Started += DrainQueuedEvents();
 	PendingEvents.Reset();
 	bDispatchingEvents = false;
+	ProcessSelfDestructs();
 	return Started;
+}
+
+void FDAEffectRuntime::ProcessSelfDestructs()
+{
+	for (int32 Guard = 0; Guard < 12 && SelfDestructUids.Num() > 0 && Engine && !Engine->bWinnerSet; ++Guard)
+	{
+		const int32 Uid = SelfDestructUids.Array()[0];
+		SelfDestructUids.Remove(Uid);
+		if (FDuelCard* Monster = Engine->FindMonster(Uid))
+		{
+			// Destroying it dispatches events, which come back here for the next one.
+			Engine->DestroyMonster(*Monster, false, nullptr, false, TEXT("its own effect"));
+		}
+		else if (FDuelCard* Spell = Engine->FindSpellTrap(Uid))
+		{
+			Engine->DestroySpellTrap(*Spell, true);
+		}
+	}
+}
+
+void FDAEffectRuntime::NarrowPicks(const TSharedPtr<FJsonObject>& Selector, TArray<int32>& Uids) const
+{
+	const FString Pick = ReadString(Selector, TEXT("pick"));
+	if ((Pick != TEXT("highest_atk") && Pick != TEXT("highest_def")) || !Engine)
+	{
+		return;
+	}
+	auto Stat = [this, &Pick](const FDuelCard& Card)
+	{
+		return Pick == TEXT("highest_atk") ? Engine->GetAtk(Card) : Engine->GetDef(Card);
+	};
+	int32 Best = -1;
+	for (int32 Uid : Uids)
+	{
+		if (const FDuelCard* Card = Engine->FindMonster(Uid)) Best = FMath::Max(Best, Stat(*Card));
+	}
+	Uids = Uids.FilterByPredicate([this, Best, &Stat](int32 Uid)
+	{
+		const FDuelCard* Card = Engine->FindMonster(Uid);
+		return Card && Stat(*Card) == Best;
+	});
 }
 
 int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
@@ -1463,7 +1814,7 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 		}
 
 		const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Source.Data.Id);
-		if (!Scripts)
+		if (!Scripts || NegatedUids.Contains(Source.Uid))
 		{
 			return;
 		}
@@ -1518,6 +1869,11 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 	{
 		ConsiderCard(LocalEvent.SourceCard);
 	}
+	if (LocalEvent.Trigger == EDEffectTrigger::OnDamageStepEnd && LocalEvent.EventCard.Uid > 0)
+	{
+		// The defender's own effect still applies when the battle destroyed it.
+		ConsiderCard(LocalEvent.EventCard);
+	}
 
 	const bool bScanField = Event.Trigger == EDEffectTrigger::OnTurnStart
 		|| Event.Trigger == EDEffectTrigger::OnTurnEnd
@@ -1530,6 +1886,13 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 		|| Event.Trigger == EDEffectTrigger::OnDamageStep
 		|| Event.Trigger == EDEffectTrigger::OnBattleStart
 		|| Event.Trigger == EDEffectTrigger::OnDamageCalculated
+		|| Event.Trigger == EDEffectTrigger::OnDamageStepEnd
+		|| Event.Trigger == EDEffectTrigger::OnLpGain
+		|| Event.Trigger == EDEffectTrigger::OnDamageTaken
+		|| Event.Trigger == EDEffectTrigger::OnSpellActivated
+		|| Event.Trigger == EDEffectTrigger::OnTrapActivated
+		|| Event.Trigger == EDEffectTrigger::OnBanished
+		|| Event.Trigger == EDEffectTrigger::OnEquip
 		|| Event.Trigger == EDEffectTrigger::OnBattleDamage
 		|| Event.Trigger == EDEffectTrigger::OnDestroy
 		|| Event.Trigger == EDEffectTrigger::OnBattleDestroy
@@ -1540,6 +1903,7 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 		|| Event.Trigger == EDEffectTrigger::OnTributeSummon
 		|| Event.Trigger == EDEffectTrigger::OnDraw
 		|| Event.Trigger == EDEffectTrigger::OnStandby
+		|| Event.Trigger == EDEffectTrigger::OnSet
 		|| Event.Trigger == EDEffectTrigger::OnMain
 		|| Event.Trigger == EDEffectTrigger::OnEnd;
 	if (bScanField)
@@ -1547,6 +1911,22 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 		for (const FDuelCard& Card : CollectCardsInZone(TEXT("all_cards"), EDuelOwner::Player))
 		{
 			ConsiderCard(Card);
+		}
+	}
+	if (LocalEvent.Trigger == EDEffectTrigger::OnStandby)
+	{
+		// Only scripts that ask for it work from the Graveyard (Marie the Fallen One).
+		for (const FDuelCard& Card : CollectCardsInZone(TEXT("graveyard"), EDuelOwner::Player))
+		{
+			const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+			if (Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
+				{
+					return Script.Trigger == EDEffectTrigger::OnStandby
+						&& ReadString(Script.Condition, TEXT("zone")) == TEXT("self_graveyard");
+				}))
+			{
+				ConsiderCard(Card);
+			}
 		}
 	}
 
@@ -1624,9 +2004,136 @@ int32 FDAEffectRuntime::DrainPendingEvents()
 // Conditions and selectors
 // ---------------------------------------------------------------------------
 
+int32 FDAEffectRuntime::BattleOpponentUid(const FDuelCard& Source, const FDEffectEvent& Event) const
+{
+	const int32 Bearer = Source.EquippedToUid != 0 ? Source.EquippedToUid : Source.Uid;
+	if (Event.AttackerUid == Bearer) return Event.AttackTargetUid;
+	if (Event.AttackTargetUid == Bearer) return Event.AttackerUid;
+	return 0;
+}
+
+int32 FDAEffectRuntime::ResolveReference(const FString& Reference, const FDEffectContext& Context) const
+{
+	if (Reference == TEXT("$self")) return Context.SourceCard.Uid;
+	if (Reference == TEXT("$equipped"))
+	{
+		const FDuelCard* Source = Engine ? Engine->FindCard(Context.SourceCard.Uid) : nullptr;
+		return Source && Source->EquippedToUid != 0 ? Source->EquippedToUid : Context.SourceCard.EquippedToUid;
+	}
+	if (Reference == TEXT("$target")) return Context.TargetUids.Num() > 0 ? Context.TargetUids[0] : 0;
+	if (Reference == TEXT("$cost")) return Context.CostUids.Num() > 0 ? Context.CostUids[0] : 0;
+	if (Reference == TEXT("$trigger")) return Context.Event.EventCard.Uid;
+	if (Reference == TEXT("$attacker")) return Context.Event.AttackerUid;
+	if (Reference == TEXT("$attack_target")) return Context.Event.AttackTargetUid;
+	if (Reference == TEXT("$battle_opponent")) return BattleOpponentUid(Context.SourceCard, Context.Event);
+	if (Reference == TEXT("$last")) return LastMovedUid;
+	if (Reference == TEXT("$tied"))
+	{
+		const FDuelCard* Source = Engine ? Engine->FindCard(Context.SourceCard.Uid) : nullptr;
+		return Source && Source->TiedToUid != 0 ? Source->TiedToUid : Context.SourceCard.TiedToUid;
+	}
+	if (Reference == TEXT("$event_source")) return Context.Event.SourceCard.Uid;
+	return 0;
+}
+
 bool FDAEffectRuntime::EvaluateCustomCondition(const FString& Custom, const FDuelCard& Subject,
 	const FDuelCard& SourceCard, const FDEffectEvent& Event) const
 {
+	if (Custom == TEXT("self_attacking"))
+	{
+		return Event.AttackerUid == SourceCard.Uid;
+	}
+	if (Custom == TEXT("self_attacked"))
+	{
+		return Event.AttackTargetUid == SourceCard.Uid;
+	}
+	if (Custom == TEXT("attacker_atk_below_self_def"))
+	{
+		const FDuelCard* Attacker = Engine ? Engine->FindMonster(Event.AttackerUid) : nullptr;
+		const FDuelCard* Self = Engine ? Engine->FindMonster(SourceCard.Uid) : nullptr;
+		return Attacker && Self && Event.AttackTargetUid == Self->Uid && Engine->GetAtk(*Attacker) < Engine->GetDef(*Self);
+	}
+	if (Custom == TEXT("damage_to_opponent"))
+	{
+		return Event.DamageAmount > 0 && Event.DamageReceiver != SourceCard.Controller;
+	}
+	if (Custom == TEXT("equipped_to_source"))
+	{
+		return Subject.EquippedToUid != 0 && Subject.EquippedToUid == SourceCard.Uid;
+	}
+	if (Custom == TEXT("damage_to_self") || Custom == TEXT("lp_gain_by_self"))
+	{
+		return Event.DamageAmount > 0 && Event.DamageReceiver == SourceCard.Controller;
+	}
+	if (Custom == TEXT("equipped_dealt_damage"))
+	{
+		return SourceCard.EquippedToUid != 0 && Event.SourceCard.Uid == SourceCard.EquippedToUid
+			&& Event.DamageReceiver != SourceCard.Controller;
+	}
+	if (Custom == TEXT("equipped_is_event_source"))
+	{
+		return SourceCard.EquippedToUid != 0 && Event.SourceCard.Uid == SourceCard.EquippedToUid;
+	}
+	if (Custom == TEXT("discarded"))
+	{
+		return !Event.bFromField && Event.EventCard.LastZone == EDuelZone::Hand;
+	}
+	if (Custom == TEXT("effect_damage_to_opponent"))
+	{
+		// A card never answers the damage it dealt itself.
+		return !Event.bByBattle && Event.DamageAmount > 0 && Event.DamageReceiver != SourceCard.Controller
+			&& Event.Reason != SourceCard.Data.Name;
+	}
+	if (Custom == TEXT("returned_to_hand")) return ZoneStringOf(Event.EventCard).Contains(TEXT("hand"));
+	if (Custom == TEXT("draw_phase")) return Event.bDrawPhase;
+	if (Custom == TEXT("attacker_loses_to_defender"))
+	{
+		const FDuelCard* Attacker = Engine ? Engine->FindMonster(Event.AttackerUid) : nullptr;
+		const FDuelCard* Defender = Engine ? Engine->FindMonster(Event.AttackTargetUid) : nullptr;
+		return Attacker && Defender && Defender->Controller == SourceCard.Controller
+			&& Defender->Position == EDuelPosition::Defense && Engine->GetAtk(*Attacker) < Engine->GetDef(*Defender);
+	}
+	if (Custom == TEXT("ritual_spell")) return Engine && Engine->IsRitualSpell(Subject);
+	if (Custom == TEXT("spirit_monster"))
+	{
+		return Subject.IsMonster() && Subject.Data.Description.Contains(TEXT("returns to the owner's hand during the End Phase"));
+	}
+	if (Custom == TEXT("first_of_draw"))
+	{
+		return Event.bFirstOfBatch;
+	}
+	if (Custom == TEXT("sent_from_hand"))
+	{
+		return !Event.bFromField && Event.Reason != TEXT("mill")
+			&& (Event.EventCard.LastZone == EDuelZone::Hand || Event.EventCard.LastZone == EDuelZone::None);
+	}
+	if (Custom == TEXT("summoned_from_graveyard"))
+	{
+		return Event.SummonType == TEXT("special") && Event.EventCard.LastZone == EDuelZone::Graveyard;
+	}
+	if (Custom == TEXT("free_monster_zone") || Custom == TEXT("two_free_monster_zones"))
+	{
+		if (!Engine) return false;
+		if (Custom == TEXT("free_monster_zone"))
+		{
+			return Engine->EmptyMonsterZone(SourceCard.Controller) != INDEX_NONE && !IsSummonLocked(SourceCard.Controller, true);
+		}
+		int32 Free = 0;
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			const TArray<FDuelCard>& Zones = Engine->GetSide(Side).Monsters;
+			for (int32 I = 0; I < Zones.Num(); ++I) if (!Zones[I].IsValid() && !Engine->IsZoneLocked(Side, I)) ++Free;
+		}
+		return Free >= 2;
+	}
+	if (Custom == TEXT("can_tribute")) return !bTributeLocked;
+	if (Custom == TEXT("tie_broken"))
+	{
+		const FDuelCard* Live = Engine ? Engine->FindSpellTrap(SourceCard.Uid) : nullptr;
+		return Live && Live->TiedToUid != 0 && !Engine->FindSpellTrap(Live->TiedToUid) && !Engine->FindMonster(Live->TiedToUid);
+	}
+	if (Custom == TEXT("direct_damage_dealt")) return Engine && Engine->GetSide(SourceCard.Controller).DirectDamageDealt > 0;
+	if (Custom == TEXT("heavy_battle_damage")) return Engine && Engine->GetSide(SourceCard.Controller).BattleDamageTaken >= 4000;
 	if (Custom == TEXT("sent_from_field_to_graveyard"))
 	{
 		return Event.bFromField && (Event.Trigger == EDEffectTrigger::OnSentToGraveyard
@@ -1716,6 +2223,29 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 			return false;
 		}
 	}
+	// "source" and "battle_opponent" ask about that card instead of the subject.
+	const TSharedPtr<FJsonObject>* Nested = nullptr;
+	if (Condition->TryGetObjectField(TEXT("source"), Nested) && Nested && Nested->IsValid())
+	{
+		const FDuelCard* Live = Engine ? Engine->FindCard(SourceCard.Uid) : nullptr;
+		if (!EvaluateCondition(*Nested, Live ? *Live : SourceCard, SourceCard, Event, bContinuousRegistration))
+		{
+			return false;
+		}
+	}
+	if (Condition->TryGetObjectField(TEXT("event_source"), Nested) && Nested && Nested->IsValid()
+		&& !EvaluateCondition(*Nested, Event.SourceCard, SourceCard, Event, bContinuousRegistration))
+	{
+		return false;
+	}
+	if (Condition->TryGetObjectField(TEXT("battle_opponent"), Nested) && Nested && Nested->IsValid())
+	{
+		const FDuelCard* Rival = Engine ? Engine->FindCard(BattleOpponentUid(SourceCard, Event)) : nullptr;
+		if (!Rival || !EvaluateCondition(*Nested, *Rival, SourceCard, Event, bContinuousRegistration))
+		{
+			return false;
+		}
+	}
 
 	const FString Controller = ReadString(Condition, TEXT("controller"));
 	if (!Controller.IsEmpty())
@@ -1735,16 +2265,24 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	{
 		if (Position == TEXT("attack") && (Subject.Position != EDuelPosition::Attack || !Subject.bFaceUp)) return false;
 		if (Position == TEXT("defense") && (Subject.Position != EDuelPosition::Defense || !Subject.bFaceUp)) return false;
-		if (Position == TEXT("face_down") && Subject.bFaceUp) return false;
+		if (Position == TEXT("face_down") && Subject.bFaceUp
+			&& !(Engine && Subject.Uid == Engine->BattleFlippedUid && Event.Trigger == EDEffectTrigger::OnDamageStep)) return false;
 	}
 
 	const FString Zone = ReadString(Condition, TEXT("zone"));
 	if (!Zone.IsEmpty())
 	{
-		const FString Actual = (!Event.SourceZoneAtEvent.IsEmpty()
+		FString Actual = (!Event.SourceZoneAtEvent.IsEmpty()
 			&& Subject.Uid == Event.SourceCard.Uid)
 			? Event.SourceZoneAtEvent
 			: ZoneStringOf(Subject);
+		// ZoneStringOf names zones from the player's seat; a condition names
+		// them from the seat of the card that carries it.
+		if (SourceCard.Controller == EDuelOwner::Opponent)
+		{
+			if (Actual.StartsWith(TEXT("self_"))) Actual = TEXT("opponent_") + Actual.RightChop(5);
+			else if (Actual.StartsWith(TEXT("opponent_"))) Actual = TEXT("self_") + Actual.RightChop(9);
+		}
 		const bool bFromFieldSpecial = Event.bFromField && Subject.Uid == Event.SourceCard.Uid
 			&& IsFieldZoneString(Zone) && Event.Trigger != EDEffectTrigger::None;
 		if (!bFromFieldSpecial)
@@ -1769,7 +2307,7 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	const FString Subtype = ReadString(Condition, TEXT("subtype"));
 	if (!Subtype.IsEmpty() && Subject.Data.Subtype != Subtype) return false;
 	const FString Attribute = ReadString(Condition, TEXT("attribute"));
-	if (!Attribute.IsEmpty() && Subject.Data.Attribute != Attribute) return false;
+	if (!Attribute.IsEmpty() && !Subject.HasAttribute(Attribute)) return false;
 	const FString MonsterType = ReadString(Condition, TEXT("monster_type"));
 	if (!MonsterType.IsEmpty() && Subject.Data.MonsterType != MonsterType) return false;
 	const FString Name = ReadString(Condition, TEXT("name"));
@@ -1829,7 +2367,14 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	if (Condition->TryGetBoolField(TEXT("is_turn_player"), bBoolValue) && Engine
 		&& (Engine->ActiveSide == SourceCard.Controller) != bBoolValue) return false;
 	int32 Number = 0;
+	if (Condition->TryGetBoolField(TEXT("is_self"), bBoolValue) && (Subject.Uid == SourceCard.Uid) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("summoned_this_turn"), bBoolValue) && Engine
+		&& (Subject.SummonedTurn == Engine->TurnNumber) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("level_is_roll"), bBoolValue) && bBoolValue
+		&& (LastRandomResult >= 6 ? Subject.Data.Level < 6 : Subject.Data.Level != LastRandomResult)) return false;
 	if (Condition->TryGetNumberField(TEXT("tribute_min"), Number) && Event.TributeCount < Number) return false;
+	if (Condition->TryGetNumberField(TEXT("monster_deficit_min"), Number) && Engine
+		&& Engine->CountMonsters(Other(SourceCard.Controller)) - Engine->CountMonsters(SourceCard.Controller) < Number) return false;
 	if (Condition->TryGetNumberField(TEXT("equipped_min"), Number))
 	{
 		int32 Equipped = 0;
@@ -1839,7 +2384,9 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 			{
 				for (const FDuelCard& Spell : Engine->GetSide(EquipSide).Spells)
 				{
-					if (Spell.IsValid() && Spell.EquippedToUid == Subject.Uid) ++Equipped;
+					// A Trap holding a monster in place is not an Equip Card.
+					if (Spell.IsValid() && Spell.EquippedToUid == Subject.Uid
+						&& (!Spell.IsTrap() || Spell.Data.Subtype != TEXT("Continuous"))) ++Equipped;
 				}
 			}
 		}
@@ -1924,6 +2471,48 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	if (Condition->TryGetNumberField(TEXT("def_min"), Number) && EffectiveDef() < Number) return false;
 	if (Condition->TryGetNumberField(TEXT("def_max"), Number) && EffectiveDef() > Number) return false;
 
+	const FString Ref = ReadString(Condition, TEXT("ref"));
+	if (!Ref.IsEmpty())
+	{
+		if (Ref == TEXT("same_name") && Subject.Data.Name != ReferenceCard.Data.Name) return false;
+		if (Ref == TEXT("same_level") && EffectiveLevel() != ReferenceCard.Data.Level) return false;
+		if (Ref == TEXT("level_plus_3") && EffectiveLevel() > ReferenceCard.Data.Level + 3) return false;
+		if (Ref == TEXT("def_at_most_atk") && EffectiveDef() > ReferenceCardAtk) return false;
+		if (Ref == TEXT("def_below_atk") && EffectiveDef() >= ReferenceCardAtk) return false;
+		if (Ref == TEXT("other_card") && Subject.Uid == ReferenceCard.Uid) return false;
+	}
+	if (Condition->TryGetBoolField(TEXT("flip_effect"), bBoolValue)
+		&& Subject.Data.Description.StartsWith(TEXT("FLIP"), ESearchCase::IgnoreCase) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("effect_monster"), bBoolValue)
+		&& (Subject.IsMonster() && Subject.Data.CardType.Contains(TEXT("Effect"))) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("token"), bBoolValue) && Subject.bToken != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("special_summoned"), bBoolValue) && Subject.bSpecialSummoned != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("holds_counters"), bBoolValue)
+		&& Subject.Data.Description.Contains(TEXT("Spell Counter on this card")) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("declared"), bBoolValue))
+	{
+		const FString* Declared = DeclaredValues.Find(SourceCard.Uid);
+		const bool bMatches = Declared && (Subject.Data.MonsterType == *Declared || Subject.HasAttribute(*Declared));
+		if (bMatches != bBoolValue) return false;
+	}
+	const FString SummonedBy = ReadString(Condition, TEXT("summoned_by"));
+	if (!SummonedBy.IsEmpty() && Subject.SummonedBy != SummonedBy) return false;
+	if (Condition->TryGetBoolField(TEXT("battle_destroyed_this_turn"), bBoolValue)
+		&& (Engine && Subject.BattleDestroyedTurn == Engine->TurnNumber) != bBoolValue) return false;
+	if (Condition->TryGetBoolField(TEXT("fusion_material"), bBoolValue) && Subject.bFusionMaterial != bBoolValue) return false;
+	if (Condition->TryGetNumberField(TEXT("same_name_min"), Number) && Engine)
+	{
+		int32 Copies = 0;
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			for (const FDuelCard& Card : Engine->GetSide(Side).Monsters)
+			{
+				if (Card.IsValid() && Card.bFaceUp && Card.Data.Name == Subject.Data.Name) ++Copies;
+			}
+		}
+		if (Copies < Number) return false;
+	}
+
 	const TSharedPtr<FJsonObject>* Counter = nullptr;
 	if (Condition->TryGetObjectField(TEXT("has_counter"), Counter) && Counter && Counter->IsValid())
 	{
@@ -1939,6 +2528,19 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 		&& Engine && Engine->GetSide(SourceCard.Controller).LP < Number) return false;
 	if (Condition->TryGetNumberField(TEXT("lp_max"), Number)
 		&& Engine && Engine->GetSide(SourceCard.Controller).LP > Number) return false;
+	if (Engine)
+	{
+		const FDuelSide& Own = Engine->GetSide(SourceCard.Controller);
+		const FDuelSide& Enemy = Engine->GetSide(Other(SourceCard.Controller));
+		if (Condition->TryGetNumberField(TEXT("lp_deficit_min"), Number) && Enemy.LP - Own.LP < Number) return false;
+		if (Condition->TryGetNumberField(TEXT("lp_lead_min"), Number) && Own.LP - Enemy.LP < Number) return false;
+		if (Condition->TryGetNumberField(TEXT("opponent_hand_min"), Number) && Enemy.Hand.Num() < Number) return false;
+		if (Condition->TryGetNumberField(TEXT("opponent_hand_max"), Number) && Enemy.Hand.Num() > Number) return false;
+		if (Condition->TryGetNumberField(TEXT("side_counters_min"), Number)
+			&& CountSideCounters(SourceCard.Controller, TEXT("spell")) < Number) return false;
+	}
+	if (Condition->TryGetNumberField(TEXT("opponent_lp_max"), Number)
+		&& Engine && Engine->GetSide(Other(SourceCard.Controller)).LP > Number) return false;
 	if (Condition->TryGetNumberField(TEXT("hand_min"), Number)
 		&& Engine && Engine->GetSide(SourceCard.Controller).Hand.Num() < Number) return false;
 	if (Condition->TryGetNumberField(TEXT("hand_max"), Number)
@@ -2050,6 +2652,24 @@ TArray<FDuelCard> FDAEffectRuntime::CollectCardsInZone(const FString& Zone, EDue
 			if (State.Field.IsValid()) Result.Add(State.Field);
 			if (Zone != TEXT("all_cards")) AddArray(State.Hand);
 		}
+		if (Zone == P + TEXT("_field_cards"))
+		{
+			AddArray(State.Monsters);
+			AddArray(State.Spells);
+			if (State.Field.IsValid()) Result.Add(State.Field);
+		}
+		if (Zone == P + TEXT("_hand_deck_graveyard"))
+		{
+			AddArray(State.Hand);
+			AddArray(State.Deck);
+			AddArray(State.Graveyard);
+		}
+		if (Zone == P + TEXT("_hand_deck") || Zone == P + TEXT("_hand_deck_extra"))
+		{
+			AddArray(State.Hand);
+			AddArray(State.Deck);
+			if (Zone == P + TEXT("_hand_deck_extra")) AddArray(State.Extra);
+		}
 		if (Zone == TEXT("all_cards_and_hands"))
 		{
 			AddArray(State.Monsters);
@@ -2059,7 +2679,6 @@ TArray<FDuelCard> FDAEffectRuntime::CollectCardsInZone(const FString& Zone, EDue
 		}
 	};
 
-	const EDuelOwner OtherSide = Other(Side);
 	const bool bBoth = Zone == TEXT("any_monster") || Zone == TEXT("all_monsters")
 		|| Zone == TEXT("any_spell_trap") || Zone == TEXT("all_spell_traps")
 		|| Zone == TEXT("all_hands") || Zone == TEXT("all_cards")
@@ -2068,11 +2687,11 @@ TArray<FDuelCard> FDAEffectRuntime::CollectCardsInZone(const FString& Zone, EDue
 		|| Zone == TEXT("hand") || Zone == TEXT("extra");
 	if (bBoth || Zone.StartsWith(TEXT("self")) || Zone == TEXT("all_cards"))
 	{
-		AddSide(Engine->Player, TEXT("self"));
+		AddSide(Engine->GetSide(Side), TEXT("self"));
 	}
 	if (bBoth || Zone.StartsWith(TEXT("opponent")) || Zone == TEXT("all_cards"))
 	{
-		AddSide(Engine->Opponent, TEXT("opponent"));
+		AddSide(Engine->GetSide(Other(Side)), TEXT("opponent"));
 	}
 	return Result;
 }
@@ -2173,9 +2792,21 @@ bool FDAEffectRuntime::IsSourceAvailable(const FDEffectScript& Script, const FDu
 		}
 		return false;
 	}
-	if (Live->IsTrap() && bTrapActivationLocked)
+	if ((Live->IsTrap() && bTrapActivationLocked) || (Live->IsSpell() && bSpellEffectsNegated && Live->bFaceUp))
 	{
 		return false;
+	}
+	if ((Live->IsSpell() || Live->IsTrap()) && !Live->bFaceUp && Engine->FindSpellTrap(Live->Uid))
+	{
+		// Set cards that may not answer this attack or summon.
+		const FDuelCard* Attacker = Event.AttackerUid > 0 ? Engine->FindMonster(Event.AttackerUid) : nullptr;
+		if (Attacker && Attacker->Controller != Live->Controller && AreAttackResponsesLocked(Attacker->Uid)) return false;
+		if (Live->IsTrap() && (TrapLockSides.Contains(static_cast<uint8>(Live->Controller))
+			|| (IsSummonTrigger(Event.Trigger) && Event.SummonType == TEXT("normal")
+				&& Event.EventCard.Controller != Live->Controller && AreSummonResponsesLocked(Event.EventCard.Uid))))
+		{
+			return false;
+		}
 	}
 	const FString Zone = ZoneStringOf(*Live);
 
@@ -2192,6 +2823,14 @@ bool FDAEffectRuntime::IsSourceAvailable(const FDEffectScript& Script, const FDu
 		{
 			return true;
 		}
+		if (Script.Trigger == EDEffectTrigger::Manual && Engine->IsMainPhase() && !Engine->bWinnerSet)
+		{
+			// Face-up Spells/Traps, equipped Union monsters, and hand cards
+			// whose text says they work from the hand.
+			return Zone.Contains(TEXT("hand"))
+				? ReadString(Script.Condition, TEXT("zone")) == TEXT("self_hand")
+				: Live->bFaceUp && Zone.Contains(TEXT("spell_trap"));
+		}
 		return false;
 	}
 	if (Script.Trigger == EDEffectTrigger::Continuous
@@ -2204,14 +2843,27 @@ bool FDAEffectRuntime::IsSourceAvailable(const FDEffectScript& Script, const FDu
 	{
 		return true;
 	}
+	if (!Live->bFaceUp && ShouldStayOnFieldAfterActivation(*Live) && Engine->FindSpellTrap(Live->Uid))
+	{
+		// A Set Continuous card does nothing until it is activated.
+		return false;
+	}
 	if (Live->IsTrap()
 		&& (Script.Trigger == EDEffectTrigger::OnSummon
 			|| Script.Trigger == EDEffectTrigger::OnAttackDeclared
 			|| Script.Trigger == EDEffectTrigger::OnAttackTarget
 			|| Script.Trigger == EDEffectTrigger::OnBattleStart
-			|| Script.Trigger == EDEffectTrigger::OnDamageCalculated))
+			|| Script.Trigger == EDEffectTrigger::OnStandby
+			|| Script.Trigger == EDEffectTrigger::OnSet
+			|| Script.Trigger == EDEffectTrigger::OnDamageCalculated
+			|| Script.Trigger == EDEffectTrigger::OnDamageTaken
+			|| ((Script.Trigger == EDEffectTrigger::OnDestroy
+				|| Script.Trigger == EDEffectTrigger::OnSentToGraveyard
+				|| Script.Trigger == EDEffectTrigger::OnPositionChange) && Event.SourceCard.Uid != Live->Uid)))
 	{
-		return !Live->bFaceUp && Live->SetTurn < Engine->TurnNumber;
+		// A Continuous Trap keeps watching from its face-up place.
+		if (ShouldStayOnFieldAfterActivation(*Live)) return Live->bFaceUp;
+		return !Live->bFaceUp && !Engine->IsSetTooRecently(*Live);
 	}
 	return true;
 }
@@ -2236,6 +2888,30 @@ void FDAEffectRuntime::MarkUsed(const FDEffectScript& Script, const FDuelCard& S
 	}
 }
 
+bool FDAEffectRuntime::CanBegin(const FDEffectScript& Script, const FDuelCard& SourceCard, const FDEffectEvent& Event) const
+{
+	TArray<int32> Targets;
+	TArray<int32> Candidates;
+	bool bPrompt = false;
+	EDuelOwner Chooser = SourceCard.Controller;
+	int32 Min = 0;
+	int32 Max = 0;
+	FString Prompt;
+	if (!ResolveScriptTarget(Script, SourceCard, Event, Targets, Candidates, bPrompt, Chooser, Min, Max, Prompt)) return false;
+	// "All monsters" of none is nothing to do: the card stays where it is.
+	if (Candidates.Num() == 0 && Script.Target.IsValid() && !ReadBool(Script.Target, TEXT("optional"), false)) return false;
+	FDEffectContext Context;
+	Context.Script = Script;
+	Context.SourceCard = SourceCard;
+	Context.Event = Event;
+	FString Error;
+	for (const TSharedPtr<FJsonObject>& Cost : Script.Costs)
+	{
+		if (!CanPayCost(Cost, Context, Error)) return false;
+	}
+	return true;
+}
+
 bool FDAEffectRuntime::TryStartScript(const FDEffectScript& Script, const FDuelCard& SourceCard,
 	const FDEffectEvent& Event)
 {
@@ -2257,6 +2933,11 @@ bool FDAEffectRuntime::TryStartScript(const FDEffectScript& Script, const FDuelC
 	const FDuelCard ConditionSubject = Event.EventCard.Uid > 0 ? Event.EventCard : SourceCard;
 	if (!EvaluateCondition(Script.Condition, ConditionSubject, SourceCard, Event))
 	{
+		return false;
+	}
+	if (Event.Trigger != EDEffectTrigger::OnActivate && !CanBegin(Script, SourceCard, Event))
+	{
+		// Nobody is asked about an effect without a target or with a cost out of reach.
 		return false;
 	}
 	if (ShouldDeferPlayerTrap(Script, SourceCard))
@@ -2304,7 +2985,8 @@ bool FDAEffectRuntime::TryStartScript(const FDEffectScript& Script, const FDuelC
 		}
 		else
 		{
-			ContinueAfterOptional(Context, true);
+			// The AI declines an optional effect that would only cost it.
+			ContinueAfterOptional(Context, EstimateScript(Script, SourceCard, Event) > 0);
 		}
 		return true;
 	}
@@ -2345,7 +3027,7 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 		CandidateUids, bNeedsPrompt, Chooser, Min, Max, Prompt))
 	{
 		++FailedScripts;
-		Engine->Log(FString::Printf(TEXT("Effect %s could not resolve a target."), *Context.Script.Id), TEXT("effect"));
+		Engine->Log(FString::Printf(TEXT("%s finds no target."), *CardName(Context.SourceCard)), TEXT("effect"));
 		return;
 	}
 	Context.Chooser = Chooser;
@@ -2366,9 +3048,6 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 	Request.bCancellable = Min == 0;
 	Request.Context = Context.Script.Id;
 
-	const bool bEquipScript = ScriptHasOperation(Context.Script, TEXT("equip"));
-	int32 BestEquipUid = 0;
-	int32 BestEquipAtk = -1;
 	for (int32 Uid : CandidateUids)
 	{
 		const FDuelCard* Card = Engine->FindCard(Uid);
@@ -2378,63 +3057,14 @@ void FDAEffectRuntime::ContinueToTargets(FDEffectContext Context)
 		}
 		FDuelChoiceOption Option;
 		Option.Id = Uid;
-		Option.Label = Card->IsMonster()
-			? FString::Printf(TEXT("%s (%d/%d)"), *CardName(*Card), Engine->GetAtk(*Card), Engine->GetDef(*Card))
-			: CardName(*Card);
-		const int32 Zone = Card->IsMonster()
-			? Engine->FindMonsterZone(Card->Controller, Uid)
-			: ((Card->IsSpell() || Card->IsTrap()) ? Engine->FindSpellZone(Card->Controller, Uid) : INDEX_NONE);
-		if (Zone != INDEX_NONE)
-		{
-			Option.Label = FString::Printf(TEXT("Z%d  %s"), Zone + 1, *Option.Label);
-		}
+		Option.Label = Engine->DescribeChoiceCard(*Card);
 		Option.CardUid = Uid;
 		Option.CardId = Card->Data.Id;
 		Option.Zone = EDuelZone::None;
 		Request.Options.Add(Option);
-		if (bEquipScript && Card->IsMonster() && Card->Controller == Context.SourceCard.Controller)
-		{
-			const int32 Atk = Engine->GetAtk(*Card);
-			if (Atk > BestEquipAtk)
-			{
-				BestEquipAtk = Atk;
-				BestEquipUid = Uid;
-			}
-		}
 	}
-	TSet<int32> Added;
-	if (bEquipScript && BestEquipUid != 0)
-	{
-		Added.Add(BestEquipUid);
-		Request.DefaultOptionIds.Add(BestEquipUid);
-	}
-	for (int32 Uid : CandidateUids)
-	{
-		if (Request.DefaultOptionIds.Num() >= FMath::Max(1, Min))
-		{
-			break;
-		}
-		if (Uid != Context.SourceCard.Uid && !Added.Contains(Uid))
-		{
-			Added.Add(Uid);
-			Request.DefaultOptionIds.Add(Uid);
-		}
-	}
-	if (Request.DefaultOptionIds.Num() < FMath::Max(1, Min))
-	{
-		for (int32 Uid : CandidateUids)
-		{
-			if (Request.DefaultOptionIds.Num() >= FMath::Max(1, Min))
-			{
-				break;
-			}
-			if (!Added.Contains(Uid))
-			{
-				Added.Add(Uid);
-				Request.DefaultOptionIds.Add(Uid);
-			}
-		}
-	}
+	// Preselected for the player, played as is by the AI.
+	Request.DefaultOptionIds = BestTargets(Context.Script, Context.SourceCard, CandidateUids, Chooser, Min, Max);
 
 	++PromptCount;
 	if (Engine->RequestChoice(Request,
@@ -2478,6 +3108,12 @@ bool FDAEffectRuntime::ResolveScriptTarget(const FDEffectScript& Script, const F
 		&& !Zone.StartsWith(TEXT("opponent"));
 	for (const FDuelCard& Candidate : CollectCandidates(Zone, SourceCard, Event))
 	{
+		// A Spell leaves the hand before it resolves, so it cannot pick itself there.
+		if (Script.Trigger == EDEffectTrigger::OnActivate && SourceCard.IsSpell()
+			&& Candidate.Uid == SourceCard.Uid && Zone.Contains(TEXT("hand")))
+		{
+			continue;
+		}
 		// Equip Spells go on any face-up monster (either side); the AI's
 		// default answer still prefers its own strongest monster.
 		if (bEquipScript && (!Candidate.bFaceUp || !Candidate.IsMonster()))
@@ -2489,6 +3125,7 @@ bool FDAEffectRuntime::ResolveScriptTarget(const FDEffectScript& Script, const F
 			OutCandidateUids.Add(Candidate.Uid);
 		}
 	}
+	NarrowPicks(Script.Target, OutCandidateUids);
 
 	int32 Min = 1;
 	int32 Max = 1;
@@ -2572,8 +3209,9 @@ bool FDAEffectRuntime::ResolveScriptTarget(const FDEffectScript& Script, const F
 	}
 	else
 	{
-		OutPrompt = FString::Printf(TEXT("Select %d-%d card(s) for %s"),
-			Min, Max, Script.SourceText.IsEmpty() ? *Script.Id : *Script.SourceText);
+		const FString HowMany = Max == 1 ? FString(TEXT("a card")) : (Min == Max
+			? FString::Printf(TEXT("%d cards"), Max) : FString::Printf(TEXT("%d to %d cards"), Min, Max));
+		OutPrompt = FString::Printf(TEXT("%s: choose %s."), *CardName(SourceCard), *HowMany);
 	}
 	return true;
 }
@@ -2592,23 +3230,129 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		return;
 	}
 
+	ContinueScript(Context);
+}
+
+void FDAEffectRuntime::ContinueScript(FDEffectContext Context)
+{
+	if (!Engine || Engine->bWinnerSet)
+	{
+		return;
+	}
+	if (!Context.bCostsPaid)
+	{
+		for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
+		{
+			if (RequestStepPick(Context, Cost))
+			{
+				return;
+			}
+		}
+	}
+
 	const bool bPreviousExecuting = bExecuting;
 	bExecuting = true;
 	FString Error;
-	if (!PayCosts(Context, Error))
+	if (!Context.bCostsPaid)
 	{
-		++FailedScripts;
-		Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
-		bExecuting = bPreviousExecuting;
-		if (!bPreviousExecuting && !bDispatchingEvents)
+		SetReference(Context);
+		if (!PayCosts(Context, Error))
 		{
-			DrainPendingEvents();
+			++FailedScripts;
+			Engine->Log(FString::Printf(TEXT("Effect %s cost failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
+			bExecuting = bPreviousExecuting;
+			if (!bPreviousExecuting && !bDispatchingEvents)
+			{
+				DrainPendingEvents();
+			}
+			return;
 		}
-		return;
+		Context.bCostsPaid = true;
+		MarkUsed(Context.Script, Context.SourceCard);
+	}
+	if (!Context.bNegationOffered && Context.OperationIndex == 0 && Context.SourceCard.IsMonster()
+		&& Context.Script.Trigger != EDEffectTrigger::InherentSummon)
+	{
+		Context.bNegationOffered = true;
+		bExecuting = bPreviousExecuting;
+		const FDEffectContext Waiting = Context;
+		if (Engine->OfferMonsterNegation(Context.SourceCard, [this, Waiting](bool bNegated)
+			{
+				if (!bNegated)
+				{
+					ContinueScript(Waiting);
+					return;
+				}
+				if (!bExecuting && !bDispatchingEvents) DrainPendingEvents();
+				RecomputeContinuous();
+				Engine->CheckWinner();
+			}))
+		{
+			return;
+		}
+		bExecuting = true;
 	}
 
-	MarkUsed(Context.Script, Context.SourceCard);
-	if (ExecuteOperations(Context, Error))
+	if (Context.OperationIndex == 0)
+	{
+		// "Its ATK" still means something after the effect removed the monster.
+		TArray<int32> Involved = Context.TargetUids;
+		Involved.Add(Context.SourceCard.Uid);
+		Involved.Add(Context.Event.EventCard.Uid);
+		Involved.Add(Context.Event.AttackerUid);
+		Involved.Add(Context.Event.AttackTargetUid);
+		for (int32 Uid : Involved)
+		{
+			if (const FDuelCard* Monster = Engine->FindMonster(Uid))
+			{
+				Context.Stats.Add(Uid, { Engine->GetAtk(*Monster), Engine->GetDef(*Monster) });
+			}
+		}
+		FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid);
+		if (Trap && Trap->IsTrap() && !Trap->bFaceUp && Context.Script.Trigger != EDEffectTrigger::OnActivate)
+		{
+			// The AI's event Traps start here without a chain window.
+			if (Trap->Uid == Engine->AnnouncedTrapUid) Trap->bFaceUp = true;
+			else Engine->RevealActivatedTrap(*Trap, Trap->Controller);
+			Engine->AnnouncedTrapUid = 0;
+		}
+	}
+
+	bool bSucceeded = true;
+	if (Context.OperationIndex == 0) LastMovedCount = 0;
+	while (Context.OperationIndex < Context.Script.Operations.Num() && !Engine->bWinnerSet)
+	{
+		const TSharedPtr<FJsonObject> Operation = Context.Script.Operations[Context.OperationIndex];
+		ReferenceCard = Context.Reference;
+		ReferenceCardAtk = Context.ReferenceAtk;
+		// The pick may be answered later (or at once): this call is finished
+		// either way and must not count as "executing" meanwhile.
+		bExecuting = bPreviousExecuting;
+		if (RequestStepPick(Context, Operation))
+		{
+			return;
+		}
+		bool bSuspended = false;
+		if (ResolveStepOption(Context, bSuspended))
+		{
+			if (bSuspended) return;
+			// The operation was replaced by what was chosen.
+			continue;
+		}
+		bExecuting = true;
+		++Context.OperationIndex;
+		if (!ExecuteOperation(Operation, Context, Error))
+		{
+			bSucceeded = false;
+			break;
+		}
+		if (SplicedOperations.Num() > 0)
+		{
+			for (int32 I = 0; I < SplicedOperations.Num(); ++I) Context.Script.Operations.Insert(SplicedOperations[I], Context.OperationIndex + I);
+			SplicedOperations.Reset();
+		}
+	}
+	if (bSucceeded)
 	{
 		++ExecutedScripts;
 	}
@@ -2617,19 +3361,8 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		++FailedScripts;
 		Engine->Log(FString::Printf(TEXT("Effect %s failed: %s"), *Context.Script.Id, *Error), TEXT("effect"));
 	}
-
-	// Runtime-triggered Trap Cards are not sent to the Graveyard by the legacy
-	// activation path.  Do it here for one-shot Trap scripts.
-	if (Context.SourceCard.IsTrap()
-		&& Context.Script.Duration != TEXT("while_face_up")
-		&& Context.Script.Trigger != EDEffectTrigger::Continuous)
-	{
-		if (FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid))
-		{
-			Trap->bFaceUp = true;
-			Engine->DestroySpellTrap(*Trap, true);
-		}
-	}
+	bExecuting = true;
+	FinishScript(Context);
 	bExecuting = bPreviousExecuting;
 
 	// A manual activation is not inside FireEvent, so its effect-driven events
@@ -2644,11 +3377,292 @@ void FDAEffectRuntime::ContinueAfterTargets(FDEffectContext Context, const TArra
 		RecomputeContinuous();
 		Engine->CheckWinner();
 	}
+	if (Context.Script.Trigger == EDEffectTrigger::InherentSummon && !Engine->bWinnerSet)
+	{
+		if (FDuelCard* Placed = Engine->FindMonster(Context.SourceCard.Uid))
+		{
+			Engine->TriggerSummonTraps(*Placed, false);
+		}
+	}
+}
+
+void FDAEffectRuntime::FinishScript(const FDEffectContext& Context)
+{
+	// Runtime-triggered Trap Cards are not sent to the Graveyard by the legacy
+	// activation path.  Do it here for one-shot Trap scripts.
+	if (Context.SourceCard.IsTrap()
+		&& !ShouldStayOnFieldAfterActivation(Context.SourceCard)
+		&& Context.Script.Duration != TEXT("while_face_up")
+		&& Context.Script.Trigger != EDEffectTrigger::Continuous)
+	{
+		if (FDuelCard* Trap = Engine->FindSpellTrap(Context.SourceCard.Uid))
+		{
+			Engine->SendResolvedTrap(Trap->Uid);
+		}
+	}
+}
+
+void FDAEffectRuntime::SetReference(FDEffectContext& Context) const
+{
+	// The Tributed monster, else the target, else the card the event is about.
+	int32 Uid = 0;
+	for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
+	{
+		TArray<int32> Offered;
+		if (Uid == 0 && ReadString(Cost, TEXT("op")) == TEXT("tribute")) ResolveCostTargets(Cost, Context, Offered);
+		if (Offered.Num() > 0) Uid = Offered[0];
+	}
+	if (Uid == 0 && Context.TargetUids.Num() > 0) Uid = Context.TargetUids[0];
+	if (Uid == 0) Uid = Context.Event.EventCard.Uid;
+	const FDuelCard* Card = Engine->FindCard(Uid);
+	Context.Reference = Card ? *Card : Context.Event.EventCard;
+	Context.ReferenceAtk = Card && Engine->FindMonster(Uid) ? Engine->GetAtk(*Card) : Context.Reference.Data.Atk;
+	if (Card && Engine->FindMonster(Uid)) Context.Reference.Data.Level = Engine->GetEffectiveLevel(*Card);
+}
+
+TArray<FString> FDAEffectRuntime::DeclareOptions(const FString& Mode) const
+{
+	TArray<FString> Options;
+	if (Mode == TEXT("attribute"))
+	{
+		Options = { TEXT("DARK"), TEXT("EARTH"), TEXT("FIRE"), TEXT("LIGHT"), TEXT("WATER"), TEXT("WIND") };
+	}
+	else if (Mode == TEXT("monster_type"))
+	{
+		Options = { TEXT("Aqua"), TEXT("Beast"), TEXT("Beast-Warrior"), TEXT("Dinosaur"), TEXT("Dragon"),
+			TEXT("Fairy"), TEXT("Fiend"), TEXT("Fish"), TEXT("Insect"), TEXT("Machine"), TEXT("Plant"), TEXT("Pyro"),
+			TEXT("Reptile"), TEXT("Rock"), TEXT("Sea Serpent"), TEXT("Spellcaster"), TEXT("Thunder"),
+			TEXT("Warrior"), TEXT("Winged Beast"), TEXT("Zombie") };
+	}
+	else
+	{
+		// Only the Types that are face-up right now make sense to name.
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			for (const FDuelCard& Card : Engine->GetSide(Side).Monsters)
+			{
+				if (Card.IsValid() && Card.bFaceUp) Options.AddUnique(Card.Data.MonsterType);
+			}
+		}
+	}
+	return Options;
+}
+
+FString FDAEffectRuntime::BestDeclaration(const FString& Mode, const TArray<FString>& Options, EDuelOwner Side) const
+{
+	FString Best = Options.Num() > 0 ? Options[0] : FString();
+	int32 BestScore = TNumericLimits<int32>::Lowest();
+	for (const FString& Option : Options)
+	{
+		int32 Score = 0;
+		for (EDuelOwner Seat : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			const int32 Sign = Seat == Side ? -1 : 1;
+			for (const FDuelCard& Card : Engine->GetSide(Seat).Monsters)
+			{
+				if (!Card.IsValid() || !Card.bFaceUp) continue;
+				if (Card.Data.MonsterType == Option || Card.HasAttribute(Option)) Score += Sign * Engine->AiFieldValue(Card, Side);
+			}
+			// What the opponent has shown so far says what else to expect.
+			for (const FDuelCard& Card : Engine->GetSide(Seat).Graveyard)
+			{
+				if (Seat != Side && Mode == TEXT("monster_type") && Card.Data.MonsterType == Option) Score += 5;
+			}
+		}
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Option;
+		}
+	}
+	return Best;
+}
+
+bool FDAEffectRuntime::ResolveStepOption(FDEffectContext& Context, bool& bOutSuspended)
+{
+	const TSharedPtr<FJsonObject> Step = Context.Script.Operations[Context.OperationIndex];
+	const FString Op = ReadString(Step, TEXT("op"));
+	const EDuelOwner Side = Context.SourceCard.Controller;
+	const bool bChoose = Op == TEXT("choose");
+	const bool bDeclare = Op == TEXT("declare") && ReadString(Step, TEXT("value")).IsEmpty();
+	const bool bPosition = Op == TEXT("special_summon") && ReadString(Step, TEXT("position")) == TEXT("choose");
+	bOutSuspended = false;
+	if (!bChoose && !bPosition && !bDeclare)
+	{
+		return false;
+	}
+
+	// Every option is a list of operations that takes the step's place.
+	TArray<FString> Labels;
+	TArray<TArray<TSharedPtr<FJsonObject>>> Replacements;
+	TArray<FDEffectContext::FStepPick> NewPicks;
+	FString Prompt;
+	int32 Best = 0;
+	auto CloneWith = [&Step](const TCHAR* Key, const FString& Value)
+	{
+		TSharedPtr<FJsonObject> Copy = MakeShared<FJsonObject>();
+		Copy->Values = Step->Values;
+		Copy->SetStringField(Key, Value);
+		return Copy;
+	};
+	if (bChoose)
+	{
+		Prompt = FString::Printf(TEXT("%s: choose an effect."), *CardName(Context.SourceCard));
+		const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+		Step->TryGetArrayField(TEXT("options"), Options);
+		int32 BestScore = TNumericLimits<int32>::Lowest();
+		for (int32 I = 0; Options && I < Options->Num(); ++I)
+		{
+			const TSharedPtr<FJsonObject> Option = (*Options)[I]->AsObject();
+			const TSharedPtr<FJsonObject>* When = nullptr;
+			if (Option->TryGetObjectField(TEXT("condition"), When) && When
+				&& !EvaluateCondition(*When, Context.SourceCard, Context.SourceCard, Context.Event)) continue;
+			const TArray<TSharedPtr<FJsonValue>>* Steps = nullptr;
+			Option->TryGetArrayField(TEXT("operations"), Steps);
+			TArray<TSharedPtr<FJsonObject>> List;
+			int32 Score = 0;
+			for (int32 J = 0; Steps && J < Steps->Num(); ++J)
+			{
+				List.Add((*Steps)[J]->AsObject());
+				Score += EstimateOperation(List.Last(), Context);
+			}
+			if (Score > BestScore)
+			{
+				BestScore = Score;
+				Best = Labels.Num();
+			}
+			Labels.Add(ReadString(Option, TEXT("label")));
+			Replacements.Add(List);
+		}
+	}
+	else if (bDeclare)
+	{
+		const FString Mode = ReadString(Step, TEXT("mode"));
+		Prompt = FString::Printf(TEXT("%s: declare %s."), *CardName(Context.SourceCard),
+			Mode == TEXT("attribute") ? TEXT("an Attribute") : TEXT("a Type of monster"));
+		Labels = DeclareOptions(Mode);
+		const FString Wanted = BestDeclaration(Mode, Labels, Side);
+		for (int32 I = 0; I < Labels.Num(); ++I)
+		{
+			Replacements.Add({ CloneWith(TEXT("value"), Labels[I]) });
+			if (Labels[I] == Wanted) Best = I;
+		}
+	}
+	else
+	{
+		TArray<int32> Uids;
+		ResolveOperationTargets(Step, Context, Context.SourceCard, Context.Event, Uids);
+		const FDuelCard* Card = Uids.Num() > 0 ? Engine->FindCard(Uids[0]) : nullptr;
+		if (!Card || Uids.Num() != 1)
+		{
+			// Several monsters at once: each takes the position that suits it.
+			return false;
+		}
+		Prompt = FString::Printf(TEXT("Special Summon %s in which position?"), *CardName(*Card));
+		Labels = { TEXT("Attack Position"), TEXT("Defense Position") };
+		for (const TCHAR* Position : { TEXT("attack"), TEXT("defense") })
+		{
+			const TSharedPtr<FJsonObject> Copy = CloneWith(TEXT("position"), Position);
+			Replacements.Add({ Copy });
+			NewPicks.Add({ Copy, Uids });
+		}
+		Best = Engine->PreferredSummonPosition(*Card, Side) == EDuelPosition::Attack ? 0 : 1;
+	}
+
+	if (Labels.Num() == 0)
+	{
+		++Context.OperationIndex;
+		return true;
+	}
+	auto Splice = [Replacements, NewPicks](FDEffectContext& Target, int32 Index)
+	{
+		TArray<TSharedPtr<FJsonObject>> Operations;
+		for (int32 I = 0; I < Target.Script.Operations.Num(); ++I)
+		{
+			if (I != Target.OperationIndex) Operations.Add(Target.Script.Operations[I]);
+			else Operations.Append(Replacements[Index]);
+		}
+		Target.Script.Operations = Operations;
+		Target.StepPicks.Append(NewPicks);
+	};
+	if (Labels.Num() == 1 || Side != EDuelOwner::Player || Engine->bAutoAnswerAllChoices)
+	{
+		if (bDeclare || bChoose)
+		{
+			Engine->Log(FString::Printf(TEXT("%s: %s."), *CardName(Context.SourceCard), *Labels[Best]), TEXT("effect"));
+		}
+		Splice(Context, Best);
+		return true;
+	}
+	++PromptCount;
+	bOutSuspended = true;
+	Engine->RequestOption(Side, Context.SourceCard, Prompt, Labels, Best, [this, Context, Splice](int32 Index)
+	{
+		FDEffectContext Resumed = Context;
+		Splice(Resumed, Index);
+		ContinueScript(Resumed);
+	});
+	return true;
+}
+
+bool FDAEffectRuntime::RequestStepPick(const FDEffectContext& Context, const TSharedPtr<FJsonObject>& Step)
+{
+	const EDuelOwner Chooser = Context.SourceCard.Controller;
+	if (Chooser != EDuelOwner::Player || Engine->bAutoAnswerAllChoices
+		|| Context.StepPicks.ContainsByPredicate([&Step](const FDEffectContext::FStepPick& Pick) { return Pick.Step == Step; }))
+	{
+		return false;
+	}
+	TArray<int32> Options;
+	int32 Min = 0;
+	int32 Max = 0;
+	if (!CollectStepOptions(Step, Context, Options, Min, Max) || Max <= 0 || Options.Num() <= Max)
+	{
+		return false;
+	}
+	const FString Op = ReadString(Step, TEXT("op"));
+	const TCHAR* Verb = Op == TEXT("tribute") ? TEXT("Tribute")
+		: (Op == TEXT("discard") ? TEXT("discard")
+			: (Op == TEXT("banish") ? TEXT("banish")
+				: (Op == TEXT("special_summon") ? TEXT("Special Summon")
+					: (Op == TEXT("search") || Op == TEXT("return_to_hand") ? TEXT("add to the hand") : TEXT("use")))));
+	const FString Prompt = FString::Printf(TEXT("%s: choose %d %s to %s."), *CardName(Context.SourceCard), Max,
+		Max == 1 ? TEXT("card") : TEXT("cards"), Verb);
+	TArray<int32> Ranked = Options;
+	RankPicks(Ranked, Step, Context.SourceCard, Chooser);
+	++PromptCount;
+	Engine->ChooseCardsFor(Chooser, Context.SourceCard, Prompt, Options, Max, Ranked,
+		[this, Context, Step](const TArray<int32>& Picked)
+		{
+			FDEffectContext Resumed = Context;
+			Resumed.StepPicks.Add({ Step, Picked });
+			ContinueScript(Resumed);
+		});
+	return true;
 }
 
 // ---------------------------------------------------------------------------
 // Costs
 // ---------------------------------------------------------------------------
+
+namespace
+{
+	/** A cost is paid in full or not at all: "banish 2" is not payable with 1. */
+	bool HasRequiredCount(const TSharedPtr<FJsonObject>& Cost, int32 Available)
+	{
+		const TSharedPtr<FJsonObject>* Selector = nullptr;
+		if (!Cost->TryGetObjectField(TEXT("target"), Selector) || !Selector || !Selector->IsValid())
+		{
+			return true;
+		}
+		const TSharedPtr<FJsonObject>* Range = nullptr;
+		if ((*Selector)->TryGetObjectField(TEXT("count"), Range) && Range && Range->IsValid())
+		{
+			return Available >= ReadInt(*Range, TEXT("min"), 1);
+		}
+		return Available >= ReadInt(*Selector, TEXT("count"), 1);
+	}
+}
 
 bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context,
 	FString& OutError) const
@@ -2672,8 +3686,11 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	}
 	if (Op == TEXT("discard") || Op == TEXT("discard_random"))
 	{
-		const int32 Needed = Targets.Num() > 0 ? Targets.Num() : FMath::Max(1, Count);
-		if (Side.Hand.Num() < Needed)
+		// The card being activated cannot pay for itself.
+		const int32 SourceUid = Context.SourceCard.Uid;
+		const int32 Available = Side.Hand.FilterByPredicate([SourceUid](const FDuelCard& C) { return C.Uid != SourceUid; }).Num();
+		if (Targets.Num() > 0 ? !HasRequiredCount(Cost, Targets.Num()) : Available < FMath::Max(1, Count)
+			|| Cost->HasField(TEXT("target")))
 		{
 			OutError = TEXT("not enough cards in hand");
 			return false;
@@ -2682,14 +3699,20 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	}
 	if (Op == TEXT("tribute"))
 	{
-		if (Targets.Num() == 0)
+		if (bTributeLocked)
+		{
+			OutError = TEXT("no monster can be Tributed");
+			return false;
+		}
+		if (Targets.Num() == 0 || !HasRequiredCount(Cost, Targets.Num()))
 		{
 			OutError = TEXT("no tribute target");
 			return false;
 		}
 		for (int32 Uid : Targets)
 		{
-			if (!Engine->FindMonster(Uid))
+			const FDuelCard* Offered = Engine->FindCard(Uid);
+			if (!Offered || !Offered->IsMonster())
 			{
 				OutError = TEXT("tribute target is not a monster");
 				return false;
@@ -2721,7 +3744,7 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	{
 		return true;
 	}
-	if (Targets.Num() == 0)
+	if (Op != TEXT("pay_lp") && (Targets.Num() == 0 || !HasRequiredCount(Cost, Targets.Num())))
 	{
 		OutError = TEXT("no cost target");
 		return false;
@@ -2729,7 +3752,7 @@ bool FDAEffectRuntime::CanPayCost(const TSharedPtr<FJsonObject>& Cost, const FDE
 	return true;
 }
 
-bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutError)
+bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 {
 	for (const TSharedPtr<FJsonObject>& Cost : Context.Script.Costs)
 	{
@@ -2746,10 +3769,11 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 		const int32 Count = ReadInt(Cost, TEXT("count"), 1);
 		TArray<int32> Targets;
 		ResolveCostTargets(Cost, Context, Targets);
+		Context.CostUids.Append(Targets);
 
 		if (Op == TEXT("pay_lp"))
 		{
-			Engine->PayLp(Context.SourceCard.Controller, Amount, Context.Script.Id);
+			Engine->PayLp(Context.SourceCard.Controller, Amount, CardName(Context.SourceCard));
 		}
 		else if (Op == TEXT("discard") || Op == TEXT("discard_random"))
 		{
@@ -2759,7 +3783,7 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 				for (int32 I = 0; I < Needed && Engine->GetSide(Context.SourceCard.Controller).Hand.Num() > 0; ++I)
 				{
 					const int32 Index = Engine->Random.RandRange(0, Engine->GetSide(Context.SourceCard.Controller).Hand.Num() - 1);
-					Engine->DiscardCard(Engine->SideRef(Context.SourceCard.Controller).Hand[Index], Context.Script.Id);
+					Engine->DiscardCard(Engine->SideRef(Context.SourceCard.Controller).Hand[Index], CardName(Context.SourceCard));
 				}
 			}
 			else
@@ -2768,7 +3792,7 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 				{
 					if (FDuelCard* Card = Engine->FindCard(Uid))
 					{
-						Engine->DiscardCard(*Card, Context.Script.Id);
+						Engine->DiscardCard(*Card, CardName(Context.SourceCard));
 					}
 				}
 			}
@@ -2784,7 +3808,7 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 				{
 					Engine->CleanupEquips(Copy);
 					Engine->MoveToGrave(Copy, Context.Script.Id, bFromField);
-					Engine->Log(FString::Printf(TEXT("%s is tributed for %s."), *CardName(Copy), *Context.Script.Id), TEXT("cost"));
+					Engine->Log(FString::Printf(TEXT("%s is tributed for %s."), *CardName(Copy), *CardName(Context.SourceCard)), TEXT("cost"));
 				}
 			}
 		}
@@ -2871,13 +3895,13 @@ bool FDAEffectRuntime::PayCosts(const FDEffectContext& Context, FString& OutErro
 		}
 		else if (Op == TEXT("skip_draw"))
 		{
-			Engine->SideRef(Context.SourceCard.Controller).bSkipDraw = true;
+			++Engine->SideRef(Context.SourceCard.Controller).SkipDraws;
 		}
 		else if (Op == TEXT("destroy_self"))
 		{
 			if (FDuelCard* Monster = Engine->FindMonster(Context.SourceCard.Uid))
 			{
-				Engine->DestroyMonster(*Monster, false, nullptr, false, Context.Script.Id);
+				Engine->DestroyMonster(*Monster, false, nullptr, false, CardName(Context.SourceCard));
 			}
 			else if (FDuelCard* Spell = Engine->FindSpellTrap(Context.SourceCard.Uid))
 			{
@@ -2912,8 +3936,7 @@ bool FDAEffectRuntime::ResolveCostTargets(const TSharedPtr<FJsonObject>& Cost, c
 	const TSharedPtr<FJsonObject>* TargetObject = nullptr;
 	if (Cost->TryGetObjectField(TEXT("target"), TargetObject) && TargetObject && TargetObject->IsValid())
 	{
-		ResolveTargetObjectUids(*TargetObject, Context.SourceCard, Context.Event, OutUids);
-		return OutUids.Num() > 0;
+		return ResolveStepSelector(Cost, Context, OutUids);
 	}
 
 	const FString Zone = ReadString(Cost, TEXT("zone"));
@@ -2942,67 +3965,107 @@ bool FDAEffectRuntime::ResolveOperationTargets(const TSharedPtr<FJsonObject>& Op
 	FString TargetString;
 	if (Operation->TryGetStringField(TEXT("target"), TargetString))
 	{
-		if (TargetString == TEXT("$self")) OutUids.Add(SourceCard.Uid);
-		else if (TargetString == TEXT("$equipped"))
-		{
-			const FDuelCard* Source = Engine ? Engine->FindCard(SourceCard.Uid) : nullptr;
-			const int32 EquippedUid = Source ? Source->EquippedToUid : SourceCard.EquippedToUid;
-			if (EquippedUid != 0) OutUids.Add(EquippedUid);
-		}
-		else if (TargetString == TEXT("$target")) OutUids = Context.TargetUids;
+		if (TargetString == TEXT("$target")) OutUids = Context.TargetUids;
 		else if (TargetString == TEXT("$cost")) OutUids = Context.CostUids;
-		else if (TargetString == TEXT("$trigger")) OutUids.Add(Event.EventCard.Uid);
-		else if (TargetString == TEXT("$attacker")) OutUids.Add(Event.AttackerUid);
-		else if (TargetString == TEXT("$attack_target")) OutUids.Add(Event.AttackTargetUid);
+		else if (const int32 Uid = ResolveReference(TargetString, Context)) OutUids.Add(Uid);
 		return OutUids.Num() > 0;
 	}
 
 	const TSharedPtr<FJsonObject>* TargetObject = nullptr;
 	if (Operation->TryGetObjectField(TEXT("target"), TargetObject) && TargetObject && TargetObject->IsValid())
 	{
-		ResolveTargetObjectUids(*TargetObject, SourceCard, Event, OutUids);
-		return OutUids.Num() > 0;
+		return ResolveStepSelector(Operation, Context, OutUids);
 	}
 	return false;
 }
 
-bool FDAEffectRuntime::ResolveTargetObjectUids(const TSharedPtr<FJsonObject>& TargetObject,
-	const FDuelCard& SourceCard, const FDEffectEvent& Event, TArray<int32>& OutUids) const
+bool FDAEffectRuntime::CollectStepOptions(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+	TArray<int32>& OutUids, int32& OutMin, int32& OutMax) const
 {
 	OutUids.Reset();
-	if (!TargetObject.IsValid())
+	OutMin = 0;
+	OutMax = 0;
+	const TSharedPtr<FJsonObject>* Selector = nullptr;
+	if (!Step.IsValid() || !Step->TryGetObjectField(TEXT("target"), Selector) || !Selector || !Selector->IsValid())
 	{
 		return false;
 	}
-	const FString Zone = ReadString(TargetObject, TEXT("zone"));
 	const TSharedPtr<FJsonObject>* Filter = nullptr;
-	TargetObject->TryGetObjectField(TEXT("filter"), Filter);
-	const TArray<FDuelCard> Candidates = CollectCandidates(Zone, SourceCard, Event);
-	int32 Count = 1;
+	(*Selector)->TryGetObjectField(TEXT("filter"), Filter);
+	const FString Op = ReadString(Step, TEXT("op"));
+	const bool bCost = Context.Script.Costs.Contains(Step);
+	for (const FDuelCard& Card : CollectCandidates(ReadString(*Selector, TEXT("zone")), Context.SourceCard, Context.Event))
+	{
+		if (!MatchesFilter(Card, Filter ? *Filter : nullptr, Context.SourceCard, Context.Event))
+		{
+			continue;
+		}
+		if (bCost)
+		{
+			// The card being activated cannot pay for itself, the effect's
+			// target cannot be spent before the effect reaches it, and one
+			// card never pays two costs.
+			const int32 Uid = Card.Uid;
+			if ((Op == TEXT("discard") && Uid == Context.SourceCard.Uid) || Context.TargetUids.Contains(Uid)
+				|| Context.StepPicks.ContainsByPredicate([&Step, Uid](const FDEffectContext::FStepPick& Pick)
+				{
+					return Pick.Step != Step && Pick.Uids.Contains(Uid);
+				}))
+			{
+				continue;
+			}
+		}
+		OutUids.Add(Card.Uid);
+	}
+	NarrowPicks(*Selector, OutUids);
 	FString CountString;
 	const TSharedPtr<FJsonObject>* CountObject = nullptr;
-	if (TargetObject->TryGetStringField(TEXT("count"), CountString) && CountString == TEXT("all"))
+	if ((*Selector)->TryGetStringField(TEXT("count"), CountString) && CountString == TEXT("all"))
 	{
-		Count = Candidates.Num();
+		OutMax = OutUids.Num();
 	}
-	else if (TargetObject->TryGetObjectField(TEXT("count"), CountObject) && CountObject && CountObject->IsValid())
+	else if (CountString == TEXT("last"))
 	{
-		Count = ReadInt(*CountObject, TEXT("max"), ReadInt(*CountObject, TEXT("min"), 1));
+		// "...a number of cards equal to the cards you discarded".
+		OutMax = LastMovedCount;
+	}
+	else if ((*Selector)->TryGetObjectField(TEXT("count"), CountObject) && CountObject && CountObject->IsValid())
+	{
+		OutMin = ReadInt(*CountObject, TEXT("min"), 1);
+		OutMax = ReadInt(*CountObject, TEXT("max"), OutMin);
 	}
 	else
 	{
-		TargetObject->TryGetNumberField(TEXT("count"), Count);
+		OutMax = ReadInt(*Selector, TEXT("count"), 1);
 	}
-	for (const FDuelCard& Card : Candidates)
+	OutMax = FMath::Clamp(OutMax, 0, OutUids.Num());
+	OutMin = FMath::Min(OutMin > 0 ? OutMin : OutMax, OutMax);
+	return OutUids.Num() > 0;
+}
+
+bool FDAEffectRuntime::ResolveStepSelector(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
+	TArray<int32>& OutUids) const
+{
+	for (const FDEffectContext::FStepPick& Pick : Context.StepPicks)
 	{
-		if (OutUids.Num() >= FMath::Max(0, Count))
+		if (Pick.Step == Step)
 		{
-			break;
+			OutUids = Pick.Uids;
+			return OutUids.Num() > 0;
 		}
-		if (MatchesFilter(Card, Filter ? *Filter : nullptr, SourceCard, Event))
-		{
-			OutUids.Add(Card.Uid);
-		}
+	}
+	int32 Min = 0;
+	int32 Max = 0;
+	if (!CollectStepOptions(Step, Context, OutUids, Min, Max))
+	{
+		return false;
+	}
+	if (OutUids.Num() > Max)
+	{
+		// Continuous effects re-resolve on every board change; ranking reads
+		// the stats they are busy computing, so they keep the board order.
+		if (!bRecomputing) RankPicks(OutUids, Step, Context.SourceCard, Context.SourceCard.Controller);
+		OutUids.SetNum(Max);
 	}
 	return OutUids.Num() > 0;
 }
@@ -3056,11 +4119,18 @@ bool FDAEffectRuntime::CollectWholeZoneOperationTargets(const TSharedPtr<FJsonOb
 bool FDAEffectRuntime::ExecuteDraw(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError)
 {
 	const FString Player = ReadString(Operation, TEXT("player"), ReadString(Operation, TEXT("to"), TEXT("self")));
-	const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
-	auto DrawSide = [this, Count](EDuelOwner Side)
+	const FString Mode = ReadString(Operation, TEXT("mode"));
+	const int32 Until = Mode == TEXT("until") ? ReadInt(Operation, TEXT("count"), 0) : 0;
+	const int32 Count = !Mode.IsEmpty() && Until == 0
+		? ComputeDynamicAmount(Operation, Context, Context.SourceCard) : FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
+	auto DrawSide = [this, Count, Until](EDuelOwner Side)
 	{
-		Engine->Draw(Side, Count, false);
+		const int32 Cards = Until > 0 ? Until - Engine->GetSide(Side).Hand.Num() : Count;
+		if (Cards > 0) Engine->Draw(Side, Cards, false);
 	};
+	// Cards drawn in answer to a Draw Phase draw are drawn in that phase too.
+	const bool bWasDrawPhaseDraw = Engine->bDrawPhaseDraw;
+	Engine->bDrawPhaseDraw = Context.Event.bDrawPhase;
 	if (Player == TEXT("both"))
 	{
 		DrawSide(Context.SourceCard.Controller);
@@ -3074,6 +4144,7 @@ bool FDAEffectRuntime::ExecuteDraw(const TSharedPtr<FJsonObject>& Operation, con
 	{
 		DrawSide(Context.SourceCard.Controller);
 	}
+	Engine->bDrawPhaseDraw = bWasDrawPhaseDraw;
 	return true;
 }
 
@@ -3081,14 +4152,24 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
+	LastMovedCount = 0;
 	const FString Player = ReadString(Operation, TEXT("player"), TEXT("self"));
 	const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
 
 	if (Targets.Num() == 0)
 	{
-		auto DiscardFrom = [this, Count, &Context](EDuelOwner Side)
+		const FString Mode = ReadString(Operation, TEXT("mode"));
+		if (Mode == TEXT("next_draw_phase"))
 		{
-			for (int32 I = 0; I < Count && Engine->GetSide(Side).Hand.Num() > 0; ++I)
+			Engine->SideRef(ReadString(Operation, TEXT("player")) == TEXT("opponent")
+				? Other(Context.SourceCard.Controller) : Context.SourceCard.Controller).bDiscardHandNextDraw = true;
+			return true;
+		}
+		auto DiscardFrom = [this, Count, &Mode, &Context](EDuelOwner Side)
+		{
+			LastMovedUid = 0;
+			const int32 Wanted = Mode == TEXT("all") ? Engine->GetSide(Side).Hand.Num() : Count;
+			for (int32 I = 0; I < Wanted && Engine->GetSide(Side).Hand.Num() > 0; ++I)
 			{
 				// D7: a discard trigger can end the duel mid-batch; engine
 				// batch paths break on bWinnerSet, so this must too.
@@ -3096,7 +4177,16 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 				{
 					break;
 				}
-				Engine->DiscardCard(Engine->SideRef(Side).Hand[0], Context.Script.Id);
+				const TArray<FDuelCard>& Hand = Engine->GetSide(Side).Hand;
+				const TArray<int32> Lowest = Mode == TEXT("random")
+					? TArray<int32>{ Hand[Engine->Random.RandRange(0, Hand.Num() - 1)].Uid }
+					: Engine->LowestValueHandUids(Side, 1);
+				if (FDuelCard* Card = Lowest.Num() > 0 ? Engine->FindCard(Lowest[0]) : nullptr)
+				{
+					LastMovedUid = Card->Uid;
+					++LastMovedCount;
+					Engine->DiscardCard(*Card, CardName(Context.SourceCard));
+				}
 			}
 		};
 		if (Player == TEXT("both"))
@@ -3126,7 +4216,9 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 		}
 		if (FDuelCard* Card = Engine->FindCard(Uid))
 		{
-			Engine->DiscardCard(*Card, Context.Script.Id);
+			LastMovedUid = Uid;
+			++LastMovedCount;
+			Engine->DiscardCard(*Card, CardName(Context.SourceCard));
 		}
 	}
 	return true;
@@ -3168,7 +4260,8 @@ bool FDAEffectRuntime::ExecuteSearch(const TSharedPtr<FJsonObject>& Operation, c
 bool FDAEffectRuntime::ExecuteMill(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError)
 {
 	const FString Player = ReadString(Operation, TEXT("player"), ReadString(Operation, TEXT("to"), TEXT("self")));
-	const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
+	const int32 Count = ReadString(Operation, TEXT("mode")).IsEmpty()
+		? FMath::Max(1, ReadInt(Operation, TEXT("count"), 1)) : ComputeDynamicAmount(Operation, Context, Context.SourceCard);
 	if (Player == TEXT("both"))
 	{
 		Engine->Mill(Context.SourceCard.Controller, Count);
@@ -3189,6 +4282,7 @@ bool FDAEffectRuntime::ExecuteBanish(const TSharedPtr<FJsonObject>& Operation, c
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
+	LastMovedCount = 0;
 	for (int32 Uid : Targets)
 	{
 		// D7: stop once a trigger has ended the duel (engine batch behaviour).
@@ -3199,6 +4293,8 @@ bool FDAEffectRuntime::ExecuteBanish(const TSharedPtr<FJsonObject>& Operation, c
 		FDuelCard Copy;
 		if (Engine->RemoveFromZone(Copy, Uid))
 		{
+			++LastMovedCount;
+			LastMovedUid = Uid;
 			Engine->CleanupEquips(Copy);
 			Engine->MoveToBanished(Copy);
 		}
@@ -3210,18 +4306,22 @@ bool FDAEffectRuntime::ExecuteDestroy(const TSharedPtr<FJsonObject>& Operation, 
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	LastMovedCount = 0;
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
+	Engine->BeginDestroyGroup();
 	for (int32 Uid : Targets)
 	{
 		if (FDuelCard* Monster = Engine->FindMonster(Uid))
 		{
-			Engine->DestroyMonster(*Monster, false, nullptr, false, Reason);
+			if (Engine->DestroyMonster(*Monster, false, nullptr, false, Reason)) ++LastMovedCount;
 		}
 		else if (FDuelCard* Spell = Engine->FindSpellTrap(Uid))
 		{
 			Engine->DestroySpellTrap(*Spell, true);
+			++LastMovedCount;
 		}
 	}
+	Engine->EndDestroyGroup();
 	return true;
 }
 
@@ -3229,7 +4329,8 @@ bool FDAEffectRuntime::ExecuteSendToGrave(const TSharedPtr<FJsonObject>& Operati
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	LastMovedCount = 0;
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
 	for (int32 Uid : Targets)
 	{
 		// D7: stop once a trigger has ended the duel (engine batch behaviour).
@@ -3242,6 +4343,8 @@ bool FDAEffectRuntime::ExecuteSendToGrave(const TSharedPtr<FJsonObject>& Operati
 		FDuelCard Copy;
 		if (Engine->RemoveFromZone(Copy, Uid))
 		{
+			++LastMovedCount;
+			LastMovedUid = Uid;
 			Engine->CleanupEquips(Copy);
 			// MoveToGrave owns the single Graveyard notification.
 			Engine->MoveToGrave(Copy, Reason, bFromField);
@@ -3253,12 +4356,13 @@ bool FDAEffectRuntime::ExecuteSendToGrave(const TSharedPtr<FJsonObject>& Operati
 bool FDAEffectRuntime::ExecuteSummon(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context,
 	bool bSpecial, FString& OutError)
 {
+	(void)OutError;
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
 	const FString PositionValue = ReadString(Operation, TEXT("position"), TEXT("attack"));
+	const FString To = ReadString(Operation, TEXT("to"));
 	const bool bFaceUp = PositionValue != TEXT("face_down") && PositionValue != TEXT("faceDown");
-	const EDuelPosition Position = (PositionValue == TEXT("defense") || PositionValue == TEXT("face_down")
-		|| PositionValue == TEXT("faceDown")) ? EDuelPosition::Defense : EDuelPosition::Attack;
+	LastMovedCount = 0;
 	for (int32 Uid : Targets)
 	{
 		FDuelCard* Card = Engine->FindCard(Uid);
@@ -3266,28 +4370,37 @@ bool FDAEffectRuntime::ExecuteSummon(const TSharedPtr<FJsonObject>& Operation, c
 		{
 			continue;
 		}
-		if (bSpecial && !Engine->CanBeSpecialSummonedByEffect(*Card))
+		// "mode": the one effect a card names as its way onto the field.
+		if (bSpecial && ReadString(Operation, TEXT("mode")) != TEXT("ignore_summon_conditions")
+			&& !Engine->CanBeSpecialSummonedByEffect(*Card))
 		{
 			continue;
 		}
+		const EDuelOwner Side = To == TEXT("self") ? Context.SourceCard.Controller
+			: (To == TEXT("opponent") ? Other(Context.SourceCard.Controller) : Card->Owner);
+		if (Engine->EmptyMonsterZone(Side) == INDEX_NONE)
+		{
+			// Nowhere to go: the card stays where it is.
+			continue;
+		}
+		EDuelPosition Position = PositionValue == TEXT("defense") || !bFaceUp ? EDuelPosition::Defense : EDuelPosition::Attack;
+		if (PositionValue == TEXT("choose")) Position = Engine->PreferredSummonPosition(*Card, Side);
 		FDuelCard Copy;
-		if (!Engine->RemoveFromZone(Copy, Uid))
+		if (!Engine->RemoveFromZone(Copy, Uid) || !Engine->PlaceMonster(Side, Copy, bFaceUp, Position))
 		{
 			continue;
 		}
-		if (!Engine->PlaceMonster(Copy.Owner, Copy, bFaceUp, Position))
-		{
-			Engine->MoveToGrave(Copy, TEXT("no monster zone"), false);
-			continue;
-		}
+		++LastMovedCount;
+		LastMovedUid = Uid;
 		if (FDuelCard* Placed = Engine->FindMonster(Uid))
 		{
 			Placed->bSpecialSummoned = bSpecial;
-			Engine->Log(FString::Printf(TEXT("%s %s %s in %s Position."), *Engine->GetSide(Copy.Owner).Name,
-				bSpecial ? TEXT("Special Summons") : TEXT("Summons"), *CardName(*Placed),
+			Placed->SummonedBy = CardName(Context.SourceCard);
+			Engine->Log(FString::Printf(TEXT("%s %s in %s Position."),
+				*Engine->SideDoes(Side, bSpecial ? TEXT("Special Summon") : TEXT("Summon")), *CardName(*Placed),
 				bFaceUp ? (Position == EDuelPosition::Attack ? TEXT("Attack") : TEXT("Defense")) : TEXT("face-down Defense")),
 				TEXT("summon"));
-			Engine->OnSummon(*Placed, bSpecial, 0);
+			if (bFaceUp) Engine->OnSummon(*Placed, bSpecial, 0);
 		}
 	}
 	return true;
@@ -3331,19 +4444,33 @@ bool FDAEffectRuntime::ExecutePosition(const TSharedPtr<FJsonObject>& Operation,
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
-	const FString Position = ReadString(Operation, TEXT("position"), TEXT("attack"));
+	const FString Wanted = ReadString(Operation, TEXT("position"));
 	for (int32 Uid : Targets)
 	{
 		if (FDuelCard* Card = Engine->FindMonster(Uid))
 		{
+			// Without a position the monster simply switches.
+			const FString Position = !Wanted.IsEmpty() ? Wanted
+				: (Card->Position == EDuelPosition::Attack ? TEXT("defense") : TEXT("attack"));
+			if (Position == TEXT("face_down") && Card->Data.Id == 0) continue; // Tokens cannot be face-down.
 			const EDuelPosition Previous = Card->Position;
+			const bool bFlipped = !Card->bFaceUp && Position != TEXT("face_down");
 			Card->bFaceUp = Position != TEXT("face_down");
-			Card->Position = Position == TEXT("defense") || Position == TEXT("face_down")
-				? EDuelPosition::Defense : EDuelPosition::Attack;
+			if (Position != TEXT("face_up"))
+			{
+				Card->Position = Position == TEXT("defense") || Position == TEXT("face_down")
+					? EDuelPosition::Defense : EDuelPosition::Attack;
+			}
 			Card->PositionChangedTurn = Engine->TurnNumber;
 			Engine->EmitVisual(EDuelVisualEventType::Position, Card->Controller, Card, 0,
 				Card->Position == EDuelPosition::Attack ? TEXT("ATTACK") : TEXT("DEFENSE"));
 			OnPositionChanged(*Card, Previous);
+			if (bFlipped && ReadString(Operation, TEXT("mode")) == TEXT("flip"))
+			{
+				// Turned face-up by an effect that lets FLIP effects activate.
+				Engine->TriggerFlipEffect(*Card, Card->Controller);
+				if (Engine->bWinnerSet) break;
+			}
 		}
 	}
 	return true;
@@ -3364,18 +4491,20 @@ bool FDAEffectRuntime::ExecuteStatModifier(const TSharedPtr<FJsonObject>& Operat
 	const FString Counter = ReadString(Operation, TEXT("counter"));
 	const int32 BaseAmount = ReadInt(Operation, TEXT("amount"), 0);
 	int32 Amount = BaseAmount;
-	if (!Mode.IsEmpty() && Mode != TEXT("flat")
+	const bool bPerTarget = Mode == TEXT("double") || Mode == TEXT("become");
+	if (!Mode.IsEmpty() && Mode != TEXT("flat") && !bPerTarget
 		&& (Mode != TEXT("per_counter") || Counter.IsEmpty()))
 	{
 		Amount = ComputeDynamicAmount(Operation, Context, Context.SourceCard);
 	}
 	const FString Duration = Context.Script.Duration;
 	int32 ExpiryTurn = -1;
-	if (Duration == TEXT("until_end_of_turn") || Duration == TEXT("until_end_of_battle_phase"))
+	if (Duration == TEXT("until_end_of_turn") || Duration == TEXT("until_end_of_battle_phase")
+		|| Duration == TEXT("until_end_of_damage_step"))
 	{
 		ExpiryTurn = Engine->TurnNumber;
 	}
-	else if (Duration == TEXT("until_next_standby"))
+	else if (Duration == TEXT("until_next_standby") || Duration == TEXT("until_end_of_next_turn"))
 	{
 		ExpiryTurn = Engine->TurnNumber + 1;
 	}
@@ -3392,6 +4521,12 @@ bool FDAEffectRuntime::ExecuteStatModifier(const TSharedPtr<FJsonObject>& Operat
 			if (!TargetCard) continue;
 			TargetAmount = ReadInt(Operation, TEXT("amount"), bAtk ? TargetCard->Data.Atk : TargetCard->Data.Def)
 				- (bAtk ? TargetCard->Data.Atk : TargetCard->Data.Def);
+		}
+		else if (bPerTarget)
+		{
+			if (!TargetCard) continue;
+			const int32 Current = bAtk ? Engine->GetAtk(*TargetCard) : Engine->GetDef(*TargetCard);
+			TargetAmount = Mode == TEXT("double") ? Current : BaseAmount - Current;
 		}
 		FDEffectModifier Modifier;
 		Modifier.Uid = Uid;
@@ -3417,7 +4552,7 @@ bool FDAEffectRuntime::ExecuteDamageOrHeal(const TSharedPtr<FJsonObject>& Operat
 		Amount = ComputeDynamicAmount(Operation, Context, Context.SourceCard);
 	}
 	const FString Player = ReadString(Operation, TEXT("player"), ReadString(Operation, TEXT("to"), TEXT("self")));
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
 	if (Amount <= 0)
 	{
 		return true;
@@ -3427,7 +4562,16 @@ bool FDAEffectRuntime::ExecuteDamageOrHeal(const TSharedPtr<FJsonObject>& Operat
 		if (bHeal) Engine->GainLp(Side, Amount, Reason);
 		else Engine->InflictDamage(Side, Amount, Reason);
 	};
-	if (Player == TEXT("both"))
+	if (Player == TEXT("tied_controller"))
+	{
+		const FDuelCard* Tied = Engine->FindCard(ResolveReference(TEXT("$tied"), Context));
+		if (Tied) Apply(Tied->Controller);
+	}
+	else if (Player == TEXT("both") && !bHeal)
+	{
+		Engine->InflictDamageToBoth(Amount, Reason);
+	}
+	else if (Player == TEXT("both"))
 	{
 		Apply(Context.SourceCard.Controller);
 		Apply(Other(Context.SourceCard.Controller));
@@ -3450,6 +4594,21 @@ bool FDAEffectRuntime::ExecuteCounter(const TSharedPtr<FJsonObject>& Operation, 
 	ResolveOperationTargetsOrDefault(Operation, Context, Targets);
 	const FString Counter = ReadString(Operation, TEXT("counter"), TEXT("spell"));
 	const int32 Amount = FMath::Max(1, ReadInt(Operation, TEXT("amount"), ReadInt(Operation, TEXT("count"), 1)));
+	const FString Mode = ReadString(Operation, TEXT("mode"));
+	if (bRemove && Mode == TEXT("side_total"))
+	{
+		if (SpendSideCounters(Context.SourceCard.Controller, Counter, Amount)) return true;
+		OutError = TEXT("not enough counters");
+		return false;
+	}
+	if (bRemove && Mode == TEXT("all"))
+	{
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			SpendSideCounters(Side, Counter, CountSideCounters(Side, Counter));
+		}
+		return true;
+	}
 	for (int32 Uid : Targets)
 	{
 		if (bRemove)
@@ -3463,11 +4622,8 @@ bool FDAEffectRuntime::ExecuteCounter(const TSharedPtr<FJsonObject>& Operation, 
 		else
 		{
 			const int32 Max = ReadInt(Operation, TEXT("max"), 99);
-			if (!AddCounter(Uid, Counter, Amount, Max))
-			{
-				OutError = TEXT("counter addition failed");
-				return false;
-			}
+			// A card that is already full simply gets no more counters.
+			AddCounter(Uid, Counter, Amount, Max);
 		}
 	}
 	return true;
@@ -3477,6 +4633,7 @@ bool FDAEffectRuntime::ExecuteReturn(const TSharedPtr<FJsonObject>& Operation, c
 {
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
+	LastMovedCount = 0;
 	const FString Op = ReadString(Operation, TEXT("op"));
 	for (int32 Uid : Targets)
 	{
@@ -3490,6 +4647,8 @@ bool FDAEffectRuntime::ExecuteReturn(const TSharedPtr<FJsonObject>& Operation, c
 		{
 			continue;
 		}
+		++LastMovedCount;
+		LastMovedUid = Uid;
 		Engine->CleanupEquips(Copy);
 		if (Op == TEXT("return_to_extra"))
 		{
@@ -3552,16 +4711,14 @@ bool FDAEffectRuntime::ExecuteEquip(const TSharedPtr<FJsonObject>& Operation, co
 
 bool FDAEffectRuntime::ExecuteControl(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError)
 {
+	(void)OutError;
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
+	const bool bTemporary = Context.Script.Duration == TEXT("until_end_of_turn");
 	for (int32 Uid : Targets)
 	{
-		if (FDuelCard* Card = Engine->FindMonster(Uid))
-		{
-			Card->Controller = Context.SourceCard.Controller;
-			Card->TiedToUid = Context.SourceCard.Uid;
-			Engine->EmitVisual(EDuelVisualEventType::Position, Card->Controller, Card, 0, TEXT("CONTROL"));
-		}
+		if (!Engine->TakeControl(Uid, Context.SourceCard.Controller)) continue;
+		if (bTemporary) ControlReturnUids.Add(Uid);
 	}
 	return true;
 }
@@ -3569,7 +4726,7 @@ bool FDAEffectRuntime::ExecuteControl(const TSharedPtr<FJsonObject>& Operation, 
 bool FDAEffectRuntime::ExecuteFusion(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError)
 {
 	const FString FusionType = ReadString(Operation, TEXT("fusion_type"), TEXT("Polymerization"));
-	if (!Engine->PerformFusion(FusionType))
+	if (!Engine->PerformFusionFor(Context.SourceCard.Controller, Context.SourceCard, FusionType))
 	{
 		OutError = FString::Printf(TEXT("fusion '%s' failed"), *FusionType);
 		return false;
@@ -3631,36 +4788,7 @@ bool FDAEffectRuntime::ExecuteRitual(const TSharedPtr<FJsonObject>& Operation, c
 		OutError = TEXT("ritual tribute levels are too low");
 		return false;
 	}
-	const int32 RitualUid = RitualMonster->Uid;
-	for (int32 Uid : Tributes)
-	{
-		const FDuelCard* Tribute = Engine->FindCard(Uid);
-		const bool bFromField = Tribute && IsFieldZoneString(ZoneStringOf(*Tribute));
-		FDuelCard Copy;
-		if (Engine->RemoveFromZone(Copy, Uid))
-		{
-			Engine->CleanupEquips(Copy);
-			Engine->MoveToGrave(Copy, TEXT("ritual tribute"), bFromField);
-		}
-	}
-	FDuelCard Copy;
-	if (!Engine->RemoveFromZone(Copy, RitualUid))
-	{
-		OutError = TEXT("ritual monster left the hand");
-		return false;
-	}
-	if (!Engine->PlaceMonster(Context.SourceCard.Controller, Copy, true, EDuelPosition::Attack))
-	{
-		Engine->MoveToGrave(Copy, TEXT("no monster zone"), false);
-		OutError = TEXT("ritual summon had no room");
-		return false;
-	}
-	if (FDuelCard* Placed = Engine->FindMonster(RitualUid))
-	{
-		Placed->bSpecialSummoned = true;
-		Engine->OnSummon(*Placed, true, 0);
-		OnRitualSummon(*Placed);
-	}
+	Engine->CompleteRitual(Context.SourceCard.Controller, RitualMonster->Uid, Tributes);
 	return true;
 }
 
@@ -3725,22 +4853,6 @@ bool FDAEffectRuntime::ExecuteNegate(const TSharedPtr<FJsonObject>& Operation, c
 	return true;
 }
 
-bool FDAEffectRuntime::ExecuteOperations(const FDEffectContext& Context, FString& OutError)
-{
-	for (const TSharedPtr<FJsonObject>& Operation : Context.Script.Operations)
-	{
-		if (!ExecuteOperation(Operation, Context, OutError))
-		{
-			return false;
-		}
-		if (Engine->bWinnerSet)
-		{
-			break;
-		}
-	}
-	return true;
-}
-
 bool FDAEffectRuntime::ExecuteOperationsList(const TArray<TSharedPtr<FJsonObject>>& Operations,
 	const FDEffectContext& Context, FString& OutError)
 {
@@ -3786,7 +4898,7 @@ int32 FDAEffectRuntime::ComputeDynamicAmount(const TSharedPtr<FJsonObject>& Oper
 {
 	const FString Mode = ReadString(Operation, TEXT("mode"), TEXT("flat"));
 	int32 Base = ReadInt(Operation, TEXT("amount"), 0);
-	const int32 Multiplier = FMath::Max(1, ReadInt(Operation, TEXT("multiplier"), 1));
+	const int32 Multiplier = ReadInt(Operation, TEXT("multiplier"), 1);
 	const int32 Divisor = FMath::Max(1, ReadInt(Operation, TEXT("divisor"), 1));
 	const TSharedPtr<FJsonObject>* Filter = nullptr;
 	Operation->TryGetObjectField(TEXT("count_filter"), Filter);
@@ -3812,13 +4924,79 @@ int32 FDAEffectRuntime::ComputeDynamicAmount(const TSharedPtr<FJsonObject>& Oper
 		}
 	}
 
-	const FDuelCard* LiveSubject = Engine ? Engine->FindCard(Subject.Uid) : nullptr;
+	int32 SubjectUid = Subject.Uid;
+	const FString Of = ReadString(Operation, TEXT("of"));
+	if (!Of.IsEmpty())
+	{
+		SubjectUid = ResolveReference(Of, Context);
+		if (SubjectUid == 0) return 0;
+	}
+	const FDuelCard* LiveSubject = Engine ? Engine->FindCard(SubjectUid) : nullptr;
+	if (!LiveSubject && !Of.IsEmpty()) return 0;
 	const FDuelCard& StatSubject = LiveSubject ? *LiveSubject : Subject;
 	const EDuelOwner Controller = Context.SourceCard.Controller;
+	auto CurrentStat = [this, &Context, &StatSubject](bool bAtk)
+	{
+		const FDEffectStats* Known = Engine->FindMonster(StatSubject.Uid) ? nullptr : Context.Stats.Find(StatSubject.Uid);
+		if (Known) return bAtk ? Known->Atk : Known->Def;
+		return bAtk ? Engine->GetAtk(StatSubject) : Engine->GetDef(StatSubject);
+	};
+	if (Mode == TEXT("per_target")) return Base * Context.TargetUids.Num();
+	if (Mode == TEXT("per_cost")) return Base * Context.CostUids.Num();
+	if (Mode == TEXT("per_last")) return Base * LastMovedCount;
+	if (Mode == TEXT("ref_level")) return Base * Context.Reference.Data.Level;
+	if (Mode == TEXT("ref_atk")) return Context.ReferenceAtk * Multiplier / Divisor;
+	if (Mode == TEXT("sum_atk") || Mode == TEXT("equipped_atk") || Mode == TEXT("equipped_def"))
+	{
+		int32 Total = 0;
+		if (Mode == TEXT("sum_atk"))
+		{
+			for (const FDuelCard& Card : CollectCardsInZone(CountZone, Controller))
+			{
+				if (Engine->FindMonster(Card.Uid)) Total += Engine->GetAtk(Card);
+			}
+			return Total * Multiplier / Divisor;
+		}
+		// A monster absorbed while face-down lends no stats.
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			for (const FDuelCard& Card : Engine->GetSide(Side).Spells)
+			{
+				if (Card.IsValid() && Card.IsMonster() && Card.EquippedToUid == Context.SourceCard.Uid && Card.TokenDamage >= 0)
+				{
+					Total += Mode == TEXT("equipped_atk") ? Card.Data.Atk : Card.Data.Def;
+				}
+			}
+		}
+		return Total;
+	}
+	if (Mode == TEXT("all_lp"))
+	{
+		return FMath::Max(Engine->GetSide(EDuelOwner::Player).LP, Engine->GetSide(EDuelOwner::Opponent).LP);
+	}
+	if (Mode == TEXT("doubling"))
+	{
+		return Base << FMath::Min(12, GetCounterCount(Context.SourceCard.Uid, ReadString(Operation, TEXT("counter"))));
+	}
+	if (Mode == TEXT("direct_damage_dealt")) return Engine->GetSide(Controller).DirectDamageDealt;
+	if (Mode == TEXT("damage_dealt")) return Context.Event.DamageAmount * Multiplier / Divisor;
+	if (Mode == TEXT("per_roll")) return Base * LastRandomResult;
+	if (Mode == TEXT("base_atk")) return StatSubject.Data.Atk * Multiplier / Divisor;
+	if (Mode == TEXT("base_def")) return StatSubject.Data.Def * Multiplier / Divisor;
+	if (Mode == TEXT("base_level")) return Base * StatSubject.Data.Level;
+	if (Mode == TEXT("double")) return CurrentStat(ReadString(Operation, TEXT("op")) != TEXT("modify_def"));
+	if (Mode == TEXT("become")) return Base - CurrentStat(ReadString(Operation, TEXT("op")) != TEXT("modify_def"));
 
 	if (Mode == TEXT("per_counter"))
 	{
 		const FString Counter = ReadString(Operation, TEXT("counter"), TEXT("spell"));
+		if (!Engine->FindMonster(StatSubject.Uid) && !Engine->FindSpellTrap(StatSubject.Uid))
+		{
+			// "...for each counter that was on it": the card already left.
+			const TMap<FString, int32>* Held = DepartedCounters.Find(StatSubject.Uid);
+			const int32* Found = Held ? Held->Find(Counter) : nullptr;
+			return Found ? Base * *Found : 0;
+		}
 		return Base * GetCounterCount(StatSubject.Uid, Counter);
 	}
 	if (Mode == TEXT("per_level"))
@@ -3827,11 +5005,11 @@ int32 FDAEffectRuntime::ComputeDynamicAmount(const TSharedPtr<FJsonObject>& Oper
 	}
 	if (Mode == TEXT("per_atk") || Mode == TEXT("atk"))
 	{
-		return Engine->GetAtk(StatSubject) * Multiplier / Divisor;
+		return CurrentStat(true) * Multiplier / Divisor;
 	}
 	if (Mode == TEXT("per_def") || Mode == TEXT("def"))
 	{
-		return Engine->GetDef(StatSubject) * Multiplier / Divisor;
+		return CurrentStat(false) * Multiplier / Divisor;
 	}
 	if (Mode == TEXT("half_atk"))
 	{
@@ -3893,6 +5071,19 @@ bool FDAEffectRuntime::ExecuteAttackLock(const TSharedPtr<FJsonObject>& Operatio
 	const FString Player = ReadString(Operation, TEXT("player"), TEXT("self"));
 	const FString Duration = Context.Script.Duration;
 	const bool bTurnScoped = Duration == TEXT("until_end_of_turn");
+	if (const int32 Turns = ReadInt(Operation, TEXT("count"), 0))
+	{
+		// The next N turns of the locked monster's controller.
+		for (int32 Uid : Targets)
+		{
+			if (const FDuelCard* Locked = Engine->FindMonster(Uid))
+			{
+				const int32 First = Engine->TurnNumber + (Locked->Controller == Engine->ActiveSide ? 2 : 1);
+				AttackLockUntilTurn.Add(Uid, First + 2 * (Turns - 1));
+			}
+		}
+		return true;
+	}
 
 	auto ApplySide = [this, &Mode, bTurnScoped](EDuelOwner Side)
 	{
@@ -4002,14 +5193,19 @@ bool FDAEffectRuntime::ExecuteDestructionReplacement(const TSharedPtr<FJsonObjec
 	const FString Mode = ReadString(Operation, TEXT("mode"), TEXT("cannot_be_destroyed"));
 	for (int32 Uid : Targets)
 	{
-		RegisterDestructionReplacement(Uid, Mode, false);
+		if (Context.Script.Duration == TEXT("until_end_of_damage_step")) DamageStepProtectedUids.Add(Uid);
+		else RegisterDestructionReplacement(Uid, Mode, false);
 	}
 	return true;
 }
 
 void FDAEffectRuntime::RegisterDestructionReplacement(int32 Uid, const FString& Mode, bool bContinuous)
 {
-	if (Mode.Contains(TEXT("battle")) && !Mode.Contains(TEXT("effect")))
+	if (Mode == TEXT("battle_once_per_turn"))
+	{
+		BattleOncePerTurnUids.Add(Uid);
+	}
+	else if (Mode.Contains(TEXT("battle")) && !Mode.Contains(TEXT("effect")))
 	{
 		if (bContinuous)
 		{
@@ -4105,7 +5301,7 @@ bool FDAEffectRuntime::ExecuteUnionEquip(const TSharedPtr<FJsonObject>& Operatio
 			OutError = TEXT("union source left the field");
 			return false;
 		}
-		if (!Engine->PlaceSpellTrap(Copy.Owner, Copy, true, false))
+		if (!Engine->PlaceSpellTrap(Context.SourceCard.Controller, Copy, true, false))
 		{
 			Engine->MoveToGrave(Copy, TEXT("no spell trap zone"), true);
 			OutError = TEXT("no Spell/Trap zone for the Union monster");
@@ -4114,6 +5310,7 @@ bool FDAEffectRuntime::ExecuteUnionEquip(const TSharedPtr<FJsonObject>& Operatio
 		if (FDuelCard* Equip = Engine->FindSpellTrap(SourceUid))
 		{
 			Equip->EquippedToUid = TargetUid;
+			OnEquipped(*Equip, *Target);
 		}
 		Engine->Log(FString::Printf(TEXT("%s equips to %s as a Union monster."), *CardName(Copy), *CardName(*Target)), TEXT("effect"));
 		RecomputeContinuous();
@@ -4136,7 +5333,7 @@ bool FDAEffectRuntime::ExecuteUnionEquip(const TSharedPtr<FJsonObject>& Operatio
 	Copy.EquippedToUid = 0;
 	const FString PositionValue = ReadString(Operation, TEXT("position"), TEXT("attack"));
 	const EDuelPosition Position = PositionValue == TEXT("defense") ? EDuelPosition::Defense : EDuelPosition::Attack;
-	if (!Engine->PlaceMonster(Copy.Owner, Copy, true, Position))
+	if (!Engine->PlaceMonster(Context.SourceCard.Controller, Copy, true, Position))
 	{
 		Engine->MoveToGrave(Copy, TEXT("no monster zone"), true);
 		OutError = TEXT("no monster zone for the Union monster");
@@ -4158,6 +5355,7 @@ bool FDAEffectRuntime::ExecuteInherentSummon(const TSharedPtr<FJsonObject>& Oper
 	ResolveOperationTargetsOrDefault(Operation, Context, Targets);
 	const FString PositionValue = ReadString(Operation, TEXT("position"), TEXT("attack"));
 	const EDuelPosition Position = PositionValue == TEXT("defense") ? EDuelPosition::Defense : EDuelPosition::Attack;
+	const bool bToOpponent = ReadString(Operation, TEXT("to")) == TEXT("opponent");
 	for (int32 Uid : Targets)
 	{
 		FDuelCard* Card = Engine->FindCard(Uid);
@@ -4171,7 +5369,7 @@ bool FDAEffectRuntime::ExecuteInherentSummon(const TSharedPtr<FJsonObject>& Oper
 		{
 			continue;
 		}
-		if (!Engine->PlaceMonster(Copy.Owner, Copy, true, Position))
+		if (!Engine->PlaceMonster(bToOpponent ? Other(Copy.Owner) : Copy.Owner, Copy, true, Position))
 		{
 			Engine->MoveToGrave(Copy, TEXT("no monster zone"), bFromField);
 			continue;
@@ -4179,8 +5377,8 @@ bool FDAEffectRuntime::ExecuteInherentSummon(const TSharedPtr<FJsonObject>& Oper
 		if (FDuelCard* Placed = Engine->FindMonster(Uid))
 		{
 			Placed->bSpecialSummoned = true;
-			Engine->Log(FString::Printf(TEXT("%s Special Summons %s by its inherent procedure."),
-				*Engine->GetSide(Copy.Owner).Name, *CardName(*Placed)), TEXT("summon"));
+			Engine->Log(FString::Printf(TEXT("%s %s by its own effect."),
+				*Engine->SideDoes(Copy.Owner, TEXT("Special Summon")), *CardName(*Placed)), TEXT("summon"));
 			Engine->OnSummon(*Placed, true, 0);
 		}
 	}
@@ -4206,6 +5404,7 @@ bool FDAEffectRuntime::ExecuteRandomOutcome(const TSharedPtr<FJsonObject>& Opera
 		}
 	}
 	LastRandomResult = Sum;
+	LastOutcome = bCoin ? Heads : Sum;
 	int32 SuccessMin = ReadInt(Operation, TEXT("success_min"), ReadInt(Operation, TEXT("threshold"), bCoin ? 1 : 1));
 	int32 SuccessMax = ReadInt(Operation, TEXT("success_max"), 999);
 	if (bCoin && ReadInt(Operation, TEXT("success_min"), -1) < 0 && !Operation->HasField(TEXT("threshold")))
@@ -4214,6 +5413,16 @@ bool FDAEffectRuntime::ExecuteRandomOutcome(const TSharedPtr<FJsonObject>& Opera
 	}
 	const int32 CompareValue = bCoin ? Heads : Sum;
 	const bool bSuccess = CompareValue >= SuccessMin && CompareValue <= SuccessMax;
+
+	FString Results;
+	for (int32 Result : LastRandomResults)
+	{
+		if (!Results.IsEmpty()) Results += TEXT(", ");
+		Results += bCoin ? FString(Result == 1 ? TEXT("Heads") : TEXT("Tails")) : FString::FromInt(Result);
+	}
+	Engine->Log(FString::Printf(TEXT("%s: the %s %s %s."), *CardName(Context.SourceCard),
+		bCoin ? (Count == 1 ? TEXT("coin") : TEXT("coins")) : (Count == 1 ? TEXT("die") : TEXT("dice")),
+		bCoin ? (Count == 1 ? TEXT("lands on") : TEXT("land on")) : (Count == 1 ? TEXT("shows") : TEXT("show")), *Results), TEXT("effect"));
 
 	Engine->EmitVisual(EDuelVisualEventType::Effect, Context.SourceCard.Controller, &Context.SourceCard,
 		bCoin ? Heads : Sum, bCoin ? (bSuccess ? TEXT("COIN HEADS") : TEXT("COIN TAILS")) : TEXT("DIE"));
@@ -4232,6 +5441,12 @@ bool FDAEffectRuntime::ExecuteRandomOutcome(const TSharedPtr<FJsonObject>& Opera
 			{
 				BranchOps.Add(Value->AsObject());
 			}
+		}
+		if (BranchOps.ContainsByPredicate([](const TSharedPtr<FJsonObject>& Step) { return ReadString(Step, TEXT("op")) == TEXT("choose"); }))
+		{
+			// A branch with a question becomes part of the script itself.
+			SplicedOperations = BranchOps;
+			return true;
 		}
 		return ExecuteOperationsList(BranchOps, Context, OutError);
 	};
@@ -4419,6 +5634,19 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 	FString& OutError)
 {
 	const FString Op = ReadString(Operation, TEXT("op"));
+	const TSharedPtr<FJsonObject>* IfRoll = nullptr;
+	if (Operation->TryGetObjectField(TEXT("if_roll"), IfRoll) && IfRoll && IfRoll->IsValid()
+		&& (LastOutcome < ReadInt(*IfRoll, TEXT("min"), 0) || LastOutcome > ReadInt(*IfRoll, TEXT("max"), 999)))
+	{
+		return true;
+	}
+	const TSharedPtr<FJsonObject>* IfLast = nullptr;
+	if (Operation->TryGetObjectField(TEXT("if_last"), IfLast) && IfLast && IfLast->IsValid())
+	{
+		// "If the discarded card was a Monster Card, ..."
+		const FDuelCard* Last = Engine->FindCard(LastMovedUid);
+		if (!Last || !EvaluateCondition(*IfLast, *Last, Context.SourceCard, Context.Event)) return true;
+	}
 	if (Op == TEXT("draw")) return ExecuteDraw(Operation, Context, OutError);
 	if (Op == TEXT("discard")) return ExecuteDiscard(Operation, Context, OutError);
 	if (Op == TEXT("search")) return ExecuteSearch(Operation, Context, OutError);
@@ -4460,7 +5688,11 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 		return true;
 	}
 	if (Op == TEXT("redirect_battle_damage")) { RedirectBattleDamageUids.Add(Context.SourceCard.Uid); return true; }
-	if (Op == TEXT("prevent_battle_damage")) { PreventBattleDamageSides.Add(static_cast<uint8>(Context.SourceCard.Controller)); return true; }
+	if (Op == TEXT("prevent_battle_damage"))
+	{
+		Engine->SideRef(Context.SourceCard.Controller).bBattleDamageZeroThisTurn = true;
+		return true;
+	}
 	if (Op == TEXT("battle_damage_zero")) { BattleDamageZeroUids.Add(Context.SourceCard.Uid); return true; }
 	if (Op == TEXT("battle_damage_modifier"))
 	{
@@ -4474,7 +5706,81 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 		}
 		return true;
 	}
-	if (Op == TEXT("skip_phase") || Op == TEXT("skip_draw")) { Engine->SideRef(Context.SourceCard.Controller).bSkipDraw = true; return true; }
+	if (Op == TEXT("skip_phase") || Op == TEXT("skip_draw"))
+	{
+		const bool bEnemy = ReadString(Operation, TEXT("player")) == TEXT("opponent");
+		const EDuelOwner Side = bEnemy ? Other(Context.SourceCard.Controller) : Context.SourceCard.Controller;
+		const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
+		if (ReadString(Operation, TEXT("mode")) == TEXT("battle")) Engine->SkipBattlePhases(Side, Count);
+		else if (ReadString(Operation, TEXT("mode")) == TEXT("standby")) Engine->SideRef(Side).SkipStandbys += Count;
+		else Engine->SideRef(Side).SkipDraws += Count;
+		return true;
+	}
+	if (Op == TEXT("declare"))
+	{
+		DeclaredValues.Add(Context.SourceCard.Uid, ReadString(Operation, TEXT("value")));
+		return true;
+	}
+	if (Op == TEXT("win_duel"))
+	{
+		Engine->EndDuel(Context.SourceCard.Controller, ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard)));
+		return true;
+	}
+	if (Op == TEXT("win_countdown"))
+	{
+		int32& Turns = Engine->SideRef(Context.SourceCard.Controller).WinCountdown;
+		if (Turns == 0) Turns = FMath::Max(1, ReadInt(Operation, TEXT("count"), 20));
+		return true;
+	}
+	if (Op == TEXT("absorb") || Op == TEXT("place_face_up") || Op == TEXT("excavate_monster") || Op == TEXT("offer_cards")
+		|| Op == TEXT("swap_deck_and_graveyard") || Op == TEXT("reset_duelists"))
+	{
+		return ExecuteDeckOperation(Op, Operation, Context);
+	}
+	// These only mean something while their card is face-up (RecomputeContinuous).
+	if (Op == TEXT("banish_all") || Op == TEXT("battle_phase_lock") || Op == TEXT("modify_level")) return true;
+	if (Op == TEXT("none")) return true;
+	if (Op == TEXT("pay_lp"))
+	{
+		const FString Mode = ReadString(Operation, TEXT("mode"));
+		const int32 Amount = Mode == TEXT("half") ? Engine->GetSide(Context.SourceCard.Controller).LP / 2
+			: (Mode.IsEmpty() ? ReadInt(Operation, TEXT("amount"), 0) : ComputeDynamicAmount(Operation, Context, Context.SourceCard));
+		Engine->PayLp(Context.SourceCard.Controller, Amount, CardName(Context.SourceCard));
+		return true;
+	}
+	if (Op == TEXT("destroy_at_end"))
+	{
+		TArray<int32> Targets;
+		ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
+		const FString Mode = ReadString(Operation, TEXT("mode"), TEXT("destroy"));
+		for (int32 Uid : Targets)
+		{
+			if (const int32 Turns = ReadInt(Operation, TEXT("count"), 0)) DelayedDestroys.Add(Uid, Engine->TurnNumber + Turns);
+			else if (Mode == TEXT("destroy")) EndPhaseDestroyUids.Add(Uid);
+			else EndPhaseDepartures.Add(Uid, Mode);
+		}
+		return true;
+	}
+	if (Op == TEXT("end_battle_phase")) { Engine->EndBattlePhaseByEffect(); return true; }
+	if (Op == TEXT("summon_token"))
+	{
+		const bool bEnemy = ReadString(Operation, TEXT("player")) == TEXT("opponent");
+		FDuelTokenSpec Spec;
+		Spec.Name = ReadString(Operation, TEXT("name"), TEXT("Token"));
+		Spec.MonsterType = ReadString(Operation, TEXT("monster_type"));
+		Spec.Attribute = ReadString(Operation, TEXT("attribute"));
+		Spec.Level = ReadInt(Operation, TEXT("level"), 1);
+		Spec.Atk = ReadInt(Operation, TEXT("atk"), 0);
+		Spec.Def = ReadInt(Operation, TEXT("def"), 0);
+		Spec.bNoTributeSummon = ReadString(Operation, TEXT("mode")) == TEXT("no_tribute_summon");
+		Spec.bCannotAttack = ReadString(Operation, TEXT("mode")) == TEXT("cannot_attack");
+		Spec.DestroyDamage = ReadInt(Operation, TEXT("amount"), 0);
+		const FString CountZone = ReadString(Operation, TEXT("count_zone"));
+		Engine->SummonTokens(bEnemy ? Other(Context.SourceCard.Controller) : Context.SourceCard.Controller, Spec,
+			CountZone.IsEmpty() ? FMath::Max(1, ReadInt(Operation, TEXT("count"), 1))
+				: CollectCardsInZone(CountZone, Context.SourceCard.Controller).Num());
+		return true;
+	}
 	if (Op == TEXT("extra_attack"))
 	{
 		TArray<int32> Targets;
@@ -4507,8 +5813,14 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 		const bool bNormalOnly = Mode.Contains(TEXT("normal_only"));
 		const bool bLockSpecial = !bNormalOnly && (bSpecialOnly || Mode.Contains(TEXT("special")) || Mode == TEXT("both"));
 		const bool bLockNormal = !bSpecialOnly && (bNormalOnly || Mode.Contains(TEXT("normal")) || Mode == TEXT("both"));
-		auto LockSide = [this, bLockSpecial, bLockNormal](EDuelOwner Side)
+		const bool bNextTurn = Context.Script.Duration == TEXT("until_end_of_next_turn");
+		auto LockSide = [this, bLockSpecial, bLockNormal, bNextTurn](EDuelOwner Side)
 		{
+			if (bNextTurn)
+			{
+				Engine->SideRef(Side).SummonLockTurn = Engine->TurnNumber + 1;
+				return;
+			}
 			if (bLockNormal) NormalSummonLockSides.Add(static_cast<uint8>(Side));
 			if (bLockSpecial) SpecialSummonLockSides.Add(static_cast<uint8>(Side));
 		};
@@ -4520,7 +5832,26 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 	if (Op == TEXT("union_equip")) return ExecuteUnionEquip(Operation, Context, false, OutError);
 	if (Op == TEXT("union_unequip")) return ExecuteUnionEquip(Operation, Context, true, OutError);
 	if (Op == TEXT("inherent_special_summon")) return ExecuteInherentSummon(Operation, Context, OutError);
-	if (Op == TEXT("declare_name") || Op == TEXT("look_at_deck") || Op == TEXT("redirect_attack"))
+	if (Op == TEXT("look_at_deck"))
+	{
+		const EDuelOwner Viewer = Context.SourceCard.Controller;
+		const EDuelOwner DeckSide = ReadString(Operation, TEXT("player")) == TEXT("opponent") ? Other(Viewer) : Viewer;
+		const TArray<FDuelCard>& Deck = Engine->GetSide(DeckSide).Deck;
+		TArray<int32> Top;
+		FString Names;
+		for (int32 Index = Deck.Num() - 1; Index >= 0 && Top.Num() < FMath::Max(1, ReadInt(Operation, TEXT("count"), 1)); --Index)
+		{
+			Top.Add(Deck[Index].Uid);
+			Names += (Names.IsEmpty() ? TEXT("") : TEXT(", ")) + CardName(Deck[Index]);
+		}
+		if (ReadString(Operation, TEXT("mode")) == TEXT("rearrange")) ArrangeDeckTop(Context.SourceCard, DeckSide, Top, TArray<int32>());
+		else if (Viewer == EDuelOwner::Player)
+		{
+			Engine->Log(FString::Printf(TEXT("%s shows, from the top: %s."), *CardName(Context.SourceCard), *Names), TEXT("effect"));
+		}
+		return true;
+	}
+	if (Op == TEXT("declare_name") || Op == TEXT("redirect_attack"))
 	{
 		Engine->Log(FString::Printf(TEXT("Effect operation '%s' is recorded but has no visual callback."), *Op), TEXT("effect"));
 		return true;
@@ -4548,6 +5879,7 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 					if (FDuelCard* Card = Engine->FindCard(Uid))
 					{
 						Card->Data = *Record;
+						Card->bAlteredData = true;
 					}
 				}
 			}
@@ -4555,8 +5887,215 @@ bool FDAEffectRuntime::ExecuteOperation(const TSharedPtr<FJsonObject>& Operation
 		return true;
 	}
 
+	if (ExecuteSpecialOperation(Op, Operation, Context)) return true;
 	OutError = FString::Printf(TEXT("unsupported operation '%s'"), *Op);
 	return false;
+}
+
+void FDAEffectRuntime::ArrangeDeckTop(const FDuelCard& Source, EDuelOwner DeckSide, const TArray<int32>& Remaining,
+	const TArray<int32>& Ordered)
+{
+	if (Remaining.Num() > 1)
+	{
+		TArray<int32> Best = Remaining;
+		Best.Sort([this](int32 A, int32 B)
+		{
+			const FDuelCard* Left = Engine->FindCard(A);
+			const FDuelCard* Right = Engine->FindCard(B);
+			return Left && Right && Engine->AiCardValue(*Left) > Engine->AiCardValue(*Right);
+		});
+		Engine->ChooseCardsFor(Source.Controller, Source, FString::Printf(TEXT("%s: choose card %d from the top of the Deck."),
+			*CardName(Source), Ordered.Num() + 1), Remaining, 1, Best,
+			[this, Source, DeckSide, Remaining, Ordered](const TArray<int32>& Picked)
+			{
+				TArray<int32> Left = Remaining;
+				TArray<int32> Next = Ordered;
+				for (int32 Uid : Picked)
+				{
+					Left.Remove(Uid);
+					Next.Add(Uid);
+				}
+				ArrangeDeckTop(Source, DeckSide, Left, Next);
+			});
+		return;
+	}
+	TArray<int32> Final = Ordered;
+	Final.Append(Remaining);
+	TArray<FDuelCard>& Deck = Engine->SideRef(DeckSide).Deck;
+	// The top of the Deck is the end of the array.
+	for (int32 Index = Final.Num() - 1; Index >= 0; --Index)
+	{
+		const int32 Place = Deck.IndexOfByPredicate([Uid = Final[Index]](const FDuelCard& Card) { return Card.Uid == Uid; });
+		if (Place == INDEX_NONE) continue;
+		const FDuelCard Card = Deck[Place];
+		Deck.RemoveAt(Place);
+		Deck.Add(Card);
+	}
+}
+
+bool FDAEffectRuntime::ExecuteDeckOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation,
+	const FDEffectContext& Context)
+{
+	const EDuelOwner Side = Context.SourceCard.Controller;
+	const FDuelCard& Source = Context.SourceCard;
+	if (Op == TEXT("swap_deck_and_graveyard"))
+	{
+		for (EDuelOwner Seat : { Side, Other(Side) })
+		{
+			FDuelSide& State = Engine->SideRef(Seat);
+			TArray<FDuelCard> NewDeck;
+			for (const FDuelCard& Card : State.Graveyard)
+			{
+				if (Card.bExtra) State.Extra.Add(Card);
+				else NewDeck.Add(Card);
+			}
+			State.Graveyard = State.Deck;
+			State.Deck = NewDeck;
+			Engine->ShuffleSide(State);
+		}
+		Engine->Log(TEXT("Both players exchange their Graveyard with their Deck."), TEXT("effect"));
+		return true;
+	}
+	if (Op == TEXT("reset_duelists"))
+	{
+		for (EDuelOwner Seat : { Side, Other(Side) })
+		{
+			TArray<int32> Uids;
+			const FDuelSide& State = Engine->GetSide(Seat);
+			for (const TArray<FDuelCard>* Zone : { &State.Monsters, &State.Spells, &State.Hand, &State.Graveyard })
+			{
+				for (const FDuelCard& Card : *Zone) if (Card.IsValid()) Uids.Add(Card.Uid);
+			}
+			if (State.Field.IsValid()) Uids.Add(State.Field.Uid);
+			for (int32 Uid : Uids)
+			{
+				FDuelCard Copy;
+				if (Engine->RemoveFromZone(Copy, Uid)) Engine->MoveToDeckBottom(Copy);
+			}
+		}
+		for (EDuelOwner Seat : { Side, Other(Side) })
+		{
+			Engine->ShuffleSide(Engine->SideRef(Seat));
+			if (!Engine->bWinnerSet) Engine->Draw(Seat, FMath::Max(1, ReadInt(Operation, TEXT("count"), 5)));
+		}
+		return true;
+	}
+	if (Op == TEXT("excavate_monster"))
+	{
+		// Turn cards over until a monster that can be Normal Summoned appears.
+		const EDuelOwner DeckSide = ReadString(Operation, TEXT("player")) == TEXT("opponent") ? Other(Side) : Side;
+		const int32 Limit = ReadInt(Operation, TEXT("count"), 0);
+		int32 Turned = 0;
+		while (Engine->GetSide(DeckSide).Deck.Num() > 0 && !Engine->bWinnerSet)
+		{
+			const FDuelCard Top = Engine->GetSide(DeckSide).Deck.Last();
+			++Turned;
+			const bool bSummonable = Top.IsMonster() && !Top.bExtra && !Engine->IsNormalSummonLocked(Top)
+				&& Engine->EmptyMonsterZone(Side) != INDEX_NONE;
+			FDuelCard Copy;
+			Engine->RemoveFromZone(Copy, Top.Uid);
+			Engine->EmitVisual(EDuelVisualEventType::Search, DeckSide, &Copy, 0, TEXT("EXCAVATE"));
+			Engine->Log(FString::Printf(TEXT("%s turns over %s."), *CardName(Source), *CardName(Copy)), TEXT("effect"));
+			if (bSummonable)
+			{
+				if (Engine->PlaceMonster(Side, Copy, true, Engine->PreferredSummonPosition(Copy, Side)))
+				{
+					if (FDuelCard* Placed = Engine->FindMonster(Copy.Uid))
+					{
+						Placed->bSpecialSummoned = true;
+						Engine->Log(FString::Printf(TEXT("%s is Special Summoned."), *CardName(*Placed)), TEXT("summon"));
+						Engine->OnSummon(*Placed, true, 0);
+					}
+				}
+				return true;
+			}
+			if (Limit > 0)
+			{
+				Engine->MoveToHand(Copy);
+				if (Turned >= Limit) return true;
+			}
+			else Engine->MoveToGrave(Copy, TEXT("excavated"), false);
+		}
+		return true;
+	}
+	if (Op == TEXT("absorb"))
+	{
+		TArray<int32> Targets;
+		ResolveOperationTargets(Operation, Context, Source, Context.Event, Targets);
+		if (Targets.Num() == 0 || !Engine->FindMonster(Source.Uid) || Engine->EmptySpellZone(Side) == INDEX_NONE) return true;
+		FDuelCard Copy;
+		if (!Engine->FindMonster(Targets[0]) || !Engine->RemoveFromZone(Copy, Targets[0])) return true;
+		Engine->CleanupEquips(Copy);
+		if (Copy.bToken)
+		{
+			Engine->Log(FString::Printf(TEXT("%s takes %s, which vanishes."), *CardName(Source), *CardName(Copy)), TEXT("effect"));
+			return true;
+		}
+		// A face-down monster lends no ATK or DEF.
+		Copy.TokenDamage = Copy.bFaceUp ? 0 : -1;
+		if (!Engine->PlaceSpellTrap(Side, Copy, true, false)) return true;
+		if (FDuelCard* Equip = Engine->FindSpellTrap(Copy.Uid)) Equip->EquippedToUid = Source.Uid;
+		Engine->Log(FString::Printf(TEXT("%s takes on the powers of %s."), *CardName(Source), *CardName(Copy)), TEXT("effect"));
+		RecomputeContinuous();
+		return true;
+	}
+	if (Op == TEXT("place_face_up"))
+	{
+		TArray<int32> Targets;
+		ResolveOperationTargets(Operation, Context, Source, Context.Event, Targets);
+		LastMovedCount = 0;
+		for (int32 Uid : Targets)
+		{
+			if (Engine->EmptySpellZone(Side) == INDEX_NONE) break;
+			FDuelCard Copy;
+			const bool bFromDeck = Engine->GetSide(Side).Deck.ContainsByPredicate([Uid](const FDuelCard& C) { return C.Uid == Uid; });
+			if (!Engine->RemoveFromZone(Copy, Uid) || !Engine->PlaceSpellTrap(Side, Copy, true, false)) continue;
+			Engine->Log(FString::Printf(TEXT("%s places %s on the field."), *CardName(Source), *CardName(Copy)), TEXT("effect"));
+			if (bFromDeck) Engine->ShuffleSide(Engine->SideRef(Side));
+			++LastMovedCount;
+		}
+		RecomputeContinuous();
+		return true;
+	}
+	if (Op == TEXT("offer_cards"))
+	{
+		// Painful Choice: show cards from the Deck, the opponent leaves one.
+		const int32 Count = FMath::Max(2, ReadInt(Operation, TEXT("count"), 5));
+		TArray<const FDuelCard*> Deck;
+		for (const FDuelCard& Card : Engine->GetSide(Side).Deck) Deck.Add(&Card);
+		Deck.Sort([this](const FDuelCard& A, const FDuelCard& B) { return Engine->AiCardValue(A) > Engine->AiCardValue(B); });
+		TArray<int32> Uids;
+		for (const FDuelCard* Card : Deck) Uids.Add(Card->Uid);
+		Engine->ChooseCardsFor(Side, Source, FString::Printf(TEXT("%s: choose %d cards to show."), *CardName(Source), Count),
+			Uids, Count, Uids, [this, Side, Source](const TArray<int32>& Shown)
+			{
+				TArray<int32> Worst = Shown;
+				Worst.Sort([this](int32 A, int32 B)
+				{
+					const FDuelCard* Left = Engine->FindCard(A);
+					const FDuelCard* Right = Engine->FindCard(B);
+					return Left && Right && Engine->AiCardValue(*Left) < Engine->AiCardValue(*Right);
+				});
+				Engine->ChooseCardsFor(Other(Side), Source, FString::Printf(TEXT("%s: choose the card %s keeps."),
+					*CardName(Source), *Engine->GetSide(Side).Name), Shown, 1, Worst, [this, Side, Source, Shown](const TArray<int32>& Kept)
+					{
+						for (int32 Uid : Shown)
+						{
+							FDuelCard Copy;
+							if (!Engine->RemoveFromZone(Copy, Uid)) continue;
+							if (Kept.Contains(Uid))
+							{
+								Engine->Log(FString::Printf(TEXT("%s adds %s to the hand."), *CardName(Source), *CardName(Copy)), TEXT("effect"));
+								Engine->MoveToHand(Copy);
+							}
+							else Engine->MoveToGrave(Copy, TEXT("discard"), false);
+						}
+						Engine->ShuffleSide(Engine->SideRef(Side));
+					});
+			});
+		return true;
+	}
+	return true;
 }
 
 void FDAEffectRuntime::RecomputeContinuous()
@@ -4566,6 +6105,7 @@ void FDAEffectRuntime::RecomputeContinuous()
 		return;
 	}
 	bRecomputing = true;
+	ResetContinuousMarks();
 	ContinuousAtkModifiers.Reset();
 	ContinuousDefModifiers.Reset();
 	AllowedFusionTypes.Reset();
@@ -4591,15 +6131,49 @@ void FDAEffectRuntime::RecomputeContinuous()
 	bTrapEffectNegated = false;
 	bSpellActivationLocked = false;
 	bMonsterEffectLocked = false;
-
-	auto ProcessCard = [this](const FDuelCard& Card, EDuelOwner Side)
+	ContinuousLevelModifiers.Reset();
+	bGraveyardSealed = false;
+	bBattlePhaseLocked = false;
+	bFlipEffectsNegated = false;
+	bSpellEffectsNegated = false;
+	// Whether Spells and Traps work has to be known before any of them is read.
+	bool bTrapsNegated = false;
+	auto NegatesTraps = [](const FDEffectScript& Script)
 	{
-		if (!Card.IsValid() || !Card.bFaceUp)
+		return Script.Trigger == EDEffectTrigger::Continuous && Script.Operations.Num() > 0
+			&& ReadString(Script.Operations[0], TEXT("op")) == TEXT("lock_activation")
+			&& ReadString(Script.Operations[0], TEXT("mode")) == TEXT("trap_activation_and_effects");
+	};
+	for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		const FDuelSide& State = Engine->GetSide(Side);
+		for (const TArray<FDuelCard>* Zone : { &State.Monsters, &State.Spells })
+		{
+			for (const FDuelCard& Card : *Zone)
+			{
+				if (!Card.IsValid() || !Card.bFaceUp || Card.IsSpell()) continue;
+				const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+				bSpellEffectsNegated |= Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
+				{
+					return Script.Trigger == EDEffectTrigger::Continuous && Script.Operations.Num() > 0
+						&& ReadString(Script.Operations[0], TEXT("op")) == TEXT("lock_activation")
+						&& ReadString(Script.Operations[0], TEXT("mode")) == TEXT("spell_effect");
+				});
+				bTrapsNegated |= Scripts && Scripts->ContainsByPredicate(NegatesTraps);
+			}
+		}
+	}
+
+	ApplyIdentityOverrides(bTrapsNegated);
+
+	auto ProcessCard = [this, bTrapsNegated, &NegatesTraps](const FDuelCard& Card, EDuelOwner Side)
+	{
+		if (!Card.IsValid() || !Card.bFaceUp || (bSpellEffectsNegated && Card.IsSpell()))
 		{
 			return;
 		}
 		const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
-		if (!Scripts)
+		if (!Scripts || (bTrapsNegated && Card.IsTrap() && !Scripts->ContainsByPredicate(NegatesTraps)))
 		{
 			return;
 		}
@@ -4651,13 +6225,64 @@ void FDAEffectRuntime::RecomputeContinuous()
 				{
 					ApplyContinuousRestriction(Operation, Context);
 				}
+				else if (Op == TEXT("lock_activation") && ReadString(Operation, TEXT("player")) == TEXT("opponent"))
+				{
+					const FString Mode = ReadString(Operation, TEXT("mode"));
+					const uint8 Locked = static_cast<uint8>(Other(Side));
+					if (Mode.Contains(TEXT("quick_play"))) QuickPlayLockSides.Add(Locked);
+					else if (Mode.Contains(TEXT("spell"))) SpellLockSides.Add(Locked);
+					if (Mode.Contains(TEXT("trap"))) TrapLockSides.Add(Locked);
+				}
+				else if (Op == TEXT("banish_all")) bGraveyardSealed = true;
+				else if (Op == TEXT("battle_phase_lock")) bBattlePhaseLocked = true;
+				else if (Op == TEXT("modify_level"))
+				{
+					TArray<int32> Targets;
+					ResolveOperationTargets(Operation, Context, Card, Event, Targets);
+					if (Targets.Num() == 0) Targets.Add(Subject.Uid);
+					for (int32 Uid : Targets) ContinuousLevelModifiers.FindOrAdd(Uid) += ReadInt(Operation, TEXT("amount"), 0);
+				}
+				else if (Op == TEXT("draw_lock"))
+				{
+					DrawLockSides.Add(static_cast<uint8>(Other(Side)));
+				}
+				else if (Op == TEXT("effect_damage_zero"))
+				{
+					PreventEffectDamageSides.Add(static_cast<uint8>(Side));
+				}
+				else if (Op == TEXT("attack_response_lock") || Op == TEXT("summon_response_lock") || Op == TEXT("attack_cost")
+					|| Op == TEXT("shield_from_attacks") || Op == TEXT("control_lock") || Op == TEXT("negate_battle_victims")
+					|| Op == TEXT("self_destruct"))
+				{
+					TArray<int32> Targets;
+					if (!Operation->HasField(TEXT("target"))) Targets.Add(Subject.Uid);
+					else if (!CollectWholeZoneOperationTargets(Operation, Card, Event, Targets))
+					{
+						ResolveOperationTargets(Operation, Context, Card, Event, Targets);
+					}
+					for (int32 Uid : Targets)
+					{
+						if (Op == TEXT("attack_response_lock")) AttackResponseLockUids.Add(Uid);
+						else if (Op == TEXT("summon_response_lock")) SummonResponseLockUids.Add(Uid);
+						else if (Op == TEXT("shield_from_attacks")) ShieldedFromAttackUids.Add(Uid);
+						else if (Op == TEXT("control_lock")) ControlLockUids.Add(Uid);
+						else if (Op == TEXT("self_destruct")) SelfDestructUids.Add(Uid);
+						else if (Op == TEXT("negate_battle_victims"))
+						{
+							(ReadString(Operation, TEXT("mode")) == TEXT("flip") ? NegateFlipVictimUids : NegateVictimUids).Add(Uid);
+						}
+						else if (ReadString(Operation, TEXT("mode")) == TEXT("tribute")) AttackTributeCosts.FindOrAdd(Uid) += FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
+						else AttackLpCosts.FindOrAdd(Uid) += ReadInt(Operation, TEXT("amount"), 0);
+					}
+				}
 				else if (Op == TEXT("lock_activation"))
 				{
 					const FString Mode = ReadString(Operation, TEXT("mode"));
 					if (Mode.Contains(TEXT("spell"))) bSpellActivationLocked = true;
 					if (Mode.Contains(TEXT("monster"))) bMonsterEffectLocked = true;
 					if (Mode.Contains(TEXT("trap")) || Mode.IsEmpty()) bTrapActivationLocked = true;
-					if (Mode.Contains(TEXT("effect"))) bTrapEffectNegated = true;
+					if (Mode.Contains(TEXT("flip"))) bFlipEffectsNegated = true;
+					if (Mode.Contains(TEXT("effect")) && !Mode.Contains(TEXT("spell"))) bTrapEffectNegated = true;
 				}
 				else if (Op == TEXT("allow_fusion"))
 				{
@@ -4673,7 +6298,13 @@ void FDAEffectRuntime::RecomputeContinuous()
 				}
 				else if (Op == TEXT("battle_damage_zero"))
 				{
-					BattleDamageZeroUids.Add(Card.Uid);
+					TArray<int32> Targets;
+					if (!Operation->HasField(TEXT("target"))) Targets.Add(Subject.Uid);
+					else if (!CollectWholeZoneOperationTargets(Operation, Card, Event, Targets))
+					{
+						ResolveOperationTargets(Operation, Context, Card, Event, Targets);
+					}
+					for (int32 Uid : Targets) BattleDamageZeroUids.Add(Uid);
 				}
 				else if (Op == TEXT("attack_directly"))
 				{
@@ -4802,6 +6433,7 @@ void FDAEffectRuntime::RecomputeContinuous()
 						ContinuousBattleDamageMultipliers.Add(Uid, Value);
 					}
 				}
+				else RegisterContinuousRule(Op, Operation, Context, Subject);
 			}
 		}
 	};
@@ -4869,11 +6501,14 @@ int32 FDAEffectRuntime::GetSpellSpeedOverride(int32 CardId) const
 
 bool FDAEffectRuntime::IsCardActivationLocked(const FDuelCard& Card) const
 {
-	if (Card.IsTrap() && (bTrapActivationLocked || bTrapEffectNegated))
+	const uint8 Side = static_cast<uint8>(Card.Controller);
+	if (LockedCardNames.Contains(Card.Data.Name)) return true;
+	if (Card.IsTrap() && (bTrapActivationLocked || bTrapEffectNegated || TrapLockSides.Contains(Side)))
 	{
 		return true;
 	}
-	if (Card.IsSpell() && bSpellActivationLocked)
+	if (Card.IsSpell() && (bSpellActivationLocked || SpellLockSides.Contains(Side)
+		|| (Card.Data.Subtype == TEXT("Quick-Play") && QuickPlayLockSides.Contains(Side))))
 	{
 		return true;
 	}
@@ -4892,6 +6527,19 @@ bool FDAEffectRuntime::CanCardAttack(const FDuelCard& Attacker) const
 		return false;
 	}
 	if (CannotAttackSidesThisTurn.Contains(static_cast<uint8>(Attacker.Controller)))
+	{
+		return false;
+	}
+	const int32* LockedUntil = AttackLockUntilTurn.Find(Attacker.Uid);
+	if (LockedUntil && Engine->TurnNumber <= *LockedUntil)
+	{
+		return false;
+	}
+	if (const int32 Lp = GetAttackLpCost(Attacker.Uid))
+	{
+		if (Engine->GetSide(Attacker.Controller).LP <= Lp) return false;
+	}
+	if (GetAttackTributeCost(Attacker.Uid) > Engine->CountMonsters(Attacker.Controller) - 1)
 	{
 		return false;
 	}
@@ -4977,22 +6625,32 @@ bool FDAEffectRuntime::ShouldPreventDestruction(const FDuelCard& Card, bool bByB
 		return true;
 	}
 	if (bByBattle && (PreventBattleDestructionUids.Contains(Card.Uid)
-		|| ContinuousPreventBattleDestructionUids.Contains(Card.Uid)))
+		|| ContinuousPreventBattleDestructionUids.Contains(Card.Uid) || DamageStepProtectedUids.Contains(Card.Uid)))
 	{
 		return true;
 	}
-	return false;
+	return bByBattle && BattleOncePerTurnUids.Contains(Card.Uid) && !UsedBattleProtectionUids.Contains(Card.Uid);
+}
+
+void FDAEffectRuntime::ConsumeBattleProtection(int32 Uid)
+{
+	if (BattleOncePerTurnUids.Contains(Uid))
+	{
+		UsedBattleProtectionUids.Add(Uid);
+	}
 }
 
 bool FDAEffectRuntime::ShouldBanishInsteadOfGrave(const FDuelCard& Card) const
 {
 	return BanishInsteadOfGraveUids.Contains(Card.Uid)
-		|| ContinuousBanishInsteadOfGraveUids.Contains(Card.Uid);
+		|| ContinuousBanishInsteadOfGraveUids.Contains(Card.Uid)
+		|| (bGraveyardSealed && !Card.bToken);
 }
 
 bool FDAEffectRuntime::IsSummonLocked(EDuelOwner Side, bool bSpecial) const
 {
 	const uint8 Key = static_cast<uint8>(Side);
+	if (Engine && Engine->GetSide(Side).SummonLockTurn == Engine->TurnNumber) return true;
 	return bSpecial
 		? (SpecialSummonLockSides.Contains(Key) || ContinuousSpecialSummonLockSides.Contains(Key))
 		: (NormalSummonLockSides.Contains(Key) || ContinuousNormalSummonLockSides.Contains(Key));
@@ -5124,7 +6782,13 @@ namespace
 			|| Trigger == EDEffectTrigger::OnSpecialSummon
 			|| Trigger == EDEffectTrigger::OnFlipSummon
 			|| Trigger == EDEffectTrigger::OnAttackDeclared
-			|| Trigger == EDEffectTrigger::OnAttackTarget;
+			|| Trigger == EDEffectTrigger::OnAttackTarget
+			|| Trigger == EDEffectTrigger::OnDamageTaken
+			|| Trigger == EDEffectTrigger::OnStandby
+			|| Trigger == EDEffectTrigger::OnSet
+			|| Trigger == EDEffectTrigger::OnDestroy
+			|| Trigger == EDEffectTrigger::OnSentToGraveyard
+			|| Trigger == EDEffectTrigger::OnPositionChange;
 	}
 }
 
@@ -5155,48 +6819,7 @@ bool FDAEffectRuntime::CanActivateScriptNow(const FDuelCard& Card, bool bNoScrip
 			continue;
 		}
 		bHasActivateScript = true;
-		if (IsOncePerTurnBlocked(Script, Card))
-		{
-			continue;
-		}
-		if (!EvaluateCondition(Script.Condition, Card, Card, Event))
-		{
-			continue;
-		}
-		if (Script.Target.IsValid())
-		{
-			TArray<int32> Resolved;
-			TArray<int32> Candidates;
-			bool bNeedsPrompt = false;
-			EDuelOwner Chooser = Card.Controller;
-			int32 Min = 0;
-			int32 Max = 0;
-			FString Prompt;
-			if (!ResolveScriptTarget(Script, Card, Event, Resolved, Candidates, bNeedsPrompt, Chooser, Min, Max, Prompt))
-			{
-				continue;
-			}
-			if (Min > 0 && Resolved.Num() == 0 && Candidates.Num() == 0)
-			{
-				continue;
-			}
-		}
-		FDEffectContext Context;
-		Context.Script = Script;
-		Context.SourceCard = Card;
-		Context.Event = Event;
-		Context.Chooser = Card.Controller;
-		bool bCostsOk = true;
-		for (const TSharedPtr<FJsonObject>& Cost : Script.Costs)
-		{
-			FString CostError;
-			if (!CanPayCost(Cost, Context, CostError))
-			{
-				bCostsOk = false;
-				break;
-			}
-		}
-		if (bCostsOk)
+		if (CanStartScript(Script, Card, Event))
 		{
 			return true;
 		}
@@ -5257,7 +6880,9 @@ bool FDAEffectRuntime::IsDeferredResponseLegal(int32 Index) const
 		return false;
 	}
 	// The summoned / attacking monster the Trap answers must still be there.
-	if (Response.Event.EventCard.Uid > 0 && !Engine->FindMonster(Response.Event.EventCard.Uid))
+	const bool bAnswersDeparture = Response.Event.Trigger == EDEffectTrigger::OnDestroy
+		|| Response.Event.Trigger == EDEffectTrigger::OnSentToGraveyard;
+	if (!bAnswersDeparture && Response.Event.EventCard.Uid > 0 && !Engine->FindMonster(Response.Event.EventCard.Uid))
 	{
 		return false;
 	}
@@ -5392,6 +7017,27 @@ bool FDAEffectRuntime::AddCounter(int32 Uid, const FString& Counter, int32 Amoun
 	return true;
 }
 
+int32 FDAEffectRuntime::CountSideCounters(EDuelOwner Side, const FString& Counter) const
+{
+	int32 Total = 0;
+	for (const FDuelCard& Card : CollectCardsInZone(TEXT("self_field_cards"), Side))
+	{
+		if (Card.bFaceUp) Total += GetCounterCount(Card.Uid, Counter);
+	}
+	return Total;
+}
+
+bool FDAEffectRuntime::SpendSideCounters(EDuelOwner Side, const FString& Counter, int32 Amount)
+{
+	if (CountSideCounters(Side, Counter) < Amount) return false;
+	for (const FDuelCard& Card : CollectCardsInZone(TEXT("self_field_cards"), Side))
+	{
+		const int32 Taken = Card.bFaceUp ? FMath::Min(Amount, GetCounterCount(Card.Uid, Counter)) : 0;
+		if (Taken > 0 && RemoveCounter(Card.Uid, Counter, Taken)) Amount -= Taken;
+	}
+	return true;
+}
+
 bool FDAEffectRuntime::RemoveCounter(int32 Uid, const FString& Counter, int32 Amount)
 {
 	if (Uid <= 0 || Amount <= 0)
@@ -5427,6 +7073,7 @@ bool FDAEffectRuntime::RemoveCounter(int32 Uid, const FString& Counter, int32 Am
 
 void FDAEffectRuntime::ClearCardState(int32 Uid)
 {
+	if (const TMap<FString, int32>* Held = Counters.Find(Uid)) DepartedCounters.Add(Uid, *Held);
 	Counters.Remove(Uid);
 	ContinuousAtkModifiers.Remove(Uid);
 	ContinuousDefModifiers.Remove(Uid);
@@ -5458,6 +7105,14 @@ void FDAEffectRuntime::ClearCardState(int32 Uid)
 	ContinuousSpiritReturnUids.Remove(Uid);
 	BattleDamageMultipliers.Remove(Uid);
 	ContinuousBattleDamageMultipliers.Remove(Uid);
+	ControlReturnUids.Remove(Uid);
+	EndPhaseDepartures.Remove(Uid);
+	DeclaredValues.Remove(Uid);
+	DamageStepProtectedUids.Remove(Uid);
+	UsedBattleProtectionUids.Remove(Uid);
+	EndPhaseDestroyUids.Remove(Uid);
+	AttackLockUntilTurn.Remove(Uid);
+	DelayedDestroys.Remove(Uid);
 	for (int32 I = LingeringModifiers.Num() - 1; I >= 0; --I)
 	{
 		if (LingeringModifiers[I].Uid == Uid)
@@ -5475,6 +7130,7 @@ void FDAEffectRuntime::ResetTurnRestrictions()
 	MaxAttackersThisTurn.Reset();
 	NormalSummonLockSides.Reset();
 	SpecialSummonLockSides.Reset();
+	DoomBattlerUids.Reset();
 }
 
 void FDAEffectRuntime::ExpireLingering(EDuelOwner EndingSide, bool bBattlePhaseOnly)
@@ -5557,10 +7213,6 @@ bool FDAEffectRuntime::ActivateInherentSummon(int32 CardUid, FString& OutError)
 		Event.EventController = Card->Controller;
 		if (TryStartScript(Script, *Card, Event))
 		{
-			if (FDuelCard* Placed = Engine->FindMonster(CardUid))
-			{
-				Engine->TriggerSummonTraps(*Placed, false);
-			}
 			Engine->CheckWinner();
 			return true;
 		}
@@ -5586,36 +7238,43 @@ bool FDAEffectRuntime::HasManualEffect(const FDuelCard& Card) const
 	return false;
 }
 
+TArray<int32> FDAEffectRuntime::GetAvailableManualScripts(const FDuelCard& Card) const
+{
+	TArray<int32> Available;
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::Manual);
+	for (int32 I = 0; Scripts && I < Scripts->Num(); ++I)
+	{
+		const FDEffectScript& Script = (*Scripts)[I];
+		if (Script.Trigger == EDEffectTrigger::Manual && IsSourceAvailable(Script, Card, Event)
+			&& CanStartScript(Script, Card, Event))
+		{
+			Available.Add(I);
+		}
+	}
+	return Available;
+}
+
+FString FDAEffectRuntime::GetScriptLabel(int32 CardId, int32 ScriptIndex) const
+{
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	if (!Scripts || !Scripts->IsValidIndex(ScriptIndex)) return FString();
+	const FDEffectScript& Script = (*Scripts)[ScriptIndex];
+	return Script.SourceText.IsEmpty() ? FString::Printf(TEXT("Activate %s"), *Script.Id) : Script.SourceText;
+}
+
 TArray<FDuelActionInfo> FDAEffectRuntime::GetManualActions(const FDuelCard& Card) const
 {
-	TArray<FDuelActionInfo> Actions;
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
-	if (!Scripts)
+	// One button; when several effects qualify the engine asks which one.
+	const TArray<int32> Available = GetAvailableManualScripts(Card);
+	if (Available.Num() == 0)
 	{
-		return Actions;
+		return TArray<FDuelActionInfo>();
 	}
-	for (const FDEffectScript& Script : *Scripts)
-	{
-		if (Script.Trigger != EDEffectTrigger::Manual)
-		{
-			continue;
-		}
-		FDEffectEvent Event;
-		Event.Trigger = EDEffectTrigger::Manual;
-		Event.SourceCard = Card;
-		Event.EventCard = Card;
-		Event.SourceController = Card.Controller;
-		Event.EventController = Card.Controller;
-		if (IsSourceAvailable(Script, Card, Event)
-			&& EvaluateCondition(Script.Condition, Card, Card, Event))
-		{
-			FDuelActionInfo Action;
-			Action.Action = EDuelAction::ActivateEffect;
-			Action.Label = Script.SourceText.IsEmpty() ? FString::Printf(TEXT("Activate %s"), *Script.Id) : Script.SourceText;
-			Actions.Add(Action);
-		}
-	}
-	return Actions;
+	// The full card text is shown above the button; only a short label fits on it.
+	const FString Label = GetScriptLabel(Card.Data.Id, Available[0]);
+	return { { EDuelAction::ActivateEffect, Available.Num() > 1 ? FString(TEXT("Activate effect..."))
+		: (Label.Len() <= 44 ? Label : FString(TEXT("Activate effect"))), 0 } };
 }
 
 bool FDAEffectRuntime::ActivateManualScript(int32 CardUid, int32 ScriptIndex, FString& OutError)
@@ -5625,12 +7284,15 @@ bool FDAEffectRuntime::ActivateManualScript(int32 CardUid, int32 ScriptIndex, FS
 		OutError = TEXT("effect runtime has no engine");
 		return false;
 	}
-	FDuelCard* Card = Engine->FindMonster(CardUid);
-	if (!Card)
+	const FDuelCard* Found = Engine->FindCard(CardUid);
+	if (!Found)
 	{
-		OutError = TEXT("manual effect source is not a monster");
+		OutError = TEXT("manual effect source is gone");
 		return false;
 	}
+	// The script may move the card while it is still being read here.
+	const FDuelCard Source = *Found;
+	const FDuelCard* Card = &Source;
 	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card->Data.Id);
 	if (!Scripts || !Scripts->IsValidIndex(ScriptIndex))
 	{
@@ -5649,7 +7311,7 @@ bool FDAEffectRuntime::ActivateManualScript(int32 CardUid, int32 ScriptIndex, FS
 	Event.EventCard = *Card;
 	Event.SourceController = Card->Controller;
 	Event.EventController = Card->Controller;
-	if (!Engine->IsActivationLegal(*Card, Engine->GetCurrentTimingWindow()))
+	if (Card->IsMonster() && !Engine->IsActivationLegal(*Card, Engine->GetCurrentTimingWindow()))
 	{
 		OutError = TEXT("manual effect is outside its activation window");
 		return false;

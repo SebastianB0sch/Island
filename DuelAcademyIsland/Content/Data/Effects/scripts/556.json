@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 556,
+  "name": "Limiter Removal",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Doubles the ATK of all face-up Machine-Type monsters that are on your side of the field when you activate this card. At the end of this turn, all the Machine-Type monsters affected by this card are destroyed.",
+  "notes": [
+    "The doubled ATK is read per monster when the effect resolves.",
+    "destroy_at_end destroys the affected monsters in the End Phase."
+  ],
+  "scripts": [
+    {
+      "id": "556_double",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy_at_end",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "monster_type": "Machine"
+            }
+          }
+        },
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "monster_type": "Machine"
+            }
+          },
+          "amount": 2,
+          "mode": "double"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "face_up": true,
+          "monster_type": "Machine"
+        },
+        "count_min": 1
+      },
+      "source_text": "Doubles the ATK of all face-up Machine-Type monsters that are on your side of the field when you activate this card. At the end of this turn, all the Machine-Type monsters affected by this card are destroyed."
+    }
+  ]
+}

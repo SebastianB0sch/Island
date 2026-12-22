@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "card_id": 642,
+  "name": "Nightmare Wheel",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 monster. As long as this card remains face-up on the field, the selected monster cannot attack or change its battle position except by the effect of a Spell, Trap or Effect Monster Card. This card inflicts 500 points of Direct Damage to your opponent's Life Points during each of your Standby Phases. When the selected monster is destroyed or removed from the field, this card is also destroyed.",
+  "notes": [
+    "Leaves the field together with the monster it holds."
+  ],
+  "scripts": [
+    {
+      "id": "642_bind",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1
+      },
+      "source_text": "Select 1 monster. As long as this card remains face-up on the field, the selected monster cannot attack or change its battle position except by the effect of a Spell, Trap or Effect Monster Card. This card inflicts 500 points of Direct Damage to your opponent's Life Points during each of your Standby Phases. When the selected monster is destroyed or removed from the field, this card is also destroyed."
+    },
+    {
+      "id": "642_hold",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$equipped",
+          "mode": "cannot_attack"
+        },
+        {
+          "op": "battle_position_lock",
+          "target": "$equipped",
+          "mode": "cannot_change"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Select 1 monster. As long as this card remains face-up on the field, the selected monster cannot attack or change its battle position except by the effect of a Spell, Trap or Effect Monster Card. This card inflicts 500 points of Direct Damage to your opponent's Life Points during each of your Standby Phases. When the selected monster is destroyed or removed from the field, this card is also destroyed."
+    },
+    {
+      "id": "642_burn",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Nightmare Wheel"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "Select 1 monster. As long as this card remains face-up on the field, the selected monster cannot attack or change its battle position except by the effect of a Spell, Trap or Effect Monster Card. This card inflicts 500 points of Direct Damage to your opponent's Life Points during each of your Standby Phases. When the selected monster is destroyed or removed from the field, this card is also destroyed."
+    }
+  ]
+}

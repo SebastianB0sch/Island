@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 776,
+  "name": "Dark Paladin",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Dark Magician\" + \"Buster Blader\" This monster cannot be Special Summoned except by Fusion Summon. As long as this card remains face-up on the field, you can discard 1 card from your hand to negate the activation of a Spell Card and destroy it. Increase the ATK of this card by 500 points for each Dragon-Type monster on the field and in either player's Graveyard.",
+  "notes": [
+    "The engine offers the Spell negation (discard 1 card) in its counter table."
+  ],
+  "scripts": [
+    {
+      "id": "776_slayer",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "all_monsters",
+          "count_filter": {
+            "monster_type": "Dragon",
+            "face_up": true
+          }
+        },
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "graveyard",
+          "count_filter": {
+            "monster_type": "Dragon"
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Dark Magician\" + \"Buster Blader\" This monster cannot be Special Summoned except by Fusion Summon. As long as this card remains face-up on the field, you can discard 1 card from your hand to negate the activation of a Spell Card and destroy it. Increase the ATK of this card by 500 points for each Dragon-Type monster on the field and in either player's Graveyard."
+    }
+  ]
+}

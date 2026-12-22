@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "card_id": 840,
+  "name": "Tsukuyomi",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that it is Normal Summoned, Flip Summoned or flipped face-up. When this card is Normal Summoned, Flip Summoned, or flipped face-up, flip 1 face-up monster on the field into face-down Defense Position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "840_spirit",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "spirit_return",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that it is Normal Summoned, Flip Summoned or flipped face-up. When this card is Normal Summoned, Flip Summoned, or flipped face-up, flip 1 face-up monster on the field into face-down Defense Position."
+    },
+    {
+      "id": "840_moon_normal_summon",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "face_down"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that it is Normal Summoned, Flip Summoned or flipped face-up. When this card is Normal Summoned, Flip Summoned, or flipped face-up, flip 1 face-up monster on the field into face-down Defense Position."
+    },
+    {
+      "id": "840_moon_flip_summon",
+      "trigger": "on_flip_summon",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target",
+          "position": "face_down"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that it is Normal Summoned, Flip Summoned or flipped face-up. When this card is Normal Summoned, Flip Summoned, or flipped face-up, flip 1 face-up monster on the field into face-down Defense Position."
+    }
+  ]
+}

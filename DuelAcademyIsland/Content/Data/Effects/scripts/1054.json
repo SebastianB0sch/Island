@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 1054,
+  "name": "Pitch-Black Warwolf",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on your side of the field, your opponent cannot activate Trap Cards during the Battle Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1054_lock",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "lock_activation",
+          "player": "opponent",
+          "mode": "trap"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "phase": "battle"
+      },
+      "source_text": "As long as this card remains face-up on your side of the field, your opponent cannot activate Trap Cards during the Battle Phase."
+    }
+  ]
+}

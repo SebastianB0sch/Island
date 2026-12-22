@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 553,
+  "name": "Solemn Wishes",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Increase your Life Points by 500 points each time you draw a card (or cards).",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "553_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Increase your Life Points by 500 points each time you draw a card (or cards)."
+    },
+    {
+      "id": "553_heal",
+      "trigger": "on_draw",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 500,
+          "player": "self",
+          "reason": "Solemn Wishes"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self"
+          },
+          {
+            "custom": "first_of_draw"
+          },
+          {
+            "source": {
+              "face_up": true
+            }
+          }
+        ]
+      },
+      "source_text": "Increase your Life Points by 500 points each time you draw a card (or cards)."
+    }
+  ]
+}

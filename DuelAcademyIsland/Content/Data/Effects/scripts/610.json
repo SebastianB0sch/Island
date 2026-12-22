@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 610,
+  "name": "Makiu",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select either \"Summoned Skull\" or any Thunder-Type monster. All opponent's monsters with DEF lower than the ATK of the selected card are destroyed. You must skip your Battle Phase during the turn this card is activated.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "610_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "ref": "def_below_atk"
+            }
+          },
+          "reason": "Makiu"
+        },
+        {
+          "op": "skip_phase",
+          "player": "self",
+          "mode": "battle",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "any": [
+            {
+              "name": "Summoned Skull"
+            },
+            {
+              "monster_type": "Thunder"
+            }
+          ]
+        }
+      },
+      "source_text": "Select either \"Summoned Skull\" or any Thunder-Type monster. All opponent's monsters with DEF lower than the ATK of the selected card are destroyed. You must skip your Battle Phase during the turn this card is activated."
+    }
+  ]
+}

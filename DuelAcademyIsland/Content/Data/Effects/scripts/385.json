@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 385,
+  "name": "Monster Reborn",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 Monster Card from either your opponent's or your own Graveyard and place it on the field under your control in Attack or Defense Position (face-up). This is considered a Special Summon.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "385_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Monster"
+        }
+      },
+      "source_text": "Select 1 Monster Card from either your opponent's or your own Graveyard and place it on the field under your control in Attack or Defense Position (face-up). This is considered a Special Summon."
+    }
+  ]
+}

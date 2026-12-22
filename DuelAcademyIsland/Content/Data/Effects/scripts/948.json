@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 948,
+  "name": "White Magician Pikeru",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Standby Phase, increase your Life Points by 400 points for each monster on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "948_heal",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 400,
+          "player": "self",
+          "reason": "White Magician Pikeru",
+          "mode": "per_card",
+          "count_zone": "self_monster"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self"
+      },
+      "source_text": "During your Standby Phase, increase your Life Points by 400 points for each monster on your side of the field."
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 748,
+  "name": "King's Knight",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "After successfully summoning \"King's Knight\" with \"Queen's Knight\" on your Field, you may Special Summon one \"Jack's Knight\" from your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "748_rally",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "name": "Jack's Knight"
+            }
+          },
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Queen's Knight",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "After successfully summoning \"King's Knight\" with \"Queen's Knight\" on your Field, you may Special Summon one \"Jack's Knight\" from your Deck."
+    }
+  ]
+}

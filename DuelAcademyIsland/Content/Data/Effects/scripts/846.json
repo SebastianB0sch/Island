@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 846,
+  "name": "Final Countdown",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Pay 2000 Life Points. After 20 turns have passed after you activate this card (counting the turn you activate this card as the 1st turn), you win the Duel.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "846_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "win_countdown",
+          "count": 20
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 2000
+        }
+      ],
+      "source_text": "Pay 2000 Life Points. After 20 turns have passed after you activate this card (counting the turn you activate this card as the 1st turn), you win the Duel."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 735,
+  "name": "Cobra Jar",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip: Place one \"Poisonous Snake Token\" (Reptile-Type/EARTH/3 Stars/ATK 1200/DEF 1200) in Attack or Defense Position on your side of the field. When the Poisonous Snake Token is destroyed as a result of battle, it will cause 500 points of Direct Damage to your opponent's Life Points.",
+  "notes": [
+    "The Token's 500 damage when destroyed by battle is not applied."
+  ],
+  "scripts": [
+    {
+      "id": "735_snake",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 1,
+          "player": "self",
+          "name": "Poisonous Snake Token",
+          "monster_type": "Reptile",
+          "attribute": "EARTH",
+          "level": 3,
+          "atk": 1200,
+          "def": 1200
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "Flip: Place one \"Poisonous Snake Token\" (Reptile-Type/EARTH/3 Stars/ATK 1200/DEF 1200) in Attack or Defense Position on your side of the field. When the Poisonous Snake Token is destroyed as a result of battle, it will cause 500 points of Direct Damage to your opponent's Life Points."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 877,
+  "name": "Thunder Crash",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy all monsters on your side of the field. Inflict damage to your opponent's Life Points equal to the number of monsters destroyed x 300 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "877_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_monster",
+            "count": "all"
+          },
+          "reason": "Thunder Crash"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Thunder Crash",
+          "mode": "per_last"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_min": 1
+      },
+      "source_text": "Destroy all monsters on your side of the field. Inflict damage to your opponent's Life Points equal to the number of monsters destroyed x 300 points."
+    }
+  ]
+}

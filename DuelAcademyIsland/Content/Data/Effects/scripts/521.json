@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "card_id": 521,
+  "name": "Slate Warrior",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Increase the ATK and DEF of this monster by 500 points. The ATK and DEF of a monster that destroys this monster as a result of battle is decreased by 500 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "521_harden",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Increase the ATK and DEF of this monster by 500 points. The ATK and DEF of a monster that destroys this monster as a result of battle is decreased by 500 points."
+    },
+    {
+      "id": "521_shard",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$battle_opponent",
+          "amount": -500,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$battle_opponent",
+          "amount": -500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Slate Warrior"
+      },
+      "source_text": "FLIP: Increase the ATK and DEF of this monster by 500 points. The ATK and DEF of a monster that destroys this monster as a result of battle is decreased by 500 points."
+    }
+  ]
+}

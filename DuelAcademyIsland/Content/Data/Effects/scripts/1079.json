@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 1079,
+  "name": "Kangaroo Champ",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "A monster that battles with this card is changed to Defense Position after damage calculation.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1079_kick",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$battle_opponent",
+          "position": "defense"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "face_up": true
+        }
+      },
+      "source_text": "A monster that battles with this card is changed to Defense Position after damage calculation."
+    }
+  ]
+}

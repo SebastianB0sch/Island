@@ -686,6 +686,41 @@ const FDAIProfileDef* UDAOpponentSubsystem::FindAIProfile(const FString& Profile
 	return nullptr;
 }
 
+FDuelAiProfile UDAOpponentSubsystem::MakeDuelAiProfile(const FDAIProfileDef& Definition)
+{
+	FDuelAiProfile Profile;
+	Profile.Id = Definition.Id;
+	Profile.Difficulty = FMath::Clamp(Definition.Difficulty, 1, 3);
+	Profile.Aggression = FMath::Clamp(Definition.Aggression, 0.0f, 1.0f);
+	Profile.Weights = Definition.Weights;
+	auto Threshold = [&Definition](const TCHAR* Key, int32 Default)
+	{
+		const float* Found = Definition.Thresholds.Find(Key);
+		return Found ? FMath::RoundToInt(*Found) : Default;
+	};
+	auto Flag = [&Definition](const TCHAR* Key, bool bDefault)
+	{
+		const bool* Found = Definition.BoolThresholds.Find(Key);
+		return Found ? *Found : bDefault;
+	};
+	Profile.AttackIntoSetAtk = Threshold(TEXT("attack_into_set_atk"), Profile.AttackIntoSetAtk);
+	Profile.TributeMinGain = Threshold(TEXT("tribute_min_gain"), Profile.TributeMinGain);
+	Profile.SaveRemovalForAtk = Threshold(TEXT("save_removal_for_atk"), Profile.SaveRemovalForAtk);
+	Profile.HoldTrapLp = Threshold(TEXT("hold_trap_lp"), Profile.HoldTrapLp);
+	Profile.bDirectAttackWhenLethal = Flag(TEXT("direct_attack_when_lethal"), Profile.bDirectAttackWhenLethal);
+	Profile.bRespectFaceDown = Flag(TEXT("respect_face_down"), Profile.bRespectFaceDown);
+	Profile.PreferredCards = Definition.PreferredCardNames;
+	Profile.AvoidCards = Definition.AvoidCardNames;
+	return Profile;
+}
+
+FDuelAiProfile UDAOpponentSubsystem::GetDuelAiProfileFor(const FString& OpponentId) const
+{
+	const FDAOpponentDef* Duelist = FindOpponent(OpponentId);
+	const FDAIProfileDef* Definition = Duelist ? FindAIProfile(Duelist->AIProfile) : nullptr;
+	return Definition ? MakeDuelAiProfile(*Definition) : FDuelAiProfile();
+}
+
 bool UDAOpponentSubsystem::GetDeckCards(const FString& DeckId, TArray<int32>& OutMain, TArray<int32>& OutExtra) const
 {
 	const FDAOpponentDeckDef* Deck = FindDeck(DeckId);
@@ -778,45 +813,6 @@ bool UDAOpponentSubsystem::IsDuelistUnlocked(const FString& OpponentId, const FS
 		return false;
 	}
 	return true;
-}
-
-bool UDAOpponentSubsystem::CanDuelAtLocation(const FString& OpponentId, const FString& Zone,
-	const FString& Interior, const FString& Weekday, const FString& Period, FString& OutReason) const
-{
-	OutReason.Reset();
-	const FDAOpponentDef* Opponent = FindOpponent(OpponentId);
-	if (!Opponent)
-	{
-		OutReason = FString::Printf(TEXT("Unknown duelist '%s'."), *OpponentId);
-		return false;
-	}
-	if (Opponent->Schedule.Num() == 0)
-	{
-		return true;
-	}
-	for (const FDAOpponentScheduleSlot& Slot : Opponent->Schedule)
-	{
-		if (!Slot.Zone.Equals(Zone, ESearchCase::IgnoreCase))
-		{
-			continue;
-		}
-		if (!Slot.Interior.IsEmpty() && !Slot.Interior.Equals(Interior, ESearchCase::IgnoreCase))
-		{
-			continue;
-		}
-		if (Slot.Weekdays.Num() > 0 && !Slot.Weekdays.Contains(Weekday))
-		{
-			continue;
-		}
-		if (Slot.Periods.Num() > 0 && !Slot.Periods.Contains(Period))
-		{
-			continue;
-		}
-		return true;
-	}
-	OutReason = FString::Printf(TEXT("%s is not scheduled at %s/%s on %s %s."),
-		*Opponent->Name, *Zone, *Interior, *Weekday, *Period);
-	return false;
 }
 
 FString UDAOpponentSubsystem::ResolveDeckFor(const FString& OpponentId, const TMap<FString, int32>& Counters) const

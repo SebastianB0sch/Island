@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 9,
+  "name": "Swamp Battleguard",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Increase the ATK of this monster by 500 points for every face-up \"Lava Battleguard\" on your side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "9_bond",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Lava Battleguard",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "Increase the ATK of this monster by 500 points for every face-up \"Lava Battleguard\" on your side of the field."
+    }
+  ]
+}

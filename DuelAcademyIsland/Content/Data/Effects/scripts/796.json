@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 796,
+  "name": "Big Bang Shot",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "A monster equipped with this card increases its ATK by 400 points. When the equipped monster attacks with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.  When this card is destroyed or removed from the field, the equipped monster is removed from play.",
+  "notes": [
+    "The engine removes the equipped monster from play when this card leaves the field."
+  ],
+  "scripts": [
+    {
+      "id": "796_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "A monster equipped with this card increases its ATK by 400 points. When the equipped monster attacks with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.  When this card is destroyed or removed from the field, the equipped monster is removed from play."
+    },
+    {
+      "id": "796_boost",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 400,
+          "mode": "flat"
+        },
+        {
+          "op": "piercing",
+          "target": "$equipped"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "face_up": true
+      },
+      "source_text": "A monster equipped with this card increases its ATK by 400 points. When the equipped monster attacks with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.  When this card is destroyed or removed from the field, the equipped monster is removed from play."
+    }
+  ]
+}

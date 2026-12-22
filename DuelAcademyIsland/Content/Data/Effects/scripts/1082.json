@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "card_id": 1082,
+  "name": "Mecha-Dog Marron",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card on the field is destroyed and sent to the Graveyard as a result of battle, inflict 1000 points of damage to both players' Life Points. When this card on the field is destroyed and sent to the Graveyard except as a result of battle, inflict 1000 points of damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1082_blast",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "both",
+          "reason": "Mecha-Dog Marron"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Mecha-Dog Marron"
+      },
+      "source_text": "When this card on the field is destroyed and sent to the Graveyard as a result of battle, inflict 1000 points of damage to both players' Life Points. When this card on the field is destroyed and sent to the Graveyard except as a result of battle, inflict 1000 points of damage to your opponent's Life Points."
+    },
+    {
+      "id": "1082_spark",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Mecha-Dog Marron"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Mecha-Dog Marron",
+        "not": {
+          "reason": "battle"
+        }
+      },
+      "source_text": "When this card on the field is destroyed and sent to the Graveyard as a result of battle, inflict 1000 points of damage to both players' Life Points. When this card on the field is destroyed and sent to the Graveyard except as a result of battle, inflict 1000 points of damage to your opponent's Life Points."
+    }
+  ]
+}

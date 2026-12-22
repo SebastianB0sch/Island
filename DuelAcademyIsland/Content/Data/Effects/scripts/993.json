@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 993,
+  "name": "Des Counterblow",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy any monster that inflicts Battle Damage to a player's Life Points by attacking directly.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "993_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Destroy any monster that inflicts Battle Damage to a player's Life Points by attacking directly."
+    },
+    {
+      "id": "993_counter",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attacker",
+          "reason": "Des Counterblow"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "attack_direct": true
+      },
+      "source_text": "Destroy any monster that inflicts Battle Damage to a player's Life Points by attacking directly."
+    }
+  ]
+}

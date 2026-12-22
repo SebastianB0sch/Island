@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "card_id": 12,
+  "name": "Time Wizard",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Toss a coin and call Heads or Tails. If you call it right, your opponent's monsters on the field are destroyed. If you call it wrong, your own monsters on the field are destroyed and you lose Life Points equal to half the total ATK of the destroyed monsters.  This card can be used only during your own turn, once per turn.",
+  "notes": [
+    "Heads counts as a correct call.",
+    "The damage is read before the monsters are destroyed.",
+    "A correct call lets the controller Tribute a face-up Dark Magician to Special Summon Dark Sage from the hand or Deck."
+  ],
+  "scripts": [
+    {
+      "id": "12_roulette",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 1,
+          "success_min": 1,
+          "success_max": 1,
+          "success_operations": [
+            {
+              "op": "destroy",
+              "target": {
+                "zone": "opponent_monster",
+                "count": "all"
+              },
+              "reason": "Time Wizard"
+            },
+            {
+              "op": "choose",
+              "options": [
+                {
+                  "label": "Tribute Dark Magician for Dark Sage",
+                  "condition": {
+                    "all": [
+                      {
+                        "custom": "can_tribute"
+                      },
+                      {
+                        "count_zone": "self_monster",
+                        "count_filter": {
+                          "name": "Dark Magician",
+                          "face_up": true
+                        },
+                        "count_min": 1
+                      },
+                      {
+                        "count_zone": "self_hand_deck",
+                        "count_filter": {
+                          "name": "Dark Sage"
+                        },
+                        "count_min": 1
+                      }
+                    ]
+                  },
+                  "operations": [
+                    {
+                      "op": "tribute",
+                      "target": {
+                        "zone": "self_monster",
+                        "count": 1,
+                        "filter": {
+                          "name": "Dark Magician",
+                          "face_up": true
+                        }
+                      }
+                    },
+                    {
+                      "op": "special_summon",
+                      "target": {
+                        "zone": "self_hand_deck",
+                        "count": 1,
+                        "filter": {
+                          "name": "Dark Sage"
+                        }
+                      },
+                      "position": "choose",
+                      "to": "self",
+                      "mode": "ignore_summon_conditions"
+                    }
+                  ]
+                },
+                {
+                  "label": "Do not Summon",
+                  "operations": [
+                    {
+                      "op": "none"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "failure_operations": [
+            {
+              "op": "inflict_damage",
+              "amount": 0,
+              "player": "self",
+              "reason": "Time Wizard",
+              "mode": "sum_atk",
+              "count_zone": "self_monster",
+              "divisor": 2
+            },
+            {
+              "op": "destroy",
+              "target": {
+                "zone": "self_monster",
+                "count": "all"
+              },
+              "reason": "Time Wizard"
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "Toss a coin and call Heads or Tails. If you call it right, your opponent's monsters on the field are destroyed. If you call it wrong, your own monsters on the field are destroyed and you lose Life Points equal to half the total ATK of the destroyed monsters.  This card can be used only during your own turn, once per turn."
+    }
+  ]
+}

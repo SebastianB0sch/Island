@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 373,
+  "name": "Skull Dice",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Roll 1 six-sided die. The result is multiplied by 100 points and subtracted from the ATK and DEF of all monsters in your opponent's control until the end of the turn. Monsters summoned after this card's activation are excluded.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "373_roll",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          },
+          "amount": -100,
+          "mode": "per_roll"
+        },
+        {
+          "op": "modify_def",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          },
+          "amount": -100,
+          "mode": "per_roll"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_monster",
+        "count_filter": {
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "Roll 1 six-sided die. The result is multiplied by 100 points and subtracted from the ATK and DEF of all monsters in your opponent's control until the end of the turn. Monsters summoned after this card's activation are excluded."
+    }
+  ]
+}

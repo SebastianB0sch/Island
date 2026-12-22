@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 519,
+  "name": "Kinetic Soldier",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card battles with a Warrior-Type monster, increase the ATK and DEF of this monster by 2000 points only during damage calculation.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "519_overdrive",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 2000,
+          "mode": "flat"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 2000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "monster_type": "Warrior"
+        }
+      },
+      "source_text": "When this card battles with a Warrior-Type monster, increase the ATK and DEF of this monster by 2000 points only during damage calculation."
+    }
+  ]
+}

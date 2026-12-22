@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 466,
+  "name": "DNA Surgery",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 Type of monster. As long as this card remains on the field, all face-up Monster Cards will be treated as the Type you selected.",
+  "notes": [
+    "The declared Type is kept until the card leaves the field."
+  ],
+  "scripts": [
+    {
+      "id": "466_declare",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "declare",
+          "mode": "monster_type"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Select 1 Type of monster. As long as this card remains on the field, all face-up Monster Cards will be treated as the Type you selected."
+    },
+    {
+      "id": "466_surgery",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "set_type",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Select 1 Type of monster. As long as this card remains on the field, all face-up Monster Cards will be treated as the Type you selected."
+    }
+  ]
+}

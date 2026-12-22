@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "card_id": 498,
+  "name": "Solomon's Lawbook",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Skip your own Standby Phase.",
+  "notes": [
+    "Skips the next Standby Phase of its controller."
+  ],
+  "scripts": [
+    {
+      "id": "498_skip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "skip_phase",
+          "player": "self",
+          "mode": "standby",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Skip your own Standby Phase."
+    }
+  ]
+}

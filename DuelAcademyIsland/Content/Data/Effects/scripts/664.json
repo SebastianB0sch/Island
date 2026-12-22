@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "card_id": 664,
+  "name": "Emergency Provisions",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Send Spell or Trap Cards on your side of the field to the Graveyard to increase your Life Points by 1000 points per card. This card is excluded.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "664_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 1000,
+          "player": "self",
+          "reason": "Emergency Provisions",
+          "mode": "per_cost"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_spell_trap",
+        "count_filter": {
+          "is_self": false
+        },
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "self_spell_trap",
+            "count": {
+              "min": 1,
+              "max": 5
+            },
+            "filter": {
+              "is_self": false
+            }
+          }
+        }
+      ],
+      "source_text": "Send Spell or Trap Cards on your side of the field to the Graveyard to increase your Life Points by 1000 points per card. This card is excluded."
+    }
+  ]
+}

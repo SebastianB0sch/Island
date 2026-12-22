@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 1048,
+  "name": "Raging Flame Sprite",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can attack your opponent's Life Points directly. Each time this card successfully attacks directly, increase the ATK of this card by 1000 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1048_direct",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card can attack your opponent's Life Points directly. Each time this card successfully attacks directly, increase the ATK of this card by 1000 points."
+    },
+    {
+      "id": "1048_grow",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent",
+        "attack_direct": true
+      },
+      "source_text": "This card can attack your opponent's Life Points directly. Each time this card successfully attacks directly, increase the ATK of this card by 1000 points."
+    }
+  ]
+}

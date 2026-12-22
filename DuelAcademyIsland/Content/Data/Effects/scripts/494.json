@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "card_id": 494,
+  "name": "Time Seal",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Your opponent skips the Draw Phase of his/her next turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "494_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "skip_draw",
+          "player": "opponent",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Your opponent skips the Draw Phase of his/her next turn."
+    }
+  ]
+}

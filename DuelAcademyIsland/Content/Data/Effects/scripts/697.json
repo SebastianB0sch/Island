@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 697,
+  "name": "Pyramid Turtle",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is sent to the Graveyard as a result of battle, you may select 1 Zombie-Type monster with a DEF of 2000 or less from your Deck and Special Summon it to the field in face-up Attack or Defense Position (no Tribute is required for monsters of Level 5 or more). The Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "697_rise",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Pyramid Turtle"
+      },
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "monster_type": "Zombie",
+          "def_max": 2000
+        }
+      },
+      "source_text": "When this card is sent to the Graveyard as a result of battle, you may select 1 Zombie-Type monster with a DEF of 2000 or less from your Deck and Special Summon it to the field in face-up Attack or Defense Position (no Tribute is required for monsters of Level 5 or more). The Deck is then shuffled."
+    }
+  ]
+}

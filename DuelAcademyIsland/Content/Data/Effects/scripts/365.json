@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 365,
+  "name": "Copycat",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is Summoned (including Special Summon) it adopts the original ATK and DEF of 1 opponent's monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "365_mimic",
+      "trigger": "on_summon",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "mode": "base_atk",
+          "of": "$target",
+          "amount": 0
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "mode": "base_def",
+          "of": "$target",
+          "amount": 0
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "opponent_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "When this card is Summoned (including Special Summon) it adopts the original ATK and DEF of 1 opponent's monster."
+    }
+  ]
+}

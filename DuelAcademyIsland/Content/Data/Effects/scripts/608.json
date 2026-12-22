@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "card_id": 608,
+  "name": "Embodiment of Apophis",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be activated during a Main Phase. After activating, it becomes a Monster Card (Reptile-Type/EARTH/4 Star/ATK 1600/DEF 1800), and Special Summons in the Monster Card Zone (Also treated as a Trap Card).",
+  "notes": [
+    "Leaves the Spell & Trap Zone and occupies a Monster Card Zone; it is a Trap Card again everywhere else."
+  ],
+  "scripts": [
+    {
+      "id": "608_become",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "become_monster",
+          "monster_type": "Reptile",
+          "attribute": "EARTH",
+          "level": 4,
+          "atk": 1600,
+          "def": 1800,
+          "position": "choose"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "phase": "main",
+        "custom": "free_monster_zone"
+      },
+      "source_text": "This card can only be activated during a Main Phase. After activating, it becomes a Monster Card (Reptile-Type/EARTH/4 Star/ATK 1600/DEF 1800), and Special Summons in the Monster Card Zone (Also treated as a Trap Card)."
+    }
+  ]
+}

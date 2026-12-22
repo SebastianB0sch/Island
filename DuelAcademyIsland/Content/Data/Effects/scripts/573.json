@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 573,
+  "name": "Yellow Luster Shield",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Increase the DEF of all monsters on your side of the field by 300 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "573_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Increase the DEF of all monsters on your side of the field by 300 points."
+    },
+    {
+      "id": "573_shield",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_def",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          },
+          "amount": 300,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Increase the DEF of all monsters on your side of the field by 300 points."
+    }
+  ]
+}

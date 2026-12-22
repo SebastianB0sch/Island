@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 372,
+  "name": "Graceful Dice",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Roll 1 six-sided die. The result is multiplied by 100 points and added to the ATK and DEF of all monsters you control until the end of the turn. Monsters summoned after this card's activation are excluded.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "372_roll",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "roll_die",
+          "count": 1
+        },
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          },
+          "amount": 100,
+          "mode": "per_roll"
+        },
+        {
+          "op": "modify_def",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          },
+          "amount": 100,
+          "mode": "per_roll"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "Roll 1 six-sided die. The result is multiplied by 100 points and added to the ATK and DEF of all monsters you control until the end of the turn. Monsters summoned after this card's activation are excluded."
+    }
+  ]
+}

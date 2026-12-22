@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 963,
+  "name": "Marshmallon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is attacked while face-down, the attacker's controller receives 1000 damage after damage is calculated. This card cannot be destroyed during battle (calculated damage is applied).",
+  "notes": [
+    "The 1000 damage applies when an attack turns it face-up."
+  ],
+  "scripts": [
+    {
+      "id": "963_soft",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "battle"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "When this card is attacked while face-down, the attacker's controller receives 1000 damage after damage is calculated. This card cannot be destroyed during battle (calculated damage is applied)."
+    },
+    {
+      "id": "963_bite",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Marshmallon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacked"
+      },
+      "source_text": "When this card is attacked while face-down, the attacker's controller receives 1000 damage after damage is calculated. This card cannot be destroyed during battle (calculated damage is applied)."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 772,
+  "name": "Meteorain",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During this turn, when your monsters attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "772_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "piercing",
+          "target": {
+            "zone": "self_monster",
+            "count": "all"
+          }
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "During this turn, when your monsters attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points."
+    }
+  ]
+}

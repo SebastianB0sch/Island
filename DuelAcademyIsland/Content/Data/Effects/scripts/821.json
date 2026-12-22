@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 821,
+  "name": "Thousand Needles",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this Defense Position card is attacked and the ATK of the attacking monster is lower than the DEF of this card, after Damage Calculation destroy the attacking monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "821_impale",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attacker",
+          "reason": "Thousand Needles"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "attacker_atk_below_self_def",
+        "source": {
+          "position": "defense"
+        }
+      },
+      "source_text": "When this Defense Position card is attacked and the ATK of the attacking monster is lower than the DEF of this card, after Damage Calculation destroy the attacking monster."
+    }
+  ]
+}

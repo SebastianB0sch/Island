@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "card_id": 786,
+  "name": "Magical Marionette",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card. Increase the ATK of this card by 200 points for each Spell Counter on this card. Also, remove 2 Spell Counters from this card to destroy 1 monster on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "786_charge",
+      "trigger": "on_spell_activated",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "spell",
+          "amount": 1,
+          "max": 99
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        }
+      },
+      "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card. Increase the ATK of this card by 200 points for each Spell Counter on this card. Also, remove 2 Spell Counters from this card to destroy 1 monster on the field."
+    },
+    {
+      "id": "786_strings",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 200,
+          "mode": "per_counter",
+          "counter": "spell"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card. Increase the ATK of this card by 200 points for each Spell Counter on this card. Also, remove 2 Spell Counters from this card to destroy 1 monster on the field."
+    },
+    {
+      "id": "786_cut",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Magical Marionette"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_counter": {
+          "counter": "spell",
+          "min": 2
+        }
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 2
+        }
+      ],
+      "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card. Increase the ATK of this card by 200 points for each Spell Counter on this card. Also, remove 2 Spell Counters from this card to destroy 1 monster on the field."
+    }
+  ]
+}

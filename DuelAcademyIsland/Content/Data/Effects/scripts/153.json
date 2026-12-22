@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "card_id": 153,
+  "name": "Swords of Revealing Light",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Counting from your opponent's turn, none of your opponent's monsters can attack for 3 turns of his/her own. When this card is activated, opponent's face-down monsters at that time are turned face-up, but remain in Defense Position. Any effects the monsters may have are immediately activated.",
+  "notes": [
+    "Counters track the opponent's three turns."
+  ],
+  "scripts": [
+    {
+      "id": "153_reveal",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "turns",
+          "amount": 3,
+          "max": 3
+        },
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": false
+            }
+          },
+          "position": "face_up",
+          "mode": "flip"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Counting from your opponent's turn, none of your opponent's monsters can attack for 3 turns of his/her own. When this card is activated, opponent's face-down monsters at that time are turned face-up, but remain in Defense Position. Any effects the monsters may have are immediately activated."
+    },
+    {
+      "id": "153_lock",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all"
+          },
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Counting from your opponent's turn, none of your opponent's monsters can attack for 3 turns of his/her own. When this card is activated, opponent's face-down monsters at that time are turned face-up, but remain in Defense Position. Any effects the monsters may have are immediately activated."
+    },
+    {
+      "id": "153_expire",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Swords of Revealing Light"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "not": {
+              "has_counter": {
+                "counter": "turns",
+                "min": 2
+              }
+            }
+          }
+        ]
+      },
+      "source_text": "Counting from your opponent's turn, none of your opponent's monsters can attack for 3 turns of his/her own. When this card is activated, opponent's face-down monsters at that time are turned face-up, but remain in Defense Position. Any effects the monsters may have are immediately activated."
+    },
+    {
+      "id": "153_count",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "remove_counter",
+          "target": "$self",
+          "counter": "turns",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "Counting from your opponent's turn, none of your opponent's monsters can attack for 3 turns of his/her own. When this card is activated, opponent's face-down monsters at that time are turned face-up, but remain in Defense Position. Any effects the monsters may have are immediately activated."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 1102,
+  "name": "Blood Sucker",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Each time you inflict battle damage on your opponent with this card, the top card of your opponent's Deck is sent to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1102_mill",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "mill",
+          "count": 1,
+          "player": "opponent",
+          "reason": "Blood Sucker"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "Each time you inflict battle damage on your opponent with this card, the top card of your opponent's Deck is sent to the Graveyard."
+    }
+  ]
+}

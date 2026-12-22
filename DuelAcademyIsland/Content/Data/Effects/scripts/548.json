@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 548,
+  "name": "Multiplication of Ants",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 Insect-Type Monster on your side of the field as a Tribute. Special Summon 2 \"Army Ant Tokens\" (Insect-Type/EARTH/4 Stars/ATK 500/DEF 1200) on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "548_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 2,
+          "player": "self",
+          "name": "Army Ant Token",
+          "monster_type": "Insect",
+          "attribute": "EARTH",
+          "level": 4,
+          "atk": 500,
+          "mode": "no_tribute_summon",
+          "def": 1200
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "monster_type": "Insect"
+        },
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "monster_type": "Insect"
+            }
+          }
+        }
+      ],
+      "source_text": "Offer 1 Insect-Type Monster on your side of the field as a Tribute. Special Summon 2 \"Army Ant Tokens\" (Insect-Type/EARTH/4 Stars/ATK 500/DEF 1200) on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon."
+    }
+  ]
+}

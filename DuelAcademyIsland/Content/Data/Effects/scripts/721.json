@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 721,
+  "name": "Master of Dragon Soldier",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Black Luster Soldier\" + \"Blue-Eyes Ultimate Dragon\". This monster can only be Special Summoned with a Fusion Summon. For each Dragon monster on your Field, not including this one, this card receives a 500 point ATK bonus.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "721_legion",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "monster_type": "Dragon",
+            "is_self": false,
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "\"Black Luster Soldier\" + \"Blue-Eyes Ultimate Dragon\". This monster can only be Special Summoned with a Fusion Summon. For each Dragon monster on your Field, not including this one, this card receives a 500 point ATK bonus."
+    }
+  ]
+}

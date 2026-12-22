@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 874,
+  "name": "D. D. Borderline",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When there are no Spell Cards in your Graveyard, neither player can conduct their Battle Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "874_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "When there are no Spell Cards in your Graveyard, neither player can conduct their Battle Phase."
+    },
+    {
+      "id": "874_border",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "battle_phase_lock"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "card_type": "Spell"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "When there are no Spell Cards in your Graveyard, neither player can conduct their Battle Phase."
+    }
+  ]
+}

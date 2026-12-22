@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 1046,
+  "name": "Harpie Lady 2",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card's name is treated as \"Harpie Lady\". Negate the effects of any Flip Effect Monsters that are destroyed by this monster as a result of battle.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1046_hush",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "negate_battle_victims",
+          "target": "$self",
+          "mode": "flip"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card's name is treated as \"Harpie Lady\". Negate the effects of any Flip Effect Monsters that are destroyed by this monster as a result of battle."
+    }
+  ]
+}

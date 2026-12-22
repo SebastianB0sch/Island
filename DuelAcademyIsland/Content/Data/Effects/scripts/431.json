@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "card_id": 431,
+  "name": "Delinquent Duo",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Pay 1000 Life Points. Randomly select and discard 1 card from your opponent's hand. Your opponent then selects and discards another card from his/her hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "431_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "opponent",
+          "mode": "random",
+          "count": 1,
+          "reason": "Delinquent Duo"
+        },
+        {
+          "op": "discard",
+          "player": "opponent",
+          "count": 1,
+          "reason": "Delinquent Duo"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "opponent_hand_min": 1
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 1000
+        }
+      ],
+      "source_text": "Pay 1000 Life Points. Randomly select and discard 1 card from your opponent's hand. Your opponent then selects and discards another card from his/her hand."
+    }
+  ]
+}

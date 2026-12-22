@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "card_id": 991,
+  "name": "The First Sarcophagus",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\". If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard. When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck.",
+  "notes": [
+    "The Spirit of the Pharaoh arrives in the End Phase after the third Sarcophagus was placed."
+  ],
+  "scripts": [
+    {
+      "id": "991_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\". If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard. When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck."
+    },
+    {
+      "id": "991_rise",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "send_to_grave",
+          "target": {
+            "zone": "self_spell_trap",
+            "count": "all",
+            "filter": {
+              "any": [
+                {
+                  "name": "The First Sarcophagus"
+                },
+                {
+                  "name": "The Second Sarcophagus"
+                },
+                {
+                  "name": "The Third Sarcophagus"
+                }
+              ],
+              "face_up": true
+            }
+          },
+          "reason": "The First Sarcophagus"
+        },
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "Spirit of the Pharaoh",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Second Sarcophagus",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Third Sarcophagus",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\". If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard. When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck."
+    },
+    {
+      "id": "991_third",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "The Third Sarcophagus",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Second Sarcophagus",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Third Sarcophagus",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\". If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard. When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck."
+    },
+    {
+      "id": "991_second",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "place_face_up",
+          "target": {
+            "zone": "self_hand_deck_graveyard",
+            "count": 1,
+            "filter": {
+              "name": "The Second Sarcophagus",
+              "not": {
+                "zone": "self_graveyard"
+              }
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "The Second Sarcophagus",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\". If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard. When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck."
+    }
+  ]
+}

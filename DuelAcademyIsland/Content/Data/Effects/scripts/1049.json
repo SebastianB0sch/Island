@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "card_id": 1049,
+  "name": "Thestalos the Firestorm Monarch",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is Tribute Summoned successfully, randomly discard 1 card from your opponent's hand to the Graveyard. If the discarded card was a Monster Card, inflict damage to your opponent's Life Points equal to the Level of the monster x 100 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1049_burn",
+      "trigger": "on_tribute_summon",
+      "operations": [
+        {
+          "op": "discard",
+          "player": "opponent",
+          "mode": "random",
+          "count": 1,
+          "reason": "Thestalos the Firestorm Monarch"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Thestalos the Firestorm Monarch",
+          "mode": "base_level",
+          "of": "$last",
+          "if_last": {
+            "card_type": "Monster"
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "zone": "self_monster"
+          },
+          {
+            "name": "Thestalos the Firestorm Monarch"
+          }
+        ]
+      },
+      "source_text": "When this card is Tribute Summoned successfully, randomly discard 1 card from your opponent's hand to the Graveyard. If the discarded card was a Monster Card, inflict damage to your opponent's Life Points equal to the Level of the monster x 100 points."
+    }
+  ]
+}

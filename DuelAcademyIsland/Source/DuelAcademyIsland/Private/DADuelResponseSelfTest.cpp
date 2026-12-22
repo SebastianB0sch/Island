@@ -118,6 +118,15 @@ namespace
 		return Count;
 	}
 
+	/** The opponent may Set the monster it drew, so "wiped" means nothing left in Attack Position. */
+	int32 CountAttackers(const FDuelEngine& D, EDuelOwner Side)
+	{
+		return D.GetSide(Side).Monsters.FilterByPredicate([](const FDuelCard& C)
+		{
+			return C.IsValid() && C.bFaceUp && C.Position == EDuelPosition::Attack;
+		}).Num();
+	}
+
 	void TestMirrorForceWindow(UCardDatabaseSubsystem* Db, FCheck Check)
 	{
 		FDuelEngine D(Db, 501);
@@ -142,7 +151,7 @@ namespace
 		Check(OptionFor(D.GetPendingChoice(), Mf) != 0, TEXT("mirror: Mirror Force is offered"));
 		Answer(D, { OptionFor(D.GetPendingChoice(), Mf) });
 		Check(!D.FindMonster(Bewd), TEXT("mirror: Mirror Force destroys the attacker"));
-		Check(CountMonsters(D, EDuelOwner::Opponent) == 0, TEXT("mirror: all attack-position monsters are destroyed"));
+		Check(CountAttackers(D, EDuelOwner::Opponent) == 0, TEXT("mirror: all attack-position monsters are destroyed"));
 		Check(InGrave(D, EDuelOwner::Player, Mf), TEXT("mirror: Mirror Force goes to the Graveyard"));
 		int Guard = 0;
 		while (D.IsAwaitingAi() && Guard++ < 10)
@@ -177,8 +186,7 @@ namespace
 		Check(D.GetSide(EDuelOwner::Player).LP == 8000 - 3000 - 1300, TEXT("pass: second attack hits"));
 		D.RunOpponentTurn();
 		Check(!D.HasPendingChoice(), TEXT("pass: 'Don't respond this turn' suppresses the remaining windows"));
-		// The opponent also summoned the Shadow Specter it drew (500 ATK).
-		Check(D.IsPlayerTurn() && D.GetSide(EDuelOwner::Player).LP == 8000 - 3000 - 1300 - 1200 - 500,
+		Check(D.IsPlayerTurn() && D.GetSide(EDuelOwner::Player).LP == 8000 - 3000 - 1300 - 1200,
 			TEXT("pass: remaining attacks resolve and the turn ends"));
 		Check(CountSpells(D, EDuelOwner::Player) == 2, TEXT("pass: both Traps stay Set"));
 	}
@@ -443,6 +451,7 @@ namespace
 		FDuelEngine D(Db, 514);
 		FDuelScenario S = MakeScenario(TEXT("RW_JAR"));
 		S.PlayerField.Add(SetST(591, 0));
+		S.OpponentField.Add(Mon(3, 0));
 		FString E;
 		D.StartScenario(S, E);
 		const int32 Jar = UidIn(D.GetSide(EDuelOwner::Player).Spells, 591);
@@ -504,7 +513,7 @@ namespace
 		D.StartScenario(S, E);
 		D.EndTurn();
 		D.RunOpponentTurn();
-		Check(!D.HasPendingChoice() && D.IsPlayerTurn() && CountMonsters(D, EDuelOwner::Opponent) == 0,
+		Check(!D.HasPendingChoice() && D.IsPlayerTurn() && CountAttackers(D, EDuelOwner::Opponent) == 0,
 			TEXT("auto: legacy automatic Mirror Force still fires when every choice is auto-answered"));
 	}
 
@@ -515,6 +524,7 @@ namespace
 		FDuelScenario S = MakeScenario(TEXT("RW_BOOK_ATTACKER"));
 		S.PlayerField.Add(SetST(702, 0));
 		S.OpponentField.Add(Mon(1, 0));
+		S.OpponentField.Add(Mon(5, 1));
 		FString E;
 		D.StartScenario(S, E);
 		const int32 Book = UidIn(D.GetSide(EDuelOwner::Player).Spells, 702);

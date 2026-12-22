@@ -139,13 +139,22 @@ def extract_fusion_candidates(cards: list[dict]) -> list[dict]:
                         "Material name contains a non-ASCII corruption in cards.json; "
                         "resolved by normalized comparison."
                     )
+                # One class of materials beside the named cards is something the
+                # recipe can say ("UFOroid" + "1 Warrior-Type monster").
+                if len(generic_slots) == 1 and specific_names:
+                    slot = re.match(r"^(\d+)\s+(.+?)-Type monster$", generic_slots[0], re.I)
+                    if slot:
+                        any_count = int(slot.group(1))
+                        materials_type = slot.group(2)
+                        method = "mixed_materials"
+                        generic_slots = []
                 if generic_slots or unresolved_names:
                     status = "unresolved"
                     confidence = "unresolved"
                     method = "unresolved"
                     if generic_slots:
                         notes.append(
-                            "Mixed specific/generic material slot is not representable "
+                            "More than one class of materials is not representable "
                             "by the current engine recipe model: "
                             + ", ".join(generic_slots)
                         )

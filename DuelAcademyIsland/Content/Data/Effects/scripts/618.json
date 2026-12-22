@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "card_id": 618,
+  "name": "Summoner of Illusions",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Offer 1 monster on your side of the field as a Tribute (excluding this monster). Special Summon 1 Fusion Monster Card from your Fusion Deck. The Fusion Monster is destroyed at the end of the turn this card is activated.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "618_illusion",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_extra",
+            "count": 1,
+            "filter": {
+              "card_type": "Fusion Monster"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        },
+        {
+          "op": "destroy_at_end",
+          "target": "$last"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "is_self": false
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "is_self": false
+            }
+          }
+        }
+      ],
+      "source_text": "FLIP: Offer 1 monster on your side of the field as a Tribute (excluding this monster). Special Summon 1 Fusion Monster Card from your Fusion Deck. The Fusion Monster is destroyed at the end of the turn this card is activated."
+    }
+  ]
+}

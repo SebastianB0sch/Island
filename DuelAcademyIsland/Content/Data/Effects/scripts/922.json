@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 922,
+  "name": "Self-Destruct Button",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only activate this card when your Life Points are lower than your opponent's Life Points and the difference is 7000 points or more. Both player's Life Points become 0.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "922_boom",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "both",
+          "reason": "Self-Destruct Button",
+          "mode": "all_lp"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "lp_deficit_min": 7000
+      },
+      "source_text": "You can only activate this card when your Life Points are lower than your opponent's Life Points and the difference is 7000 points or more. Both player's Life Points become 0."
+    }
+  ]
+}

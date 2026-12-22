@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 801,
+  "name": "Mega Ton Magical Cannon",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Remove 10 Spell Counters on your side of the field. Destroy all cards on your opponent's side of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "801_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_field_cards",
+            "count": "all"
+          },
+          "reason": "Mega Ton Magical Cannon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "side_counters_min": 10
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 10,
+          "mode": "side_total"
+        }
+      ],
+      "source_text": "Remove 10 Spell Counters on your side of the field. Destroy all cards on your opponent's side of the field."
+    }
+  ]
+}

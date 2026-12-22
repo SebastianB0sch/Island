@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 1138,
+  "name": "Kozaky's Self-Destruct Button",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 1000 points of damage to the Life Points of the player who destroyed this Set card.",
+  "notes": [
+    "The opponent is taken to be the one who destroyed it."
+  ],
+  "scripts": [
+    {
+      "id": "1138_boom",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Kozaky's Self-Destruct Button"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Kozaky's Self-Destruct Button",
+        "event_source_is_self": true,
+        "face_up": false
+      },
+      "source_text": "Inflict 1000 points of damage to the Life Points of the player who destroyed this Set card."
+    }
+  ]
+}

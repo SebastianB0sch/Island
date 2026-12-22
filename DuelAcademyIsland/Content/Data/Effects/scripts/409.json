@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 409,
+  "name": "Restructer Revolution",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 200 points of damage to your opponent's Life Points for each card in your opponent's hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "409_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 200,
+          "player": "opponent",
+          "reason": "Restructer Revolution",
+          "mode": "per_card",
+          "count_zone": "opponent_hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "opponent_hand_min": 1
+      },
+      "source_text": "Inflict 200 points of damage to your opponent's Life Points for each card in your opponent's hand."
+    }
+  ]
+}

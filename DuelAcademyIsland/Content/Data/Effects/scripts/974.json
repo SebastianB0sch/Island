@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 974,
+  "name": "Theban Nightmare",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "While there are no cards in the hand and in the Spell & Trap Card Zone of this card's controller, increase the ATK of this card by 1500 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "974_alone",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "hand_max": 0,
+        "count_zone": "self_spell_trap",
+        "count_max": 0
+      },
+      "source_text": "While there are no cards in the hand and in the Spell & Trap Card Zone of this card's controller, increase the ATK of this card by 1500 points."
+    }
+  ]
+}

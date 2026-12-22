@@ -109,6 +109,7 @@ void UCardDatabaseSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	LoadCards(FPaths::Combine(ContentDir, TEXT("Data/cards.json")));
 	LoadDecks(FPaths::Combine(ContentDir, TEXT("Data/decks.json")));
 	LoadFusions(FPaths::Combine(ContentDir, TEXT("Data/fusions.json")));
+	LoadRituals(FPaths::Combine(ContentDir, TEXT("Data/rituals.json")));
 }
 
 void UCardDatabaseSubsystem::LoadCards(const FString& Path)
@@ -320,6 +321,38 @@ void UCardDatabaseSubsystem::LoadFusions(const FString& Path)
 
 	UE_LOG(LogDuelAcademyIsland, Log, TEXT("Loaded %d fusion recipes (%d skipped)."),
 		Fusions.Num(), SkippedEntries);
+}
+
+void UCardDatabaseSubsystem::LoadRituals(const FString& Path)
+{
+	Rituals.Reset();
+
+	FString Raw;
+	TSharedPtr<FJsonValue> Root;
+	const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+	if (!FFileHelper::LoadFileToString(Raw, *Path)
+		|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Raw), Root) || !Root.IsValid() || !Root->TryGetArray(Entries))
+	{
+		UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Ritual recipe JSON could not be read from %s"), *Path);
+		return;
+	}
+
+	for (const TSharedPtr<FJsonValue>& Entry : *Entries)
+	{
+		const TSharedPtr<FJsonObject> Object = Entry.IsValid() ? Entry->AsObject() : nullptr;
+		FRitualRecipeDef Recipe;
+		if (Object.IsValid())
+		{
+			Recipe.Monster = CardReadInt(Object, TEXT("monster"));
+			Recipe.RitualSpell = CardReadInt(Object, TEXT("ritual_spell"));
+			Recipe.LevelRequirement = CardReadInt(Object, TEXT("level_requirement"));
+		}
+		if (Recipe.Monster > 0 && Recipe.RitualSpell > 0 && Recipe.LevelRequirement > 0)
+		{
+			Rituals.Add(Recipe);
+		}
+	}
+	UE_LOG(LogDuelAcademyIsland, Log, TEXT("Loaded %d ritual recipes (%d skipped)."), Rituals.Num(), Entries->Num() - Rituals.Num());
 }
 
 const FCardRecord* UCardDatabaseSubsystem::FindCard(int32 CardId) const

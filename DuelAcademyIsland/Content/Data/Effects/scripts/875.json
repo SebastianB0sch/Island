@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "card_id": 875,
+  "name": "Recycle",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Standby Phase, pay 300 Life Points to select 1 non-Monster Card in your Graveyard and return it to the bottom of your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "875_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "During your Standby Phase, pay 300 Life Points to select 1 non-Monster Card in your Graveyard and return it to the bottom of your Deck."
+    },
+    {
+      "id": "875_recycle",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": "$target",
+          "reason": "Recycle"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "not": {
+            "card_type": "Monster"
+          }
+        }
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 300
+        }
+      ],
+      "source_text": "During your Standby Phase, pay 300 Life Points to select 1 non-Monster Card in your Graveyard and return it to the bottom of your Deck."
+    }
+  ]
+}

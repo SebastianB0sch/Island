@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "card_id": 698,
+  "name": "Dice Jar",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Both players roll a six-sided die once. The player with the lowest result takes Direct Damage equal to his/her opponent's result x 500 Life Points. However, if a winner's result is 6, the loser takes 6000 points of Direct Damage. If the results are the same, both players roll again.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "698_roll",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "dice_duel"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Both players roll a six-sided die once. The player with the lowest result takes Direct Damage equal to his/her opponent's result x 500 Life Points. However, if a winner's result is 6, the loser takes 6000 points of Direct Damage. If the results are the same, both players roll again."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "card_id": 590,
+  "name": "Marie the Fallen One",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card exists in your Graveyard, increase your Life Points by 200 points during each of your Standby Phases.",
+  "notes": [
+    "Works from the Graveyard."
+  ],
+  "scripts": [
+    {
+      "id": "590_heal",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 200,
+          "player": "self",
+          "reason": "Marie the Fallen One"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "zone": "self_graveyard",
+        "turn": "self"
+      },
+      "source_text": "As long as this card exists in your Graveyard, increase your Life Points by 200 points during each of your Standby Phases."
+    }
+  ]
+}

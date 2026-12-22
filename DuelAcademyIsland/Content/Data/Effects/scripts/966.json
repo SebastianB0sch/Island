@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 966,
+  "name": "Corpse of Yata-Garasu",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select one of the following effects:ð®Draw one card from your Deck.ð®Draw 2 cards from your Deck. (This effect can only be activated when there is a Spirit Monster face-up on your opponent's Field.)",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "966_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Draw 1 card",
+              "operations": [
+                {
+                  "op": "draw",
+                  "count": 1,
+                  "player": "self",
+                  "reason": "Corpse of Yata-Garasu"
+                }
+              ]
+            },
+            {
+              "label": "Draw 2 cards",
+              "operations": [
+                {
+                  "op": "draw",
+                  "count": 2,
+                  "player": "self",
+                  "reason": "Corpse of Yata-Garasu"
+                }
+              ],
+              "condition": {
+                "count_zone": "opponent_monster",
+                "count_filter": {
+                  "face_up": true,
+                  "custom": "spirit_monster"
+                },
+                "count_min": 1
+              }
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Select one of the following effects:ð®Draw one card from your Deck.ð®Draw 2 cards from your Deck. (This effect can only be activated when there is a Spirit Monster face-up on your opponent's Field.)"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "card_id": 728,
+  "name": "Gravekeeper's Spy",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip: You may select a monster that includes \"Gravekeeper's\" in its card name and has an ATK of 1500 or less from your Deck and Special Summon it in face-up Attack or Defense Position. The Deck should then be shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "728_scout",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "name_contains": "Gravekeeper's",
+          "atk_max": 1500
+        }
+      },
+      "source_text": "Flip: You may select a monster that includes \"Gravekeeper's\" in its card name and has an ATK of 1500 or less from your Deck and Special Summon it in face-up Attack or Defense Position. The Deck should then be shuffled."
+    }
+  ]
+}

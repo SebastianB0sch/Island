@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "card_id": 695,
+  "name": "8-Claws Scorpion",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can flip this card into face-down Defense Position once per turn during your Main Phase. When this card targets a face-down Defense Position monster on your opponent's side of the field in battle, the ATK of this card becomes 2400 during that damage calculation only.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "695_hide",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$self",
+          "position": "face_down"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "You can flip this card into face-down Defense Position once per turn during your Main Phase. When this card targets a face-down Defense Position monster on your opponent's side of the field in battle, the ATK of this card becomes 2400 during that damage calculation only."
+    },
+    {
+      "id": "695_sting",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 2400,
+          "mode": "become"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {
+          "position": "face_down"
+        }
+      },
+      "source_text": "You can flip this card into face-down Defense Position once per turn during your Main Phase. When this card targets a face-down Defense Position monster on your opponent's side of the field in battle, the ATK of this card becomes 2400 during that damage calculation only."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "card_id": 961,
+  "name": "Draining Shield",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Negate the attack of 1 of your opponent's monsters and increase your Life Points by an amount equal to the attacking monster's ATK.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "961_drain",
+      "trigger": "on_attack_declared",
+      "operations": [
+        {
+          "op": "negate_attack",
+          "target": "$attacker"
+        },
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "player": "self",
+          "reason": "Draining Shield",
+          "mode": "atk",
+          "of": "$attacker"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "custom": "attack_declared_against_controller"
+      },
+      "source_text": "Negate the attack of 1 of your opponent's monsters and increase your Life Points by an amount equal to the attacking monster's ATK."
+    }
+  ]
+}

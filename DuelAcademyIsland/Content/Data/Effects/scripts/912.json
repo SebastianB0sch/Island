@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "card_id": 912,
+  "name": "Gryphon's Feather Duster",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy all Spell and Trap Cards on your side of the field. Increase your Life Points by the number of destroyed cards x 500 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "912_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_spell_trap",
+            "count": "all",
+            "filter": {
+              "is_self": false
+            }
+          },
+          "reason": "Gryphon's Feather Duster"
+        },
+        {
+          "op": "gain_lp",
+          "amount": 500,
+          "player": "self",
+          "reason": "Gryphon's Feather Duster",
+          "mode": "per_last"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_spell_trap",
+        "count_filter": {
+          "is_self": false
+        },
+        "count_min": 1
+      },
+      "source_text": "Destroy all Spell and Trap Cards on your side of the field. Increase your Life Points by the number of destroyed cards x 500 points."
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 506,
+  "name": "Luminous Soldier",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card battles with a DARK monster, increase the ATK of this card by 500 points during the Damage Step.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "506_light",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "until_end_of_damage_step",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "attribute": "DARK"
+        }
+      },
+      "source_text": "If this card battles with a DARK monster, increase the ATK of this card by 500 points during the Damage Step."
+    }
+  ]
+}

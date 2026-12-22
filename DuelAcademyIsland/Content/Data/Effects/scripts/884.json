@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 884,
+  "name": "Zero Gravity",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Change the battle positions of all face-up monsters on you and your opponent's sides of the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "884_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "all_monsters",
+        "count_filter": {
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "Change the battle positions of all face-up monsters on you and your opponent's sides of the field."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "card_id": 420,
+  "name": "Waboku",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Any damage inflicted by an opponent's monster is decreased to 0 during the turn this card is activated.",
+  "notes": [
+    "All battle damage to its controller becomes 0 this turn; monsters can still be destroyed."
+  ],
+  "scripts": [
+    {
+      "id": "420_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "prevent_battle_damage",
+          "player": "self"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Any damage inflicted by an opponent's monster is decreased to 0 during the turn this card is activated."
+    }
+  ]
+}

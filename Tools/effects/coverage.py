@@ -226,14 +226,6 @@ def render_markdown(payload: dict) -> str:
         "because they are playable from the roster."
     )
     lines.append("")
-    lines.append(
-        "Batch note: at the start of Gate 3.1 the story lane was 213 unique cards / 92 pending. "
-        "Incoming deck data expanded it to 368 unique cards / 119 pending, so the lane totals are "
-        "not like-for-like. Of the original 92-card backlog, 38 are now scripted and 54 remain "
-        "pending."
-    )
-    lines.append("")
-
     lines.append("## Pending by priority")
     lines.append("")
     rows = []
@@ -357,13 +349,7 @@ def render_markdown(payload: dict) -> str:
         "duels and exams; they are still cheaper than the full shop pool."
     )
     lines.append(
-        "3. **Runtime prerequisites.** The largest remaining groups need A04 primitives: "
-        "side-specific Standby triggers, dynamic ATK/DEF, Equip/Field stat application, "
-        "top-of-Deck placement, battle-damage triggers, and token creation. Do not script "
-        "those effects around the gap."
-    )
-    lines.append(
-        "4. **Vanilla/data-covered rows are not scripts.** Ritual Spell procedure text is "
+        "3. **Vanilla/data-covered rows are not scripts.** Ritual Spell procedure text is "
         "covered by `rituals.json`; a summoning-restriction-only monster has no executable "
         "effect. Both are reported as `vanilla`, not `scripted`."
     )

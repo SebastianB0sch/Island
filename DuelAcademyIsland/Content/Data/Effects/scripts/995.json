@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "card_id": 995,
+  "name": "Soul Resurrection",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Special Summon 1 Normal Monster from your Graveyard in Defense Position. When this card is removed from the field, the monster is destroyed. When the monster is destroyed, this card is also destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "995_revive",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "defense",
+          "to": "self"
+        },
+        {
+          "op": "equip",
+          "target": "$last"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "card_type": "Normal Monster"
+        }
+      },
+      "source_text": "Special Summon 1 Normal Monster from your Graveyard in Defense Position. When this card is removed from the field, the monster is destroyed. When the monster is destroyed, this card is also destroyed."
+    },
+    {
+      "id": "995_lapse",
+      "trigger": "on_removed_from_field",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$equipped",
+          "reason": "Soul Resurrection"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Soul Resurrection",
+        "event_source_is_self": true
+      },
+      "source_text": "Special Summon 1 Normal Monster from your Graveyard in Defense Position. When this card is removed from the field, the monster is destroyed. When the monster is destroyed, this card is also destroyed."
+    }
+  ]
+}

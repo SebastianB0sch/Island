@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "card_id": 737,
+  "name": "Dark Snake Syndrome",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict Direct Damage to you and your opponent's Life Points during each of your Standby Phases. The first damage begins at 200 points and is doubled following each of your Standby Phases.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "737_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Inflict Direct Damage to you and your opponent's Life Points during each of your Standby Phases. The first damage begins at 200 points and is doubled following each of your Standby Phases."
+    },
+    {
+      "id": "737_burn",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 200,
+          "player": "both",
+          "reason": "Dark Snake Syndrome",
+          "mode": "doubling",
+          "counter": "syndrome"
+        },
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "syndrome",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "self"
+      },
+      "source_text": "Inflict Direct Damage to you and your opponent's Life Points during each of your Standby Phases. The first damage begins at 200 points and is doubled following each of your Standby Phases."
+    }
+  ]
+}

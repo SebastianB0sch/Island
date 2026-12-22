@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 517,
+  "name": "Woodland Sprite",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Send an Equip Spell Card equipped to this monster to the Graveyard to inflict 500 points of Direct Damage per Equip Spell Card to your opponent's Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "517_harvest",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Woodland Sprite"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "custom": "equipped_to_source"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "self_spell_trap",
+            "count": 1,
+            "filter": {
+              "custom": "equipped_to_source"
+            }
+          }
+        }
+      ],
+      "source_text": "Send an Equip Spell Card equipped to this monster to the Graveyard to inflict 500 points of Direct Damage per Equip Spell Card to your opponent's Life Points."
+    }
+  ]
+}

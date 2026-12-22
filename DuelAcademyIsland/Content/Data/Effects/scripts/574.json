@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 574,
+  "name": "Spring of Rebirth",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Increase your Life Points by 500 points every time monsters return from the field to the owner's hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "574_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "Increase your Life Points by 500 points every time monsters return from the field to the owner's hand."
+    },
+    {
+      "id": "574_heal",
+      "trigger": "on_removed_from_field",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 500,
+          "player": "self",
+          "reason": "Spring of Rebirth"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "card_type": "Monster",
+        "custom": "returned_to_hand"
+      },
+      "source_text": "Increase your Life Points by 500 points every time monsters return from the field to the owner's hand."
+    }
+  ]
+}

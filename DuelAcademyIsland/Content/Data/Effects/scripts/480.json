@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 480,
+  "name": "Bubonic Vermin",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: You can take 1 \"Bubonic Vermin\" card from your Deck and Special Summon it on the field in face-down Defense Position. The Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "480_breed",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "face_down",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "target": {
+        "zone": "self_deck",
+        "count": 1,
+        "filter": {
+          "name": "Bubonic Vermin"
+        }
+      },
+      "source_text": "FLIP: You can take 1 \"Bubonic Vermin\" card from your Deck and Special Summon it on the field in face-down Defense Position. The Deck is then shuffled."
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "card_id": 374,
+  "name": "Scapegoat",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). Place 4 \"Sheep Token\" (Beast-Type/EARTH/1 Star/ATK 0/DEF 0) in Defense Position on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "374_tokens",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 4,
+          "player": "self",
+          "name": "Sheep Token",
+          "monster_type": "Beast",
+          "attribute": "EARTH",
+          "level": 1,
+          "atk": 0,
+          "def": 0,
+          "mode": "no_tribute_summon"
+        },
+        {
+          "op": "summon_lock",
+          "player": "self",
+          "mode": "both"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_max": 1
+      },
+      "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). Place 4 \"Sheep Token\" (Beast-Type/EARTH/1 Star/ATK 0/DEF 0) in Defense Position on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon."
+    }
+  ]
+}

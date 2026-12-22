@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 805,
+  "name": "Miracle Restoring",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Remove 2 Spell Counters on your side of the field. Special Summon 1 \"Dark Magician\" or \"Buster Blader\" from your Graveyard in face-up Attack or Defense Position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "805_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "side_counters_min": 2
+      },
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "any": [
+            {
+              "name": "Dark Magician"
+            },
+            {
+              "name": "Buster Blader"
+            }
+          ]
+        }
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 2,
+          "mode": "side_total"
+        }
+      ],
+      "source_text": "Remove 2 Spell Counters on your side of the field. Special Summon 1 \"Dark Magician\" or \"Buster Blader\" from your Graveyard in face-up Attack or Defense Position."
+    }
+  ]
+}

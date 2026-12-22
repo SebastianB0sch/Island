@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 1014,
+  "name": "Mind on Air",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "As long as this card remains face-up on the field, your opponent must continue to show his/her hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1014_read",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "reveal_hand",
+          "player": "opponent"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "As long as this card remains face-up on the field, your opponent must continue to show his/her hand."
+    }
+  ]
+}

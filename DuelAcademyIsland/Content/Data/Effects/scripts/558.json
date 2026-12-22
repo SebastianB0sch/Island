@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 558,
+  "name": "Shadow of Eyes",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When your opponent Sets a Monster Card in face-down Defense Position, change it to face-up Attack Position. If the Monster Card has a Flip Effect, it is not activated.",
+  "notes": [
+    "The Flip Effect of the monster is not activated."
+  ],
+  "scripts": [
+    {
+      "id": "558_expose",
+      "trigger": "on_set",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$trigger",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "opponent",
+        "card_type": "Monster"
+      },
+      "source_text": "When your opponent Sets a Monster Card in face-down Defense Position, change it to face-up Attack Position. If the Monster Card has a Flip Effect, it is not activated."
+    }
+  ]
+}

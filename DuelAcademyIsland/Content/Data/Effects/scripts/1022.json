@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 1022,
+  "name": "Hammer Shot",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy 1 face-up Attack Position monster with the highest ATK on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1022_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "all_monsters",
+            "count": 1,
+            "filter": {
+              "position": "attack"
+            },
+            "pick": "highest_atk"
+          },
+          "reason": "Hammer Shot"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "all_monsters",
+        "count_filter": {
+          "position": "attack"
+        },
+        "count_min": 1
+      },
+      "source_text": "Destroy 1 face-up Attack Position monster with the highest ATK on the field."
+    }
+  ]
+}

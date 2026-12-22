@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "card_id": 496,
+  "name": "Dust Tornado",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy 1 Spell or Trap Card on your opponent's side of the field. You can then Set 1 Spell or Trap Card from your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "496_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Dust Tornado"
+        },
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Set a Spell or Trap Card from your hand",
+              "condition": {
+                "count_zone": "self_hand",
+                "count_filter": {
+                  "not": {
+                    "card_type": "Monster"
+                  }
+                },
+                "count_min": 1
+              },
+              "operations": [
+                {
+                  "op": "set",
+                  "target": {
+                    "zone": "self_hand",
+                    "count": 1,
+                    "filter": {
+                      "not": {
+                        "card_type": "Monster"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "Do not Set a card",
+              "operations": [
+                {
+                  "op": "none"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "opponent_spell_trap",
+        "count": 1
+      },
+      "source_text": "Destroy 1 Spell or Trap Card on your opponent's side of the field. You can then Set 1 Spell or Trap Card from your hand."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "card_id": 453,
+  "name": "Sonic Bird",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card is summoned (excluding Special Summon), you may move 1 Ritual Spell Card from your Deck to your hand.  The Deck is then shuffled.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "453_song_normal_summon",
+      "trigger": "on_normal_summon",
+      "operations": [
+        {
+          "op": "search",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "card_type": "Spell",
+              "custom": "ritual_spell"
+            }
+          },
+          "destination": "hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "When this card is summoned (excluding Special Summon), you may move 1 Ritual Spell Card from your Deck to your hand.  The Deck is then shuffled."
+    },
+    {
+      "id": "453_song_flip_summon",
+      "trigger": "on_flip_summon",
+      "operations": [
+        {
+          "op": "search",
+          "target": {
+            "zone": "self_deck",
+            "count": 1,
+            "filter": {
+              "card_type": "Spell",
+              "custom": "ritual_spell"
+            }
+          },
+          "destination": "hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "When this card is summoned (excluding Special Summon), you may move 1 Ritual Spell Card from your Deck to your hand.  The Deck is then shuffled."
+    }
+  ]
+}

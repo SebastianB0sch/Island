@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "card_id": 901,
+  "name": "Balloon Lizard",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Put 1 counter on this card during each of your Standby Phases. When this card is destroyed, inflict damage equal to the number of counters x 400 points to the controller of the card that destroyed this card.",
+  "notes": [
+    "The damage goes to the opponent."
+  ],
+  "scripts": [
+    {
+      "id": "901_inflate",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "balloon",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self"
+      },
+      "source_text": "Put 1 counter on this card during each of your Standby Phases. When this card is destroyed, inflict damage equal to the number of counters x 400 points to the controller of the card that destroyed this card."
+    },
+    {
+      "id": "901_pop",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 400,
+          "player": "opponent",
+          "reason": "Balloon Lizard",
+          "mode": "per_counter",
+          "counter": "balloon"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Balloon Lizard",
+        "event_source_is_self": true
+      },
+      "source_text": "Put 1 counter on this card during each of your Standby Phases. When this card is destroyed, inflict damage equal to the number of counters x 400 points to the controller of the card that destroyed this card."
+    }
+  ]
+}

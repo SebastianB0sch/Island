@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "card_id": 713,
+  "name": "Toon Goblin Attack Force",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn.",
+  "notes": [
+    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+  ],
+  "scripts": [
+    {
+      "id": "713_direct",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_directly",
+          "target": "$self"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_spell_trap",
+            "count_filter": {
+              "name": "Toon World",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_filter": {
+              "name_contains": "Toon"
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn."
+    },
+    {
+      "id": "713_slow",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": "$self",
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "summoned_this_turn": true
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn."
+    },
+    {
+      "id": "713_fade",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Toon Goblin Attack Force"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Toon World",
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        },
+        "field_scan": true
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn."
+    },
+    {
+      "id": "713_rest",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "battle_position_lock",
+          "target": "$self",
+          "mode": "defense_at_end"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot attack during the turn that it is Normal Summoned, Flip Summoned, or Special Summoned. When \"Toon World\" on the field is destroyed, this card is also destroyed. If \"Toon World\" is on your side of the field and your opponent does not control a Toon Monster, this card can attack your opponent's Life Points directly. If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and you cannot change this Battle Position until the end of your next turn."
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "card_id": 1036,
+  "name": "Tricky's Magic 4",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Activate by sending one \"Tricky\" card that is face up on your field to the Graveyard. When activating this card, only the monsters that are in your opponent's field are Special Summoned in Defensive Position as \"Tricky Tokens\" (Magic User Type/WIND/5 Star/ATK 2000/DEF 1200). These Tokens cannot attack.",
+  "notes": [
+    "One Token per monster on the opponent's side of the field."
+  ],
+  "scripts": [
+    {
+      "id": "1036_tokens",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 1,
+          "count_zone": "opponent_monster",
+          "player": "self",
+          "name": "Tricky Token",
+          "monster_type": "Spellcaster",
+          "attribute": "WIND",
+          "level": 5,
+          "atk": 2000,
+          "def": 1200,
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Tricky",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Tricky",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "source_text": "Activate by sending one \"Tricky\" card that is face up on your field to the Graveyard. When activating this card, only the monsters that are in your opponent's field are Special Summoned in Defensive Position as \"Tricky Tokens\" (Magic User Type/WIND/5 Star/ATK 2000/DEF 1200). These Tokens cannot attack."
+    }
+  ]
+}

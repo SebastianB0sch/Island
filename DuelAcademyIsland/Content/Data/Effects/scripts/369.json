@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 369,
+  "name": "Multiply",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 face-up \"Kuriboh\" as a Tribute. Place a \"Kuriboh Token\" (Fiend-Type/DARK/1 Star/ATK 300/DEF 200) in Defense Position on each open Monster Card Zone. These tokens cannot be used as Tribute Monsters.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "369_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "summon_token",
+          "count": 5,
+          "player": "self",
+          "name": "Kuriboh Token",
+          "monster_type": "Fiend",
+          "attribute": "DARK",
+          "level": 1,
+          "atk": 300,
+          "mode": "no_tribute_summon",
+          "def": 200
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "name": "Kuriboh",
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1,
+            "filter": {
+              "name": "Kuriboh",
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "source_text": "Offer 1 face-up \"Kuriboh\" as a Tribute. Place a \"Kuriboh Token\" (Fiend-Type/DARK/1 Star/ATK 300/DEF 200) in Defense Position on each open Monster Card Zone. These tokens cannot be used as Tribute Monsters."
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 640,
+  "name": "Enchanted Arrow",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroys all face-up Spell Cards controlled by your opponent on the Field. For each Spell Card destroyed, your opponent receives 500 damage.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "640_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_spell_trap",
+            "count": "all",
+            "filter": {
+              "card_type": "Spell",
+              "face_up": true
+            }
+          },
+          "reason": "Enchanted Arrow"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Enchanted Arrow",
+          "mode": "per_last"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_spell_trap",
+        "count_filter": {
+          "card_type": "Spell",
+          "face_up": true
+        },
+        "count_min": 1
+      },
+      "source_text": "Destroys all face-up Spell Cards controlled by your opponent on the Field. For each Spell Card destroyed, your opponent receives 500 damage."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 400,
+  "name": "Call of the Dark",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "All monsters restored with \"Monster Reborn\" are sent to the Graveyard. \"Monster Reborn\" also cannot be played as long as this card remains on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "400_return",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "send_to_graveyard",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "summoned_by": "Monster Reborn"
+            }
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "All monsters restored with \"Monster Reborn\" are sent to the Graveyard. \"Monster Reborn\" also cannot be played as long as this card remains on the field."
+    },
+    {
+      "id": "400_silence",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "lock_card",
+          "name": "Monster Reborn"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "All monsters restored with \"Monster Reborn\" are sent to the Graveyard. \"Monster Reborn\" also cannot be played as long as this card remains on the field."
+    }
+  ]
+}

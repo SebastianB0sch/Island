@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 673,
+  "name": "Zolga",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The controller of this card increases his/her Life Points by 2000 points when this monster is offered as a Tribute for a successful Tribute Summon or Set.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "673_heal",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 2000,
+          "player": "self",
+          "reason": "Zolga"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "reason": "tribute summon"
+      },
+      "source_text": "The controller of this card increases his/her Life Points by 2000 points when this monster is offered as a Tribute for a successful Tribute Summon or Set."
+    }
+  ]
+}

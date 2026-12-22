@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "card_id": 468,
+  "name": "Attack and Receive",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when you take damage to your Life Points. Inflict 700 points of Direct Damage to your opponent's Life Points. In addition, inflict 300 points of Direct Damage to your opponent's Life Points per card if there are additional \"Attack and Receive\"cards in your Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "468_return",
+      "trigger": "on_damage_taken",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 700,
+          "player": "opponent",
+          "reason": "Attack and Receive"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Attack and Receive",
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "name": "Attack and Receive"
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_self"
+      },
+      "source_text": "You can activate this card when you take damage to your Life Points. Inflict 700 points of Direct Damage to your opponent's Life Points. In addition, inflict 300 points of Direct Damage to your opponent's Life Points per card if there are additional \"Attack and Receive\"cards in your Graveyard."
+    }
+  ]
+}

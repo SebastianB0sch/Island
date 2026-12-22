@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 346,
+  "name": "Chimera the Flying Mythical Beast",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Gazelle the King of Mythical Beasts\" + \"Berfomet\" When this card is destroyed, you can Special Summon either \"Gazelle the King of Mythical Beasts\" or \"Berfomet\" from your Graveyard, and place it on the field face-up in either Attack or Defense position.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "346_split",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$target",
+          "position": "choose",
+          "to": "self"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "name": "Chimera the Flying Mythical Beast",
+        "event_source_is_self": true
+      },
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "any": [
+            {
+              "name": "Gazelle the King of Mythical Beasts"
+            },
+            {
+              "name": "Berfomet"
+            }
+          ]
+        }
+      },
+      "source_text": "\"Gazelle the King of Mythical Beasts\" + \"Berfomet\" When this card is destroyed, you can Special Summon either \"Gazelle the King of Mythical Beasts\" or \"Berfomet\" from your Graveyard, and place it on the field face-up in either Attack or Defense position."
+    }
+  ]
+}

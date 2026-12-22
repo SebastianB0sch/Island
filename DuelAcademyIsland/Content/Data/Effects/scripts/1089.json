@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "card_id": 1089,
+  "name": "A Feather of the Phoenix",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Discard 1 card from your hand. Select 1 card from your Graveyard and return it to the top of your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1089_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1
+          },
+          "destination": "deck_top",
+          "reason": "A Feather of the Phoenix"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "hand_min": 2
+          },
+          {
+            "graveyard_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": {
+            "zone": "self_hand",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Discard 1 card from your hand. Select 1 card from your Graveyard and return it to the top of your Deck."
+    }
+  ]
+}

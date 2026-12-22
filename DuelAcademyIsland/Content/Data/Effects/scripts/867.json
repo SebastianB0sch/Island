@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "card_id": 867,
+  "name": "Gren Maju Da Eiza",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The ATK and the DEF of this card become the number of your cards removed from play x 400 points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "867_void",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 400,
+          "mode": "per_card",
+          "count_zone": "self_banished"
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 400,
+          "mode": "per_card",
+          "count_zone": "self_banished"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "The ATK and the DEF of this card become the number of your cards removed from play x 400 points."
+    }
+  ]
+}

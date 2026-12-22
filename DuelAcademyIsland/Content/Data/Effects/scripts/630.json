@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 630,
+  "name": "Deal of Phantom",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 1 monster face-up on the field. Increase the selected monster's ATK by 100 points for each monster in your Graveyard during the turn this card is activated. The number of monster is applied when this card is activated.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "630_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$target",
+          "amount": 100,
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "card_type": "Monster"
+          }
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_graveyard",
+        "count_filter": {
+          "card_type": "Monster"
+        },
+        "count_min": 1
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "Select 1 monster face-up on the field. Increase the selected monster's ATK by 100 points for each monster in your Graveyard during the turn this card is activated. The number of monster is applied when this card is activated."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card_id": 1135,
+  "name": "Legendary Black Belt",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only equip this card to \"Chu-Ske the Mouse Fighter\", \"Monk Fighter\", or \"Master Monk\". When the equipped monster destroys your opponent's monster and sends it to the Graveyard as a result of battle, inflict damage to your opponent's Life Points equal to the DEF of the destroyed monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1135_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "any": [
+            {
+              "name": "Chu-Ske the Mouse Fighter"
+            },
+            {
+              "name": "Monk Fighter"
+            },
+            {
+              "name": "Master Monk"
+            }
+          ]
+        }
+      },
+      "source_text": "You can only equip this card to \"Chu-Ske the Mouse Fighter\", \"Monk Fighter\", or \"Master Monk\". When the equipped monster destroys your opponent's monster and sends it to the Graveyard as a result of battle, inflict damage to your opponent's Life Points equal to the DEF of the destroyed monster."
+    },
+    {
+      "id": "1135_burn",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "opponent",
+          "reason": "Legendary Black Belt",
+          "mode": "base_def",
+          "of": "$trigger"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "equipped_is_event_source",
+        "field_scan": true
+      },
+      "source_text": "You can only equip this card to \"Chu-Ske the Mouse Fighter\", \"Monk Fighter\", or \"Master Monk\". When the equipped monster destroys your opponent's monster and sends it to the Graveyard as a result of battle, inflict damage to your opponent's Life Points equal to the DEF of the destroyed monster."
+    }
+  ]
+}

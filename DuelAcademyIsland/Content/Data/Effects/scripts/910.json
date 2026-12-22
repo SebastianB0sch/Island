@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 910,
+  "name": "Getsu Fuhma",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If a monster that battles with this monster is a Fiend or Zombie-Type monster, destroy that monster at the end of the Damage Step.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "910_exorcise",
+      "trigger": "on_damage_step_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$battle_opponent",
+          "reason": "Getsu Fuhma"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "battle_opponent": {
+          "any": [
+            {
+              "monster_type": "Fiend"
+            },
+            {
+              "monster_type": "Zombie"
+            }
+          ]
+        }
+      },
+      "source_text": "If a monster that battles with this monster is a Fiend or Zombie-Type monster, destroy that monster at the end of the Damage Step."
+    }
+  ]
+}

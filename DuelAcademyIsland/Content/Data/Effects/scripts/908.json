@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 908,
+  "name": "Guardian Angel Joan",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card destroys a monster and sends it to the Graveyard as a result of battle, increase your Life Points by an amount equal to the original ATK of the destroyed monster.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "908_heal",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "player": "self",
+          "reason": "Guardian Angel Joan",
+          "mode": "base_atk",
+          "of": "$trigger"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "battle_involving_self"
+      },
+      "source_text": "When this card destroys a monster and sends it to the Graveyard as a result of battle, increase your Life Points by an amount equal to the original ATK of the destroyed monster."
+    }
+  ]
+}

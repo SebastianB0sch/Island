@@ -13,6 +13,7 @@
 #include "DAIslandSubsystem.h"
 #include "DADeckLogic.h"
 #include "DALocationVolume.h"
+#include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DASaveGame.h"
 #include "DASettings.h"
@@ -761,6 +762,31 @@ bool ADAHUD::StartExamTimedDuel(const FDuelScenario& Scenario, FString& OutError
 	return DuelUI->StartScenarioDuel(Scenario, TEXT("timed_puzzle"), true, OutError);
 }
 
+bool ADAHUD::StartExamPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+	int32 TurnLimit, float TimeLimitSeconds, FString& OutError)
+{
+	OutError.Reset();
+	if (IsTitleOpen() || IsDuelOpen())
+	{
+		OutError = TEXT("Another duel screen is already open.");
+		return false;
+	}
+	const UDADeckLogic* DeckLogic = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDADeckLogic>() : nullptr;
+	FString PlayerDeckId;
+	if (!DeckLogic || !DeckLogic->PrepareActiveDuelDeck(PlayerDeckId, OutError))
+	{
+		OutError = OutError.IsEmpty() ? FString(TEXT("Your active Deck is unavailable."))
+			: FString::Printf(TEXT("Fix your active Deck first. %s"), *OutError);
+		return false;
+	}
+	if (!DuelUI.IsValid())
+	{
+		DuelUI = MakeUnique<FDADuelUI>(this);
+	}
+	return DuelUI->StartPracticalDuel(OpponentId, OpponentName, OpponentDeckId, PlayerDeckId,
+		TurnLimit, TimeLimitSeconds, OutError);
+}
+
 bool ADAHUD::IsExamTimedDuelOpen() const
 {
 	return DuelUI.IsValid() && DuelUI->IsOpen() && DuelUI->IsScenarioDuelActive();
@@ -988,6 +1014,17 @@ void ADAHUD::HandlePDAAction(FName ActionId, const FString& Payload)
 	{
 		ClosePDA();
 		OpenExam();
+		return;
+	}
+	if (Action == TEXT("mail.duel"))
+	{
+		const UDAOpponentSubsystem* Opponents = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
+		if (const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(Payload) : nullptr)
+		{
+			const FString OpponentId = Opponent->Id;
+			OpenDuelDeckSelect(OpponentId, Opponent->Name, Opponent->DefaultDeck);
+			if (DuelUI.IsValid()) DuelUI->SetDuelRequest(OpponentId);
+		}
 		return;
 	}
 	if (Action == TEXT("mail.open"))

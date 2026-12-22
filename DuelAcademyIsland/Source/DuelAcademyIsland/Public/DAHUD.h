@@ -53,7 +53,7 @@ public:
 	bool IsGameplayUIOpen() const { return IsShopOpen() || IsDeckEditorOpen() || IsExamOpen(); }
 	bool IsModalOpen() const { return bMapOpen || bHelpOpen || IsDuelOpen() || IsPDAOpen() || IsDialogueOpen() || IsTitleOpen() || IsGameplayUIOpen(); }
 
-	/** Opens the starter-deck picker for a duel against the given opponent. */
+	/** Opens the deck picker (own decks and starters) for a duel against the given opponent. */
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy|Duel")
 	void OpenDuelDeckSelect(const FString& OpponentId = TEXT("jaden"),
 		const FString& OpponentName = TEXT("Jaden Yuki"), const FString& OpponentDeckId = TEXT("jaden"),
@@ -64,6 +64,10 @@ public:
 
 	/** Starts the exam's timed puzzle as a fixed scenario without a deck picker. */
 	bool StartExamTimedDuel(const FDuelScenario& Scenario, FString& OutError);
+	/** Starts the exam's practical duel with the player's active deck. */
+	bool StartExamPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
+		int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
+	/** True while the timed puzzle or the practical duel is on screen. */
 	bool IsExamTimedDuelOpen() const;
 	bool ConsumeExamTimedDuelResult(FDAScenarioDuelResult& OutResult);
 	void AbortExamTimedDuel();

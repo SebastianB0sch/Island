@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 446,
+  "name": "Karate Man",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Once per turn, the original ATK of this card can be doubled. When this effect is applied, the card is immediately destroyed at the end of the turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "446_focus",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 0,
+          "mode": "base_atk",
+          "of": "$self"
+        },
+        {
+          "op": "destroy_at_end",
+          "target": "$self"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "Once per turn, the original ATK of this card can be doubled. When this effect is applied, the card is immediately destroyed at the end of the turn."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 1030,
+  "name": "Cemetary Bomb",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 100 points of damage to your opponent's Life Points for each card in his/her Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1030_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 100,
+          "player": "opponent",
+          "reason": "Cemetary Bomb",
+          "mode": "per_card",
+          "count_zone": "opponent_graveyard"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "opponent_graveyard",
+        "count_min": 1
+      },
+      "source_text": "Inflict 100 points of damage to your opponent's Life Points for each card in his/her Graveyard."
+    }
+  ]
+}

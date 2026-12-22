@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "card_id": 870,
+  "name": "Heart of the Underdog",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Draw Phase, if the card you draw is a Normal Monster Card, you can draw 1 more card by showing the card to your opponent.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "870_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "During your Draw Phase, if the card you draw is a Normal Monster Card, you can draw 1 more card by showing the card to your opponent."
+    },
+    {
+      "id": "870_draw",
+      "trigger": "on_draw",
+      "operations": [
+        {
+          "op": "draw",
+          "count": 1,
+          "player": "self",
+          "reason": "Heart of the Underdog"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "self",
+        "card_type": "Normal Monster",
+        "custom": "draw_phase"
+      },
+      "source_text": "During your Draw Phase, if the card you draw is a Normal Monster Card, you can draw 1 more card by showing the card to your opponent."
+    }
+  ]
+}

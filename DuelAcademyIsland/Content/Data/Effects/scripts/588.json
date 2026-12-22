@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "card_id": 588,
+  "name": "The Forgiving Maiden",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer this face-up card as a Tribute to return 1 of your monsters destroyed in battle during this turn to your hand.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "588_forgive",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "return_to_hand",
+          "target": "$target"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster",
+            "custom": "ignition_main_phase"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "battle_destroyed_this_turn": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": "$self"
+        }
+      ],
+      "target": {
+        "zone": "self_graveyard",
+        "count": 1,
+        "filter": {
+          "battle_destroyed_this_turn": true
+        }
+      },
+      "source_text": "Offer this face-up card as a Tribute to return 1 of your monsters destroyed in battle during this turn to your hand."
+    }
+  ]
+}

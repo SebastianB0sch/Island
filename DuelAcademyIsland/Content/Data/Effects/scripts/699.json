@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "card_id": 699,
+  "name": "Don Zaloog",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can select and activate 1 of the following effects:ð®Select 1 card from your opponent's hand randomly and discard it to the Graveyard.ð®Send 2 cards from the top of your opponent's Deck to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "699_raid",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "choose",
+          "options": [
+            {
+              "label": "Discard 1 random card from the opponent's hand",
+              "operations": [
+                {
+                  "op": "discard",
+                  "player": "opponent",
+                  "mode": "random",
+                  "count": 1,
+                  "reason": "Don Zaloog"
+                }
+              ],
+              "condition": {
+                "opponent_hand_min": 1
+              }
+            },
+            {
+              "label": "Send the top 2 cards of the opponent's Deck to the Graveyard",
+              "operations": [
+                {
+                  "op": "mill",
+                  "count": 2,
+                  "player": "opponent",
+                  "reason": "Don Zaloog"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "damage_to_opponent"
+      },
+      "source_text": "When this card inflicts Battle Damage to your opponent's Life Points, you can select and activate 1 of the following effects:ð®Select 1 card from your opponent's hand randomly and discard it to the Graveyard.ð®Send 2 cards from the top of your opponent's Deck to the Graveyard."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 408,
+  "name": "Magical Thorn",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can inflict 500 points of damage per card to your opponent's Life Points when your opponent's cards are discarded to the Graveyard by the effects of Spell, Trap or Effect Monster Cards.",
+  "notes": [
+    "Discards to the hand limit and as a cost also count."
+  ],
+  "scripts": [
+    {
+      "id": "408_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "You can inflict 500 points of damage per card to your opponent's Life Points when your opponent's cards are discarded to the Graveyard by the effects of Spell, Trap or Effect Monster Cards."
+    },
+    {
+      "id": "408_thorn",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Magical Thorn"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "custom": "discarded",
+        "controller": "opponent"
+      },
+      "source_text": "You can inflict 500 points of damage per card to your opponent's Life Points when your opponent's cards are discarded to the Graveyard by the effects of Spell, Trap or Effect Monster Cards."
+    }
+  ]
+}

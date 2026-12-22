@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "card_id": 1164,
+  "name": "Spark Gun",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can only equip this card to \"Elemental Hero Sparkman\". During the Main Phase of your turn, you can change the battle position of 1 face-up monster. After you use this effect 3 times, destroy this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1164_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "name": "Elemental Hero Sparkman"
+        }
+      },
+      "source_text": "You can only equip this card to \"Elemental Hero Sparkman\". During the Main Phase of your turn, you can change the battle position of 1 face-up monster. After you use this effect 3 times, destroy this card."
+    },
+    {
+      "id": "1164_spark",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": "$target"
+        },
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "spark",
+          "amount": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "You can only equip this card to \"Elemental Hero Sparkman\". During the Main Phase of your turn, you can change the battle position of 1 face-up monster. After you use this effect 3 times, destroy this card."
+    },
+    {
+      "id": "1164_spent",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "has_counter": {
+          "counter": "spark",
+          "min": 3
+        }
+      },
+      "source_text": "You can only equip this card to \"Elemental Hero Sparkman\". During the Main Phase of your turn, you can change the battle position of 1 face-up monster. After you use this effect 3 times, destroy this card."
+    }
+  ]
+}

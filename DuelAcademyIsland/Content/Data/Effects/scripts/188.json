@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "card_id": 188,
+  "name": "Thunder Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Discard this card from your hand to the Graveyard to add up to 2 \"Thunder Dragon\" cards from your Deck to your hand. Your Deck is then shuffled. This effect is activated only during a Main Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "188_call",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "search",
+          "target": {
+            "zone": "self_deck",
+            "count": {
+              "min": 1,
+              "max": 2
+            },
+            "filter": {
+              "name": "Thunder Dragon"
+            }
+          },
+          "destination": "hand"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "zone": "self_hand",
+        "phase": "main",
+        "all": [
+          {
+            "count_zone": "self_deck",
+            "count_filter": {
+              "name": "Thunder Dragon"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "discard",
+          "target": "$self"
+        }
+      ],
+      "source_text": "Discard this card from your hand to the Graveyard to add up to 2 \"Thunder Dragon\" cards from your Deck to your hand. Your Deck is then shuffled. This effect is activated only during a Main Phase."
+    }
+  ]
+}

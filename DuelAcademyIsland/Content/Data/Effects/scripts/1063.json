@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "card_id": 1063,
+  "name": "Mokey Mokey Smackdown",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "While a face-up \"Mokey Mokey\" is on your side of the field, if a Fairy-Type monster on your side of the field is destroyed, the ATK of all \"Mokey Mokey\" on your side of the field becomes 3000 until the End Phase of this turn.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1063_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "While a face-up \"Mokey Mokey\" is on your side of the field, if a Fairy-Type monster on your side of the field is destroyed, the ATK of all \"Mokey Mokey\" on your side of the field becomes 3000 until the End Phase of this turn."
+    },
+    {
+      "id": "1063_rage",
+      "trigger": "on_destroy",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": {
+            "zone": "self_monster",
+            "count": "all",
+            "filter": {
+              "name": "Mokey Mokey",
+              "face_up": true
+            }
+          },
+          "amount": 3000,
+          "mode": "become"
+        }
+      ],
+      "duration": "until_end_of_turn",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "source": {
+              "controller": "self",
+              "face_up": true,
+              "zone": "self_spell_trap"
+            },
+            "field_scan": true,
+            "controller": "self",
+            "monster_type": "Fairy"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Mokey Mokey",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "While a face-up \"Mokey Mokey\" is on your side of the field, if a Fairy-Type monster on your side of the field is destroyed, the ATK of all \"Mokey Mokey\" on your side of the field becomes 3000 until the End Phase of this turn."
+    }
+  ]
+}

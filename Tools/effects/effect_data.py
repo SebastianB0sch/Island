@@ -30,14 +30,24 @@ MANIFEST_PATH = EFFECTS_DIR / "card_effect_manifest.json"
 CANDIDATES_PATH = EFFECTS_DIR / "fusion_candidates.json"
 TIER1_PATH = EFFECTS_DIR / "tier1_cards.json"
 LEGAL_CARDS_PATH = EFFECTS_DIR / "legal_cards.json"
+ENGINE_PRIVATE = ROOT / "DuelAcademyIsland" / "Source" / "DuelAcademyIsland" / "Private"
+#: Engine sources that resolve cards in C++.  The AI and diagnostics files name
+#: cards too, but naming a card there does not implement it.
 ENGINE_CPP = (
-    ROOT
-    / "DuelAcademyIsland"
-    / "Source"
-    / "DuelAcademyIsland"
-    / "Private"
-    / "DADuelEngine.cpp"
+    ENGINE_PRIVATE / "DADuelEngine.cpp",
+    ENGINE_PRIVATE / "DADuelEngineSummons.cpp",
 )
+
+#: Cards the rules engine resolves by name outside the four starter decks, and where.
+ENGINE_CARDS = {
+    17: "DADuelEngine.cpp", 31: "DADuelEngineCounters.cpp", 394: "DADuelEngineCounters.cpp",
+    395: "DADuelEngineCounters.cpp", 396: "DADuelEngineCounters.cpp", 423: "DADuelEngineCounters.cpp",
+    550: "DADuelEngine.cpp", 613: "DADuelEngine.cpp", 627: "DADuelEngineCounters.cpp", 768: "DADuelEngine.cpp",
+    800: "DADuelEngineCounters.cpp", 807: "DADuelEngineCounters.cpp", 844: "DADuelEngineSummons.cpp",
+    918: "DADuelEngineSummons.cpp", 927: "DADuelEngineCounters.cpp", 962: "DADuelEngineCounters.cpp",
+    1058: "DADuelEngineCounters.cpp", 1142: "DADuelEngineCounters.cpp", 1143: "DADuelEngineCounters.cpp",
+    1067: "DADuelEngineCounters.cpp", 1156: "DADuelEngineSummons.cpp", 1159: "DADuelEngineSummons.cpp",
+}
 
 OPTIONAL_USAGE_DIRS = [
     DATA / "Decks",
@@ -195,17 +205,13 @@ def ritual_has_effect(card: dict) -> bool:
 def engine_name_literals() -> set[str]:
     """Names passed to TEXT(...) in the current engine.
 
-    The 137-card tier 0 baseline is the union of the four decks. 109 of those
-    cards are credited as `engine_cpp` in the coverage manifest; the remaining
-    28 have no scripted effect to credit: 27 are Normal Monsters and one is
-    the effect-free Fusion Monster 319, both covered by the generic
-    engine/fusion-data rules. This scanner is read-only and intentionally
-    loose: Tier 0 coverage is only credited when a card also passes the
-    vanilla test, so a name literal alone never counts as scripting.
+    Cards handled by name in C++ are credited as `engine_cpp` in the coverage
+    manifest. This scanner is read-only and intentionally loose: a name literal
+    alone never counts as scripting.
     """
-    if not ENGINE_CPP.exists():
-        return set()
-    source = ENGINE_CPP.read_text(encoding="utf-8", errors="replace")
+    source = "\n".join(
+        path.read_text(encoding="utf-8", errors="replace") for path in ENGINE_CPP if path.exists()
+    )
     return set(re.findall(r'TEXT\("((?:[^"\\]|\\.)*)"\)', source))
 
 
@@ -744,6 +750,15 @@ def classify_card(
         implementation = "engine_cpp"
         covered_by = "DuelAcademyIsland/Source/DuelAcademyIsland/Private/DADuelEngine.cpp"
         reason = "137-card regression baseline: exact-name handler in DADuelEngine.cpp"
+
+    if status == "pending" and card_id in ENGINE_CARDS:
+        source = ENGINE_PRIVATE / ENGINE_CARDS[card_id]
+        # Never credit a handler that has been removed from the engine.
+        if f'TEXT("{card.get("name")}")' in source.read_text(encoding="utf-8", errors="replace"):
+            status = "scripted"
+            implementation = "engine_cpp"
+            covered_by = f"DuelAcademyIsland/Source/DuelAcademyIsland/Private/{source.name}"
+            reason = f"exact-name handler in {source.name}"
 
     result = {
         "id": card_id,

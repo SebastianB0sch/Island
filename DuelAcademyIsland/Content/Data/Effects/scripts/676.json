@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "card_id": 676,
+  "name": "Gradius' Option",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed.",
+  "notes": [
+    "Follows any face-up Gradius on its side, at that card's printed ATK and DEF."
+  ],
+  "scripts": [
+    {
+      "id": "676_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Gradius",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed."
+    },
+    {
+      "id": "676_mirror",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1200,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Gradius",
+            "face_up": true
+          }
+        },
+        {
+          "op": "modify_def",
+          "target": "$self",
+          "amount": 800,
+          "mode": "per_card",
+          "count_zone": "self_monster",
+          "count_filter": {
+            "name": "Gradius",
+            "face_up": true
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed."
+    },
+    {
+      "id": "676_bond",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Gradius",
+              "face_up": true
+            },
+            "count_max": 0
+          }
+        ]
+      },
+      "source_text": "This monster can only be Special Summoned by selecting 1 \"Gradius\" on your side of the field. The ATK and DEF of this monster is always applied to the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is destroyed or removed from the field, this card is also destroyed."
+    }
+  ]
+}

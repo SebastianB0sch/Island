@@ -342,6 +342,7 @@ Activation of rows is reported through `OnAction(FName ActionId, const FString& 
 | `calendar.select` | day number | Calendar day activated | A02 |
 | `deck.open` | deck id | Deck row activated | HUD closes the PDA and opens `DADeckUI` |
 | `exam.open` | empty | Exam-day calendar cell activated | HUD closes the PDA and opens `FDAExamUI` |
+| `mail.duel` | contact id | A duel request, or the challenge row of a contact, activated | HUD opens the duel deck picker; the request is used up when the duel has a result |
 | `mail.open` | mail id | Mail row activated | A02 read state (`MarkEmailRead`); body is shown in the detail pane |
 | `save.slot` | `save:<slot>` / `load:<slot>` | Empty save row activated / occupied row confirmed | HUD calls A02 `SaveSlot` / `LoadSlot` |
 | `options.changed` | `id=value` (`text_speed=Fast`) | Options row cycled | A02 + HUD applies |

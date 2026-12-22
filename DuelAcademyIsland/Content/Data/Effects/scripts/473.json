@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "card_id": 473,
+  "name": "Skull Invitation",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Every time a card is sent to the Graveyard, inflict 300 points of Direct Damage to its owner's Life Points per card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "473_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Every time a card is sent to the Graveyard, inflict 300 points of Direct Damage to its owner's Life Points per card."
+    },
+    {
+      "id": "473_own",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "self",
+          "reason": "Skull Invitation"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "self"
+      },
+      "source_text": "Every time a card is sent to the Graveyard, inflict 300 points of Direct Damage to its owner's Life Points per card."
+    },
+    {
+      "id": "473_foe",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 300,
+          "player": "opponent",
+          "reason": "Skull Invitation"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_spell_trap"
+        },
+        "field_scan": true,
+        "controller": "opponent"
+      },
+      "source_text": "Every time a card is sent to the Graveyard, inflict 300 points of Direct Damage to its owner's Life Points per card."
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "card_id": 1011,
+  "name": "Element Dragon",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field:ð®FIRE: Increase the ATK of this card by 500 points.ð®WIND: If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1011_fire",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "FIRE",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field:ð®FIRE: Increase the ATK of this card by 500 points.ð®WIND: If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row."
+    },
+    {
+      "id": "1011_wind",
+      "trigger": "on_battle_destroy_by_attacker",
+      "operations": [
+        {
+          "op": "extra_attack",
+          "target": "$self",
+          "count": 1
+        }
+      ],
+      "duration": "until_end_of_battle_phase",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "custom": "battle_involving_self",
+            "event_source_is_self": true
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "attribute": "WIND",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "custom": "self_attacking"
+          }
+        ]
+      },
+      "source_text": "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field:ð®FIRE: Increase the ATK of this card by 500 points.ð®WIND: If this card destroyed your opponent's monster as a result of battle, it can attack once again in a row."
+    }
+  ]
+}

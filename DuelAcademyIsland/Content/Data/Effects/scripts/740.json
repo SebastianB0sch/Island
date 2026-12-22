@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "card_id": 740,
+  "name": "Metamorphosis",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Offer 1 monster on your side of the field as a Tribute to Special Summon 1 Fusion Monster of the same Level in face-up Attack or Defense Position from your Fusion Deck. Monsters used for a Tribute Summon or that are offered as Tributes due to other card's effects are excluded.",
+  "notes": [
+    "A Tribute without a Fusion Monster of its Level summons nothing."
+  ],
+  "scripts": [
+    {
+      "id": "740_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": {
+            "zone": "self_extra",
+            "count": 1,
+            "filter": {
+              "card_type": "Fusion Monster",
+              "ref": "same_level"
+            }
+          },
+          "position": "choose",
+          "to": "self",
+          "mode": "ignore_summon_conditions"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_monster",
+        "count_min": 1
+      },
+      "cost": [
+        {
+          "op": "tribute",
+          "target": {
+            "zone": "self_monster",
+            "count": 1
+          }
+        }
+      ],
+      "source_text": "Offer 1 monster on your side of the field as a Tribute to Special Summon 1 Fusion Monster of the same Level in face-up Attack or Defense Position from your Fusion Deck. Monsters used for a Tribute Summon or that are offered as Tributes due to other card's effects are excluded."
+    }
+  ]
+}

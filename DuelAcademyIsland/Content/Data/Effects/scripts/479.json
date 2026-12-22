@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "card_id": 479,
+  "name": "Morphing Jar #2",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "FLIP: Return all Monster Cards on the field to their respective Decks and shuffle them. You and your opponent then pick up cards until you both have the same number of Monster Cards that were returned to each Deck. Special Summon the monsters of Level 4 or lower on the field in face-down Defense Position. Any other cards picked up are discarded to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "479_shuffle",
+      "trigger": "on_flip",
+      "operations": [
+        {
+          "op": "recycle_monsters"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster"
+      },
+      "source_text": "FLIP: Return all Monster Cards on the field to their respective Decks and shuffle them. You and your opponent then pick up cards until you both have the same number of Monster Cards that were returned to each Deck. Special Summon the monsters of Level 4 or lower on the field in face-down Defense Position. Any other cards picked up are discarded to the Graveyard."
+    }
+  ]
+}

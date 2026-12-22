@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 526,
+  "name": "Gearfried the Iron Knight",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Any Equip Card this card is equipped with is automatically destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "526_shed",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct",
+          "target": {
+            "zone": "all_spell_traps",
+            "count": "all",
+            "filter": {
+              "custom": "equipped_to_source"
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "Any Equip Card this card is equipped with is automatically destroyed."
+    }
+  ]
+}

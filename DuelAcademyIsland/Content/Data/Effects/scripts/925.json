@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "card_id": 925,
+  "name": "DNA Transplant",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Declare 1 Attribute when you activate this card. As long as this card remains face-up on the field, the Attribute of all face-up monsters on the field becomes the one you declared.",
+  "notes": [
+    "DIVINE cannot be declared."
+  ],
+  "scripts": [
+    {
+      "id": "925_declare",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "declare",
+          "mode": "attribute"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Declare 1 Attribute when you activate this card. As long as this card remains face-up on the field, the Attribute of all face-up monsters on the field becomes the one you declared."
+    },
+    {
+      "id": "925_transplant",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "set_attribute",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": true
+            }
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "Declare 1 Attribute when you activate this card. As long as this card remains face-up on the field, the Attribute of all face-up monsters on the field becomes the one you declared."
+    }
+  ]
+}

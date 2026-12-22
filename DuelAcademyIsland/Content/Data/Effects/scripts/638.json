@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "card_id": 638,
+  "name": "Miracle Dig",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If there are 5 or more of your monsters that have been removed from play in the current Duel, return 3 of them to the Graveyard.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "638_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "send_to_grave",
+          "target": {
+            "zone": "self_banished",
+            "count": 3,
+            "filter": {
+              "card_type": "Monster"
+            }
+          },
+          "reason": "Miracle Dig"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "count_zone": "self_banished",
+        "count_filter": {
+          "card_type": "Monster"
+        },
+        "count_min": 5
+      },
+      "source_text": "If there are 5 or more of your monsters that have been removed from play in the current Duel, return 3 of them to the Graveyard."
+    }
+  ]
+}

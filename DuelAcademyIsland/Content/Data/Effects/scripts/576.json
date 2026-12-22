@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "card_id": 576,
+  "name": "Ground Collapse",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Select 2 Monster Card Zones on the field (you cannot select a zone occupied by a Monster Card). The selected zones cannot be used as long as this card remains face-up on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "576_collapse",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "lock_zones",
+          "player": "any",
+          "count": 2
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "two_free_monster_zones"
+      },
+      "source_text": "Select 2 Monster Card Zones on the field (you cannot select a zone occupied by a Monster Card). The selected zones cannot be used as long as this card remains face-up on the field."
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 1018,
+  "name": "Ojama King",
+  "card_type": "Fusion Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "\"Ojama Green\" + \"Ojama Yellow\" + \"Ojama Black\" Select up to 3 of your opponent's Monster Card Zones. As long as this card remains face-up on the field, the selected zones cannot be used.",
+  "notes": [
+    "Only zones that are empty when it is Summoned can be chosen."
+  ],
+  "scripts": [
+    {
+      "id": "1018_crowd",
+      "trigger": "on_special_summon",
+      "operations": [
+        {
+          "op": "lock_zones",
+          "player": "opponent",
+          "count": 3,
+          "optional": true
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "zone": "self_monster",
+        "face_up": true
+      },
+      "source_text": "\"Ojama Green\" + \"Ojama Yellow\" + \"Ojama Black\" Select up to 3 of your opponent's Monster Card Zones. As long as this card remains face-up on the field, the selected zones cannot be used."
+    }
+  ]
+}

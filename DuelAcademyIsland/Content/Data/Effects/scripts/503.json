@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "card_id": 503,
+  "name": "Ring of Destruction",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Destroy 1 face-up Monster Card and inflict Direct Damage equal to the destroyed card's ATK to the Life Points of both you and your opponent.",
+  "notes": [
+    "Both duelists take the damage at the same moment, so the duel can end in a draw."
+  ],
+  "scripts": [
+    {
+      "id": "503_ring",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Ring of Destruction"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 0,
+          "player": "both",
+          "reason": "Ring of Destruction",
+          "mode": "atk",
+          "of": "$target"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true
+        }
+      },
+      "source_text": "Destroy 1 face-up Monster Card and inflict Direct Damage equal to the destroyed card's ATK to the Life Points of both you and your opponent."
+    }
+  ]
+}

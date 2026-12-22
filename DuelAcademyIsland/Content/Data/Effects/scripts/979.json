@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "card_id": 979,
+  "name": "Sand Gambler",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Toss a coin 3 times. If all 3 results are Heads, destroy all monsters on your opponent's side of the field. If all 3 results are Tails, destroy all monsters on your side of the field. This effect can only be used once per turn during your Main Phase.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "979_toss",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "toss_coin",
+          "count": 3,
+          "success_min": 3,
+          "success_max": 3
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all"
+          },
+          "reason": "Sand Gambler",
+          "if_roll": {
+            "min": 3,
+            "max": 3
+          }
+        },
+        {
+          "op": "destroy",
+          "target": {
+            "zone": "self_monster",
+            "count": "all"
+          },
+          "reason": "Sand Gambler",
+          "if_roll": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": true,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase"
+      },
+      "source_text": "Toss a coin 3 times. If all 3 results are Heads, destroy all monsters on your opponent's side of the field. If all 3 results are Tails, destroy all monsters on your side of the field. This effect can only be used once per turn during your Main Phase."
+    }
+  ]
+}

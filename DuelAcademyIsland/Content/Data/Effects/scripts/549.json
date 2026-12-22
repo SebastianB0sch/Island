@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "card_id": 549,
+  "name": "Nightmare's Steelcage",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "For 2 of your opponent's turns, all monsters on the field cannot attack. Following the second turn, this card is destroyed.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "549_cage",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "add_counter",
+          "target": "$self",
+          "counter": "turns",
+          "amount": 2,
+          "max": 2
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "source_text": "For 2 of your opponent's turns, all monsters on the field cannot attack. Following the second turn, this card is destroyed."
+    },
+    {
+      "id": "549_lock",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "attack_lock",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all"
+          },
+          "mode": "cannot_attack"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap"
+      },
+      "source_text": "For 2 of your opponent's turns, all monsters on the field cannot attack. Following the second turn, this card is destroyed."
+    },
+    {
+      "id": "549_expire",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$self",
+          "reason": "Nightmare's Steelcage"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "not": {
+              "has_counter": {
+                "counter": "turns",
+                "min": 2
+              }
+            }
+          }
+        ]
+      },
+      "source_text": "For 2 of your opponent's turns, all monsters on the field cannot attack. Following the second turn, this card is destroyed."
+    },
+    {
+      "id": "549_count",
+      "trigger": "on_end",
+      "operations": [
+        {
+          "op": "remove_counter",
+          "target": "$self",
+          "counter": "turns",
+          "count": 1
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_spell_trap",
+        "turn": "opponent"
+      },
+      "source_text": "For 2 of your opponent's turns, all monsters on the field cannot attack. Following the second turn, this card is destroyed."
+    }
+  ]
+}

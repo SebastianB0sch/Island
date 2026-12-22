@@ -1,15 +1,11 @@
 // Duel Academy Island - data-driven duelist AI policy.
 //
-// This is deliberately independent of FDuelEngine. At baseline A04 has not yet
-// published an AI hook, so this class is a deterministic policy/scoring stub:
+// FDuelEngine plays the AI turns itself and reads the profile weights through
+// FDuelEngine::SetAiProfile. This class is a separate, deterministic policy:
 //
-//   FDAIDuelSnapshot + FDAIDuelistAI::ChooseAction() -> FDAAIDecision
+//   FDAAIDuelSnapshot + FDAIDuelistAI::ChooseAction() -> FDAAIDecision
 //
-// A04 integration hook (documented in Docs/Opponents_Exams_Notes.md):
-//   Add a request/decision pair to the duel engine, e.g.
-//     bool FDuelEngine::RequestAiDecision(const FDuelAiSnapshot&, FDuelAiDecision&);
-//   and let the engine adapter translate FDuelSide/FDuelCard into the snapshot.
-// Until then no engine file is modified and no behaviour changes.
+// It is covered by the self-tests but does not decide moves in a duel.
 
 #pragma once
 

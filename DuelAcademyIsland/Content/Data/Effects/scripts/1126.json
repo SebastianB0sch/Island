@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "card_id": 1126,
+  "name": "King of the Skull Servants",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "The original ATK of this card becomes the number of \"King of the Skull Servants\" and \"Skull Servant\" cards in your Graveyard x 1000 points. When this card is destroyed and sent to the Graveyard as a result of battle, remove from play 1 other \"King of the Skull Servants\" or \"Skull Servant\" card in your Graveyard to Special Summon this card.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1126_bones",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 1000,
+          "mode": "per_card",
+          "count_zone": "self_graveyard",
+          "count_filter": {
+            "any": [
+              {
+                "name": "King of the Skull Servants"
+              },
+              {
+                "name": "Skull Servant"
+              }
+            ]
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "The original ATK of this card becomes the number of \"King of the Skull Servants\" and \"Skull Servant\" cards in your Graveyard x 1000 points. When this card is destroyed and sent to the Graveyard as a result of battle, remove from play 1 other \"King of the Skull Servants\" or \"Skull Servant\" card in your Graveyard to Special Summon this card."
+    },
+    {
+      "id": "1126_rise",
+      "trigger": "on_battle_destroy",
+      "operations": [
+        {
+          "op": "special_summon",
+          "target": "$self",
+          "position": "attack"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "name": "King of the Skull Servants"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "is_self": false,
+              "any": [
+                {
+                  "name": "King of the Skull Servants"
+                },
+                {
+                  "name": "Skull Servant"
+                }
+              ]
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "is_self": false,
+              "any": [
+                {
+                  "name": "King of the Skull Servants"
+                },
+                {
+                  "name": "Skull Servant"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "source_text": "The original ATK of this card becomes the number of \"King of the Skull Servants\" and \"Skull Servant\" cards in your Graveyard x 1000 points. When this card is destroyed and sent to the Graveyard as a result of battle, remove from play 1 other \"King of the Skull Servants\" or \"Skull Servant\" card in your Graveyard to Special Summon this card."
+    }
+  ]
+}

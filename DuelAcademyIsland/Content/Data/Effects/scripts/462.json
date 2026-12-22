@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "card_id": 462,
+  "name": "Michizure",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You can activate this card when a monster is sent from the field to your Graveyard. Destroy 1 monster on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "462_drag",
+      "trigger": "on_sent_to_graveyard",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Michizure"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "card_type": "Monster",
+        "field_scan": true,
+        "custom": "sent_from_field_to_graveyard"
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1
+      },
+      "source_text": "You can activate this card when a monster is sent from the field to your Graveyard. Destroy 1 monster on the field."
+    }
+  ]
+}

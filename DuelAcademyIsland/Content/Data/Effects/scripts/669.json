@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "card_id": 669,
+  "name": "Cestus of Dagla",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be equipped to Fairy-Type monsters. A monster equipped with this card increases its ATK by 500 points. When this card inflicts Battle Damage to your opponent's Life Points, increase your Life Points by an equal amount.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "669_equip",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "equip",
+          "target": "$target"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "monster_type": "Fairy"
+        }
+      },
+      "source_text": "This card can only be equipped to Fairy-Type monsters. A monster equipped with this card increases its ATK by 500 points. When this card inflicts Battle Damage to your opponent's Life Points, increase your Life Points by an equal amount."
+    },
+    {
+      "id": "669_boost",
+      "trigger": "equip_continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 500,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "face_up": true,
+        "monster_type": "Fairy"
+      },
+      "source_text": "This card can only be equipped to Fairy-Type monsters. A monster equipped with this card increases its ATK by 500 points. When this card inflicts Battle Damage to your opponent's Life Points, increase your Life Points by an equal amount."
+    },
+    {
+      "id": "669_drain",
+      "trigger": "on_battle_damage",
+      "operations": [
+        {
+          "op": "gain_lp",
+          "amount": 0,
+          "player": "self",
+          "reason": "Cestus of Dagla",
+          "mode": "damage_dealt"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "equipped_dealt_damage",
+        "field_scan": true
+      },
+      "source_text": "This card can only be equipped to Fairy-Type monsters. A monster equipped with this card increases its ATK by 500 points. When this card inflicts Battle Damage to your opponent's Life Points, increase your Life Points by an equal amount."
+    }
+  ]
+}

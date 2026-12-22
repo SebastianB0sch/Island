@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "card_id": 635,
+  "name": "Spirit Message \"A\"",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "This card can only be placed on the field when \"Destiny Board\" is active.",
+  "notes": [
+    "Placed by Destiny Board; it cannot be activated from the hand."
+  ],
+  "scripts": [
+    {
+      "id": "635_chain",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "self_destruct"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap"
+          },
+          {
+            "any": [
+              {
+                "count_zone": "self_spell_trap",
+                "count_filter": {
+                  "name": "Destiny Board",
+                  "face_up": true
+                },
+                "count_max": 0
+              },
+              {
+                "count_zone": "self_spell_trap",
+                "count_filter": {
+                  "name": "Spirit Message \"I\"",
+                  "face_up": true
+                },
+                "count_max": 0
+              },
+              {
+                "count_zone": "self_spell_trap",
+                "count_filter": {
+                  "name": "Spirit Message \"N\"",
+                  "face_up": true
+                },
+                "count_max": 0
+              }
+            ]
+          }
+        ]
+      },
+      "source_text": "This card can only be placed on the field when \"Destiny Board\" is active."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "card_id": 705,
+  "name": "Needle Wall",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your Standby Phase, roll a six-sided die once. Treat your opponent's Monster Card Zone as #'s 1-5, counting from your right. Destroy the monster that is in the same Monster Card Zone as the die result. If the result is 6, roll again.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "705_needles",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "zone_die"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "self"
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "During your Standby Phase, roll a six-sided die once. Treat your opponent's Monster Card Zone as #'s 1-5, counting from your right. Destroy the monster that is in the same Monster Card Zone as the die result. If the result is 6, roll again."
+    }
+  ]
+}

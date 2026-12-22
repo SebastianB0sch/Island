@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "card_id": 625,
+  "name": "Gilasaurus",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "You may treat the Normal Summon of this card as a Special Summon. If you select Special Summon, your opponent may select a Monster Card from his/her Graveyard and Special Summon the monster to the field.",
+  "notes": [
+    "The Special Summon does not use up the Normal Summon."
+  ],
+  "scripts": [
+    {
+      "id": "625_dash",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "attack"
+        },
+        {
+          "op": "offer_revival"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "zone": "self_hand"
+      },
+      "source_text": "You may treat the Normal Summon of this card as a Special Summon. If you select Special Summon, your opponent may select a Monster Card from his/her Graveyard and Special Summon the monster to the field."
+    }
+  ]
+}

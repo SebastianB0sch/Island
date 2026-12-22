@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "card_id": 579,
+  "name": "Fire Princess",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 500 points of Direct Damage to your opponent's Life Points each time you increase your own Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "579_burn",
+      "trigger": "on_lp_gain",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Fire Princess"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "lp_gain_by_self",
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        }
+      },
+      "source_text": "Inflict 500 points of Direct Damage to your opponent's Life Points each time you increase your own Life Points."
+    }
+  ]
+}

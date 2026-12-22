@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "card_id": 946,
+  "name": "Disc Fighter",
+  "card_type": "Effect Monster",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "If this card attacks a Defense Position monster with DEF 2000 or more, destroy the monster with this card's effect without applying Damage Calculation.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "946_disc",
+      "trigger": "on_damage_step",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$attack_target",
+          "reason": "Disc Fighter"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "self_attacking",
+        "battle_opponent": {
+          "position": "defense",
+          "def_min": 2000
+        }
+      },
+      "source_text": "If this card attacks a Defense Position monster with DEF 2000 or more, destroy the monster with this card's effect without applying Damage Calculation."
+    }
+  ]
+}

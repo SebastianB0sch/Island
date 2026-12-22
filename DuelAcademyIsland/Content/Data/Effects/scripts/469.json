@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "card_id": 469,
+  "name": "Ceasefire",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Flip all face-down Monster Cards on the field face-up (Flip Effects are not activated). Inflict 500 points of Direct Damage to your opponent's Life Points for each Effect Monster Card on the field.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "469_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "change_position",
+          "target": {
+            "zone": "all_monsters",
+            "count": "all",
+            "filter": {
+              "face_up": false
+            }
+          },
+          "position": "face_up"
+        },
+        {
+          "op": "inflict_damage",
+          "amount": 500,
+          "player": "opponent",
+          "reason": "Ceasefire",
+          "mode": "per_card",
+          "count_zone": "all_monsters",
+          "count_filter": {
+            "effect_monster": true
+          }
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "any": [
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "face_up": false
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "all_monsters",
+            "count_filter": {
+              "effect_monster": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "Flip all face-down Monster Cards on the field face-up (Flip Effects are not activated). Inflict 500 points of Direct Damage to your opponent's Life Points for each Effect Monster Card on the field."
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "card_id": 478,
+  "name": "Inspection",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "During your opponent's Standby Phase, you can randomly select 1 card in your opponent's hand and look at it at the cost of 500 Life Points.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "478_inspect",
+      "trigger": "on_standby",
+      "operations": [
+        {
+          "op": "peek_hand",
+          "player": "opponent"
+        }
+      ],
+      "duration": "instant",
+      "optional": true,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_spell_trap",
+            "turn": "opponent"
+          },
+          {
+            "lp_min": 501,
+            "opponent_hand_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "pay_lp",
+          "amount": 500
+        }
+      ],
+      "source_text": "During your opponent's Standby Phase, you can randomly select 1 card in your opponent's hand and look at it at the cost of 500 Life Points."
+    }
+  ]
+}

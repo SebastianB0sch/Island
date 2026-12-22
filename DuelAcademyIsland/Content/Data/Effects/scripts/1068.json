@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "card_id": 1068,
+  "name": "Fruits of Kozaky's Studies",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Look at the top 3 cards of your Deck and return those cards to the top of the Deck in any order.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "1068_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "look_at_deck",
+          "count": 3,
+          "player": "self",
+          "mode": "rearrange"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "deck_min": 3
+      },
+      "source_text": "Look at the top 3 cards of your Deck and return those cards to the top of the Deck in any order."
+    }
+  ]
+}

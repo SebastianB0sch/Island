@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "card_id": 1070,
+  "name": "Chain Burst",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Inflict 1000 points of damage to each player who activates a Trap Card.",
+  "notes": [
+    "\"turn\" names the side that activated the Trap here."
+  ],
+  "scripts": [
+    {
+      "id": "1070_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "none"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "source_text": "Inflict 1000 points of damage to each player who activates a Trap Card."
+    },
+    {
+      "id": "1070_burn_self",
+      "trigger": "on_trap_activated",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "self",
+          "reason": "Chain Burst"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "turn": "self"
+          },
+          {
+            "source": {
+              "face_up": true
+            }
+          }
+        ]
+      },
+      "source_text": "Inflict 1000 points of damage to each player who activates a Trap Card."
+    },
+    {
+      "id": "1070_burn_opponent",
+      "trigger": "on_trap_activated",
+      "operations": [
+        {
+          "op": "inflict_damage",
+          "amount": 1000,
+          "player": "opponent",
+          "reason": "Chain Burst"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "turn": "opponent"
+          },
+          {
+            "source": {
+              "face_up": true
+            }
+          }
+        ]
+      },
+      "source_text": "Inflict 1000 points of damage to each player who activates a Trap Card."
+    }
+  ]
+}

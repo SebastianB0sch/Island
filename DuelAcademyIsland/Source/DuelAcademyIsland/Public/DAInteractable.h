@@ -18,7 +18,7 @@ class UBillboardComponent;
  * Interactable point placed by the build script.
  *   Sign      - shows Title / Text in the dialogue panel
  *   CardShop  - opens a booster pack (5 random cards from the academy card list)
- *   DuelField - opens the starter-deck picker and starts a full duel
+ *   DuelField - opens the deck picker and starts a full duel
  *   Info      - like Sign, but no world marker
  */
 UCLASS(Blueprintable)

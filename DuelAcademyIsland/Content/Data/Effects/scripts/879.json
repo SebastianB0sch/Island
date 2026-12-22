@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "card_id": 879,
+  "name": "Reload",
+  "card_type": "Spell",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "Add your hand to your Deck and shuffle it. Then draw the same number of cards that you added to your Deck.",
+  "notes": [
+    "Hand-authored."
+  ],
+  "scripts": [
+    {
+      "id": "879_activate",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "return_to_deck",
+          "target": {
+            "zone": "self_hand",
+            "count": "all",
+            "filter": {
+              "is_self": false
+            }
+          },
+          "reason": "Reload"
+        },
+        {
+          "op": "shuffle",
+          "player": "self"
+        },
+        {
+          "op": "draw",
+          "amount": 1,
+          "count": 0,
+          "mode": "per_last",
+          "player": "self",
+          "reason": "Reload"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "hand_min": 1
+      },
+      "source_text": "Add your hand to your Deck and shuffle it. Then draw the same number of cards that you added to your Deck."
+    }
+  ]
+}

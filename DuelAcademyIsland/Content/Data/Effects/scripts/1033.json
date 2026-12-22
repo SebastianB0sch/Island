@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "card_id": 1033,
+  "name": "Red Gadget - Stronghold",
+  "card_type": "Trap",
+  "tier": 2,
+  "status": "scripted",
+  "source_text": "After activating this card, it becomes a Monster Card (Machine-Type/EARTH/4 Star/ATK 0/DEF 2000) and is Special Summoned into your Monster Card Zone in Defense Position. This card will have 3000 ATK Points if the cards \"Green Gadget,\" \"Red Gadget,\" and \"Yellow Gadget\" are all face up on your Field. (This card is also treated as a Trap Card).",
+  "notes": [
+    "Occupies a Monster Card Zone; it is a Trap Card again everywhere else."
+  ],
+  "scripts": [
+    {
+      "id": "1033_become",
+      "trigger": "on_activate",
+      "operations": [
+        {
+          "op": "become_monster",
+          "monster_type": "Machine",
+          "attribute": "EARTH",
+          "level": 4,
+          "atk": 0,
+          "def": 2000,
+          "position": "defense"
+        }
+      ],
+      "duration": "until_leave_field",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "custom": "free_monster_zone"
+      },
+      "source_text": "After activating this card, it becomes a Monster Card (Machine-Type/EARTH/4 Star/ATK 0/DEF 2000) and is Special Summoned into your Monster Card Zone in Defense Position. This card will have 3000 ATK Points if the cards \"Green Gadget,\" \"Red Gadget,\" and \"Yellow Gadget\" are all face up on your Field. (This card is also treated as a Trap Card)."
+    },
+    {
+      "id": "1033_assembled",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "modify_atk",
+          "target": "$self",
+          "amount": 3000,
+          "mode": "flat"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 2,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Green Gadget",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Red Gadget",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Yellow Gadget",
+              "face_up": true
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "source_text": "After activating this card, it becomes a Monster Card (Machine-Type/EARTH/4 Star/ATK 0/DEF 2000) and is Special Summoned into your Monster Card Zone in Defense Position. This card will have 3000 ATK Points if the cards \"Green Gadget,\" \"Red Gadget,\" and \"Yellow Gadget\" are all face up on your Field. (This card is also treated as a Trap Card)."
+    }
+  ]
+}
