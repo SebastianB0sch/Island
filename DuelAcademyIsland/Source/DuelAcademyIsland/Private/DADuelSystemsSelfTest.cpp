@@ -7,6 +7,7 @@
 
 #include "DACardRecords.h"
 #include "DADuelEngine.h"
+#include "DAEffectRuntime.h"
 
 namespace DADuelSystemsSelfTest
 {
@@ -291,6 +292,23 @@ namespace DADuelSystemsSelfTest
 			B.PlayOpponentTurn();
 			// Turns 1 and 3 are the player's, turn 2 is the opponent's.
 			Check(B.Duel.GetSide(Seat).LP == (Seat == EDuelOwner::Player ? 9600 : 8800), FString::Printf(TEXT("Standby Phase effects work for the %s"), Name));
+		}
+		// Selectors: "your Deck" and "your opponent's Graveyard" depend on who controls the card.
+		for (EDuelOwner Seat : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			const bool bPlayer = Seat == EDuelOwner::Player;
+			const TCHAR* Name = bPlayer ? TEXT("player") : TEXT("opponent");
+			FBoard B(Db, TEXT("SYS_SELECTORS"));
+			const int32 Lure = B.Card(TEXT("Mystical Elf"));
+			B.Setup.PlayerGraveyard = { Lure, Lure };
+			B.Setup.OpponentGraveyard = { Lure, Lure };
+			B.Put(Seat, TEXT("Keldo"));
+			B.Start();
+			FDuelCard* Keldo = B.Duel.FindMonster(B.Find(B.Duel.GetSide(Seat).Monsters, TEXT("Keldo")));
+			if (Keldo) B.Duel.GetEffectRuntime()->OnDestroyed(*Keldo, true, TEXT("battle"), false);
+			if (B.Duel.HasPendingChoice()) B.Duel.AutoAnswerPendingChoice();
+			Check((bPlayer ? B.Foe() : B.Me()).Graveyard.Num() == 0 && (bPlayer ? B.Me() : B.Foe()).Graveyard.Num() == 2,
+				FString::Printf(TEXT("\"your opponent's Graveyard\" is the other side for the %s"), Name));
 		}
 	}
 

@@ -2032,7 +2032,6 @@ TArray<FDuelCard> FDAEffectRuntime::CollectCardsInZone(const FString& Zone, EDue
 		}
 	};
 
-	const EDuelOwner OtherSide = Other(Side);
 	const bool bBoth = Zone == TEXT("any_monster") || Zone == TEXT("all_monsters")
 		|| Zone == TEXT("any_spell_trap") || Zone == TEXT("all_spell_traps")
 		|| Zone == TEXT("all_hands") || Zone == TEXT("all_cards")
@@ -2041,11 +2040,11 @@ TArray<FDuelCard> FDAEffectRuntime::CollectCardsInZone(const FString& Zone, EDue
 		|| Zone == TEXT("hand") || Zone == TEXT("extra");
 	if (bBoth || Zone.StartsWith(TEXT("self")) || Zone == TEXT("all_cards"))
 	{
-		AddSide(Engine->Player, TEXT("self"));
+		AddSide(Engine->GetSide(Side), TEXT("self"));
 	}
 	if (bBoth || Zone.StartsWith(TEXT("opponent")) || Zone == TEXT("all_cards"))
 	{
-		AddSide(Engine->Opponent, TEXT("opponent"));
+		AddSide(Engine->GetSide(Other(Side)), TEXT("opponent"));
 	}
 	return Result;
 }
