@@ -762,7 +762,6 @@ bool FDuelEngine::DiscardFromHand(int32 Uid, FString& OutError)
 			FDuelCard Card = Player.Hand[I];
 			Player.Hand.RemoveAt(I);
 			DiscardCard(Card, TEXT("hand limit"));
-			Log(FString::Printf(TEXT("You discard %s to the 6-card hand limit."), *CardName(Card)), TEXT("phase"));
 			if (bWinnerSet)
 			{
 				return true;
@@ -3803,7 +3802,6 @@ void FDuelEngine::ResolveDirectAttack(EDuelOwner AttackerSide, int32 AttackerUid
 	}
 	const bool bAsEffect = EffectRuntime && EffectRuntime->DealsEffectDamage(AttackerUid);
 	if (!bAsEffect) Damage = ReplaceBattleDamage(Damage, AttackerUid, DefenderSide);
-	Log(FString::Printf(TEXT("%s attacks directly for %d damage."), *AttackerName, Damage), TEXT("damage"));
 	const int32 LpBefore = GetSide(DefenderSide).LP;
 	if (bAsEffect) InflictDamage(DefenderSide, Damage, AttackerName);
 	else InflictBattleDamage(DefenderSide, Damage, AttackerName);
@@ -4324,8 +4322,6 @@ void FDuelEngine::ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 Sou
 	{
 		return;
 	}
-	Log(FString::Printf(TEXT("%s %s %d battle damage."), *SideRef(Receiver).Name,
-		Receiver == EDuelOwner::Player ? TEXT("take") : TEXT("takes"), Amount), TEXT("damage"));
 	const int32 LpBefore = GetSide(Receiver).LP;
 	InflictBattleDamage(Receiver, Amount, TEXT("battle"));
 	if (EffectRuntime && !bWinnerSet && GetSide(Receiver).LP < LpBefore)
