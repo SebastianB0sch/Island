@@ -77,7 +77,7 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Run.fbx",
      "loop": true,
      "seconds": 0.7,
-     "speed": 420.0
+     "speed": 419.8
     },
     "Duel": {
      "name": "A_Anime_VroidC_Duel",
@@ -190,7 +190,7 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Run.fbx",
      "loop": true,
      "seconds": 0.7,
-     "speed": 420.3
+     "speed": 420.0
     },
     "Duel": {
      "name": "A_Anime_VroidA_Duel",
@@ -303,7 +303,7 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Run.fbx",
      "loop": true,
      "seconds": 0.7,
-     "speed": 420.2
+     "speed": 419.9
     },
     "Duel": {
      "name": "A_Anime_VroidB_Duel",
@@ -355,13 +355,14 @@
    "female": false,
    "materials": [
     "M_Anime_Hero_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Hero_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Hero_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Hero_Cloth",
     "M_Anime_Hero_JacketTint",
+    "M_Anime_OutlineCloth",
     "M_Anime_Hero_Hair",
     "M_Anime_Hero_Tie",
     "M_Anime_Hero_HairLine",
@@ -380,12 +381,13 @@
    "female": false,
    "materials": [
     "M_Anime_Jaden_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Jaden_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Jaden_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Jaden_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Jaden_Hair",
     "M_Anime_Jaden_HairLine"
    ],
@@ -401,12 +403,13 @@
    "female": false,
    "materials": [
     "M_Anime_Syrus_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Syrus_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Syrus_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Syrus_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Syrus_Hair",
     "M_Anime_Syrus_HairLine",
     "M_Anime_Syrus_Glasses"
@@ -423,12 +426,13 @@
    "female": false,
    "materials": [
     "M_Anime_Chumley_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Chumley_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Chumley_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Chumley_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Chumley_Hair",
     "M_Anime_Chumley_HairLine"
    ],
@@ -444,12 +448,13 @@
    "female": false,
    "materials": [
     "M_Anime_Bastion_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Bastion_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Bastion_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Bastion_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Bastion_Hair",
     "M_Anime_Bastion_HairLine"
    ],
@@ -465,12 +470,13 @@
    "female": false,
    "materials": [
     "M_Anime_Chazz_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Chazz_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Chazz_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Chazz_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Chazz_Hair",
     "M_Anime_Chazz_HairLine"
    ],
@@ -486,12 +492,13 @@
    "female": false,
    "materials": [
     "M_Anime_Zane_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Zane_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Zane_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Zane_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Zane_Hair",
     "M_Anime_Zane_HairLine"
    ],
@@ -507,12 +514,13 @@
    "female": false,
    "materials": [
     "M_Anime_Crowler_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_Crowler_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_Crowler_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Crowler_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Crowler_Hair",
     "M_Anime_Crowler_Tie",
     "M_Anime_Crowler_HairLine"
@@ -532,13 +540,14 @@
    "female": false,
    "materials": [
     "M_Anime_StudentM1_FaceParts",
-    "M_Anime_VroidC_M00_000_00_Face_00_SKIN",
+    "M_Anime_StudentM1_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidC_M00_000_00_Body_00_SKIN",
     "M_Anime_StudentM1_M00_007_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentM1_Cloth",
     "M_Anime_StudentM1_JacketTint",
+    "M_Anime_OutlineCloth",
     "M_Anime_StudentM1_HairTint"
    ],
    "file": "Meshes/Characters/Anime/SK_Anime_StudentM1.fbx"
@@ -553,12 +562,13 @@
    "female": true,
    "materials": [
     "M_Anime_Alexis_FaceParts",
-    "M_Anime_VroidA_F00_000_00_Face_00_SKIN",
+    "M_Anime_Alexis_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
     "M_Anime_Alexis_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Alexis_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Alexis_Hair",
     "M_Anime_Alexis_HairLine"
    ],
@@ -574,12 +584,13 @@
    "female": true,
    "materials": [
     "M_Anime_Jasmine_FaceParts",
-    "M_Anime_VroidA_F00_000_00_Face_00_SKIN",
+    "M_Anime_Jasmine_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
     "M_Anime_Jasmine_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Jasmine_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Jasmine_Hair",
     "M_Anime_Jasmine_Tie",
     "M_Anime_Jasmine_HairLine"
@@ -598,12 +609,13 @@
    "female": true,
    "materials": [
     "M_Anime_StudentF1_FaceParts",
-    "M_Anime_VroidA_F00_000_00_Face_00_SKIN",
+    "M_Anime_StudentF1_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
     "M_Anime_StudentF1_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentF1_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_StudentF1_HairTint"
    ],
    "file": "Meshes/Characters/Anime/SK_Anime_StudentF1.fbx"
@@ -620,15 +632,15 @@
    "female": true,
    "materials": [
     "M_Anime_Heroine_FaceParts",
-    "M_Anime_VroidA_F00_000_00_Face_00_SKIN",
+    "M_Anime_Heroine_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidA_F00_000_00_Body_00_SKIN",
     "M_Anime_Heroine_F00_001_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Heroine_Cloth",
     "M_Anime_Heroine_JacketTint",
+    "M_Anime_OutlineCloth",
     "M_Anime_Heroine_Hair",
-    "M_Anime_Heroine_Tie",
     "M_Anime_Heroine_HairLine",
     "M_Anime_Heroine_EarringMetal",
     "M_Anime_Heroine_EarringStone"
@@ -645,12 +657,13 @@
    "female": true,
    "materials": [
     "M_Anime_Mindy_FaceParts",
-    "M_Anime_VroidB_F00_000_00_Face_00_SKIN",
+    "M_Anime_Mindy_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidB_F00_000_00_Body_00_SKIN",
     "M_Anime_Mindy_F00_006_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_Mindy_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_Mindy_Hair",
     "M_Anime_Mindy_HairLine"
    ],
@@ -668,12 +681,13 @@
    "female": true,
    "materials": [
     "M_Anime_StudentF2_FaceParts",
-    "M_Anime_VroidB_F00_000_00_Face_00_SKIN",
+    "M_Anime_StudentF2_Face_00_SKIN",
     "M_Anime_OutlineSkin",
     "M_Anime_VroidB_F00_000_00_Body_00_SKIN",
     "M_Anime_StudentF2_F00_006_01_Shoes_01_CLOTH",
     "M_Anime_Outline",
     "M_Anime_StudentF2_Cloth",
+    "M_Anime_OutlineCloth",
     "M_Anime_StudentF2_HairTint",
     "M_Anime_StudentF2_Tie"
    ],
@@ -711,11 +725,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Alexis_F00_001_01_Shoes_01_CLOTH": {
@@ -749,11 +763,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -790,6 +804,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Alexis_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Alexis/T_Alexis_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Alexis_Hair": {
    "kind": "cel",
    "color": [
@@ -801,6 +853,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Alexis/T_Anime_Alexis_Hair",
+   "shadow": [
+    0.7679,
+    0.5836,
+    0.5135
+   ],
+   "shadow2": [
+    0.5879,
+    0.3889,
+    0.357
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -813,19 +875,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Alexis_HairLine": {
@@ -877,11 +929,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Bastion_FaceParts": {
@@ -917,6 +969,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Bastion_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Bastion/T_Bastion_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Bastion_Hair": {
    "kind": "cel",
    "color": [
@@ -928,6 +1018,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Bastion/T_Anime_Bastion_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -940,19 +1040,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Bastion_HairLine": {
@@ -1005,11 +1095,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1043,11 +1133,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Chazz_FaceParts": {
@@ -1083,6 +1173,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Chazz_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Chazz/T_Chazz_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Chazz_Hair": {
    "kind": "cel",
    "color": [
@@ -1094,6 +1222,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Chazz/T_Anime_Chazz_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -1106,19 +1244,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Chazz_HairLine": {
@@ -1171,11 +1299,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1209,11 +1337,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Chumley_FaceParts": {
@@ -1249,6 +1377,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Chumley_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Chumley/T_Chumley_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Chumley_Hair": {
    "kind": "cel",
    "color": [
@@ -1260,6 +1426,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Chumley/T_Anime_Chumley_Hair",
+   "shadow": [
+    0.6565,
+    0.5959,
+    0.6992
+   ],
+   "shadow2": [
+    0.4765,
+    0.4199,
+    0.5552
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -1272,19 +1448,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Chumley_HairLine": {
@@ -1337,11 +1503,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1375,11 +1541,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Crowler_FaceParts": {
@@ -1415,6 +1581,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Crowler_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Crowler/T_Crowler_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Crowler_Hair": {
    "kind": "cel",
    "color": [
@@ -1426,6 +1630,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Crowler/T_Anime_Crowler_Hair",
+   "shadow": [
+    0.7609,
+    0.5843,
+    0.5252
+   ],
+   "shadow2": [
+    0.5809,
+    0.3909,
+    0.3696
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -1438,19 +1652,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Crowler_HairLine": {
@@ -1503,11 +1707,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1540,11 +1744,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_DiskGlow": {
@@ -1594,11 +1798,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1630,11 +1834,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1668,11 +1872,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Hero_EarringMetal": {
@@ -1703,11 +1907,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1739,11 +1943,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1780,6 +1984,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Hero_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Hero/T_Hero_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Hero_Hair": {
    "kind": "cel",
    "color": [
@@ -1791,6 +2033,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Hero/T_Anime_Hero_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -1803,19 +2055,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Hero_HairLine": {
@@ -1867,11 +2109,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Hero_M00_007_01_Shoes_01_CLOTH": {
@@ -1905,11 +2147,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -1942,11 +2184,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Heroine_Cloth": {
@@ -1979,11 +2221,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Heroine_EarringMetal": {
@@ -2014,11 +2256,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2050,11 +2292,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2089,11 +2331,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2130,6 +2372,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Heroine_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Heroine/T_Heroine_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Heroine_Hair": {
    "kind": "cel",
    "color": [
@@ -2141,6 +2421,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Heroine/T_Anime_Heroine_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -2153,19 +2443,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Heroine_HairLine": {
@@ -2217,47 +2497,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
-   ]
-  },
-  "M_Anime_Heroine_Tie": {
-   "kind": "cel",
-   "color": [
-    0.8,
-    0.16,
-    0.18
-   ],
-   "rough": 0.7,
-   "fill": 0.45,
-   "cel": "cloth",
-   "color_linear": [
-    0.6038273388553378,
-    0.021980947079887205,
-    0.027211780951381357
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.5,
-   "soft": 0.03,
-   "shadow": [
-    0.66,
-    0.67,
-    0.84
-   ],
-   "rim": 0.15,
-   "spec": 0.0,
-   "threshold2": 0.1,
-   "shadow2": [
-    0.48,
-    0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Jaden_Cloth": {
@@ -2290,11 +2534,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Jaden_FaceParts": {
@@ -2330,6 +2574,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Jaden_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Jaden/T_Jaden_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Jaden_Hair": {
    "kind": "cel",
    "color": [
@@ -2341,6 +2623,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Jaden/T_Anime_Jaden_Hair",
+   "shadow": [
+    0.8,
+    0.58,
+    0.46
+   ],
+   "shadow2": [
+    0.62,
+    0.38,
+    0.3
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -2353,19 +2645,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Jaden_HairLine": {
@@ -2418,11 +2700,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2456,11 +2738,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Jasmine_F00_001_01_Shoes_01_CLOTH": {
@@ -2494,11 +2776,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2535,6 +2817,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Jasmine_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Jasmine/T_Jasmine_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Jasmine_Hair": {
    "kind": "cel",
    "color": [
@@ -2546,6 +2866,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Jasmine/T_Anime_Jasmine_Hair",
+   "shadow": [
+    0.7858,
+    0.5816,
+    0.4837
+   ],
+   "shadow2": [
+    0.6058,
+    0.3839,
+    0.3253
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -2558,19 +2888,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Jasmine_HairLine": {
@@ -2621,11 +2941,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Mindy_Cloth": {
@@ -2658,11 +2978,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Mindy_F00_006_01_Shoes_01_CLOTH": {
@@ -2696,11 +3016,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2737,6 +3057,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Mindy_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Mindy/T_Mindy_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Mindy_Hair": {
    "kind": "cel",
    "color": [
@@ -2748,6 +3106,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Mindy/T_Anime_Mindy_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -2760,19 +3128,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Mindy_HairLine": {
@@ -2805,6 +3163,25 @@
     0.008540382112116999,
     0.004896310081623859,
     0.00598105957261676
+   ],
+   "rough": 0.8,
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0
+  },
+  "M_Anime_OutlineCloth": {
+   "kind": "outline",
+   "color": [
+    0.27,
+    0.19,
+    0.25
+   ],
+   "color_linear": [
+    0.05925352111727415,
+    0.030074104146591292,
+    0.05087608817155679
    ],
    "rough": 0.8,
    "metallic": 0.0,
@@ -2862,11 +3239,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_StudentF1_F00_001_01_Shoes_01_CLOTH": {
@@ -2900,11 +3277,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -2940,6 +3317,44 @@
    ],
    "rim": 0.0,
    "spec": 0.0
+  },
+  "M_Anime_StudentF1_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/StudentF1/T_StudentF1_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
   },
   "M_Anime_StudentF1_HairTint": {
    "kind": "cel",
@@ -3009,11 +3424,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_StudentF2_F00_006_01_Shoes_01_CLOTH": {
@@ -3047,11 +3462,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -3087,6 +3502,44 @@
    ],
    "rim": 0.0,
    "spec": 0.0
+  },
+  "M_Anime_StudentF2_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/StudentF2/T_StudentF2_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
   },
   "M_Anime_StudentF2_HairTint": {
    "kind": "cel",
@@ -3155,11 +3608,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_StudentM1_Cloth": {
@@ -3192,11 +3645,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_StudentM1_FaceParts": {
@@ -3231,6 +3684,44 @@
    ],
    "rim": 0.0,
    "spec": 0.0
+  },
+  "M_Anime_StudentM1_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/StudentM1/T_StudentM1_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
   },
   "M_Anime_StudentM1_HairTint": {
    "kind": "cel",
@@ -3300,11 +3791,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_StudentM1_M00_007_01_Shoes_01_CLOTH": {
@@ -3338,11 +3829,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -3376,11 +3867,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Syrus_FaceParts": {
@@ -3415,6 +3906,44 @@
    ],
    "rim": 0.0,
    "spec": 0.0
+  },
+  "M_Anime_Syrus_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Syrus/T_Syrus_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
   },
   "M_Anime_Syrus_Glasses": {
    "kind": "cel",
@@ -3457,6 +3986,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Syrus/T_Anime_Syrus_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -3469,19 +4008,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Syrus_HairLine": {
@@ -3534,11 +4063,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   },
@@ -3587,44 +4116,6 @@
    "terminator_strength": 0.38,
    "cel": "skin"
   },
-  "M_Anime_VroidA_F00_000_00_Face_00_SKIN": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_000_00_Face_00_SKIN",
-   "base": "Characters/VroidA/T_VroidA_F00_000_00_Face_00_SKIN",
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.3,
-   "soft": 0.1,
-   "shadow": [
-    0.96,
-    0.76,
-    0.72
-   ],
-   "rim": 0.1,
-   "spec": 0.0,
-   "terminator": [
-    1.0,
-    0.56,
-    0.46
-   ],
-   "terminator_strength": 0.22,
-   "cel": "face"
-  },
   "M_Anime_VroidB_F00_000_00_Body_00_SKIN": {
    "kind": "cel",
    "color": [
@@ -3669,44 +4160,6 @@
    ],
    "terminator_strength": 0.38,
    "cel": "skin"
-  },
-  "M_Anime_VroidB_F00_000_00_Face_00_SKIN": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "F00_000_00_Face_00_SKIN",
-   "base": "Characters/VroidB/T_VroidB_F00_000_00_Face_00_SKIN",
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.3,
-   "soft": 0.1,
-   "shadow": [
-    0.96,
-    0.76,
-    0.72
-   ],
-   "rim": 0.1,
-   "spec": 0.0,
-   "terminator": [
-    1.0,
-    0.56,
-    0.46
-   ],
-   "terminator_strength": 0.22,
-   "cel": "face"
   },
   "M_Anime_VroidC_M00_000_00_Body_00_SKIN": {
    "kind": "cel",
@@ -3753,44 +4206,6 @@
    "terminator_strength": 0.38,
    "cel": "skin"
   },
-  "M_Anime_VroidC_M00_000_00_Face_00_SKIN": {
-   "kind": "cel",
-   "color": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "rough": 0.85,
-   "fill": 0.45,
-   "source_material": "M00_000_00_Face_00_SKIN",
-   "base": "Characters/VroidC/T_VroidC_M00_000_00_Face_00_SKIN",
-   "color_linear": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "metallic": 0.0,
-   "detail": null,
-   "tiling": 1.0,
-   "strength": 1.0,
-   "opacity": 1.0,
-   "threshold": 0.3,
-   "soft": 0.1,
-   "shadow": [
-    0.96,
-    0.76,
-    0.72
-   ],
-   "rim": 0.1,
-   "spec": 0.0,
-   "terminator": [
-    1.0,
-    0.56,
-    0.46
-   ],
-   "terminator_strength": 0.22,
-   "cel": "face"
-  },
   "M_Anime_Zane_Cloth": {
    "kind": "cel",
    "color": [
@@ -3821,11 +4236,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ]
   },
   "M_Anime_Zane_FaceParts": {
@@ -3861,6 +4276,44 @@
    "rim": 0.0,
    "spec": 0.0
   },
+  "M_Anime_Zane_Face_00_SKIN": {
+   "kind": "cel",
+   "color": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rough": 0.85,
+   "fill": 0.45,
+   "base": "Characters/Zane/T_Zane_FaceSkin",
+   "cel": "face",
+   "source_material": "Face_00_SKIN",
+   "color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "metallic": 0.0,
+   "detail": null,
+   "tiling": 1.0,
+   "strength": 1.0,
+   "opacity": 1.0,
+   "threshold": 0.3,
+   "soft": 0.1,
+   "shadow": [
+    0.96,
+    0.76,
+    0.72
+   ],
+   "rim": 0.1,
+   "spec": 0.0,
+   "terminator": [
+    1.0,
+    0.56,
+    0.46
+   ],
+   "terminator_strength": 0.22
+  },
   "M_Anime_Zane_Hair": {
    "kind": "cel",
    "color": [
@@ -3872,6 +4325,16 @@
    "fill": 0.45,
    "ring": 0.0,
    "base": "Characters/Zane/T_Anime_Zane_Hair",
+   "shadow": [
+    0.62,
+    0.6,
+    0.76
+   ],
+   "shadow2": [
+    0.44,
+    0.43,
+    0.62
+   ],
    "color_linear": [
     1.0,
     1.0,
@@ -3884,19 +4347,9 @@
    "opacity": 1.0,
    "threshold": 0.48,
    "soft": 0.03,
-   "shadow": [
-    0.62,
-    0.6,
-    0.76
-   ],
    "rim": 0.16,
    "spec": 0.0,
    "threshold2": 0.18,
-   "shadow2": [
-    0.44,
-    0.43,
-    0.62
-   ],
    "cel": "hair"
   },
   "M_Anime_Zane_HairLine": {
@@ -3949,11 +4402,11 @@
    ],
    "rim": 0.15,
    "spec": 0.0,
-   "threshold2": 0.1,
+   "threshold2": 0.045,
    "shadow2": [
-    0.48,
     0.5,
-    0.71
+    0.51,
+    0.72
    ],
    "cel": "cloth"
   }

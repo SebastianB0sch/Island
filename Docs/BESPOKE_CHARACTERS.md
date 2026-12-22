@@ -108,7 +108,7 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
   small dark marks on the cheeks (`models.add_face_outline` sinks it).
 - **Light cloth gets a light line** (`M_Anime_OutlineCloth`), light hair a warm shadow (`cel.hair_shadow`):
   near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
-- **Budget.** A bespoke character is ~250-270k triangles including its ink outlines, with 13-14 materials (the
+- **Budget.** A bespoke character is ~250-275k triangles including its ink outlines, with 13-14 materials (the
   regular cast ~90-135k, 9-11). Hair and cloth shells are most of it. There are no LODs in the export: set them
   up in Unreal before crowding a scene.
 
