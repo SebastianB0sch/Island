@@ -701,3 +701,5 @@ Roboto, so spacing is close but not exact.
   Monster a monster, its Equip Cards, and what it already did this turn.
 - `duel_runner ... stress N` with `DUEL_SHIM_VERBOSE=1` prints the last log lines before a broken rule. Rare faults need
   thousands of duels: use `stress 6000` or more after a change to how cards move.
+- The card detail follows the selected card only while the player can see it: `FDADuelUI::GetDuelSelectedCard` drops a
+  selection that went into a Deck or the opponent's hidden hand. Read the selection through it, never with `FindCard`.

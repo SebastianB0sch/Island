@@ -2309,6 +2309,18 @@ FDuelCard* FDADuelUI::GetDuelSelectedCard()
 	{
 		return nullptr;
 	}
+	const auto IsSelected = [this](const FDuelCard& Card) { return Card.Uid == DuelSelectedUid; };
+	for (const EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+	{
+		// A card that went into a Deck or the opponent's hidden hand is out of sight, and stays so when it is played again.
+		const FDuelSide& State = DuelEngine->GetSide(Side);
+		if (State.Deck.ContainsByPredicate(IsSelected)
+			|| (Side == EDuelOwner::Opponent && !DuelEngine->IsHandRevealed(Side) && State.Hand.ContainsByPredicate(IsSelected)))
+		{
+			DuelSelectedUid = 0;
+			return nullptr;
+		}
+	}
 	return DuelEngine->FindCard(DuelSelectedUid);
 }
 
@@ -3955,7 +3967,7 @@ void FDADuelUI::DrawDuelActive()
 	const bool bPlayerTurn = DuelEngine->IsPlayerTurn();
 	const bool bAiTurn = DuelEngine->IsAwaitingAi() || !bPlayerTurn;
 	const bool bChoicePending = DuelEngine->HasPendingChoice();
-	FDuelCard* Selected = DuelEngine->FindCard(DuelSelectedUid);
+	FDuelCard* Selected = GetDuelSelectedCard();
 	const int32 EquipTargetHighlightUid = Selected ? Selected->EquippedToUid : 0;
 
 	// Top scoreboards.
