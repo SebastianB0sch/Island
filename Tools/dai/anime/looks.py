@@ -422,7 +422,7 @@ FACES = {
     "shadow_duelist": _f((1.04, 0.70), tilt=0.24, chin=0.011, jaw=-0.09, nose=0.003, brow=-0.002, brow_w=2.0),
 }
 # How they stand (gait.STANCES); everybody else keeps the shared idle.
-STANCE = dict(jaden="bold", syrus="shy", bastion="behind", chazz="crossed", zane="pocket", crowler="akimbo", alexis="hip",
+STANCE = dict(chumley="easy", student_m1="pocket", jaden="bold", syrus="shy", bastion="behind", chazz="crossed", zane="pocket", crowler="akimbo", alexis="hip",
               jasmine="clasp", mindy="hip", student_f1="clasp", student_f2="behind", blair="akimbo",
               shadow_duelist="crossed", torrey="pocket", damon="crossed", fontaine="clasp", sheppard="behind")
 for _cid, _stance in STANCE.items():
@@ -436,6 +436,8 @@ for _cid, (_shape_of, _paint) in FACES.items():
 from . import bespoke as _bespoke, hero as _hero  # noqa: E402
 for _cid, _design in _hero.DESIGNS.items():
     LOOKS[_cid] = _bespoke.look(_design, _cid)
+    if _design.get("stance"):
+        LOOKS[_cid]["stance"] = _design["stance"]
 
 
 def apply(cid, entry):

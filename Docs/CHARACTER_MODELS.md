@@ -25,6 +25,7 @@ A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c`
 
 `looks.STANCE` picks how a slot stands from `gait.STANCES` (hand on the hip, arms crossed, hands behind the back ...):
 the build exports it as `A_Anime_<Name>_Idle`, which `UDAAvatarComponent` plays instead of the group's idle.
+`hands.py` poses the fingers of every take (relaxed, loose fists in the run, gripping, resting on the hip ...).
 
 `looks.BASE_HEIGHT` is the height of each *reshaped* base; it gives the slot's runtime scale. The protagonists'
 scales are repeated in `DAStudentCharacter.h` (`HeroScale`, `HeroineScale`): the test suite compares them.

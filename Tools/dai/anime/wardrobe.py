@@ -654,8 +654,8 @@ def covered_skin(body_obj, body, parts, shares, log=print, sleeved=False):
         sx, sz = float(body.h["upperarm_l"][0]), float(body.h["upperarm_l"][2])
         hid |= (np.abs(np.abs(cen[:, 0]) - sx) < 0.065) & (cen[:, 2] > sz - 0.035) & (nrm[:, 2] > -0.1) \
             & (cen[:, 2] < body.z_nb)
-    # hands, head and feet always stay
-    hid &= (np.abs(cen[:, 0]) < float(body.h["hand_l"][0]) - 0.02) & (cen[:, 2] < body.z_nb + 0.01)
+    # hands (with enough forearm that no cuff shows the cut edge when the elbow bends), head and feet always stay
+    hid &= (np.abs(cen[:, 0]) < float(body.h["hand_l"][0]) - 0.06) & (cen[:, 2] < body.z_nb + 0.01)
     hid &= cen[:, 2] > float(body.h["foot_l"][2]) + 0.02
     hid = _keep_near_visible(cen, hid)
     shod = any(p.name.startswith("shoe") for p in parts)

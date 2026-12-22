@@ -89,7 +89,7 @@ HERO_FRINGE = [
 ]
 
 HERO = dict(
-    key="Hero", base="vroid_c", female=False, height=172, tint=("jacket",),
+    key="Hero", base="vroid_c", female=False, height=172, stance="ready", tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=11, sections=dict(
         spikes=dict(n=12, lift=0.26, free=0.092, rings=(0.37, 0.50), start=62.0, flare=0.62, gravity=0.20, symmetric=True,
                     droop=0.05, up=0.16, width=0.062, curl=0.85, side_tame=0.45, lift_decay=0.40),
@@ -169,7 +169,7 @@ HEROINE_FRINGE = [dict(lk, s1=lk["s1"] - 0.015, free=lk["free"] * 0.8) for lk in
 ]
 
 HEROINE = dict(
-    key="Heroine", base="vroid_a", female=True, height=163, tint=("jacket",),
+    key="Heroine", base="vroid_a", female=True, height=163, stance="poised", tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=23, sections=dict(
         spikes=dict(n=11, lift=0.10, free=0.120, rings=(0.46, 0.56), start=66.0, flare=0.30, gravity=0.30, symmetric=True,
                     droop=0.06, width=0.064, curl=0.9, side_tame=0.70),

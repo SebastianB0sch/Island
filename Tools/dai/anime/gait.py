@@ -476,7 +476,8 @@ def _breath(x):
 # Personal stances: how a character stands, on top of the shared idle performance (breath, weight shift, glances).
 #   feet: metres each foot stands (outward, back); lean / yaw: trunk; head: (pitch, roll, yaw) added; shift: how much of
 #   the weight shift is left; arms: per side (wrist from the shoulder: outward, back, up - in metres on the reference
-#   arm -, elbow direction: outward, back, up, hand direction: outward, back, up); meet: the wrists' outward distance
+#   arm -, elbow direction: outward, back, up, hand direction: outward, back, up); hands: (left, right) of hands.HANDS;
+#   twist: degrees the palm of a side turns about the arm; meet: the wrists' outward distance
 #   counts from the body's centre line instead, so that the hands meet on narrow and wide shoulders alike
 _ON_HIP = ((0.045, -0.030, -0.335), (1.0, 0.50, -0.20), (-0.45, -0.75, -0.50))
 _ON_SKIRT = ((0.085, -0.020, -0.285), (1.0, 0.55, -0.10), (-0.55, -0.70, -0.45))      # above the flare
@@ -484,21 +485,31 @@ _LOOSE = ((0.075, -0.010, -0.450), (0.35, 0.60, -0.70), (0.05, -0.20, -1.0))
 _BEHIND = ((0.040, 0.135, -0.405), (0.80, 0.75, -0.30), (-0.85, 0.05, -0.50))
 STANCES = {
     "bold": dict(feet=((0.045, -0.015), (0.045, 0.02)), lean=-1.0, head=(-1.5, 2.0, 0.0), shift=0.6,
-                 arms=dict(l=_ON_HIP, r=_LOOSE)),
-    "hip": dict(feet=((0.010, 0.0), (0.030, -0.035)), head=(0.0, -2.5, 3.0), shift=0.35, arms=dict(r=_ON_SKIRT)),
-    "akimbo": dict(feet=((0.035, 0.0), (0.035, 0.0)), lean=-3.0, head=(-3.0, 0.0, 0.0), shift=0.4, arms=dict(l=_ON_HIP, r=_ON_HIP)),
-    "behind": dict(feet=((0.012, 0.0), (0.012, 0.0)), lean=-2.0, head=(0.0, 1.5, 0.0), shift=0.4, meet=True, arms=dict(l=_BEHIND, r=_BEHIND)),
-    "clasp": dict(feet=((-0.006, 0.0), (-0.006, 0.015)), head=(1.0, 3.0, 0.0), shift=0.4, meet=True, arms=dict(
+                 hands=("hip", "relaxed"), arms=dict(l=_ON_HIP, r=_LOOSE)),
+    "hip": dict(feet=((0.010, 0.0), (0.030, -0.035)), head=(0.0, -2.5, 3.0), shift=0.35, hands=("relaxed", "hip"),
+                arms=dict(r=_ON_SKIRT)),
+    "akimbo": dict(feet=((0.035, 0.0), (0.035, 0.0)), lean=-3.0, head=(-3.0, 0.0, 0.0), shift=0.4, hands=("hip", "hip"),
+                   arms=dict(l=_ON_HIP, r=_ON_HIP)),
+    "behind": dict(feet=((0.012, 0.0), (0.012, 0.0)), lean=-2.0, head=(0.0, 1.5, 0.0), shift=0.4, meet=True, hands=("clasp", "clasp"),
+                   arms=dict(l=_BEHIND, r=_BEHIND)),
+    "clasp": dict(feet=((-0.006, 0.0), (-0.006, 0.015)), head=(1.0, 3.0, 0.0), shift=0.4, meet=True, hands=("clasp", "clasp"), arms=dict(
         l=((0.040, -0.175, -0.375), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85)),
         r=((0.036, -0.200, -0.385), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85)))),
-    "shy": dict(feet=((-0.008, 0.0), (-0.008, 0.02)), lean=3.5, head=(5.0, -3.0, 0.0), shift=0.3, meet=True, arms=dict(
+    "shy": dict(feet=((-0.008, 0.0), (-0.008, 0.02)), lean=3.5, head=(5.0, -3.0, 0.0), shift=0.3, meet=True, hands=("clasp", "clasp"), arms=dict(
         l=((0.060, -0.205, -0.290), (0.85, 0.30, -0.55), (-0.85, -0.30, -0.25)),
         r=((0.052, -0.230, -0.300), (0.85, 0.30, -0.55), (-0.85, -0.20, -0.25)))),
-    "crossed": dict(feet=((0.030, 0.0), (0.030, -0.02)), lean=-1.5, yaw=4.0, head=(-2.0, 0.0, -5.0), shift=0.35, arms=dict(
+    "crossed": dict(twist=dict(l=130.0, r=-125.0), feet=((0.018, 0.0), (0.018, -0.02)), lean=-1.5, yaw=4.0, head=(-2.0, 0.0, -5.0), shift=0.35, hands=("grip", "grip"), arms=dict(
         l=((-0.205, -0.205, -0.190), (0.75, -0.35, -0.75), (-0.95, 0.10, 0.10)),
         r=((-0.195, -0.150, -0.225), (0.75, -0.35, -0.75), (-0.95, 0.20, -0.05)))),
-    "pocket": dict(feet=((0.020, -0.02), (0.020, 0.015)), lean=-0.5, head=(-1.0, 1.0, -4.0), shift=0.5, arms=dict(
+    "pocket": dict(feet=((0.020, -0.02), (0.020, 0.015)), lean=-0.5, head=(-1.0, 1.0, -4.0), shift=0.5, hands=("relaxed", "pocket"), arms=dict(
         r=((0.045, -0.045, -0.400), (0.60, 0.85, -0.20), (-0.02, -0.12, -1.0)), l=_LOOSE)),
+    "ready": dict(feet=((0.040, -0.045), (0.040, 0.045)), lean=1.0, yaw=7.0, head=(-1.0, 1.0, -7.0), shift=0.25, hands=("runner", "fist"), arms=dict(
+        l=((0.105, -0.030, -0.420), (0.80, 0.60, -0.50), (0.00, -0.45, -0.90)),
+        r=((0.120, -0.090, -0.385), (0.80, 0.60, -0.50), (-0.05, -0.65, -0.75)))),
+    "poised": dict(feet=((0.004, 0.0), (0.026, -0.040)), yaw=-5.0, head=(-1.0, 2.5, 6.0), shift=0.3, hands=("relaxed", "hip"),
+                   arms=dict(r=((0.100, -0.045, -0.270), (1.0, 0.55, -0.10), (-0.60, -0.70, -0.40)), l=_LOOSE)),
+    "easy": dict(twist=dict(r=-60.0), feet=((0.040, 0.0), (0.040, 0.0)), lean=-2.5, head=(1.0, -2.0, 0.0), shift=0.6, hands=("relaxed", "relaxed"), arms=dict(
+        r=((-0.080, -0.205, -0.330), (0.90, 0.30, -0.50), (-0.95, -0.05, -0.05)), l=_LOOSE)),
 }
 
 
@@ -592,6 +603,11 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, stance=None):
         if side in st.get("arms", ()):
             h = st["arms"][side][2]
             key[f"hand_{side}"] = {"seg": tuple(Vector((s * h[0], h[1], h[2])).normalized()), "rest": tuple(rig.seg[f"lowerarm_{side}"])}
+            twist = st.get("twist", {}).get(side, 0.0)
+            if twist:                             # the palm turns with the whole arm, as radius and shoulder do it
+                for bone, share in (("upperarm", 0.30), ("lowerarm", 0.70), ("hand", 1.0)):
+                    k = key[f"{bone}_{side}"]
+                    k["roll"] = k.get("roll", 0.0) + s * twist * share
     return key, info
 
 

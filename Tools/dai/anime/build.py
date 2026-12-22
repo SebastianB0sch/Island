@@ -25,6 +25,7 @@ from . import body as B
 from . import cast as CAST
 from . import cel as CEL
 from . import gait as GAIT
+from . import hands as HANDS
 from . import manifest as MANIFEST
 from . import models as M
 from . import retarget as RT
@@ -746,6 +747,8 @@ def bake_takes(arm, log=print):
         elif state in ("Idle", "Talk"):
             GAIT.validate_standing(arm, act, state, log)
         out[state] = (act, loop, speed)
+    for state, (act, _, _) in out.items():
+        HANDS.key_hands(arm, act, HANDS.TAKE_HANDS.get(state, ("relaxed", "relaxed")), alive=state == "Idle")
     RT._assign(arm, None)
     return out
 
@@ -782,6 +785,7 @@ def _export_takes(arm, group, out_dir, log, stances=None):
     for cid, stance in sorted((stances or {}).items()):
         act = RT.pose_action(arm, f"A_Anime_{stance_state(cid)}", GAIT.idle_keys(arm, stance))
         GAIT.validate_standing(arm, act, "Idle", log)
+        HANDS.key_hands(arm, act, GAIT.STANCES[stance]["hands"], alive=True)
         takes[stance_state(cid)] = (act, True, None)
         names[stance_state(cid)] = f"A_Anime_{key_name(cid)}_Idle"
     anims = {}
@@ -1136,6 +1140,9 @@ def render_lineup(path, ids=None, state="Idle", frame=12, res=(1800, 720), sampl
         elif state in AUTHORED:
             keys = GAIT.idle_keys(a, e.get("stance")) if state == "Idle" and model else AUTHORED[state][0](a)
             act = RT.pose_action(a, f"pose_{cid}", keys)
+        if act is not None:
+            own = GAIT.STANCES[e["stance"]]["hands"] if state == "Idle" and model and e.get("stance") else None
+            HANDS.key_hands(a, act, own or HANDS.TAKE_HANDS.get(state, ("relaxed", "relaxed")))
         RT._assign(a, act)
         sc = e.get("scale", 1.0)
         a.location = ((i - (len(ids) - 1) / 2) * spacing, 0.0, 0.0)
