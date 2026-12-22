@@ -10,6 +10,7 @@
 #include "DAHUD.h"
 #include "DAIslandSubsystem.h"
 #include "DALocationVolume.h"
+#include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DASaveGame.h"
 #include "DASettings.h"
@@ -174,7 +175,8 @@ namespace
 		return Cache;
 	}
 
-	void BuildPDAMail(const UDAProfileSubsystem* Profile, TArray<FDAPDAMailView>& OutMail)
+	void BuildPDAMail(const UDAProfileSubsystem* Profile, const UDAOpponentSubsystem* Opponents, int32 DayIndex,
+		TArray<FDAPDAMailView>& OutMail)
 	{
 		OutMail.Reset();
 		if (!Profile || !Profile->IsInitialized())
@@ -206,6 +208,36 @@ namespace
 				View.Preview = View.Body;
 				View.Date = TEXT("INBOX");
 				View.bDuelRequest = true;
+				OutMail.Add(MoveTemp(View));
+			}
+			else if (const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(Contact.ContactId) : nullptr)
+			{
+				// Without a request of theirs the player may challenge them, as often as the roster allows.
+				TSet<FString> Flags;
+				for (const TPair<FString, bool>& Flag : Profile->GetFlags())
+				{
+					if (Flag.Value) Flags.Add(Flag.Key);
+				}
+				// Whoever sends mail has been met.
+				Flags.Add(Opponent->Access.RequiresFlag);
+				// The roster names dorms by their first word ("Slifer").
+				FString Dorm = DuelAcademy::DormName(Profile->GetDorm());
+				Dorm.Split(TEXT(" "), &Dorm, nullptr);
+				FDAPDAMailView View;
+				View.Id = FString::Printf(TEXT("challenge_%s"), *Contact.ContactId);
+				View.ContactId = Contact.ContactId;
+				View.From = DisplayName;
+				View.Subject = FString::Printf(TEXT("Challenge %s"), *DisplayName);
+				View.Body = FString::Printf(TEXT("Ask %s for a duel."), *DisplayName);
+				View.Preview = View.Body;
+				View.Date = TEXT("CONTACT");
+				View.bRead = true;
+				View.bDuelRequest = true;
+				if (Opponents->IsDuelistUnlocked(Contact.ContactId, Profile->GetTitle(), Dorm,
+					Flags, DayIndex, View.DuelBlockedReason))
+				{
+					Opponents->CanRequestDuel(Contact.ContactId, DayIndex, Profile->GetCounter(TEXT("wins_total")), View.DuelBlockedReason);
+				}
 				OutMail.Add(MoveTemp(View));
 			}
 		}
@@ -428,6 +460,7 @@ void FDAPDAUI::BuildPlaceholderViewModel()
 	UGameInstance* GameInstance = GetGameInstance();
 	UDAProfileSubsystem* Profile = GameInstance ? GameInstance->GetSubsystem<UDAProfileSubsystem>() : nullptr;
 	UDACalendarSubsystem* Calendar = GameInstance ? GameInstance->GetSubsystem<UDACalendarSubsystem>() : nullptr;
+	const UDAOpponentSubsystem* Opponents = GameInstance ? GameInstance->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
 	UDASaveSubsystem* Save = GameInstance ? GameInstance->GetSubsystem<UDASaveSubsystem>() : nullptr;
 	UDASettings* Settings = GameInstance ? GameInstance->GetSubsystem<UDASettings>() : nullptr;
 	const bool bLiveProfile = Profile && Profile->IsInitialized();
@@ -669,6 +702,19 @@ void FDAPDAUI::BuildPlaceholderViewModel()
 		AddRecord(TEXT("Duels Won"), FString::Printf(TEXT("%d"), Profile->GetCounter(TEXT("wins_total"))), false);
 		AddRecord(TEXT("Timed Clears"), FString::Printf(TEXT("%d"), Profile->GetCounter(TEXT("timed_clears"))), false);
 		AddRecord(TEXT("Exam Correct"), FString::Printf(TEXT("%d"), Profile->GetCounter(TEXT("written_correct"))), false);
+		if (Opponents)
+		{
+			// Everyone the player has dueled, best ranked first.
+			for (const FDAOpponentDef* Duelist : Opponents->GetDuelistsByRank())
+			{
+				const int32 Wins = Opponents->GetWins(Duelist->Id);
+				const int32 Losses = Opponents->GetLosses(Duelist->Id);
+				const int32 Draws = Opponents->GetRuntimeState().Draws.FindRef(Duelist->Id);
+				if (Wins + Losses + Draws == 0) continue;
+				AddRecord(*FString::Printf(TEXT("vs. %s"), *Duelist->Name),
+					FString::Printf(TEXT("%d won, %d lost, %d drawn"), Wins, Losses, Draws), Wins > Losses);
+			}
+		}
 	}
 	else
 	{
@@ -679,7 +725,7 @@ void FDAPDAUI::BuildPlaceholderViewModel()
 	ViewModel.Mail.Reset();
 	if (bLiveProfile)
 	{
-		BuildPDAMail(Profile, ViewModel.Mail);
+		BuildPDAMail(Profile, Opponents, Calendar ? Calendar->GetAbsoluteDay() : 0, ViewModel.Mail);
 	}
 
 	if (bLiveProfile)
@@ -1029,7 +1075,8 @@ FString FDAPDAUI::RowDetailBody(int32 Index) const
 			Body += Mail.Body.IsEmpty() ? Mail.Preview : Mail.Body;
 			if (Mail.bDuelRequest)
 			{
-				Body += TEXT("\n\nDuel request - accept via A03's mailbox.");
+				Body += Mail.DuelBlockedReason.IsEmpty() ? FString(TEXT("\n\nPress Enter or click to choose your deck."))
+					: FString::Printf(TEXT("\n\nNot now: %s"), *Mail.DuelBlockedReason);
 			}
 			return Body;
 		}
@@ -1318,6 +1365,13 @@ void FDAPDAUI::ActivateRow(int32 Index)
 			}
 		}
 		Mail.bRead = true;
+		if (Mail.bDuelRequest)
+		{
+			// The handler closes this screen, so nothing of it is used afterwards.
+			const FString ContactId = Mail.ContactId;
+			if (Mail.DuelBlockedReason.IsEmpty()) OnAction.Broadcast(FName(TEXT("mail.duel")), ContactId);
+			return;
+		}
 		OnAction.Broadcast(FName(TEXT("mail.open")), Mail.Id);
 		return;
 	}
@@ -1878,7 +1932,7 @@ void FDAPDAUI::DrawDetailPanel(float X, float Y, float W, float H)
 	{
 	case EDAPDATab::Map:       Hint = TEXT("Enter / click: fast travel"); break;
 	case EDAPDATab::Deck:      Hint = TEXT("Enter / click: open deck editor"); break;
-	case EDAPDATab::Mail:      Hint = TEXT("Enter / click: read message"); break;
+	case EDAPDATab::Mail:      Hint = TEXT("Enter / click: read message or accept a duel"); break;
 	case EDAPDATab::Save:      Hint = TEXT("Enter: save empty / load occupied twice"); break;
 	case EDAPDATab::Options:   Hint = TEXT("Enter / click: cycle value"); break;
 	case EDAPDATab::Records:   Hint = TEXT("A02/A07 counters will replace the placeholders"); break;

@@ -7,6 +7,7 @@
 #include "DAMusicSubsystem.h"
 #include "DAStudentCharacter.h"
 #include "DAProfileSubsystem.h"
+#include "DACalendarSubsystem.h"
 #include "DAOpponentSubsystem.h"
 #include "DAStorySubsystem.h"
 #include "DACardArtSubsystem.h"
@@ -357,6 +358,21 @@ void FDADuelUI::NotifyDuelFinished(bool bPlayerWon)
 	const bool bWon = bPlayerWon && !bDraw;
 	int32 DpEarned = 0;
 
+	if (!DuelRequestContactId.IsEmpty() && GetGameInstance())
+	{
+		// Their own request comes first; otherwise this was one of the player's challenges for today.
+		UDAProfileSubsystem* Profile = GetGameInstance()->GetSubsystem<UDAProfileSubsystem>();
+		UDAOpponentSubsystem* Opponents = GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>();
+		const UDACalendarSubsystem* Calendar = GetGameInstance()->GetSubsystem<UDACalendarSubsystem>();
+		FString Ignored;
+		if (Profile && !Profile->ConsumeDuelRequest(DuelRequestContactId, Ignored) && Opponents)
+		{
+			Opponents->ConsumeDuelRequest(DuelRequestContactId, Calendar ? Calendar->GetAbsoluteDay() : 0,
+				Profile->GetCounter(TEXT("wins_total")), Ignored);
+		}
+		DuelRequestContactId.Reset();
+	}
+
 	// A real duel must feed the same progression hooks the story and opponent
 	// systems expect. Without this, DP, wins and story duel commands never move.
 	if (UGameInstance* GameInstance = GetGameInstance())
@@ -422,6 +438,11 @@ void FDADuelUI::NotifyDuelFinished(bool bPlayerWon)
 	}
 }
 
+void FDADuelUI::SetDuelRequest(const FString& ContactId)
+{
+	if (DuelMode == EDuelUiMode::DeckSelect && DuelOpponentId == ContactId) DuelRequestContactId = ContactId;
+}
+
 void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
 	const FString& Mode, bool bInAwardDP)
 {
@@ -429,6 +450,7 @@ void FDADuelUI::OpenDeckSelect(const FString& OpponentId, const FString& Opponen
 	{
 		return;
 	}
+	DuelRequestContactId.Reset();
 	DuelOpponentId = OpponentId.IsEmpty() ? TEXT("jaden") : OpponentId;
 	DuelOpponentName = OpponentName.IsEmpty() ? TEXT("Jaden Yuki") : OpponentName;
 	DuelOpponentDeckId = OpponentDeckId.IsEmpty() ? TEXT("jaden") : OpponentDeckId;
@@ -3943,14 +3965,18 @@ void FDADuelUI::DrawDuelActive()
 	const int32 OppHandCount = OpponentSide.Hand.Num();
 	if (OppHandCount > 0)
 	{
+		const bool bHandOpen = DuelEngine->IsHandRevealed(EDuelOwner::Opponent);
 		const float CardW = 52.0f;
 		const float CardH = 76.0f;
 		const float Spacing = FMath::Min(58.0f, 360.0f / OppHandCount);
 		const float StartX = 800.0f - (OppHandCount - 1) * Spacing * 0.5f;
 		for (int32 I = 0; I < OppHandCount; ++I)
 		{
-			DrawDuelCard(OpponentSide.Hand[I], DX(StartX + I * Spacing - CardW * 0.5f), DY(92.0f),
-				DS(CardW), DS(CardH), true);
+			const float CardX = StartX + I * Spacing - CardW * 0.5f;
+			DrawDuelCard(OpponentSide.Hand[I], DX(CardX), DY(92.0f), DS(CardW), DS(CardH), !bHandOpen,
+				DuelSelectedUid == OpponentSide.Hand[I].Uid, bHandOpen && IsHoverRect(CardX, 92.0f, CardW, CardH));
+			// A hand played face-up can be read like any other card.
+			if (bHandOpen) AddDuelHit(TEXT("select"), OpponentSide.Hand[I].Uid, DX(CardX), DY(92.0f), DS(CardW), DS(CardH));
 		}
 		DrawShadowText(FString::Printf(TEXT("%s'S HAND  %d"), *DuelOpponentName.ToUpper(), OppHandCount), Muted, DX(800.0f), DY(172.0f),
 			GetFont(false), 0.52f * DuelScale, true);
@@ -3989,7 +4015,7 @@ void FDADuelUI::DrawDuelActive()
 		}
 		else
 		{
-			DrawEmptyZone(X, 320.0f, 88.0f, 128.0f, TEXT("MONSTER"));
+			DrawEmptyZone(X, 320.0f, 88.0f, 128.0f, DuelEngine->IsZoneLocked(EDuelOwner::Opponent, I) ? TEXT("CLOSED") : TEXT("MONSTER"));
 		}
 	}
 
@@ -4025,7 +4051,7 @@ void FDADuelUI::DrawDuelActive()
 		}
 		else
 		{
-			DrawEmptyZone(X, 494.0f, 88.0f, 128.0f, TEXT("MONSTER"));
+			DrawEmptyZone(X, 494.0f, 88.0f, 128.0f, DuelEngine->IsZoneLocked(EDuelOwner::Player, I) ? TEXT("CLOSED") : TEXT("MONSTER"));
 		}
 	}
 	for (int32 I = 0; I < PlayerSide.Spells.Num(); ++I)
@@ -4243,7 +4269,9 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 	}
 	else if (Selected)
 	{
-		const bool bCardHidden = !Selected->bFaceUp && Selected->Controller != EDuelOwner::Player;
+		const bool bInOpenHand = DuelEngine->IsHandRevealed(EDuelOwner::Opponent)
+			&& DuelEngine->GetSide(EDuelOwner::Opponent).Hand.ContainsByPredicate([Selected](const FDuelCard& C) { return C.Uid == Selected->Uid; });
+		const bool bCardHidden = !Selected->bFaceUp && Selected->Controller != EDuelOwner::Player && !bInOpenHand;
 		float DetailTextEndY = RY + 380.0f;
 		if (!bCardHidden)
 		{
@@ -4367,7 +4395,7 @@ void FDADuelUI::DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCar
 				}
 				if (SetActions.Num() == 0 && !Selected->bFaceUp)
 				{
-					const FString SetHint = Selected->SetTurn >= DuelEngine->GetTurnNumber()
+					const FString SetHint = DuelEngine->IsSetTooRecently(*Selected)
 						? FString(TEXT("Set this turn. It can be activated from your opponent's next turn."))
 						: FString(TEXT("Not activatable right now. You will be asked to respond when its timing comes up."));
 					DrawWrappedText(SetHint, DX(RX + 20.0f), DY(ActionY), DS(RW - 40.0f),

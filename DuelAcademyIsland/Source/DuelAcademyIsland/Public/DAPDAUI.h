@@ -105,6 +105,8 @@ struct FDAPDAMailView
 	FString Date;
 	bool bRead = false;
 	bool bDuelRequest = false;
+	/** Why the duel cannot be played now; empty when it can. */
+	FString DuelBlockedReason;
 };
 
 /** One save slot (A02). */

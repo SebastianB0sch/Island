@@ -234,9 +234,8 @@ save/load and replay can resume at the same prompt.
   player's Extra Deck.
 - Support generic recipes (`materialsType` + `anyCount`), starting with F.G.D.
   (`Dragon` ×5).
-- Add mixed specific/generic material slots for UFOroid Fighter
-  (`UFOroid` + 1 Warrior-Type). Until then, recipe 1156 remains
-  `status: unresolved` and must not be selectable.
+- Recipes may mix named and generic materials: UFOroid Fighter takes `UFOroid`
+  and any one Warrior (`materials` plus `materialsType` and `anyCount`).
 - Contact fusion (745/747/774/775) banishes the named materials from the
   field, no Polymerization, then places the result.
 - `Polymerization`, `Miracle Fusion`, `Dragon's Mirror`, `Power Bond` and
@@ -254,11 +253,7 @@ save/load and replay can resume at the same prompt.
 
 ## 8. Known gaps
 
-- UFOroid Fighter (1156) has no recipe: one named material plus a generic one.
-- 50 cards are `pending`; `COVERAGE_BY_DECK.md` lists each with its reason. The
-  duel screen refuses to activate a pending Spell or Trap, so it is never spent
-  for nothing.
-- The Damage Step is one timing window without sub-steps.
+- The Damage Step has one response window (before damage calculation).
 
 ## 9. Gate 3 runtime follow-up (A04)
 
@@ -385,7 +380,7 @@ in a different zone.
 ### 9.8 Runtime self-test
 
 `-DAEffectRuntimeSelfTest` and `da.EffectRuntimeSelfTest` run **193** checks,
-including a load regression for all **676** script files and focused single/continuous/cleanup cases for every
+including a load regression for all **724** script files and focused single/continuous/cleanup cases for every
 primitive above, plus explicit two-copy/other-card source-binding cases.
 
 ### 9.9 Later operations
@@ -406,6 +401,14 @@ One-shot:
 | `offer_cards` | `count` | The opponent picks one of the revealed cards (Painful Choice). |
 | `swap_deck_and_graveyard`, `reset_duelists` | none; `count` | Reversal of Graves; Fiber Jar. |
 | `win_duel`, `win_countdown` | `reason`; `count` | Destiny Board; Final Countdown. |
+| `become_monster` | `monster_type`, `attribute`, `level`, `atk`, `def`, `position`, `mode` | The Trap becomes a monster (Embodiment of Apophis). |
+| `tie` | `target` | The source and the target leave the field together; later scripts refer to it as `$tied`. |
+| `tribute` | `target` | Tributes as part of the effect. |
+| `skip_turn` | `player`, `count` | That player's next turns are skipped. |
+| `peek_hand` | `player` | Shows one card of that hand. |
+| `lock_zones` | `player`, `count`, `optional` | Closes empty Monster Zones (Ground Collapse). |
+| `recycle_monsters`, `dice_duel`, `zone_die` | none | Morphing Jar #2; Dice Jar; Needle Wall. |
+| `doom_battlers`, `equip_to_attacker`, `offer_revival` | none | Kaminote Blow; Blast Sphere and Kiseitai; Gilasaurus. |
 
 Continuous, recalculated with the board:
 
@@ -420,12 +423,30 @@ Continuous, recalculated with the board:
 | `battle_phase_lock`, `banish_all` | none | No Battle Phase for anyone; cards bound for the Graveyard are banished. |
 | `draw_lock`, `effect_damage_zero` | none | The opponent cannot draw outside the Draw Phase; no effect damage to the controller. |
 | `modify_level` | `target`, `amount` | Changes the Level. |
+| `set_type`, `set_attribute` | `target`, `monster_type` / `attribute` | Changes what a monster is; without a value it uses the declared one (DNA Surgery). |
+| `extra_attributes` | `mode` | The monster also counts as those Attributes (Elemental Mistress Doriado). |
+| `attack_in_defense`, `battle_damage_as_effect` | none | Total Defense Shogun; Gravekeeper's Vassal. |
+| `hand_play_cost` | `amount` | Life Points to play or Set a Spell/Trap from the hand (Chain Energy). |
+| `reveal_hand` | `player` | That hand is played face-up (Ceremonial Bell). |
+| `tribute_lock`, `no_face_down_monsters` | none | No Tributes; no face-down Defense Position (Light of Intervention). |
+| `trap_haste` | none | The controller may activate a Trap in the turn it was Set. |
+| `lock_card` | `name` | Cards with that name cannot be activated. |
 
 Selectors accept `pick: highest_atk | highest_def`, which keeps only the best
 candidates. Conditions accept `ref` (`same_name`, `same_level`, `level_plus_3`,
 `def_at_most_atk`, `def_below_atk`, `other_card`), which compares a candidate
 with the Tributed cost, else the first target, else the event card. Operations
 accept `if_last` and `if_roll`, which run them only after a matching result.
+
+`count: "last"` takes as many cards as the previous operation moved.
+`destroy_at_end` accepts `count`, the number of turns to wait. Zones
+`self_hand_deck` and `self_hand_deck_extra` search several places at once, and
+`player` accepts `any`, `turn_player` and `tied_controller`. Filters accept
+`summoned_by`, `battle_destroyed_this_turn` and `fusion_material`. Custom
+conditions: `free_monster_zone`, `two_free_monster_zones`, `can_tribute`,
+`tie_broken`, `direct_damage_dealt`, `heavy_battle_damage`. The trigger `on_set`
+fires when a monster is Set. A coin or die branch may contain `choose`; it is
+then run as part of the script, so the player is asked.
 
 ## 10. Non-goals and boundaries
 

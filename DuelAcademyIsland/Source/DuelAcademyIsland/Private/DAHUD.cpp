@@ -13,6 +13,7 @@
 #include "DAIslandSubsystem.h"
 #include "DADeckLogic.h"
 #include "DALocationVolume.h"
+#include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DASaveGame.h"
 #include "DASettings.h"
@@ -1013,6 +1014,17 @@ void ADAHUD::HandlePDAAction(FName ActionId, const FString& Payload)
 	{
 		ClosePDA();
 		OpenExam();
+		return;
+	}
+	if (Action == TEXT("mail.duel"))
+	{
+		const UDAOpponentSubsystem* Opponents = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDAOpponentSubsystem>() : nullptr;
+		if (const FDAOpponentDef* Opponent = Opponents ? Opponents->FindOpponent(Payload) : nullptr)
+		{
+			const FString OpponentId = Opponent->Id;
+			OpenDuelDeckSelect(OpponentId, Opponent->Name, Opponent->DefaultDeck);
+			if (DuelUI.IsValid()) DuelUI->SetDuelRequest(OpponentId);
+		}
 		return;
 	}
 	if (Action == TEXT("mail.open"))

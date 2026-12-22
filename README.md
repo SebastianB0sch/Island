@@ -93,14 +93,14 @@ Data validators:
 python Tools/validate/validate_all.py      # PASS, known gaps listed
 python Tools/puzzles/validate.py           # 145 checks, 0 failures
 python Tools/opponents/import_canon_decks.py --check  # 32/32 runtime decks, 37/37 constructed
-python Tools/effects/audit.py              # PASS; 804 scripted + 346 vanilla, 50 pending
+python Tools/effects/audit.py              # PASS; 854 scripted + 346 vanilla, 0 pending
 python -m unittest Tools.tests.test_duel_engine  # builds the duel engine without Unreal and runs its self-tests
 python Tools/portrait_check.py --strict    # every named speaker/opponent has a bust and all declared expressions
 python -m unittest Tools.tests.test_water_pipeline Tools.tests.test_water_engine Tools.tests.test_waterside   # waves, rivers, lake arms, road grades, materials
 .venv/bin/python Tools/alignment_check.py  # roads, bridges, footings, props, doors, boats against the drawn terrain: 0 failures
 ```
 
-Still open before calling the port complete: the 50 pending card effects, exact GBA dialogue (the full text is local-only), renderer/interaction QA for the shop/deck/exam screens, interior generation/entry polish, dedicated 3D meshes for the named contacts who still use a generic student look, and the remaining canon gaps recorded in [Docs/PORT_STATUS.md](Docs/PORT_STATUS.md). The full E02–E33 campaign playthrough is covered by `-DAStoryPlaythroughTest`.
+Still open before calling the port complete: exact GBA dialogue (the full text is local-only), renderer/interaction QA for the shop/deck/exam screens, interior generation/entry polish, dedicated 3D meshes for the named contacts who still use a generic student look, and the remaining canon gaps recorded in [Docs/PORT_STATUS.md](Docs/PORT_STATUS.md). The full E02–E33 campaign playthrough is covered by `-DAStoryPlaythroughTest`.
 
 ## What's on the island
 

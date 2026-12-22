@@ -88,9 +88,8 @@ manifest records `pending_reason_code` and `pending_reason` for every pending
 card, and `coverage.py` groups those rows by story event decks, opponent decks,
 puzzle decks, starter decks, shop packs and the long tail.
 
-There are 676 validated scripts, which together with the engine's own handlers
-make 804 `scripted` cards; 346 are `vanilla` and 50 are `pending`. Six pending
-cards are in story decks. `python Tools/effects/coverage.py --check` prints the
+There are 724 validated scripts, which together with the engine's own handlers
+make 854 `scripted` cards; 346 are `vanilla` and none are `pending`. `python Tools/effects/coverage.py --check` prints the
 current counts.
 
 `send_to_graveyard` is exposed by `schema.json` for selecting one card and

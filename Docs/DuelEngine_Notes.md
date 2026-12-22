@@ -175,7 +175,9 @@ Default timing rules:
 - Counter Trap: response windows only.
 - Monster effect: Main phases; a rule with `bQuickEffect` may also use Battle
   and response windows.
-- Damage Step: denied unless the rule explicitly lists `DamageStep` or `Any`.
+- Damage Step: Counter Traps in a chain, cards whose effect only changes ATK or
+  DEF (`FDAEffectRuntime::IsBattleTrick`), and rules that list `DamageStep` or
+  `Any`.
 
 The existing activation functions still perform their own zone/legality checks
 (hand vs Set, empty Spell & Trap Zone, Trap set turn). The timing layer is
@@ -389,16 +391,16 @@ answers use `DefaultOptionIds`. Implemented primitives include:
 - Once-per-turn and once-per-duel guards; optional prompts; atomic cost
   validation before payment.
 
-Known runtime limitations: generic mixed fusion slots (UFOroid Fighter) and
-Damage Step sub-windows are not implemented, and 50 cards have no script yet
-(`Docs/Effects/COVERAGE_BY_DECK.md`).  The Gate 3 follow-up covers generic equip/field/team stats,
+Every card is covered (`Docs/Effects/COVERAGE_BY_DECK.md`). Effects that change
+a rule or follow a procedure of their own are in `DAEffectRuntimeSpecials.cpp`.
+The Gate 3 follow-up covers generic equip/field/team stats,
 dynamic stat/damage counts, Standby gating, summon positions, attack locks,
 battle-damage triggers, seeded coin/die branches, top-of-Deck placement,
 destruction replacement, Spirit/Union and inherent Special Summon.
 
 ### Self-test
 
-- `-DAEffectRuntimeSelfTest` loads all 676 shipped scripts, runs fixed duel
+- `-DAEffectRuntimeSelfTest` loads all 724 shipped scripts, runs fixed duel
   states and exits.
 - `da.EffectRuntimeSelfTest` runs the same checks from the console.
 - Checks: all-script load regression, source-UID trigger isolation, Sangan
@@ -577,10 +579,20 @@ For A09:
 
 Known gaps:
 
-- The Damage Step is one timing window.
+- The Damage Step has one response window, between turning a Set monster
+  face-up and calculating damage. Triggers before it, at damage calculation and
+  at the end of the step fire on their own.
 - No side deck, no replay recording.
-- 50 cards are `pending`. `CanActivateSpellCard` refuses a pending Spell or
-  Trap, so it is never spent for nothing; pending monsters fight normally.
+
+## Damage Step
+
+`RunDamageStepWindow` (`DADuelEngineDamageStep.cpp`) asks both duelists, turn
+player first, until both pass in a row. The player is offered Set cards and, on
+their own turn, Quick-Play Spells from the hand; "Don't respond this turn"
+silences it. The AI compares the battle with and without each card
+(`AiBestBattleTrick`) and spends one only when the difference is worth it. It
+keeps such cards for this step, and attacks a stronger monster when one of them
+wins the battle.
 
 ## Opponent AI
 

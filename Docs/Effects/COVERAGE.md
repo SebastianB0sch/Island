@@ -286,15 +286,5 @@ Contact Fusion recipes (banish the materials from the field, no Polymerization):
 - **156 Super War-Lion** — Ritual Spell text says total Level 6; the printed Level is 7. The printed Level is used.
 - **158 Zera The Mant** — Monster description says total Level 7; the printed Level is 8. The printed Level is used.
 
-## Next batch
-
-1. Script the pending cards in story and opponent decks first, one by one: each needs its own piece of runtime support.
-2. Add whole-card templates for any remaining single-clause cards in the story lane. Do not script a card with a second unsupported clause.
-3. After the story lane, process roster-only cards, then the shop long tail. The generated JSON has the complete list and labels.
-
-## Runtime and content blockers
-
-1. **0 pending effect cards** remain. They are honest `pending` rows with a `pending_reason_code`, not silent omissions. The full list by reachability is in `Docs/Effects/COVERAGE_BY_DECK.md`.
-2. **Tier 2 contains 1053 cards** because A06/A07 usage datasets (Shop/packs.json, Opponents, Puzzles, Decks, Exams) now reference most of the pool. 1053 are covered and **0 are pending**. `audit.py` treats Tier 2 as informational in the baseline stage and as a hard gate with `--release`.
-4. **Fusion 1156 UFOroid Fighter** is unresolved: its text mixes one named material with a generic `1 Warrior-Type monster` slot, which the current recipe model cannot express.
+Every card is covered; nothing is pending.
 

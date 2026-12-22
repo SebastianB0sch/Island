@@ -13,8 +13,8 @@
 namespace
 {
 	constexpr int32 DuelWon = 5000;
-	/** What spending a card has to be worth at the very least. */
-	constexpr int32 TrickPrice = 45;
+	/** A card held is worth about 100, so a little extra damage does not justify spending one. */
+	constexpr int32 TrickPrice = 90;
 }
 
 void FDuelEngine::RunDamageStepWindow(EDuelOwner Priority, int32 Passes, TFunction<void()> Done)

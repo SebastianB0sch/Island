@@ -510,6 +510,11 @@ def build_report() -> str:
                 lines.append(f"- **{item['monster']} {item['name']}** — {note}")
     lines.append("")
 
+    if not summary["by_status"].get("pending", 0):
+        lines.append("Every card is covered; nothing is pending.")
+        lines.append("")
+        return "\n".join(lines) + "\n"
+
     lines.append("## Next batch")
     lines.append("")
     lines.append(
@@ -550,9 +555,6 @@ def build_report() -> str:
             + ". Scripts are only emitted when the whole printed effect is covered; partial "
             "effects stay pending rather than being approximated."
         )
-    lines.append(
-        f"4. **Fusion 1156 UFOroid Fighter** is unresolved: its text mixes one named material with a generic `1 Warrior-Type monster` slot, which the current recipe model cannot express."
-    )
     lines.append("")
 
     return "\n".join(lines) + "\n"

@@ -133,6 +133,8 @@ public:
 	 */
 	static bool ComputeStoryDuelClosedWithoutResult(bool bOwnedByStoryAtOpen, bool bResultRecordedAtClose, bool bWasOpenAtClose);
 
+	/** The open picker answers a duel request; it is used up once the duel has a result. */
+	void SetDuelRequest(const FString& ContactId);
 	void OpenDeckSelect(const FString& OpponentId = TEXT("jaden"), const FString& OpponentName = TEXT("Jaden Yuki"),
 		const FString& OpponentDeckId = TEXT("jaden"), const FString& Mode = TEXT("free"), bool bInAwardDP = true);
 	void StartDuelWithDeck(const FString& DeckId);
@@ -328,6 +330,8 @@ private:
 	TArray<FDuelHitTarget> DuelHitTargets;
 
 	FString DuelOpponentId = TEXT("jaden");
+	/** The mail contact whose request (or the player's challenge) this duel answers. */
+	FString DuelRequestContactId;
 	FString DuelOpponentName = TEXT("Jaden Yuki");
 	FString DuelOpponentDeckId = TEXT("jaden");
 	FString DuelModeString = TEXT("free");
