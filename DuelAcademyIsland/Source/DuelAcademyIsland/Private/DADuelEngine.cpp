@@ -10128,6 +10128,15 @@ bool FDuelEngine::SetupScenarioSide(EDuelOwner Side, const FDuelScenario& Scenar
 			State.Graveyard.Add(Card);
 		}
 	}
+	for (int32 CardId : Side == EDuelOwner::Player ? Scenario.PlayerBanished : Scenario.OpponentBanished)
+	{
+		if (CardId > 0)
+		{
+			FDuelCard Card = MakeCard(CardId, Side, false);
+			Card.bFaceUp = true;
+			State.Banished.Add(Card);
+		}
+	}
 	const TArray<int32>& ExtraCards = Side == EDuelOwner::Player ? Scenario.PlayerExtra : Scenario.OpponentExtra;
 	for (int32 CardId : ExtraCards)
 	{

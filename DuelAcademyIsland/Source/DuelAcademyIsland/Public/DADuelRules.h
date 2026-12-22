@@ -291,10 +291,12 @@ struct FDuelScenario
 	TArray<int32> PlayerDeck;
 	TArray<int32> PlayerGraveyard;
 	TArray<int32> PlayerExtra;
+	TArray<int32> PlayerBanished;
 	TArray<int32> OpponentHand;
 	TArray<int32> OpponentDeck;
 	TArray<int32> OpponentGraveyard;
 	TArray<int32> OpponentExtra;
+	TArray<int32> OpponentBanished;
 	TArray<FDuelScenarioCard> PlayerField;
 	TArray<FDuelScenarioCard> OpponentField;
 

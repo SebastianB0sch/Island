@@ -4395,6 +4395,21 @@ namespace DADuelSystemsSelfTest
 			const int32 Union = B.Find(B.Me().Monsters, TEXT("Y-Dragon Head"));
 			Check(!B.Duel.ActivateMonsterEffect(Union, Error) && B.Duel.FindMonster(Union), TEXT("a Union monster stays when there is no Spell & Trap Zone for it"));
 		}
+		for (const int32 Banished : { 4, 5 })
+		{
+			FBoard B(Db, TEXT("CARD_397"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Miracle Dig")) };
+			for (const TCHAR* Name : { TEXT("Gemini Elf"), TEXT("Kuriboh"), TEXT("Mystical Elf"), TEXT("Battle Ox"), TEXT("Summoned Skull") })
+			{
+				if (B.Setup.PlayerBanished.Num() < Banished) B.Setup.PlayerBanished.Add(B.Card(Name));
+			}
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Miracle Dig"));
+			B.Settle();
+			Check(Banished < 5 ? B.Me().Hand.Num() == 1 && B.Me().Banished.Num() == 4 : B.Me().Banished.Num() == 2 && B.Me().Graveyard.Num() == 4,
+				FString::Printf(TEXT("Miracle Dig with %d banished monsters"), Banished));
+		}
 	}
 
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)

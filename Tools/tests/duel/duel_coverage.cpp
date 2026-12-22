@@ -139,6 +139,12 @@ namespace
 				Put(Id, Rng, true, Setup, bAllInHand ? 0.1f : bAllInGrave ? 0.8f : bAllOnField ? 0.5f : Rng.FRand());
 			}
 			if (Fitting.Num() > 0) for (int32 I = 0; I < 6; ++I) Put(Any(Fitting, Rng), Rng, true, Setup, bAllInGrave ? 0.8f : bAllOnField ? 0.5f : Rng.FRand());
+			// Cards that speak of banished ones find some there, in half of the duels.
+			if (Card->Description.Contains(TEXT("removed from play")) && Rng.FRand() < 0.5f) for (int32 I = 0; I < 6; ++I)
+			{
+				Setup.PlayerBanished.Add(Rng.FRand() < 0.5f && Fitting.Num() > 0 ? Any(Fitting, Rng) : Any(Monsters, Rng));
+				Setup.OpponentBanished.Add(Any(Monsters, Rng));
+			}
 			for (int32 I = Rng.RandRange(0, 4); I > 0; --I) Put(Random(Rng), Rng, true, Setup, Rng.FRand());
 			for (int32 I = Rng.RandRange(3, 10); I > 0; --I) Put(Rng.FRand() < 0.15f && Fitting.Num() > 0 ? Any(Fitting, Rng) : Random(Rng), Rng, false, Setup, Rng.FRand());
 		}

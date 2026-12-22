@@ -289,7 +289,7 @@ Limit meaning: `0` banned, `1` limited, `2` semi-limited, `3` unlimited.
 `StartScenario(FDuelScenario, Error)` resets the engine and builds both sides
 from fixed data:
 
-- LP, hand, deck, graveyard, banished, Extra Deck.
+- LP, hand, deck, graveyard, banished (`PlayerBanished`, `OpponentBanished`), Extra Deck.
 - Field entries via `FDuelScenarioCard` (`Zone`, `ZoneIndex`, `bFaceDown`,
   `bDefense`).
 - Deck order: **index 0 is the top card**; the loader inserts in reverse so the
@@ -667,7 +667,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **194/194**, rules **884/884**, duel smoke **1,000
+Expected: effect runtime **194/194**, rules **886/886**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a
