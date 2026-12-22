@@ -48,7 +48,7 @@ Written by the terrain stage, in the terrain's own layout (row 0 = north):
 
 | Texture | Channels |
 |---|---|
-| `T_WaveMask` (256²) | R = wave amplitude scale. 1 in deep open water, small in the shallows, in coves and in the harbour basin behind the breakwater, 0 at the edge of the terrain domain (the coarse far sea stays flat). The same bytes are in `water.json` for the C++ side. |
+| `T_WaveMask` (256²) | R = wave amplitude scale. 1 in deep open water, small in the shallows, in coves and in the harbour basin behind the breakwater, 0 at the edge of the terrain domain (the coarse far sea stays flat). The lake is 1. Both fade to 0 over the last 60 m to where a river joins (`JOIN_CALM_M`). The same bytes are in `water.json` for the C++ side. |
 | `T_WaterShore` (2048², RGBA) | R = water depth (0 at the waterline .. 1 at 8 m), G = distance from the shore into the water (1 at 40 m), B = submerged (sea, lake, river, pond), A = wet band (1 at the waterline, 0 four metres up the bank and 1.2 m down under the water: no edge at the waterline) |
 
 `T_WaterShore` drives the shoreline foam, the depth tint of the water, and - in the terrain material - the
@@ -107,7 +107,8 @@ shallow-water tint, ripples, shore foam and gloss, from the same graph functions
 gets the values of both waters from the palette (`Lake...` / `Sea...` parameters, `LakeLevel`). Rapids that fall
 through the lake's level elsewhere stay rapids. The river's normal is moved to world space for this with a
 Transform node; if the editor refuses it, the river keeps its own ripples to the end. The swell of the open water
-is not carried up the river.
+is not carried up the river: `T_WaveMask` lets it die out before the river begins, for the material and for
+`ADAIslandManager`'s buoyancy queries alike.
 
 ## The lake's arms
 

@@ -102,6 +102,24 @@ class WaterJsonTests(unittest.TestCase):
         self.assertGreater(int(grid.max()), 200)                # ... a real sea in between
         self.assertEqual(int(grid[m["size"] // 2, m["size"] // 2]), 0)      # and no waves on the academy lawn
 
+    def test_the_swell_rests_where_a_river_joins(self):
+        # a river's surface does not move with the waves: they die out before it begins; the rest of the lake
+        # keeps its own
+        m = self.doc["wave_mask"]
+        grid = np.frombuffer(base64.b64decode(m["data"]), np.uint8).reshape(m["size"], m["size"])
+        for r in self.doc["rivers"]:
+            ends = [r["points"][-1]] + ([r["points"][0]] if abs(r["points"][0][2] - self.doc["lake"]["level"]) < 10.0 else [])
+            for p in ends:
+                self.assertLess(float(W.sample_mask(grid, p[0] / 100.0, -p[1] / 100.0)), 0.01, r["id"])
+        self.assertAlmostEqual(float(W.sample_mask(grid, *C.LAKE_CENTER)), 1.0)
+        # and nowhere does the amplitude jump: at most a third of it from one 12 m texel to the next on the lake
+        cx, cy = C.LAKE_CENTER
+        x = np.linspace(cx - 0.7 * C.LAKE_RADII[1], cx + 0.7 * C.LAKE_RADII[1], 60)
+        for y in np.linspace(cy - 0.7 * C.LAKE_RADII[1], cy + 0.7 * C.LAKE_RADII[1], 60):
+            self.assertLess(float(np.abs(np.diff(W.sample_mask(grid, x, np.full_like(x, y)))).max()), 0.34)
+        palette = json.loads((DATA / "materials.json").read_text(encoding="utf-8"))
+        self.assertTrue(palette["M_LakeWater"]["mask"])
+
     def test_rivers_run_downhill_to_the_sea(self):
         self.assertGreaterEqual(len(self.doc["rivers"]), 2)
         for r in self.doc["rivers"]:

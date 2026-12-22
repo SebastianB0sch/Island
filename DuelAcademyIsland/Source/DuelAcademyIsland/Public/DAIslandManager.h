@@ -214,7 +214,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Water")
 	float WaveFadeEnd = 178000.f;
 
-	/** Sea amplitude scale 0..255 (R of T_WaveMask), WaveMaskSize^2 bytes, row 0 = WaveMaskMin.Y. */
+	/** Amplitude scale of the sea and the lake 0..255 (R of T_WaveMask), WaveMaskSize^2 bytes, row 0 = WaveMaskMin.Y. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Duel Academy|Water")
 	TArray<uint8> WaveMask;
 

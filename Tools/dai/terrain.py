@@ -1121,8 +1121,8 @@ class Terrain:
         save_npy(os.path.join(C.CACHE_DIR, "water.npy"), self.water.astype(np.float32))
         # water maps + water.json (wave sets, wave mask, rivers) for the engine
         from . import water as W
-        mask = W.save_maps(h, self.water, self.sp, C.OUT_TEXTURES)
         rivers = self.river_records()
+        mask = W.save_maps(h, self.water, self.sp, C.OUT_TEXTURES, rivers)
         jsonio.write_json(os.path.join(C.OUT_DATA, "water.json"),
                           W.water_json(mask, [(r["id"], r["name"], r["points"][::2]) for r in rivers],
                                        [(a["id"], a["name"], [(x, y, C.LAKE_LEVEL, hw) for (x, y), hw
