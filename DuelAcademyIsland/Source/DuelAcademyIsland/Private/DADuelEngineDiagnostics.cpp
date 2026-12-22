@@ -209,7 +209,8 @@ bool FDuelEngine::CheckDuelStateInvariants(int32 ExpectedPlayerCards, int32 Expe
 				continue;
 			}
 			CheckCard(Card, Side, TEXT("Spell & Trap Zone"), true, false, false);
-			if (!Card.IsSpell() && !Card.IsTrap())
+			// Union Monsters and absorbed monsters sit here as Equip Cards.
+			if (!Card.IsSpell() && !Card.IsTrap() && !FindMonster(Card.EquippedToUid))
 			{
 				AddError(FString::Printf(TEXT("%s Spell & Trap Zone %d contains a non-Spell/Trap uid %d."),
 					SideName, I, Card.Uid));

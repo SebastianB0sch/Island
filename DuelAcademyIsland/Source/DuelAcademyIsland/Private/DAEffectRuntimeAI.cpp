@@ -65,7 +65,7 @@ bool FDAEffectRuntime::IsHarmfulStep(const TSharedPtr<FJsonObject>& Step, const 
 		{
 			for (const FDEffectScript& Script : *Scripts)
 			{
-				if (Script.Trigger != EDEffectTrigger::EquipContinuous) continue;
+				if (Script.Trigger != EDEffectTrigger::EquipContinuous && Script.Trigger != EDEffectTrigger::Continuous) continue;
 				for (const TSharedPtr<FJsonObject>& Operation : Script.Operations)
 				{
 					const FString EquipOp = ReadString(Operation, TEXT("op"));
@@ -97,14 +97,21 @@ TSharedPtr<FJsonObject> FDAEffectRuntime::FindTargetStep(const FDEffectScript& S
 	return Script.Operations.Num() > 0 ? Script.Operations[0] : TSharedPtr<FJsonObject>();
 }
 
+EDuelOwner FDAEffectRuntime::SummonReceiver(const TSharedPtr<FJsonObject>& Step, const FDuelCard& Card, EDuelOwner Side) const
+{
+	// Whoever owns the card gets the monster, unless the effect says who does.
+	const FString To = ReadString(Step, TEXT("to"));
+	if (To == TEXT("self")) return Side;
+	return To == TEXT("opponent") ? Other(Side) : Card.Owner;
+}
+
 int32 FDAEffectRuntime::ScorePick(const FDuelCard& Card, const TSharedPtr<FJsonObject>& Step,
 	const FDuelCard& Source, EDuelOwner Chooser) const
 {
 	const FString Op = ReadString(Step, TEXT("op"));
 	if (Op == TEXT("special_summon") || Op == TEXT("summon"))
 	{
-		// Whoever owns the card gets the monster.
-		return Card.Owner == Chooser ? SummonValue(Card) : -SummonValue(Card);
+		return SummonReceiver(Step, Card, Source.Controller) == Chooser ? SummonValue(Card) : -SummonValue(Card);
 	}
 	if (IsOnField(Card))
 	{
@@ -317,7 +324,64 @@ int32 FDAEffectRuntime::EstimateOperation(const TSharedPtr<FJsonObject>& Operati
 		if (bSelf) Value -= FMath::Min(Count, Own.Hand.Num()) * Engine->AiLowestHandValue(Side, Context.SourceCard.Uid) * 3 / 4;
 		return Value;
 	}
-	if (Op == TEXT("skip_phase") || Op == TEXT("skip_draw")) return -70;
+	if (Op == TEXT("skip_draw")) return bSelf ? -70 : 70;
+	if (Op == TEXT("skip_phase"))
+	{
+		if (!bSelf) return Engine->CountMonsters(Opp) > 0 ? 75 : 15;
+		return bBattleAhead && Engine->CountMonsters(Side) > 0 ? -45 : -5;
+	}
+	if (Op == TEXT("choose"))
+	{
+		int32 Best = 0;
+		const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+		if (!Operation->TryGetArrayField(TEXT("options"), Options) || !Options) return 0;
+		for (const TSharedPtr<FJsonValue>& Value : *Options)
+		{
+			const TSharedPtr<FJsonObject> Option = Value.IsValid() ? Value->AsObject() : nullptr;
+			if (!Option.IsValid()) continue;
+			const TSharedPtr<FJsonObject>* Condition = nullptr;
+			if (Option->TryGetObjectField(TEXT("condition"), Condition) && Condition
+				&& !EvaluateCondition(*Condition, Context.SourceCard, Context.SourceCard, Context.Event)) continue;
+			int32 Value2 = 0;
+			const TArray<TSharedPtr<FJsonValue>>* Steps = nullptr;
+			if (Option->TryGetArrayField(TEXT("operations"), Steps) && Steps)
+			{
+				for (const TSharedPtr<FJsonValue>& Step : *Steps)
+				{
+					if (Step.IsValid() && Step->AsObject().IsValid()) Value2 += EstimateOperation(Step->AsObject(), Context);
+				}
+			}
+			Best = FMath::Max(Best, Value2);
+		}
+		return Best;
+	}
+	if (Op == TEXT("win_duel")) return Win;
+	if (Op == TEXT("win_countdown")) return Own.WinCountdown == 0 ? 95 : -200;
+	if (Op == TEXT("excavate_monster")) return Engine->EmptyMonsterZone(Side) != INDEX_NONE ? 90 : -60;
+	if (Op == TEXT("offer_cards")) return 80;
+	if (Op == TEXT("swap_deck_and_graveyard")) return Own.Deck.Num() < 6 && Own.Graveyard.Num() > Own.Deck.Num() ? 90 : -90;
+	if (Op == TEXT("reset_duelists"))
+	{
+		const int32 Mine = Engine->CountMonsters(Side) * 2 + Engine->CountSpells(Side) + Own.Hand.Num();
+		const int32 Theirs = Engine->CountMonsters(Opp) * 2 + Engine->CountSpells(Opp) + Enemy.Hand.Num();
+		return (Theirs - Mine) * 20;
+	}
+	if (Op == TEXT("summon_token"))
+	{
+		const int32 Count = FMath::Max(1, ReadInt(Operation, TEXT("count"), 1));
+		return bSelf ? Count * (12 + ReadInt(Operation, TEXT("atk"), 0) / 40) : 45;
+	}
+	if (Op == TEXT("pay_lp"))
+	{
+		const FString Mode = ReadString(Operation, TEXT("mode"));
+		const int32 Amount = Mode == TEXT("half") ? Own.LP / 2 : (Mode.IsEmpty() ? ReadInt(Operation, TEXT("amount"), 0)
+			: ComputeDynamicAmount(Operation, Context, Context.SourceCard));
+		return Amount >= Own.LP ? -2 * Win : -Amount / 20;
+	}
+	if (Op == TEXT("place_face_up")) return Uids.Num() > 0 ? 40 : 0;
+	if (Op == TEXT("end_battle_phase")) return Engine->ActiveSide != Side ? 45 : 0;
+	if (Op == TEXT("none") || Op == TEXT("declare") || Op == TEXT("set") || Op == TEXT("remove_counter")
+		|| Op == TEXT("look_at_deck") || Op == TEXT("modify_level")) return 5;
 	if (Op == TEXT("fusion"))
 	{
 		return Engine->FindFusionOption(Side, ReadString(Operation, TEXT("fusion_type"), TEXT("Polymerization")), nullptr, nullptr) ? 130 : 0;
@@ -388,9 +452,13 @@ int32 FDAEffectRuntime::EstimateOperation(const TSharedPtr<FJsonObject>& Operati
 		}
 		else if (Op == TEXT("special_summon") || Op == TEXT("summon") || Op == TEXT("inherent_special_summon"))
 		{
-			Total += Card->Owner == Side ? SummonValue(*Card) : -SummonValue(*Card);
+			Total += SummonReceiver(Operation, *Card, Side) == Side ? SummonValue(*Card) : -SummonValue(*Card);
 		}
-		else if (Op == TEXT("take_control") || Op == TEXT("control"))
+		else if (Op == TEXT("destroy_at_end"))
+		{
+			Total += Sign * Worth / 2;
+		}
+		else if (Op == TEXT("take_control") || Op == TEXT("control") || Op == TEXT("absorb"))
 		{
 			Total += bOwn ? 0 : Worth * 3 / 2;
 		}
@@ -415,7 +483,8 @@ int32 FDAEffectRuntime::EstimateOperation(const TSharedPtr<FJsonObject>& Operati
 		}
 		else if (Op == TEXT("change_position"))
 		{
-			const bool bToDefense = ReadString(Operation, TEXT("position"), TEXT("attack")) != TEXT("attack");
+			const FString Position = ReadString(Operation, TEXT("position"));
+			const bool bToDefense = Position.IsEmpty() ? Card->Position == EDuelPosition::Attack : Position != TEXT("attack");
 			if (bToDefense) Total += Card->Position == EDuelPosition::Attack ? Sign * 45 : 0;
 			else Total += Card->Position == EDuelPosition::Defense && Engine->GetAtk(*Card) < Engine->GetDef(*Card) ? Sign * 30 : 0;
 		}

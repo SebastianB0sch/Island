@@ -829,6 +829,7 @@ void FDAEffectRuntime::ResetForNewDuel()
 	PreventBattleDamageSides.Reset();
 	BattleDamageZeroUids.Reset();
 	BattleDamageMultipliers.Reset();
+	DepartedCounters.Reset();
 	ContinuousBattleDamageMultipliers.Reset();
 	CannotAttackUids.Reset();
 	CannotAttackUidsThisTurn.Reset();
@@ -1344,6 +1345,11 @@ void FDAEffectRuntime::OnFlip(FDuelCard& Card)
 	Event.EventCard = Card;
 	Event.SourceController = Card.Controller;
 	Event.EventController = Card.Controller;
+	if (Engine)
+	{
+		Event.AttackerUid = Engine->BattleAttackerUid;
+		Event.AttackTargetUid = Engine->BattleTargetUid;
+	}
 	FireEvent(Event);
 }
 
@@ -1409,6 +1415,7 @@ void FDAEffectRuntime::OnAttackDeclared(FDuelCard& Attacker, FDuelCard* Target)
 	Event.EventController = Attacker.Controller;
 	Event.AttackerUid = Attacker.Uid;
 	Event.AttackTargetUid = Target ? Target->Uid : 0;
+	Event.bDirectAttack = Target == nullptr;
 	Event.Reason = TEXT("attack declared");
 	FireEvent(Event);
 }
@@ -1556,6 +1563,11 @@ void FDAEffectRuntime::OnDestroyed(const FDuelCard& Card, bool bByBattle, const 
 	Event.EventController = Card.Controller;
 	Event.Reason = Reason;
 	Event.bByBattle = bByBattle;
+	if (bByBattle && Engine)
+	{
+		Event.AttackerUid = Engine->BattleAttackerUid;
+		Event.AttackTargetUid = Engine->BattleTargetUid;
+	}
 	Event.bFromField = true;
 	FireEvent(Event);
 
@@ -2179,7 +2191,8 @@ bool FDAEffectRuntime::EvaluateCondition(const TSharedPtr<FJsonObject>& Conditio
 	{
 		if (Position == TEXT("attack") && (Subject.Position != EDuelPosition::Attack || !Subject.bFaceUp)) return false;
 		if (Position == TEXT("defense") && (Subject.Position != EDuelPosition::Defense || !Subject.bFaceUp)) return false;
-		if (Position == TEXT("face_down") && Subject.bFaceUp) return false;
+		if (Position == TEXT("face_down") && Subject.bFaceUp
+			&& !(Engine && Subject.Uid == Engine->BattleFlippedUid && Event.Trigger == EDEffectTrigger::OnDamageStep)) return false;
 	}
 
 	const FString Zone = ReadString(Condition, TEXT("zone"));
@@ -3107,8 +3120,9 @@ bool FDAEffectRuntime::ResolveScriptTarget(const FDEffectScript& Script, const F
 	}
 	else
 	{
-		OutPrompt = FString::Printf(TEXT("Select %d-%d card(s) for %s"),
-			Min, Max, Script.SourceText.IsEmpty() ? *Script.Id : *Script.SourceText);
+		const FString HowMany = Max == 1 ? FString(TEXT("a card")) : (Min == Max
+			? FString::Printf(TEXT("%d cards"), Max) : FString::Printf(TEXT("%d to %d cards"), Min, Max));
+		OutPrompt = FString::Printf(TEXT("%s: choose %s."), *CardName(SourceCard), *HowMany);
 	}
 	return true;
 }
@@ -3636,7 +3650,7 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 
 		if (Op == TEXT("pay_lp"))
 		{
-			Engine->PayLp(Context.SourceCard.Controller, Amount, Context.Script.Id);
+			Engine->PayLp(Context.SourceCard.Controller, Amount, CardName(Context.SourceCard));
 		}
 		else if (Op == TEXT("discard") || Op == TEXT("discard_random"))
 		{
@@ -3646,7 +3660,7 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 				for (int32 I = 0; I < Needed && Engine->GetSide(Context.SourceCard.Controller).Hand.Num() > 0; ++I)
 				{
 					const int32 Index = Engine->Random.RandRange(0, Engine->GetSide(Context.SourceCard.Controller).Hand.Num() - 1);
-					Engine->DiscardCard(Engine->SideRef(Context.SourceCard.Controller).Hand[Index], Context.Script.Id);
+					Engine->DiscardCard(Engine->SideRef(Context.SourceCard.Controller).Hand[Index], CardName(Context.SourceCard));
 				}
 			}
 			else
@@ -3655,7 +3669,7 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 				{
 					if (FDuelCard* Card = Engine->FindCard(Uid))
 					{
-						Engine->DiscardCard(*Card, Context.Script.Id);
+						Engine->DiscardCard(*Card, CardName(Context.SourceCard));
 					}
 				}
 			}
@@ -3671,7 +3685,7 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 				{
 					Engine->CleanupEquips(Copy);
 					Engine->MoveToGrave(Copy, Context.Script.Id, bFromField);
-					Engine->Log(FString::Printf(TEXT("%s is tributed for %s."), *CardName(Copy), *Context.Script.Id), TEXT("cost"));
+					Engine->Log(FString::Printf(TEXT("%s is tributed for %s."), *CardName(Copy), *CardName(Context.SourceCard)), TEXT("cost"));
 				}
 			}
 		}
@@ -3764,7 +3778,7 @@ bool FDAEffectRuntime::PayCosts(FDEffectContext& Context, FString& OutError)
 		{
 			if (FDuelCard* Monster = Engine->FindMonster(Context.SourceCard.Uid))
 			{
-				Engine->DestroyMonster(*Monster, false, nullptr, false, Context.Script.Id);
+				Engine->DestroyMonster(*Monster, false, nullptr, false, CardName(Context.SourceCard));
 			}
 			else if (FDuelCard* Spell = Engine->FindSpellTrap(Context.SourceCard.Uid))
 			{
@@ -4043,7 +4057,7 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 				{
 					LastMovedUid = Card->Uid;
 					++LastMovedCount;
-					Engine->DiscardCard(*Card, Context.Script.Id);
+					Engine->DiscardCard(*Card, CardName(Context.SourceCard));
 				}
 			}
 		};
@@ -4076,7 +4090,7 @@ bool FDAEffectRuntime::ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, 
 		{
 			LastMovedUid = Uid;
 			++LastMovedCount;
-			Engine->DiscardCard(*Card, Context.Script.Id);
+			Engine->DiscardCard(*Card, CardName(Context.SourceCard));
 		}
 	}
 	return true;
@@ -4165,7 +4179,7 @@ bool FDAEffectRuntime::ExecuteDestroy(const TSharedPtr<FJsonObject>& Operation, 
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
 	LastMovedCount = 0;
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
 	for (int32 Uid : Targets)
 	{
 		if (FDuelCard* Monster = Engine->FindMonster(Uid))
@@ -4186,7 +4200,7 @@ bool FDAEffectRuntime::ExecuteSendToGrave(const TSharedPtr<FJsonObject>& Operati
 	TArray<int32> Targets;
 	ResolveOperationTargets(Operation, Context, Context.SourceCard, Context.Event, Targets);
 	LastMovedCount = 0;
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
 	for (int32 Uid : Targets)
 	{
 		// D7: stop once a trigger has ended the duel (engine batch behaviour).
@@ -4407,7 +4421,7 @@ bool FDAEffectRuntime::ExecuteDamageOrHeal(const TSharedPtr<FJsonObject>& Operat
 		Amount = ComputeDynamicAmount(Operation, Context, Context.SourceCard);
 	}
 	const FString Player = ReadString(Operation, TEXT("player"), ReadString(Operation, TEXT("to"), TEXT("self")));
-	const FString Reason = ReadString(Operation, TEXT("reason"), Context.Script.Id);
+	const FString Reason = ReadString(Operation, TEXT("reason"), CardName(Context.SourceCard));
 	if (Amount <= 0)
 	{
 		return true;
@@ -4839,6 +4853,13 @@ int32 FDAEffectRuntime::ComputeDynamicAmount(const TSharedPtr<FJsonObject>& Oper
 	if (Mode == TEXT("per_counter"))
 	{
 		const FString Counter = ReadString(Operation, TEXT("counter"), TEXT("spell"));
+		if (!Engine->FindMonster(StatSubject.Uid) && !Engine->FindSpellTrap(StatSubject.Uid))
+		{
+			// "...for each counter that was on it": the card already left.
+			const TMap<FString, int32>* Held = DepartedCounters.Find(StatSubject.Uid);
+			const int32* Found = Held ? Held->Find(Counter) : nullptr;
+			return Found ? Base * *Found : 0;
+		}
 		return Base * GetCounterCount(StatSubject.Uid, Counter);
 	}
 	if (Mode == TEXT("per_level"))
@@ -5816,6 +5837,7 @@ bool FDAEffectRuntime::ExecuteDeckOperation(const FString& Op, const TSharedPtr<
 					if (FDuelCard* Placed = Engine->FindMonster(Copy.Uid))
 					{
 						Placed->bSpecialSummoned = true;
+						Engine->Log(FString::Printf(TEXT("%s is Special Summoned."), *CardName(*Placed)), TEXT("summon"));
 						Engine->OnSummon(*Placed, true, 0);
 					}
 				}
@@ -6865,6 +6887,7 @@ bool FDAEffectRuntime::RemoveCounter(int32 Uid, const FString& Counter, int32 Am
 
 void FDAEffectRuntime::ClearCardState(int32 Uid)
 {
+	if (const TMap<FString, int32>* Held = Counters.Find(Uid)) DepartedCounters.Add(Uid, *Held);
 	Counters.Remove(Uid);
 	ContinuousAtkModifiers.Remove(Uid);
 	ContinuousDefModifiers.Remove(Uid);

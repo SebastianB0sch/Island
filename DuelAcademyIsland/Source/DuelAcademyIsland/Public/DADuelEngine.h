@@ -686,7 +686,9 @@ private:
 
 	// ---- battle ----
 	bool CanAttack(const FDuelCard& Card) const;
-	void ResolveBattle(FDuelCard& Attacker, FDuelCard* Target);
+	/** Turns the target over and lets Damage Step effects answer; false when the battle is already settled. */
+	bool OpenDamageStep(FDuelCard& Attacker, FDuelCard* Target);
+	void ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFaceDown);
 	void ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 SourceUid, int32 ReceiverCardUid);
 	void AfterAttack(FDuelCard& Attacker);
 	FDuelCard* PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target);
@@ -714,6 +716,10 @@ private:
 	/** Turn-end bookkeeping that counts whole turns. */
 	void CloseTurn(EDuelOwner Side);
 	bool bBattlePhaseThisTurn = false;
+	/** The monsters fighting right now, and the one that was turned face-up by it. */
+	int32 BattleAttackerUid = 0;
+	int32 BattleTargetUid = 0;
+	int32 BattleFlippedUid = 0;
 	/** What dealt the most recent damage. */
 	FString LastDamageReason;
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */

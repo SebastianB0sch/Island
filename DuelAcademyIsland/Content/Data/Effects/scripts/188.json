@@ -34,19 +34,15 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
+        "zone": "self_hand",
+        "phase": "main",
         "all": [
-          {
-            "zone": "self_hand"
-          },
           {
             "count_zone": "self_deck",
             "count_filter": {
               "name": "Thunder Dragon"
             },
             "count_min": 1
-          },
-          {
-            "phase": "main"
           }
         ]
       },

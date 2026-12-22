@@ -3617,12 +3617,34 @@ void FDuelEngine::FinishAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32
 
 	const FDuelCard AttackerCopy = *Attacker;
 	const FDuelCard TargetCopy = *Target;
-	ResolveBattle(*Attacker, Target);
-	if (EffectRuntime && !bWinnerSet)
+	const bool bWasFaceDown = !Target->bFaceUp;
+	BattleAttackerUid = AttackerUid;
+	BattleTargetUid = TargetUid;
+	BattleFlippedUid = bWasFaceDown ? TargetUid : 0;
+	const bool bGoesOn = OpenDamageStep(*Attacker, Target);
+	// An effect offered in the Damage Step counts for this battle, so the
+	// damage waits until the player has answered.
+	ContinueAfterPlayerChoices([this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
 	{
-		EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
-	}
-	CheckWinner();
+		if (bGoesOn && EffectRuntime && !bWinnerSet)
+		{
+			FDuelCard* AttackerNow = FindMonster(AttackerUid);
+			FDuelCard* TargetNow = FindMonster(TargetUid);
+			if (AttackerNow && TargetNow) EffectRuntime->OnDamageCalculated(*AttackerNow, TargetNow);
+		}
+		ContinueAfterPlayerChoices([this, bGoesOn, AttackerUid, TargetUid, bWasFaceDown, AttackerCopy, TargetCopy]()
+		{
+			if (bGoesOn) ResolveBattle(AttackerUid, TargetUid, bWasFaceDown);
+			if (EffectRuntime && !bWinnerSet)
+			{
+				EffectRuntime->OnDamageStepEnd(AttackerCopy, TargetCopy);
+			}
+			BattleAttackerUid = 0;
+			BattleTargetUid = 0;
+			BattleFlippedUid = 0;
+			CheckWinner();
+		});
+	});
 }
 
 FDuelCard* FDuelEngine::PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target)
@@ -3656,7 +3678,7 @@ FDuelCard* FDuelEngine::PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker,
 		else if (IsName(Spell, TEXT("Negate Attack"))) Negate = &Spell;
 		else if (IsName(Spell, TEXT("A Hero Emerges"))) Hero = &Spell;
 	}
-	if (Mirror && (Attackers >= 2 || bLethal)) return Mirror;
+	if (Mirror && (Attackers >= 2 || bLethal || Incoming >= 1900)) return Mirror;
 	if (Cylinder && (bLethal || Incoming >= 1500)) return Cylinder;
 	if (Negate && (bLethal || CountMonsters(Defender) == 0 || Incoming >= 2000)) return Negate;
 	if (Hero && CountMonsters(Defender) == 0
@@ -3762,19 +3784,15 @@ bool FDuelEngine::ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelC
 	return false;
 }
 
-void FDuelEngine::ResolveBattle(FDuelCard& Attacker, FDuelCard* Target)
+bool FDuelEngine::OpenDamageStep(FDuelCard& Attacker, FDuelCard* Target)
 {
-	if (!Target)
-	{
-		return;
-	}
 	const bool bWasFaceDown = !Target->bFaceUp;
-	const EDuelOwner AttackerSide = Attacker.Controller;
-	const EDuelOwner DefenderSide = Other(AttackerSide);
 	if (bWasFaceDown)
 	{
 		Target->bFaceUp = true;
 		Target->Position = EDuelPosition::Defense;
+		// Its continuous effects count from the moment it is turned over.
+		if (EffectRuntime) EffectRuntime->RecomputeContinuous();
 	}
 
 	// Sasuke Samurai cuts down a face-down monster without flipping it.
@@ -3786,60 +3804,36 @@ void FDuelEngine::ResolveBattle(FDuelCard& Attacker, FDuelCard* Target)
 		DestroyMonster(*Target, true, &Attacker, bWasFaceDown, TEXT("Sasuke Samurai"));
 		if (bWinnerSet)
 		{
-			return;
+			return false;
 		}
 		if (FDuelCard* SasukeNow = FindMonster(SasukeUid))
 		{
 			AfterAttack(*SasukeNow);
 		}
+		return false;
+	}
+	if (EffectRuntime) EffectRuntime->OnDamageStep(Attacker, Target);
+	return !bWinnerSet;
+}
+
+void FDuelEngine::ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFaceDown)
+{
+	FDuelCard* AttackerCard = FindMonster(AttackerUid);
+	if (bWinnerSet || !AttackerCard)
+	{
 		return;
 	}
-
-	const int32 AttackerUid = Attacker.Uid;
-	const int32 TargetUid = Target->Uid;
-	if (EffectRuntime)
+	FDuelCard& Attacker = *AttackerCard;
+	FDuelCard* Target = FindMonster(TargetUid);
+	if (!Target)
 	{
-		EffectRuntime->OnDamageStep(Attacker, Target);
-		if (bWinnerSet)
-		{
-			return;
-		}
-		if (!FindMonster(AttackerUid))
-		{
-			return;
-		}
-		Attacker = *FindMonster(AttackerUid);
-		Target = FindMonster(TargetUid);
-		if (!Target)
-		{
-			// The attack was still declared, so multi-attack and
-			// post-attack position changes must still run.
-			if (FDuelCard* AttackerNow = FindMonster(AttackerUid))
-			{
-				AfterAttack(*AttackerNow);
-			}
-			return;
-		}
-		EffectRuntime->OnDamageCalculated(Attacker, Target);
-		if (bWinnerSet)
-		{
-			return;
-		}
-		if (!FindMonster(AttackerUid))
-		{
-			return;
-		}
-		Attacker = *FindMonster(AttackerUid);
-		Target = FindMonster(TargetUid);
-		if (!Target)
-		{
-			if (FDuelCard* AttackerNow = FindMonster(AttackerUid))
-			{
-				AfterAttack(*AttackerNow);
-			}
-			return;
-		}
+		// The attack was still declared, so multi-attack and
+		// post-attack position changes must still run.
+		AfterAttack(Attacker);
+		return;
 	}
+	const EDuelOwner AttackerSide = Attacker.Controller;
+	const EDuelOwner DefenderSide = Other(AttackerSide);
 	const int32 AttackerAtk = GetBattleAtk(Attacker, Target);
 	const int32 TargetAtk = GetAtk(*Target);
 	const int32 TargetDef = GetDef(*Target);

@@ -383,6 +383,8 @@ private:
 	FDuelEngine* Engine = nullptr;
 	TMap<int32, TArray<FDEffectScript>> ScriptsByCard;
 	TMap<int32, TMap<FString, int32>> Counters;
+	/** What a card held when it left the field. */
+	TMap<int32, TMap<FString, int32>> DepartedCounters;
 	TArray<FDEffectModifier> LingeringModifiers;
 	TMap<int32, int32> ContinuousAtkModifiers;
 	TMap<int32, int32> ContinuousDefModifiers;
@@ -575,6 +577,7 @@ private:
 	bool IsHarmfulStep(const TSharedPtr<FJsonObject>& Step, const FDuelCard& Source) const;
 	/** The step that decides what the script's main target is for. */
 	TSharedPtr<FJsonObject> FindTargetStep(const FDEffectScript& Script) const;
+	EDuelOwner SummonReceiver(const TSharedPtr<FJsonObject>& Step, const FDuelCard& Card, EDuelOwner Side) const;
 	int32 ScorePick(const FDuelCard& Card, const TSharedPtr<FJsonObject>& Step, const FDuelCard& Source,
 		EDuelOwner Chooser) const;
 	/** Sorts candidates best first from the chooser's point of view. */
