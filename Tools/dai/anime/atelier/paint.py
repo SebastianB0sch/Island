@@ -228,6 +228,17 @@ def _strands(T, D, rng, n, drift=0.02):
     return knots[i] * (1.0 - f) + knots[i + 1] * f
 
 
+def _streaks(T, rng, n, jitter_lo, width_hi):
+    """0..1 profile across a lock of `n` narrow pointed streaks of uneven width, place and length."""
+    out = np.zeros_like(T)
+    for i in range(n):
+        c = (i + 0.5 + rng.uniform(-0.45, 0.45)) / n
+        half = rng.uniform(jitter_lo, width_hi)
+        length = rng.uniform(0.15, 1.0)
+        out = np.maximum(out, length * np.clip(1.0 - np.abs(T - c) / half, 0.0, 1.0) ** 1.4)
+    return out
+
+
 def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast=1.0, sheen=0.44):
     """One hair sheet. u: across a lock - HAIR_LANES differently painted lit faces in u < HAIR_TOP_U, the
     lock's underside (the darker inner tone that gives the mass its depth) beyond them; v: metres from the crown.

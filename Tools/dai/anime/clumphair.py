@@ -264,6 +264,17 @@ def resolve(spec):
     return sections, spec
 
 
+_PENDING = {}          # key -> (face object, sculpted hair parts): the fringe shadow, once the face is painted
+
+
+def finish(key, log=print):
+    """Call once the model's materials are in place: what needs the finished face."""
+    job = _PENDING.pop(key, None)
+    if job:
+        from . import sculpthair
+        sculpthair.face_shadow(job[0], job[1], key, job[2], log)
+
+
 def remove_base_hair(arm, meshes, log=print):
     """Delete the base model's own hair meshes (and the spring bones only they used)."""
     import bpy
@@ -292,6 +303,15 @@ def build(arm, meshes, entry, key, log=print):
     remove_base_hair(arm, meshes, log)
     head = FittedHead(measure(meshes), log=log)
     torso = Torso(arm, meshes, head.chin_z)
+    if opt.get("sculpt"):
+        # hand-sculpted hero hair (sculpthair.py) instead of the combed recipes
+        from . import hero, sculpthair
+        style = hero.DESIGNS[opt["author"]]["hair"]["sculpt"]
+        obj, names, parts = sculpthair.build(arm, meshes, entry, key, style, head, torso, log)
+        face = next(m for m in meshes if m.name.startswith("Face"))
+        obj["face_shadow"] = True
+        _PENDING[key] = (face, parts, head.m["eye_z"] + 0.022)
+        return obj, names
 
     tinted = "hair" in entry.get("tint", ())
     hair = entry.get("hair", {})

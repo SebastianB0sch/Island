@@ -11,7 +11,7 @@ template rather than from a preset look.
 
 1. **Add a design** to `hero.DESIGNS` (or a new module the registry imports): `key`, `base` (`vroid_a` /
    `vroid_b` girls, `vroid_c` boys), `female`, `height` (cm), `tint`, `hair`, `face`, `colors`, `wear`.
-   Copy the closest protagonist and change it; the helper functions (`_fringe`, `_strand`, `_mirror_az`,
+   Copy the closest protagonist and change it; the helper functions (`_fringe`, `_strand`,
    `_coat`, `_strap`) are there to be reused.
 2. **Add a cast entry** for it in `cast.py` (name, dorm, height, an atelier fallback design) - or point an
    existing slot at it by giving the slot's id a design in `hero.DESIGNS`.
@@ -53,6 +53,32 @@ Garments added for the protagonists, available to every design:
 | style `crest=dict(u, v, size, color, outline, rim)` | a large emblem painted on a garment (the back of a coat: `u=0.5`), with an ink rim so it reads on any dorm colour |
 | `spikes=dict(..., symmetric=True)` | recipe spikes staggered inside their fan (always set it - see the learnings) |
 
+## Sculpted hair
+
+The highest tier, used by the heroine: `hair=dict(..., sculpt=dict(...))` replaces the combed recipes with hair
+modelled clump by clump (`Tools/dai/anime/sculpthair.py`; the style is `HEROINE_SCULPT` in `hero.py`).
+
+![The heroine's sculpted hair](renders/heroine_hair.jpg)
+
+| Key | What it holds |
+|---|---|
+| `clumps` | one dict each: `az` (root), `s` (ring the scalp part ends on), `pts` [(az deg, metres from the head's axis, height m)], `w`, `t`, `tips` [(start, sideways, drop, width share)], `twist`, `taper`, `inner`, `mirror` |
+| `paint` | `root` / `mid` / `tip` / `glow` / `inner` colours, `shadow`, `strand_light`, `ring`, `ring_core`, and the heights `ring_z`, `z_mid`, `z_tip`, `z_inner` |
+| `ties`, `bow`, `clips`, `gold`, `tie` | the hair tie, a ribbon bow and faceted clips |
+
+What the build does with it:
+
+- **Geometry.** A ridged cross-section, a swell below the root, a pointed taper and secondary tips. The clumps are
+  ordinary hair locks, so they get spring-bone chains and body collision.
+- **One atlas, painted in head space.** Every clump has its own tile, painted from each texel's 3D position, so
+  the angel ring and the colour grade run unbroken across clumps. Overlap shade is ray cast and painted in.
+- **Fringe shadow.** Ray cast onto the forehead, into a face texture of the character's own.
+- **A highlight that follows the camera.** The atlas alpha holds the angel ring as a band coordinate, not paint.
+  The shader (`build._view_ring` in the previews, `materials._view_ring` in `M_DA_Cel`) slides the lit band up as
+  the camera rises and fades it where the surface turns away. The Unreal half has not been run in an editor yet.
+
+Heights are absolute, on the base the style was made for (`vroid_a`), so another base needs its own points.
+
 ## Learnings
 
 What made the difference on the protagonists - `bespoke.check()` enforces the hair and motif rules,
@@ -75,7 +101,8 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
 - **Dark hair needs its own highlight colour** (`sheen_color`, a cool tone at ~0.55) or the ring vanishes.
 - **Motifs need `h`** or they smear into stripes over the whole garment.
 - **Eyes.** The base iris is a flat disc: paint it in layers and put two catch-lights on the highlight layer;
-  ink and thicken the lash line for a sharper face. On the girls' base, `Fun` above ~0.1 closes the eyes.
+  ink and thicken the lash line for a sharper face (cast looks without
+  a design get the same paint from their own colours, `bespoke.default_design`). On the girls' base, `Fun` above ~0.1 closes the eyes.
 - **Silhouette beats surface.** The cut-away hem, one sleeve, straps with buckles, a belt stack and one
   statement piece (the bracer) did more than any texture work.
 - **Layering is geometry, not ease.** An outer coat sized by ease alone either cuts through the belt pouch or,

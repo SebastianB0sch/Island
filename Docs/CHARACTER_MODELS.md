@@ -30,6 +30,12 @@ the build exports it as `A_Anime_<Name>_Idle`, which `UDAAvatarComponent` plays 
 `looks.BASE_HEIGHT` is the height of each *reshaped* base; it gives the slot's runtime scale. The protagonists'
 scales are repeated in `DAStudentCharacter.h` (`HeroScale`, `HeroineScale`): the test suite compares them.
 
+Every look gets the same face paint, whether or not it has a hand-written design (`bespoke.default_design`,
+`bespoke.repaint_for`): layered irises with a limbal ring and two catch-lights, an inked lash line (lighter on the
+boys) and brows toned from the hair colour. The boys' base also has its soft painted nose smudge replaced by a
+small crisp wedge of shade (`models.anime_nose`). Hair sheets carry a streaked "angel ring" highlight, a shade
+tone under it and a few fine strands (`atelier/paint.py`).
+
 Models from other games are not an option: they are those studios' property.
 
 ## The protagonists (`hero`, `heroine`)

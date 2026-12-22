@@ -1076,6 +1076,7 @@ def build_cel(name, mpc, masked=False):
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
     col = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
+    col = _view_ring(g, base, col)
     g.out(col, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_SPECULAR)
     # nothing here is glossy (specular 0), so the roughness channel is free: it tells PP_DA_Cel which shadow this
