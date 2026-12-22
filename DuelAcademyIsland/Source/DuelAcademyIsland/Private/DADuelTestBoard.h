@@ -81,6 +81,14 @@ namespace DADuelSystemsSelfTest
 			return Ids.Num() == CardUids.Num() && Duel.AnswerChoice(Request->RequestId, Ids, Error);
 		}
 
+		/** Answers the open question with one of its options that is not a card. */
+		bool Choose(int32 OptionId)
+		{
+			const FDuelChoiceRequest* Request = Duel.GetPendingChoice();
+			FString Error;
+			return Request && Duel.AnswerChoice(Request->RequestId, { OptionId }, Error);
+		}
+
 		void PlayOpponentTurn()
 		{
 			int32 Guard = 0;

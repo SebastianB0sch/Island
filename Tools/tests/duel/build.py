@@ -28,6 +28,7 @@ SOURCES = [
     "DADuelEngine",
     "DADuelEngineAI",
     "DADuelEngineSummons",
+    "DADuelEngineCounters",
     "DADuelEngineDiagnostics",
     "DADuelResponseSelfTest",
     "DADuelSystemsSelfTest",

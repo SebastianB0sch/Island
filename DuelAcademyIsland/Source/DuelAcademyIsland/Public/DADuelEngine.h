@@ -117,6 +117,12 @@ struct FDuelSide
 	bool bDiscardHandNextDraw = false;
 	/** Damage this side takes in its own End Phase (Power Bond). */
 	int32 EndPhaseDamage = 0;
+	/** Battle Phases this side still has to skip. */
+	int32 SkipBattles = 0;
+	/** Turns left until this side wins (Final Countdown), 0 when not running. */
+	int32 WinCountdown = 0;
+	/** Kuriboh: the battle damage of the current attack becomes 0. */
+	bool bAttackDamageZero = false;
 };
 
 struct FDuelLogEntry
@@ -500,6 +506,7 @@ private:
 		CounterTrap,
 		DeferredScript,
 		KuribohLv10,
+		KuribohFromHand,
 		SetCard
 	};
 	struct FResponseCandidate
@@ -550,8 +557,16 @@ private:
 	void OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(bool, bool)> OnDone);
 	/** OnDone(bNegated); the player's Magic Jammer / chain responses are offered first. */
 	void OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(bool)> OnDone);
-	void ActivatePlayerSevenTools(int32 TrapUid, TFunction<void(bool)> OnDone);
-	void ActivatePlayerMagicJammer(int32 TrapUid, TFunction<void(bool)> OnDone);
+	// ---- counters (DADuelEngineCounters.cpp) ----
+	/** True when Card may negate Activated right now and its cost can be paid. */
+	bool CanCounterWith(const FDuelCard& Card, EDuelOwner Side, const FDuelCard& Activated) const;
+	/** Every card Side could negate Activated with. */
+	TArray<int32> CollectCounterCards(EDuelOwner Side, const FDuelCard& Activated) const;
+	void AddCounterCandidates(const FDuelCard& Activated, EResponseKind Kind, TArray<FResponseCandidate>& OutCandidates) const;
+	/** Pays for the counter and negates; OnDone(true) once the activation is negated. */
+	void ActivateCounterCard(int32 CounterUid, EDuelOwner Side, const FDuelCard& Activated, TFunction<void(bool)> OnDone);
+	bool TryCounterCard(EDuelOwner Defender, const FDuelCard* Activated);
+	void DiscardKuriboh(EDuelOwner Side);
 	bool OpenPhaseResponseWindow(EDuelTimingWindow Window, const FString& Prompt);
 	/** Offers leftover deferred event Traps (for example from a nested summon). */
 	bool OfferDeferredScriptResponses();
@@ -686,6 +701,17 @@ private:
 	void AttachEquip(FDuelCard& Equip, FDuelCard& Target);
 	void CleanupEquips(FDuelCard& Card);
 	void ReturnControl(FDuelCard& Card);
+	/** Moves a monster to Side's field; false when it cannot change control. */
+	bool TakeControl(int32 Uid, EDuelOwner Side);
+	/** The battle position that suits a monster arriving on Side's field. */
+	EDuelPosition PreferredSummonPosition(const FDuelCard& Card, EDuelOwner Side) const;
+	/** Asks Chooser to pick one of several named options (the AI takes Default). */
+	void RequestOption(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<FString>& Labels,
+		int32 Default, TFunction<void(int32)> OnPicked);
+	void SkipBattlePhases(EDuelOwner Side, int32 Count);
+	/** Turn-end bookkeeping that counts whole turns. */
+	void CloseTurn(EDuelOwner Side);
+	bool bBattlePhaseThisTurn = false;
 	/** Applies damage and returns the Life Points actually lost (0 when clamped). */
 	int32 InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner = true);
 	/** Both duelists lose Life Points at the same moment, so it can end in a draw. */
@@ -757,6 +783,8 @@ private:
 		const FFusionOption& Option, const TArray<int32>& Picked);
 	void CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids);
 	void PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual);
+	/** Summon triggers and responses, once the battle position is settled. */
+	void FinishSpecialProcedure(EDuelOwner Side, int32 Uid, bool bRitual);
 	bool CanUseFusionGate(const FDuelCard& Card, EDuelOwner Side) const;
 	bool UseFusionGateFor(EDuelOwner Side, int32 Uid, FString& OutError);
 	bool CanContactFuseWith(const FDuelCard& Card, EDuelOwner Side) const;

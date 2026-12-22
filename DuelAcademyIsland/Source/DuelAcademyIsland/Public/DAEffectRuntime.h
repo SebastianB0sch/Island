@@ -42,6 +42,8 @@ enum class EDEffectTrigger : uint8
 	OnDamageTaken,
 	OnSpellActivated,
 	OnTrapActivated,
+	OnBanished,
+	OnEquip,
 	OnStandby,
 	OnMain,
 	OnEnd,
@@ -178,6 +180,8 @@ public:
 	void OnDestroyed(const FDuelCard& Card, bool bByBattle, const FString& Reason, bool bToGraveyard = true);
 	void OnSentToGraveyard(const FDuelCard& Card, bool bFromField, const FString& Reason);
 	void OnCardLeftField(const FDuelCard& Card);
+	void OnBanished(const FDuelCard& Card);
+	void OnEquipped(const FDuelCard& Equip, const FDuelCard& Bearer);
 	void RecomputeContinuous();
 
 	/**
@@ -196,6 +200,10 @@ public:
 	bool ActivateInherentSummon(int32 CardUid, FString& OutError);
 	bool HasInherentSummon(const FDuelCard& Card) const;
 	bool HasManualEffect(const FDuelCard& Card) const;
+	/** Script indices of the card's manual effects that could start right now. */
+	TArray<int32> GetAvailableManualScripts(const FDuelCard& Card) const;
+	FString GetScriptLabel(int32 CardId, int32 ScriptIndex) const;
+	int32 EstimateManualScript(const FDuelCard& Card, int32 ScriptIndex) const;
 	TArray<FDuelActionInfo> GetManualActions(const FDuelCard& Card) const;
 
 	// Queries used by the engine.
@@ -208,6 +216,12 @@ public:
 	bool IsCardActivationLocked(const FDuelCard& Card) const;
 	bool IsTrapEffectNegated() const { return bTrapEffectNegated; }
 	bool IsSpellActivationLocked() const { return bSpellActivationLocked; }
+	/** Imperial Order: face-up Spells do nothing. */
+	bool IsSpellEffectNegated() const { return bSpellEffectsNegated; }
+	bool IsFlipEffectNegated() const { return bFlipEffectsNegated; }
+	bool IsBattlePhaseLocked() const { return bBattlePhaseLocked; }
+	bool IsGraveyardSealed() const { return bGraveyardSealed; }
+	int32 GetLevelModifier(int32 Uid) const { const int32* Value = ContinuousLevelModifiers.Find(Uid); return Value ? *Value : 0; }
 	bool IsMonsterEffectLocked() const { return bMonsterEffectLocked; }
 	bool IsFusionAllowed(const FString& FusionType) const { return AllowedFusionTypes.Contains(FusionType); }
 	bool ShouldRedirectBattleDamage(int32 CardUid, EDuelOwner DamageReceiver, EDuelOwner& OutReceiver) const;
@@ -299,6 +313,9 @@ public:
 	int32 GetCounterCount(int32 Uid, const FString& Counter) const;
 	bool AddCounter(int32 Uid, const FString& Counter, int32 Amount, int32 Max);
 	bool RemoveCounter(int32 Uid, const FString& Counter, int32 Amount);
+	/** Counters on every card this side controls, and paying with them. */
+	int32 CountSideCounters(EDuelOwner Side, const FString& Counter) const;
+	bool SpendSideCounters(EDuelOwner Side, const FString& Counter, int32 Amount);
 
 	int32 GetPromptCount() const { return PromptCount; }
 	int32 GetExecutedScriptCount() const { return ExecutedScripts; }
@@ -339,6 +356,9 @@ private:
 		/** Where to continue after a player's pick suspended the script. */
 		int32 OperationIndex = 0;
 		bool bCostsPaid = false;
+		/** The card "ref" filters and per_level amounts compare with. */
+		FDuelCard Reference;
+		int32 ReferenceAtk = 0;
 	};
 
 	struct FDeferredResponse
@@ -434,6 +454,24 @@ private:
 	int32 LastOutcome = 0;
 	/** The card the running script moved last ("$last"). */
 	int32 LastMovedUid = 0;
+	/** How many cards the running script's last moving operation affected. */
+	int32 LastMovedCount = 0;
+	/** Copy of the running script's reference card, for "ref" filters. */
+	FDuelCard ReferenceCard;
+	int32 ReferenceCardAtk = 0;
+	/** Monsters handed back to their owner when this turn ends. */
+	TSet<int32> ControlReturnUids;
+	/** Monsters that leave the field when this turn ends, and where they go. */
+	TMap<int32, FString> EndPhaseDepartures;
+	/** The Type or Attribute a card's controller declared for it. */
+	TMap<int32, FString> DeclaredValues;
+	TMap<int32, int32> ContinuousLevelModifiers;
+	/** Continuous: cards are banished instead of going to the Graveyard. */
+	bool bGraveyardSealed = false;
+	/** Continuous: nobody can conduct a Battle Phase. */
+	bool bBattlePhaseLocked = false;
+	bool bSpellEffectsNegated = false;
+	bool bFlipEffectsNegated = false;
 	TArray<int32> LastRandomResults;
 	bool bTrapActivationLocked = false;
 	bool bTrapEffectNegated = false;
@@ -458,6 +496,14 @@ private:
 	void EnqueueEvent(const FDEffectEvent& Event, bool bRequireGraveyardDestination);
 	int32 DrainQueuedEvents();
 	int32 DrainPendingEvents();
+	void FireLeftField(const FDuelCard& Card);
+	/** Asks for a choice/position step; true when the script was suspended or respliced. */
+	bool ResolveStepOption(FDEffectContext& Context, bool& bOutSuspended);
+	void SetReference(FDEffectContext& Context) const;
+	TArray<FString> DeclareOptions(const FString& Mode) const;
+	FString BestDeclaration(const FString& Mode, const TArray<FString>& Options, EDuelOwner Side) const;
+	/** One entry per special operation that moves whole groups of cards. */
+	bool ExecuteDeckOperation(const FString& Op, const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context);
 	FString TriggerToString(EDEffectTrigger Trigger) const;
 	EDEffectTrigger TriggerFromString(const FString& Value) const;
 	FString CardName(const FDuelCard& Card) const;

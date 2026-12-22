@@ -306,11 +306,26 @@ void FDuelEngine::CompleteFusion(EDuelOwner Side, const FString& FusionType, int
 void FDuelEngine::PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual)
 {
 	const int32 Uid = Card.Uid;
-	if (!PlaceMonster(Side, Card, true, EDuelPosition::Attack))
+	const EDuelPosition Suggested = PreferredSummonPosition(Card, Side);
+	if (!PlaceMonster(Side, Card, true, Suggested))
 	{
 		MoveToGrave(Card, TEXT("no monster zone"), false);
 		return;
 	}
+	RequestOption(Side, Card, FString::Printf(TEXT("Special Summon %s in which position?"), *CardName(Card)),
+		{ TEXT("Attack Position"), TEXT("Defense Position") }, Suggested == EDuelPosition::Attack ? 0 : 1,
+		[this, Side, Uid, bRitual](int32 Index)
+		{
+			if (FDuelCard* Placed = FindMonster(Uid))
+			{
+				Placed->Position = Index == 0 ? EDuelPosition::Attack : EDuelPosition::Defense;
+				FinishSpecialProcedure(Side, Uid, bRitual);
+			}
+		});
+}
+
+void FDuelEngine::FinishSpecialProcedure(EDuelOwner Side, int32 Uid, bool bRitual)
+{
 	FDuelCard* Placed = FindMonster(Uid);
 	Placed->bSpecialSummoned = true;
 	if (Side == EDuelOwner::Player)
@@ -358,7 +373,9 @@ bool FDuelEngine::ActivateFieldEffect(int32 Uid, FString& OutError)
 		OutError = TEXT("You can only do that during your Main Phase.");
 		return false;
 	}
-	return UseFusionGateFor(EDuelOwner::Player, Uid, OutError);
+	const FDuelCard* Card = FindSpellTrap(Uid);
+	return Card && CanUseFusionGate(*Card, EDuelOwner::Player)
+		? UseFusionGateFor(EDuelOwner::Player, Uid, OutError) : ActivateMonsterEffect(Uid, OutError);
 }
 
 bool FDuelEngine::CanContactFuseWith(const FDuelCard& Card, EDuelOwner Side) const

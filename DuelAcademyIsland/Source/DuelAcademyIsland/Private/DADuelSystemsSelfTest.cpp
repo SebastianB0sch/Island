@@ -27,7 +27,10 @@ namespace DADuelSystemsSelfTest
 		B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Polymerization")), Error);
 		Check(B.Offers(InHand) && B.Offers(OnField), TEXT("fusion: the player chooses between two copies of a material"));
 		B.Pick({ InHand });
-		Check(B.Find(B.Me().Monsters, TEXT("Flame Swordsman")) != 0, TEXT("fusion: the Fusion Monster is summoned"));
+		const FDuelCard* Fused = B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Flame Swordsman")));
+		Check(Fused != nullptr, TEXT("fusion: the Fusion Monster is summoned"));
+		B.Choose(2);
+		Check(Fused && Fused->Position == EDuelPosition::Defense, TEXT("fusion: the player chooses the battle position"));
 		Check(B.Duel.FindMonster(OnField) != nullptr && B.Find(B.Me().Graveyard, TEXT("Flame Manipulator")) == InHand,
 			TEXT("fusion: only the chosen material is used"));
 		Check(B.Find(B.Me().Graveyard, TEXT("Polymerization")) != 0, TEXT("fusion: Polymerization goes to the Graveyard afterwards"));
@@ -43,6 +46,7 @@ namespace DADuelSystemsSelfTest
 		B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Power Bond")), Error);
 		const FDuelCard* Twin = B.Duel.FindMonster(B.Find(B.Me().Monsters, TEXT("Cyber Twin Dragon")));
 		Check(Twin && B.Duel.GetAtk(*Twin) == Twin->Data.Atk * 2, TEXT("Power Bond doubles the ATK of the Fusion Monster"));
+		B.Choose(1);
 		const int32 Recoil = Twin ? Twin->Data.Atk : 0;
 		B.Duel.EndTurn();
 		Check(B.Me().LP == 8000 - Recoil, TEXT("Power Bond costs its user the original ATK in the End Phase"));

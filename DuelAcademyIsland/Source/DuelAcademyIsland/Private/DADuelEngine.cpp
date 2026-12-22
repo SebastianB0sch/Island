@@ -412,6 +412,7 @@ void FDuelEngine::StartTurn(EDuelOwner Side)
 	Player.bBattleDamageZeroThisTurn = false;
 	Opponent.bBattleDamageZeroThisTurn = false;
 	SideRef(Side).bNormalSummoned = false;
+	bBattlePhaseThisTurn = false;
 	AiAttempts.Reset();
 
 	for (FDuelCard& Monster : SideRef(Side).Monsters)
@@ -679,6 +680,11 @@ void FDuelEngine::FinishPlayerTurn()
 
 void FDuelEngine::FinalizePlayerEndPhaseHandoff()
 {
+	CloseTurn(EDuelOwner::Player);
+	if (bWinnerSet)
+	{
+		return;
+	}
 	Log(TEXT("Your turn ends."), TEXT("phase"));
 	EmitVisual(EDuelVisualEventType::PhaseChange, EDuelOwner::Player, nullptr, 0, TEXT("END PHASE"));
 	bAiTurnPending = true;
@@ -821,6 +827,7 @@ void FDuelEngine::RunOpponentTurn()
 		case EAiTurnStage::BattleStart:
 			AiTurnStage = EAiTurnStage::Battle;
 			Phase = EDuelPhase::Battle;
+			bBattlePhaseThisTurn = true;
 			Log(FString::Printf(TEXT("%s enters the Battle Phase."), *OpponentDisplayName), TEXT("phase"));
 			EmitVisual(EDuelVisualEventType::PhaseChange, EDuelOwner::Opponent, nullptr, 0, TEXT("BATTLE PHASE"));
 			if (EffectRuntime)
@@ -885,6 +892,11 @@ void FDuelEngine::RunOpponentTurn()
 
 		case EAiTurnStage::Handoff:
 			AiTurnStage = EAiTurnStage::Idle;
+			CloseTurn(EDuelOwner::Opponent);
+			if (bWinnerSet)
+			{
+				break;
+			}
 			Log(FString::Printf(TEXT("%s ends their turn."), *OpponentDisplayName), TEXT("phase"));
 			StartTurn(EDuelOwner::Player);
 			break;
@@ -1210,6 +1222,11 @@ bool FDuelEngine::PlaceSpellTrap(EDuelOwner Side, FDuelCard Card, bool bFaceUp, 
 
 void FDuelEngine::MoveToGrave(FDuelCard Card, const FString& Reason, bool bFromField)
 {
+	if (EffectRuntime && EffectRuntime->IsGraveyardSealed() && !Card.bToken)
+	{
+		MoveToBanished(Card);
+		return;
+	}
 	const FDuelCard Placed = MoveToGraveRaw(Card);
 	if (EffectRuntime && !Card.bToken)
 	{
@@ -1283,6 +1300,10 @@ void FDuelEngine::MoveToBanished(FDuelCard Card)
 	NormalizeOutbound(Card, true);
 	EmitVisual(EDuelVisualEventType::Banish, Card.Owner, &Card, 0, CardName(Card));
 	SideRef(Card.Owner).Banished.Add(Card);
+	if (EffectRuntime)
+	{
+		EffectRuntime->OnBanished(Card);
+	}
 }
 
 void FDuelEngine::MoveToDeckBottom(FDuelCard Card)
@@ -2142,6 +2163,10 @@ int32 FDuelEngine::GetEffectiveLevel(const FDuelCard& Card) const
 	{
 		Level = FMath::Max(1, Level - 1);
 	}
+	if (const int32 Change = EffectRuntime ? EffectRuntime->GetLevelModifier(Card.Uid) : 0)
+	{
+		Level = FMath::Max(1, Level + Change);
+	}
 	return Level;
 }
 
@@ -2289,6 +2314,10 @@ TArray<FDuelActionInfo> FDuelEngine::GetHandActions(int32 Uid)
 			Actions.Add(Set);
 		}
 	}
+	if (EffectRuntime && Card->IsMonster() && !EffectRuntime->IsMonsterEffectLocked())
+	{
+		Actions.Append(EffectRuntime->GetManualActions(*Card));
+	}
 	return Actions;
 }
 
@@ -2359,6 +2388,10 @@ TArray<FDuelActionInfo> FDuelEngine::GetSpellTrapActions(int32 Uid)
 	{
 		Actions.Add({ EDuelAction::ActivateEffect, TEXT("Fusion Summon"), 0 });
 		return Actions;
+	}
+	if (Card && EffectRuntime && IsMainPhase() && Card->bFaceUp && Card->Controller == EDuelOwner::Player)
+	{
+		return EffectRuntime->GetManualActions(*Card);
 	}
 	if (!Card || Card->Controller != EDuelOwner::Player || Card->bFaceUp || Card->SetTurn >= TurnNumber)
 	{
@@ -3006,6 +3039,7 @@ void FDuelEngine::EnterBattlePhase()
 		return;
 	}
 	Phase = EDuelPhase::Battle;
+	bBattlePhaseThisTurn = true;
 	Log(TEXT("You enter the Battle Phase."), TEXT("phase"));
 	EmitVisual(EDuelVisualEventType::PhaseChange, EDuelOwner::Player, nullptr, 0, TEXT("BATTLE PHASE"));
 	if (EffectRuntime)
@@ -3233,6 +3267,8 @@ bool FDuelEngine::ExecuteAttack(EDuelOwner AttackerSide, int32 AttackerUid, int3
 
 void FDuelEngine::DeclareAttack(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid)
 {
+	Player.bAttackDamageZero = false;
+	Opponent.bAttackDamageZero = false;
 	const EDuelOwner DefenderSide = Other(AttackerSide);
 	FDuelCard* Attacker = FindMonster(AttackerUid);
 	FDuelCard* Target = TargetUid > 0 ? FindMonster(TargetUid) : nullptr;
@@ -4174,6 +4210,11 @@ void FDuelEngine::TriggerFlipEffect(FDuelCard& Card, EDuelOwner Side)
 	const FString Name = Card.Data.Name;
 	const int32 CardUid = Card.Uid;
 	EDuelOwner OpponentSide = Other(Side);
+	if (EffectRuntime && EffectRuntime->IsFlipEffectNegated() && AiHasFlipEffect(Card))
+	{
+		Log(FString::Printf(TEXT("The Flip Effect of %s is negated."), *Name), TEXT("effect"));
+		return;
+	}
 	EmitVisual(EDuelVisualEventType::Effect, Side, &Card, 0, Name);
 	if (EffectRuntime)
 	{
@@ -4373,6 +4414,24 @@ bool FDuelEngine::DestroyMonster(FDuelCard& Card, bool bByBattle, FDuelCard* Att
 			EffectRuntime->ConsumeBattleProtection(Uid);
 		}
 		return false;
+	}
+	if (bByBattle)
+	{
+		// A monster worn as an Equip Card is destroyed in its bearer's place.
+		int32 ShieldUid = 0;
+		for (EDuelOwner Side : { EDuelOwner::Player, EDuelOwner::Opponent })
+		{
+			for (const FDuelCard& Equip : SideRef(Side).Spells)
+			{
+				if (Equip.IsValid() && Equip.IsMonster() && Equip.EquippedToUid == Uid) ShieldUid = Equip.Uid;
+			}
+		}
+		if (FDuelCard* Shield = ShieldUid != 0 ? FindSpellTrap(ShieldUid) : nullptr)
+		{
+			Log(FString::Printf(TEXT("%s is destroyed instead of %s."), *CardName(*Shield), *CardName(Dead)), TEXT("effect"));
+			DestroySpellTrap(*Shield, true);
+			return false;
+		}
 	}
 	const int32 AttackerUid = Attacker ? Attacker->Uid : 0;
 	const bool bBanishInstead = EffectRuntime && EffectRuntime->ShouldBanishInsteadOfGrave(Dead);
@@ -4876,6 +4935,70 @@ void FDuelEngine::ReturnControl(FDuelCard& Card)
 	}
 }
 
+bool FDuelEngine::TakeControl(int32 Uid, EDuelOwner Side)
+{
+	const FDuelCard* Card = FindMonster(Uid);
+	if (!Card || Card->Controller == Side || EmptyMonsterZone(Side) == INDEX_NONE
+		|| (EffectRuntime && EffectRuntime->IsControlLocked(Uid)))
+	{
+		return false;
+	}
+	FDuelCard Copy;
+	if (!RemoveFromZone(Copy, Uid) || !PlaceMonster(Side, Copy, Copy.bFaceUp, Copy.Position))
+	{
+		return false;
+	}
+	if (FDuelCard* Placed = FindMonster(Uid))
+	{
+		// It is the same monster: what it did this turn still counts.
+		Placed->SummonedTurn = Copy.SummonedTurn;
+		Placed->SetTurn = Copy.SetTurn;
+		Placed->bHasAttacked = Copy.bHasAttacked;
+		Placed->AttacksUsed = Copy.AttacksUsed;
+		EmitVisual(EDuelVisualEventType::Effect, Side, Placed, 0, TEXT("CONTROL"));
+	}
+	Log(FString::Printf(TEXT("%s control of %s."), *SideDoes(Side, TEXT("take")),
+		Copy.bFaceUp ? *CardName(Copy) : TEXT("a face-down monster")), TEXT("effect"));
+	return true;
+}
+
+EDuelPosition FDuelEngine::PreferredSummonPosition(const FDuelCard& Card, EDuelOwner Side) const
+{
+	const int32 Atk = Card.Data.Atk;
+	const int32 Threat = AiBestAtk(Other(Side), false);
+	const bool bCanStillAttack = Side == ActiveSide && IsBattlePhaseAllowed()
+		&& (Phase == EDuelPhase::Main1 || Phase == EDuelPhase::Battle) && CountMonsters(Other(Side)) == 0;
+	return Atk > 0 && (Atk >= Threat || bCanStillAttack) ? EDuelPosition::Attack : EDuelPosition::Defense;
+}
+
+void FDuelEngine::SkipBattlePhases(EDuelOwner Side, int32 Count)
+{
+	SideRef(Side).SkipBattles += Count;
+	Log(FString::Printf(TEXT("%s must skip the Battle Phase."), *SideRef(Side).Name), TEXT("effect"));
+}
+
+void FDuelEngine::CloseTurn(EDuelOwner Side)
+{
+	FDuelSide& State = SideRef(Side);
+	// Only a turn that could have had a Battle Phase counts as skipping one.
+	if (State.SkipBattles > 0 && !bBattlePhaseThisTurn && (bScenarioActive || TurnNumber > 1))
+	{
+		--State.SkipBattles;
+	}
+	for (EDuelOwner Seat : { Side, Other(Side) })
+	{
+		if (bWinnerSet || SideRef(Seat).WinCountdown <= 0) continue;
+		if (--SideRef(Seat).WinCountdown == 0)
+		{
+			EndDuel(Seat, TEXT("Final Countdown reached zero."));
+		}
+		else
+		{
+			Log(FString::Printf(TEXT("Final Countdown: %d turns left."), SideRef(Seat).WinCountdown), TEXT("effect"));
+		}
+	}
+}
+
 int32 FDuelEngine::InflictDamage(EDuelOwner Side, int32 Amount, const FString& Reason, bool bCheckWinner)
 {
 	if (Amount <= 0 || bWinnerSet)
@@ -4944,6 +5067,17 @@ void FDuelEngine::InflictBattleDamage(EDuelOwner Side, int32 Amount, const FStri
 		return;
 	}
 	if (SideRef(Side).bBattleDamageZeroThisTurn)
+	{
+		Log(FString::Printf(TEXT("%s's battle damage becomes 0."), *SideRef(Side).Name), TEXT("effect"));
+		return;
+	}
+	if (!SideRef(Side).bAttackDamageZero && Side != ActiveSide && (Side != EDuelOwner::Player || !UsesPlayerResponseWindows())
+		&& (Amount >= SideRef(Side).LP || Amount >= 2000))
+	{
+		// A side without response windows uses Kuriboh when it really hurts.
+		DiscardKuriboh(Side);
+	}
+	if (SideRef(Side).bAttackDamageZero)
 	{
 		Log(FString::Printf(TEXT("%s's battle damage becomes 0."), *SideRef(Side).Name), TEXT("effect"));
 		return;
@@ -6567,69 +6701,12 @@ void FDuelEngine::ResolveTrap(FDuelCard& Trap)
 
 bool FDuelEngine::TryCounterSpell(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated)
 {
-	if (bWinnerSet) return false;
-	if (EffectRuntime && EffectRuntime->IsTrapActivationLocked(Defender)) return false;
-	if (Defender == EDuelOwner::Opponent && !AiWantsToCounter(Defender, Activated)) return false;
-	for (FDuelCard& Trap : SideRef(Defender).Spells)
-	{
-		if (Trap.IsValid() && !Trap.bFaceUp && IsName(Trap, TEXT("Magic Jammer")) && Trap.SetTurn < TurnNumber)
-		{
-			if (SideRef(Defender).Hand.Num() == 0) return false;
-			int32 Index = 0;
-			int32 LowestValue = TNumericLimits<int32>::Max();
-			for (int32 I = 0; I < SideRef(Defender).Hand.Num(); ++I)
-			{
-				const int32 Value = AiCardValue(SideRef(Defender).Hand[I]);
-				if (Value < LowestValue)
-				{
-					LowestValue = Value;
-					Index = I;
-				}
-			}
-			FDuelCard Cost = SideRef(Defender).Hand[Index];
-			SideRef(Defender).Hand.RemoveAt(Index);
-			EmitVisual(EDuelVisualEventType::Discard, Defender, &Cost, 0, TEXT("MAGIC JAMMER"));
-			MoveToGrave(Cost, TEXT("discard"), false);
-			const int32 TrapUid = Trap.Uid;
-			if (FDuelCard* LiveTrap = FindSpellTrap(TrapUid))
-			{
-				LiveTrap->bFaceUp = true;
-				Log(FString::Printf(TEXT("%s Magic Jammer by discarding %s."), *SideDoes(Defender, TEXT("activate")), *CardName(Cost)), TEXT("trap"));
-				FDuelVisualEvent& CounterEvent = EmitVisual(EDuelVisualEventType::Trap, Defender, LiveTrap, 0, TEXT("Magic Jammer"));
-				CounterEvent.Zone = FindSpellZone(Defender, TrapUid);
-				if (FDuelCard* Done = FindSpellTrap(TrapUid)) DestroySpellTrap(*Done, true);
-			}
-			Log(FString::Printf(TEXT("The Spell is negated.")), TEXT("trap"));
-			return true;
-		}
-	}
-	return false;
+	return TryCounterCard(Defender, Activated);
 }
 
 bool FDuelEngine::TryCounterTrap(EDuelOwner Caster, EDuelOwner Defender, const FDuelCard* Activated)
 {
-	if (bWinnerSet) return false;
-	if (EffectRuntime && EffectRuntime->IsTrapActivationLocked(Defender)) return false;
-	if (Defender == EDuelOwner::Opponent && !AiWantsToCounter(Defender, Activated)) return false;
-	for (FDuelCard& Trap : SideRef(Defender).Spells)
-	{
-		if (Trap.IsValid() && !Trap.bFaceUp && IsName(Trap, TEXT("Seven Tools of the Bandit")) && Trap.SetTurn < TurnNumber)
-		{
-			if (SideRef(Defender).LP <= 1000) return false;
-			const int32 TrapUid = Trap.Uid;
-			PayLp(Defender, 1000, TEXT("Seven Tools of the Bandit"));
-			if (FDuelCard* LiveTrap = FindSpellTrap(TrapUid))
-			{
-				LiveTrap->bFaceUp = true;
-				Log(FString::Printf(TEXT("%s Seven Tools of the Bandit."), *SideDoes(Defender, TEXT("activate"))), TEXT("trap"));
-				FDuelVisualEvent& CounterEvent = EmitVisual(EDuelVisualEventType::Trap, Defender, LiveTrap, 0, TEXT("Seven Tools of the Bandit"));
-				CounterEvent.Zone = FindSpellZone(Defender, TrapUid);
-				if (FDuelCard* Done = FindSpellTrap(TrapUid)) DestroySpellTrap(*Done, true);
-			}
-			return true;
-		}
-	}
-	return false;
+	return TryCounterCard(Defender, Activated);
 }
 
 TArray<int32> FDuelEngine::ThunderGiantTargets(const FDuelCard& Giant) const
@@ -6757,40 +6834,58 @@ bool FDuelEngine::ActivateMonsterEffect(int32 Uid, FString& OutError)
 		OutError = TEXT("The duel is over.");
 		return false;
 	}
-	if (EffectRuntime && EffectRuntime->IsMonsterEffectLocked())
-	{
-		OutError = TEXT("Monster effects are currently locked.");
-		return false;
-	}
 	if (HasPendingChoice())
 	{
 		OutError = TEXT("Answer the pending choice first.");
 		return false;
 	}
-	FDuelCard* Card = FindMonster(Uid);
-	if (!Card || Card->Controller != ActiveSide)
+	const FDuelCard* Origin = FindCard(Uid);
+	if (!Origin || Origin->Controller != ActiveSide)
 	{
-		OutError = TEXT("That monster is not on your field.");
+		OutError = TEXT("That card is not yours to use.");
 		return false;
 	}
-	if (EffectRuntime && EffectRuntime->HasManualEffect(*Card))
+	if (EffectRuntime && Origin->IsMonster() && EffectRuntime->IsMonsterEffectLocked())
 	{
-		for (int32 ScriptIndex = 0; ScriptIndex < EffectRuntime->GetScriptCount(Card->Data.Id); ++ScriptIndex)
+		OutError = TEXT("Monster effects are currently locked.");
+		return false;
+	}
+	if (EffectRuntime && EffectRuntime->HasManualEffect(*Origin))
+	{
+		const TArray<int32> Available = EffectRuntime->GetAvailableManualScripts(*Origin);
+		if (Available.Num() > 0)
 		{
-			if (EffectRuntime->GetScriptTrigger(Card->Data.Id, ScriptIndex) == EDEffectTrigger::Manual)
+			TArray<FString> Labels;
+			int32 Best = 0;
+			int32 BestScore = TNumericLimits<int32>::Lowest();
+			for (int32 I = 0; I < Available.Num(); ++I)
 			{
-				FString RuntimeError;
-				if (EffectRuntime->ActivateManualScript(Card->Uid, ScriptIndex, RuntimeError))
+				Labels.Add(EffectRuntime->GetScriptLabel(Origin->Data.Id, Available[I]));
+				const int32 Score = EffectRuntime->EstimateManualScript(*Origin, Available[I]);
+				if (Score > BestScore)
 				{
-					return true;
+					BestScore = Score;
+					Best = I;
 				}
-				OutError = RuntimeError;
 			}
+			if (Available.Num() == 1 || ActiveSide != EDuelOwner::Player)
+			{
+				return EffectRuntime->ActivateManualScript(Uid, Available[Best], OutError);
+			}
+			RequestOption(ActiveSide, *Origin, FString::Printf(TEXT("Which effect of %s?"), *CardName(*Origin)), Labels, Best,
+				[this, Uid, Available](int32 Index)
+				{
+					FString Ignored;
+					EffectRuntime->ActivateManualScript(Uid, Available[Index], Ignored);
+				});
+			return true;
 		}
-		if (GetMonsterEffectActionsFor(*Card).Num() == 0)
-		{
-			return false;
-		}
+	}
+	FDuelCard* Card = FindMonster(Uid);
+	if (!Card)
+	{
+		OutError = TEXT("That effect cannot be activated right now.");
+		return false;
 	}
 	if (GetMonsterEffectActionsFor(*Card).Num() == 0)
 	{
@@ -7420,6 +7515,34 @@ void FDuelEngine::ClearPendingChoices()
 	FlushPendingActivationCleanup();
 }
 
+void FDuelEngine::RequestOption(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<FString>& Labels,
+	int32 Default, TFunction<void(int32)> OnPicked)
+{
+	FDuelChoiceRequest Request;
+	Request.Type = EDuelChoiceType::Generic;
+	Request.Prompt = Prompt;
+	Request.Side = Chooser;
+	Request.MinSelections = 1;
+	Request.MaxSelections = 1;
+	Request.SourceCardUid = Source.Uid;
+	Request.SourceCardId = Source.Data.Id;
+	Request.DefaultOptionIds.Add(Default + 1);
+	for (int32 I = 0; I < Labels.Num(); ++I)
+	{
+		FDuelChoiceOption Option;
+		Option.Id = I + 1;
+		Option.Label = Labels[I];
+		Request.Options.Add(Option);
+	}
+	if (RequestChoice(Request, [OnPicked, Default](const FDuelChoiceRequest&, const TArray<int32>& OptionIds)
+		{
+			OnPicked(OptionIds.Num() > 0 ? OptionIds[0] - 1 : Default);
+		}) == 0)
+	{
+		OnPicked(Default);
+	}
+}
+
 int32 FDuelEngine::RequestOptionalTrigger(const FDuelCard& SourceCard, const FString& Prompt, bool bDefaultYes,
 	TFunction<void(bool)> OnResolved)
 {
@@ -7488,7 +7611,7 @@ void FDuelEngine::RevealActivatedTrap(FDuelCard& Trap, EDuelOwner Side)
 	if (EffectRuntime)
 	{
 		const FDuelCard Copy = Trap;
-		EffectRuntime->OnCardActivated(Side, true, &Copy);
+		EffectRuntime->OnCardActivated(Side, Copy.IsTrap(), &Copy);
 	}
 }
 
@@ -7921,6 +8044,17 @@ bool FDuelEngine::OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 Attack
 			Candidates.Add(Candidate);
 		}
 	}
+	if (const FDuelCard* Kuriboh = FindMonsterInHand(EDuelOwner::Player, TEXT("Kuriboh")))
+	{
+		if (!bNoResponses && !(EffectRuntime && EffectRuntime->IsMonsterEffectLocked()))
+		{
+			FResponseCandidate Candidate;
+			Candidate.Kind = EResponseKind::KuribohFromHand;
+			Candidate.CardUid = Kuriboh->Uid;
+			Candidate.Label = TEXT("Kuriboh (discard: no damage)");
+			Candidates.Add(Candidate);
+		}
+	}
 	if (!bNoResponses)
 	{
 		CollectSetCardResponses(EDuelTimingWindow::ResponseToAttack, Candidates);
@@ -7965,6 +8099,12 @@ bool FDuelEngine::OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 Attack
 			if (Picked.Kind == EResponseKind::KuribohLv10)
 			{
 				ResolveKuribohLv10(EDuelOwner::Player, AttackerSide);
+				return;
+			}
+			if (Picked.Kind == EResponseKind::KuribohFromHand)
+			{
+				DiscardKuriboh(EDuelOwner::Player);
+				ContinueAttackAfterResponses(AttackerSide, AttackerUid, TargetUid, bDirectAllowed);
 				return;
 			}
 			ActivateResponseCandidate(Picked);
@@ -8111,47 +8251,6 @@ bool FDuelEngine::OpenSummonResponseWindow(int32 SummonedUid, bool bNormalSummon
 		});
 }
 
-void FDuelEngine::ActivatePlayerSevenTools(int32 TrapUid, TFunction<void(bool)> OnDone)
-{
-	FDuelCard* Tools = FindSpellTrap(TrapUid);
-	if (!Tools || Player.LP <= 1000)
-	{
-		if (OnDone) OnDone(false);
-		return;
-	}
-	PayLp(EDuelOwner::Player, 1000, TEXT("Seven Tools of the Bandit"));
-	if (FDuelCard* Live = FindSpellTrap(TrapUid))
-	{
-		RevealActivatedTrap(*Live, EDuelOwner::Player);
-		if (FDuelCard* Done = FindSpellTrap(TrapUid))
-		{
-			DestroySpellTrap(*Done, true);
-		}
-	}
-	if (OnDone) OnDone(!bWinnerSet);
-}
-
-void FDuelEngine::ActivatePlayerMagicJammer(int32 TrapUid, TFunction<void(bool)> OnDone)
-{
-	FDuelCard* Jammer = FindSpellTrap(TrapUid);
-	if (!Jammer || Player.Hand.Num() == 0)
-	{
-		if (OnDone) OnDone(false);
-		return;
-	}
-	RevealActivatedTrap(*Jammer, EDuelOwner::Player);
-	const FDuelCard Source = *Jammer;
-	DiscardChosen(EDuelOwner::Player, Source, 1, TEXT("Magic Jammer"), [this, TrapUid, OnDone]()
-	{
-		if (FDuelCard* Done = FindSpellTrap(TrapUid))
-		{
-			DestroySpellTrap(*Done, true);
-		}
-		Log(TEXT("The Spell is negated."), TEXT("trap"));
-		if (OnDone) OnDone(!bWinnerSet);
-	});
-}
-
 void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(bool, bool)> OnDone)
 {
 	FDuelCard* Trap = FindSpellTrap(TrapUid);
@@ -8171,22 +8270,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 			return;
 		}
 		TArray<FResponseCandidate> Candidates;
-		if (!(EffectRuntime && EffectRuntime->IsTrapActivationLocked(EDuelOwner::Player)))
-		{
-			for (const FDuelCard& Card : Player.Spells)
-			{
-				if (Card.IsValid() && Card.IsTrap() && !Card.bFaceUp && Card.SetTurn < TurnNumber
-					&& IsName(Card, TEXT("Seven Tools of the Bandit")) && Player.LP > 1000
-					&& !(EffectRuntime && EffectRuntime->IsCardActivationLocked(Card)))
-				{
-					FResponseCandidate Candidate;
-					Candidate.Kind = EResponseKind::CounterTrap;
-					Candidate.CardUid = Card.Uid;
-					Candidate.Label = DescribeResponseCard(Card);
-					Candidates.Add(Candidate);
-				}
-			}
-		}
+		AddCounterCandidates(*Trap, EResponseKind::CounterTrap, Candidates);
 		CollectSetCardResponses(EDuelTimingWindow::ResponseToTrap, Candidates);
 		if (Candidates.Num() > 0)
 		{
@@ -8194,7 +8278,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(TrapSide).Name, *CardName(*Trap));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToTrap, Prompt, TrapUid, Candidates,
-				[this, OnDone](const FResponseCandidate* Chosen)
+				[this, OnDone, Activated = *Trap](const FResponseCandidate* Chosen)
 				{
 					if (!Chosen)
 					{
@@ -8204,7 +8288,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterTrap)
 					{
-						ActivatePlayerSevenTools(Picked.CardUid, [OnDone](bool bNegated)
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, [OnDone](bool bNegated)
 						{
 							if (OnDone) OnDone(bNegated, true);
 						});
@@ -8225,7 +8309,7 @@ void FDuelEngine::OfferResponsesToOpponentTrap(int32 TrapUid, TFunction<void(boo
 		if (OnDone) OnDone(false, false);
 		return;
 	}
-	const bool bNegated = TryCounterTrap(TrapSide, Responder);
+	const bool bNegated = TryCounterTrap(TrapSide, Responder, FindSpellTrap(TrapUid));
 	if (OnDone) OnDone(bNegated, false);
 }
 
@@ -8247,29 +8331,14 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 			return;
 		}
 		TArray<FResponseCandidate> Candidates;
-		if (!(EffectRuntime && EffectRuntime->IsTrapActivationLocked(EDuelOwner::Player)) && Player.Hand.Num() > 0)
-		{
-			for (const FDuelCard& Card : Player.Spells)
-			{
-				if (Card.IsValid() && Card.IsTrap() && !Card.bFaceUp && Card.SetTurn < TurnNumber
-					&& IsName(Card, TEXT("Magic Jammer"))
-					&& !(EffectRuntime && EffectRuntime->IsCardActivationLocked(Card)))
-				{
-					FResponseCandidate Candidate;
-					Candidate.Kind = EResponseKind::CounterSpell;
-					Candidate.CardUid = Card.Uid;
-					Candidate.Label = DescribeResponseCard(Card);
-					Candidates.Add(Candidate);
-				}
-			}
-		}
+		AddCounterCandidates(*Spell, EResponseKind::CounterSpell, Candidates);
 		CollectSetCardResponses(EDuelTimingWindow::ResponseToActivation, Candidates, SpellUid);
 		if (Candidates.Num() > 0)
 		{
 			const FString Prompt = FString::Printf(TEXT("%s activates %s. Activate a card in response?"),
 				*SideRef(Caster).Name, *CardName(*Spell));
 			if (OpenPlayerResponseWindow(EDuelTimingWindow::ResponseToActivation, Prompt, SpellUid, Candidates,
-				[this, OnDone](const FResponseCandidate* Chosen)
+				[this, OnDone, Activated = *Spell](const FResponseCandidate* Chosen)
 				{
 					if (!Chosen)
 					{
@@ -8279,7 +8348,7 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 					const FResponseCandidate Picked = *Chosen;
 					if (Picked.Kind == EResponseKind::CounterSpell)
 					{
-						ActivatePlayerMagicJammer(Picked.CardUid, OnDone);
+						ActivateCounterCard(Picked.CardUid, EDuelOwner::Player, Activated, OnDone);
 						return;
 					}
 					ActivateResponseCandidate(Picked);
@@ -8295,7 +8364,7 @@ void FDuelEngine::OfferResponsesToOpponentSpell(int32 SpellUid, TFunction<void(b
 		if (OnDone) OnDone(false);
 		return;
 	}
-	if (OnDone) OnDone(TryCounterSpell(Caster, Responder));
+	if (OnDone) OnDone(TryCounterSpell(Caster, Responder, FindSpellTrap(SpellUid)));
 }
 
 bool FDuelEngine::OpenPhaseResponseWindow(EDuelTimingWindow Window, const FString& Prompt)

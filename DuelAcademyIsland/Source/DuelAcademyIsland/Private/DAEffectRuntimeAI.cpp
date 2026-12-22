@@ -527,12 +527,25 @@ TArray<int32> FDAEffectRuntime::BestTargets(const FDEffectScript& Script, const 
 	return Result;
 }
 
+int32 FDAEffectRuntime::EstimateManualScript(const FDuelCard& Card, int32 ScriptIndex) const
+{
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	return Scripts && Scripts->IsValidIndex(ScriptIndex)
+		? EstimateScript((*Scripts)[ScriptIndex], Card, MakeOwnEvent(Card, EDEffectTrigger::Manual)) : 0;
+}
+
 int32 FDAEffectRuntime::EstimateActivation(const FDuelCard& Card, EDEffectTrigger Trigger) const
 {
 	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
 	if (!Engine || !Scripts)
 	{
 		return 0;
+	}
+	if (Trigger == EDEffectTrigger::Manual)
+	{
+		int32 Best = 0;
+		for (int32 Index : GetAvailableManualScripts(Card)) Best = FMath::Max(Best, EstimateManualScript(Card, Index));
+		return Best;
 	}
 	const FDEffectEvent Event = MakeOwnEvent(Card, Trigger);
 	// A Spell or Trap is itself a card spent.
@@ -545,7 +558,6 @@ int32 FDAEffectRuntime::EstimateActivation(const FDuelCard& Card, EDEffectTrigge
 			if (!CanStartScript(Script, Card, Event)) continue;
 			Total += EstimateScript(Script, Card, Event);
 			bAny = true;
-			if (Trigger == EDEffectTrigger::Manual) break;
 		}
 		else if (Trigger == EDEffectTrigger::OnActivate && Script.Trigger == EDEffectTrigger::Continuous)
 		{

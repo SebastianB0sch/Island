@@ -1275,7 +1275,8 @@ FDEffectRuntimeSelfTestReport FDAEffectRuntimeSelfTest::Run(UCardDatabaseSubsyst
 		{
 			if (const FDuelCard* BlueEyes = Duel.FindMonster(BlueEyesUid))
 			{
-				const FDuelCard Snapshot = *BlueEyes;
+				FDuelCard Snapshot = *BlueEyes;
+				Snapshot.LastZone = EDuelZone::Monster;
 				Duel.GetSideMutable(EDuelOwner::Player).Monsters[0] = FDuelCard();
 				Runtime->OnCardLeftField(Snapshot);
 			}

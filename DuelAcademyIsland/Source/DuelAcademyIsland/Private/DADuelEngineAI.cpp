@@ -135,7 +135,8 @@ bool FDuelEngine::HasCardEffect(const FDuelCard& Card) const
 
 bool FDuelEngine::IsBattlePhaseAllowed() const
 {
-	return bScenarioActive || TurnNumber > 1;
+	return (bScenarioActive || TurnNumber > 1) && SideRef(ActiveSide).SkipBattles == 0
+		&& !(EffectRuntime && EffectRuntime->IsBattlePhaseLocked());
 }
 
 bool FDuelEngine::AiHasFlipEffect(const FDuelCard& Card) const
@@ -1071,6 +1072,26 @@ void FDuelEngine::AiCollectFieldActions(TArray<FAiAction>& Out)
 				Action.Score = Reposition;
 				Out.Add(Action);
 			}
+		}
+	}
+
+	// Effects that are activated from a face-up Spell/Trap or from the hand.
+	TArray<const FDuelCard*> Sources;
+	for (const FDuelCard& Card : SideRef(Side).Spells) if (Card.IsValid() && Card.bFaceUp) Sources.Add(&Card);
+	for (const FDuelCard& Card : SideRef(Side).Hand) if (Card.IsMonster()) Sources.Add(&Card);
+	if (SideRef(Side).Field.IsValid()) Sources.Add(&SideRef(Side).Field);
+	for (const FDuelCard* Card : Sources)
+	{
+		if (!EffectRuntime || !EffectRuntime->HasManualEffect(*Card)
+			|| EffectRuntime->GetAvailableManualScripts(*Card).Num() == 0) continue;
+		const int32 Benefit = EffectRuntime->EstimateActivation(*Card, EDEffectTrigger::Manual);
+		if (Benefit >= MinimumBenefit)
+		{
+			FAiAction Action;
+			Action.Uid = Card->Uid;
+			Action.Kind = EAiActionKind::MonsterEffect;
+			Action.Score = UseEffects + FMath::Min(Benefit, 300) / 2 + (Benefit >= LethalBonus ? LethalBonus : 0);
+			Out.Add(Action);
 		}
 	}
 
