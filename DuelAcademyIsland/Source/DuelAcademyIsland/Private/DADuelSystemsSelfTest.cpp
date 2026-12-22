@@ -7,94 +7,12 @@
 
 #include "DACardRecords.h"
 #include "DADuelEngine.h"
+#include "DADuelTestBoard.h"
 #include "DAEffectRuntime.h"
 
 namespace DADuelSystemsSelfTest
 {
 	using FCheck = TFunctionRef<void(bool, const FString&)>;
-
-	/** A scenario under construction plus the duel it becomes. */
-	struct FBoard
-	{
-		UCardDatabaseSubsystem* Db;
-		FDuelEngine Duel;
-		FDuelScenario Setup;
-
-		FBoard(UCardDatabaseSubsystem* InDb, const TCHAR* Id) : Db(InDb), Duel(InDb, 4242)
-		{
-			Setup.Id = Id;
-			Setup.Name = Id;
-			const int32 Filler = Card(TEXT("Mystical Elf"));
-			Setup.PlayerDeck.Init(Filler, 6);
-			Setup.OpponentDeck.Init(Filler, 6);
-		}
-
-		int32 Card(const TCHAR* Name) const
-		{
-			for (const auto& Pair : Db->GetCards())
-			{
-				if (Pair.Value.Name == Name) return Pair.Key;
-			}
-			return 0;
-		}
-
-		void Put(EDuelOwner Side, const TCHAR* Name, EDuelZone Zone = EDuelZone::Monster, bool bFaceDown = false, bool bDefense = false)
-		{
-			TArray<FDuelScenarioCard>& Field = Side == EDuelOwner::Player ? Setup.PlayerField : Setup.OpponentField;
-			FDuelScenarioCard Entry;
-			Entry.CardId = Card(Name);
-			Entry.Zone = Zone;
-			for (const FDuelScenarioCard& Other : Field) if (Other.Zone == Zone) ++Entry.ZoneIndex;
-			Entry.bFaceDown = bFaceDown;
-			Entry.bDefense = bDefense;
-			Field.Add(Entry);
-		}
-
-		bool Start()
-		{
-			FString Error;
-			return Duel.StartScenario(Setup, Error);
-		}
-
-		int32 Find(const TArray<FDuelCard>& Cards, const TCHAR* Name, int32 Skip = 0) const
-		{
-			for (const FDuelCard& C : Cards)
-			{
-				if (C.IsValid() && C.Data.Name == Name && Skip-- == 0) return C.Uid;
-			}
-			return 0;
-		}
-
-		const FDuelSide& Me() const { return Duel.GetSide(EDuelOwner::Player); }
-		const FDuelSide& Foe() const { return Duel.GetSide(EDuelOwner::Opponent); }
-
-		bool Offers(int32 CardUid) const
-		{
-			const FDuelChoiceRequest* Request = Duel.GetPendingChoice();
-			return Request && Request->Options.ContainsByPredicate([CardUid](const FDuelChoiceOption& O) { return O.CardUid == CardUid; });
-		}
-
-		/** Answers the open question with these cards. */
-		bool Pick(const TArray<int32>& CardUids)
-		{
-			const FDuelChoiceRequest* Request = Duel.GetPendingChoice();
-			if (!Request) return false;
-			TArray<int32> Ids;
-			for (const FDuelChoiceOption& Option : Request->Options) if (CardUids.Contains(Option.CardUid)) Ids.Add(Option.Id);
-			FString Error;
-			return Ids.Num() == CardUids.Num() && Duel.AnswerChoice(Request->RequestId, Ids, Error);
-		}
-
-		void PlayOpponentTurn()
-		{
-			int32 Guard = 0;
-			while (!Duel.IsOver() && (Duel.IsAwaitingAi() || Duel.HasPendingChoice()) && Guard++ < 60)
-			{
-				if (Duel.HasPendingChoice()) Duel.AutoAnswerPendingChoice();
-				else Duel.RunOpponentTurn();
-			}
-		}
-	};
 
 	void TestFusionMaterials(UCardDatabaseSubsystem* Db, FCheck Check)
 	{
@@ -369,5 +287,6 @@ namespace DADuelSystemsSelfTest
 		TestBattleRules(Database, Check);
 		TestBothSeats(Database, Check);
 		TestOpponentAi(Database, Check);
+		TestCardScripts(Database, Check);
 	}
 }

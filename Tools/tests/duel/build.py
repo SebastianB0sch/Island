@@ -31,6 +31,7 @@ SOURCES = [
     "DADuelEngineDiagnostics",
     "DADuelResponseSelfTest",
     "DADuelSystemsSelfTest",
+    "DADuelCardScriptSelfTest",
     "DADuelRulesSelfTest",
     "DADuelistAI",
     "DAEffectRuntime",

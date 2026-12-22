@@ -5363,6 +5363,10 @@ bool FDuelEngine::CanActivateSpellCard(const FDuelCard& Card)
 	{
 		return false;
 	}
+	if (EffectRuntime && EffectRuntime->IsCardActivationLocked(Card))
+	{
+		return false;
+	}
 	if (bEnforceActivationTiming)
 	{
 		FString Reason;
@@ -6358,23 +6362,15 @@ bool FDuelEngine::ActivateTrapInternal(FDuelCard& Trap, EDuelOwner Side, bool bA
 	}
 	if (FDuelCard* FieldTrap = FindSpellTrap(Uid))
 	{
-		FieldTrap->bFaceUp = true;
+		RevealActivatedTrap(*FieldTrap, Side);
 	}
 	if (EffectRuntime)
 	{
 		EffectRuntime->RecomputeContinuous();
 	}
-	Log(FString::Printf(TEXT("%s %s."), *SideDoes(Side, TEXT("activate")), *Name), TEXT("trap"));
-	FDuelVisualEvent& TrapEvent = EmitVisual(EDuelVisualEventType::Trap, Side, &Trap, 0, Name);
-	TrapEvent.Zone = FindSpellZone(Side, Uid);
-	if (Side == EDuelOwner::Player)
+	if (bWinnerSet || !FindSpellTrap(Uid))
 	{
-		++ResultStats.TrapsActivated;
-	}
-
-	if (!FindSpellTrap(Uid))
-	{
-		return false;
+		return bWinnerSet;
 	}
 	ResolveActivatedTrap(Uid, Side);
 	return true;
@@ -7841,6 +7837,16 @@ bool FDuelEngine::ActivateResponseCandidate(const FResponseCandidate& Candidate)
 		FDuelVisualEvent& TrapEvent = EmitVisual(EDuelVisualEventType::Trap, EDuelOwner::Player, Trap, 0, TrapName);
 		TrapEvent.Zone = FindSpellZone(EDuelOwner::Player, Candidate.CardUid);
 		++ResultStats.TrapsActivated;
+		{
+			const FDuelCard Activated = *Trap;
+			EffectRuntime->OnCardActivated(EDuelOwner::Player, true, &Activated);
+		}
+		Trap = FindSpellTrap(Candidate.CardUid);
+		if (bWinnerSet || !Trap)
+		{
+			EffectRuntime->ClearDeferredResponses();
+			return true;
+		}
 		if (TryCounterTrap(EDuelOwner::Player, EDuelOwner::Opponent, Trap))
 		{
 			EffectRuntime->ClearDeferredResponses();
