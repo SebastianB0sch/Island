@@ -627,6 +627,12 @@ def build_pool_water():
     return g.finish()
 
 
+# M_DA_River: height over the sea (cm) within which a river turns into sea water; and, either side of the lake's
+# level, the height within which it is lake water / the height over which that fades
+RIVER_SEA_BLEND_CM = 100.0
+RIVER_LAKE_NEAR_CM, RIVER_LAKE_BLEND_CM = 7.0, 10.0
+
+
 def build_river():
     """M_DA_River - flowing water on the river ribbons (single layer water).
     UV0 = (metres across, metres along the stream); the FBX import flips V, so downstream is -V here and the
@@ -668,6 +674,28 @@ def build_river():
     g.out(g.const(0.0), unreal.MaterialProperty.MP_METALLIC)
     scatter = g.vector("ScatterColor", (0.04, 0.16, 0.16))
     absorb = g.vector("Absorption", (0.4, 0.07, 0.05))
+    # Where the river runs into the lake or the sea it takes on their colour, shallow-water tint included, so
+    # no line shows where one surface dips under the other. Told by height: the last metre above the sea, the
+    # last decimetres at the lake's level (a river leaves the lake almost level).
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    z = g.mask(wp, "b")
+    to_sea = _smooth01(g, g.one_minus(g.sat(g.mul(z, g.const(1.0 / RIVER_SEA_BLEND_CM)))))
+    off_lake = g.one_input(unreal.MaterialExpressionAbs, g.sub(z, g.scalar("LakeLevel", 3000.0)))
+    to_lake = _smooth01(g, g.one_minus(g.sat(g.mul(g.sub(off_lake, g.const(RIVER_LAKE_NEAR_CM)),
+                                                   g.const(1.0 / RIVER_LAKE_BLEND_CM)))))
+    shallow = g.const(0.0)
+    shore_tex = T("T_WaterShore")
+    mirror = g.scalar("MirrorY", 0.0)
+    if shore_tex is not None:
+        iuv = g.add(g.mul(g.mask(wp, "rg"), g.const(1.0 / ISLAND_SIZE_CM)), g.const(-ISLAND_MIN_CM / ISLAND_SIZE_CM))
+        iu, iv = g.mask(iuv, "r"), g.mask(iuv, "g")
+        iuv = g.append(iu, g.lerp(iv, g.one_minus(iv), mirror))
+        shallow = g.one_minus(g.mask(g.tex("", shore_tex, S_MSK, iuv, param=False, clamp=True), "r"))
+    scatter_k = g.lerp(g.const(1.0), g.scalar("ShallowScatter", 1.6), shallow)          # as in M_DA_Water
+    absorb_k = g.lerp(g.const(1.0), g.scalar("ShallowAbsorption", 0.6), shallow)
+    for body, near in (("Lake", to_lake), ("Sea", to_sea)):
+        scatter = g.lerp(scatter, g.mul(g.vector(f"{body}Scatter", (0.03, 0.17, 0.19)), scatter_k), near)
+        absorb = g.lerp(absorb, g.mul(g.vector(f"{body}Absorption", (0.43, 0.065, 0.045)), absorb_k), near)
     foam_color = g.vector("FoamColor", (0.92, 0.96, 1.0))
     if ok and _slw_output(g, scatter, absorb):
         g.out(g.mul(foam_color, foam), unreal.MaterialProperty.MP_BASE_COLOR)
@@ -1432,11 +1460,21 @@ def wave_slots(waves, mirror_y=False):
     return slots, fold_max
 
 
+def _water_body(spec):
+    """(scattering, absorption) of a body of water from its palette colour."""
+    c = spec["color_linear"]
+    return (c[0] * 0.35, c[1] * 0.35, c[2] * 0.35), \
+        (0.45 - c[0] * 0.3, 0.08 + (0.4 - c[1]) * 0.1, 0.05 + (0.4 - c[2]) * 0.1)
+
+
+def _set_water_body(mi, spec, scatter="ScatterColor", absorption="Absorption"):
+    for param, value in zip((scatter, absorption), _water_body(spec)):
+        MEL.set_material_instance_vector_parameter_value(mi, param, C.lc(value))
+
+
 def _set_water_instance(mi, spec, water, mirror_y=False):
     """Parameters of an M_DA_Water instance (palette kind "water")."""
-    c = spec["color_linear"]
-    MEL.set_material_instance_vector_parameter_value(mi, "ScatterColor", C.lc((c[0] * 0.35, c[1] * 0.35, c[2] * 0.35)))
-    MEL.set_material_instance_vector_parameter_value(mi, "Absorption", C.lc((0.45 - c[0] * 0.3, 0.08 + (0.4 - c[1]) * 0.1, 0.05 + (0.4 - c[2]) * 0.1)))
+    _set_water_body(mi, spec)
     for key, param in WATER_PARAMS:
         if key in spec:
             MEL.set_material_instance_scalar_parameter_value(mi, param, float(spec[key]))
@@ -1471,16 +1509,17 @@ def mirror_water_instances(palette, instances):
     n = 0
     for name, spec in palette.items():
         mi = instances.get(name) or C.load(f"{C.MAT_DIR}/MI_{name}")
-        if spec.get("kind") in ("road", "terrain") and mi is not None:
+        if spec.get("kind") in ("road", "terrain", "river") and mi is not None:
             # M_DA_Road looks the terrain's maps up by world position: mirror that lookup with the level (and
-            # with it the frame in which both materials light the side projections of cliffs)
+            # with it the frame in which both materials light the side projections of cliffs); a river looks up
+            # the shore map
             try:
                 MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 1.0)
                 MEL.update_material_instance(mi)
                 unreal.EditorAssetLibrary.save_loaded_asset(mi)
                 n += 1
             except Exception as e:  # noqa: BLE001
-                C.warn(f"MI_{name}: mirroring the road lookup failed: {e}")
+                C.warn(f"MI_{name}: mirroring the map lookup failed: {e}")
             continue
         if spec.get("kind") != "water" or not is_open_water(spec) or mi is None:
             continue
@@ -1596,9 +1635,16 @@ def build_instances(palette, masters):
             elif kind == "water":
                 _set_water_instance(mi, spec, water)
             elif kind in ("pool", "river"):
-                c = spec["color_linear"]
-                MEL.set_material_instance_vector_parameter_value(mi, "ScatterColor", C.lc((c[0] * 0.35, c[1] * 0.35, c[2] * 0.35)))
-                MEL.set_material_instance_vector_parameter_value(mi, "Absorption", C.lc((0.45 - c[0] * 0.3, 0.08 + (0.4 - c[1]) * 0.1, 0.05 + (0.4 - c[2]) * 0.1)))
+                _set_water_body(mi, spec)
+                if kind == "river" and not still:
+                    # the colours of the waters it runs into, for the blend at its two ends
+                    for body, wave_set in (("Lake", "lake"), ("Sea", "ocean")):
+                        other = next((s for s in palette.values() if s.get("kind") == "water"
+                                      and s.get("waves") == wave_set), None)
+                        _set_water_body(mi, other or spec, f"{body}Scatter", f"{body}Absorption")
+                    level = (water.get("lake") or {}).get("level")
+                    MEL.set_material_instance_scalar_parameter_value(mi, "LakeLevel", float(level or 3000.0))
+                    MEL.set_material_instance_scalar_parameter_value(mi, "MirrorY", 0.0)
                 for key, param in (POOL_PARAMS if kind == "pool" else RIVER_PARAMS):
                     if key in spec:
                         MEL.set_material_instance_scalar_parameter_value(mi, param, float(spec[key]))

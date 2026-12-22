@@ -411,13 +411,17 @@ class SeamTests(unittest.TestCase):
         with Image.open(self.FOLDER / name) as img:
             return np.asarray(img).astype(np.float32) / 255.0
 
-    def test_photo_tiles_meet_themselves(self):
+    # maps of the whole island and single pictures: these do not repeat
+    NOT_TILES = ("TerrainColor", "TerrainSplat", "WaterShore", "WaveMask", "IslandMap", "CardBack", "White",
+                 "FlatNormal", "DefaultMask")
+
+    def test_every_tile_meets_itself(self):
+        # the step across the edge of a tile is no steeper than the steepest line inside it
         from dai import textures
-        # (tiles with joints - paving, floor, roof - have their steepest line at a joint, which is on the edge)
-        for name in ("T_WaterNormal.png", "T_Corrugated_N.png", "T_Grunge_D.png", "T_Grunge_N.png", "T_Sand_D.png",
-                     "T_Sand_N.png", "T_Plaster_D.png", "T_Concrete_D.png", "T_Terrain_Sand_N.png",
-                     "T_Terrain_Grass_BC.jpg", "T_Terrain_Rock_BC.jpg", "T_Terrain_Dirt_BC.jpg",
-                     "T_Terrain_Sand_BC.jpg", "T_Terrain_WetSand_BC.jpg", "T_Terrain_ForestFloor_BC.jpg"):
+        names = sorted(p.name for p in self.FOLDER.glob("T_*.*") if p.suffix in (".png", ".jpg")
+                       and not any(k in p.name for k in self.NOT_TILES))
+        self.assertGreater(len(names), 60)
+        for name in names:
             a = self.load(name)
             for axis in (0, 1):
                 self.assertLessEqual(textures.seam_ratio(a, axis), 1.0, f"{name}, axis {axis}")
@@ -461,6 +465,16 @@ class SeamTests(unittest.TestCase):
         out = out[0] if isinstance(out, tuple) else out
         self.assertLessEqual(textures.seam_ratio(out, 1), 1.1)
         self.assertLess(float(np.abs(out[:, n // 2 - 30:n // 2 + 30] - a[:, n // 2 - 30:n // 2 + 30]).max()), 1e-3)
+
+    def test_sewing_leaves_the_rest_of_the_relief_alone(self):
+        from dai import textures
+        rng = np.random.default_rng(3)
+        n = 256
+        nrm = np.clip(0.5 + rng.normal(0.0, 0.1, (n, n, 3)), 0.0, 1.0).astype(np.float32)
+        nrm[..., 2] = 0.85                                         # shorter than 1, as photo normals are
+        out = textures.close_seams(nrm, nrm, axes="x")[1]
+        middle = slice(n // 4, 3 * n // 4)
+        self.assertLess(float(np.abs(out[:, middle] - nrm[:, middle]).max()), 1e-5)
 
 
 class ReliefMapTests(unittest.TestCase):
@@ -555,6 +569,33 @@ class RoundSurfaceTests(unittest.TestCase):
         for own in mb.uvs.values():
             for i, (_u, v) in own.items():
                 self.assertAlmostEqual(v, mb.verts[i].z, places=6)          # courses at their height, as on a box
+
+    def test_roof_tiles_run_down_every_slope(self):
+        from mathutils import Vector
+        for draw in (lambda m: m.hip_roof((0, 0, 3), 9, 6, 2.4, "M_RaRoof"),
+                     lambda m: m.gable_roof((0, 0, 3), 9, 6, 1.8, "M_SliferRoof", ridge_axis="y")):
+            mb = self.build(draw)
+            own = mb.own_uvs()
+            self.assertGreaterEqual(len(own), 4)
+            level = {}
+            for f in mb.faces:
+                uv = own.get(frozenset(f))
+                if uv is None:
+                    continue
+                p = [mb.verts[i] for i in f]
+                for i in range(len(f)):
+                    a, b = f[i], f[(i + 1) % len(f)]
+                    # lengths are true (nothing is stretched), and v is the height alone: courses lie level
+                    self.assertAlmostEqual(math.dist(uv[a], uv[b]), (mb.verts[a] - mb.verts[b]).length, places=4)
+                area = sum(uv[f[i]][0] * uv[f[(i + 1) % len(f)]][1] - uv[f[(i + 1) % len(f)]][0] * uv[f[i]][1]
+                           for i in range(len(f)))
+                self.assertGreater(area, 0.0)
+                up = (p[1] - p[0]).cross(p[2] - p[1]).normalized().dot(Vector((0, 0, 1)))
+                if up > 0.1:                                                  # the top side
+                    for i in f:
+                        level.setdefault(round(mb.verts[i].z, 4), []).append(uv[i][1])
+            for z, vs in level.items():
+                self.assertLess(max(vs) - min(vs), 1e-3, "the courses of two slopes meet at the hip")
 
     def test_flat_plain_and_thin_things_keep_the_projection(self):
         self.assertFalse(self.build(lambda m: m.box((0, 0, 0), (1, 1, 1), "M_WhiteWall")).uvs)

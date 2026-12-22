@@ -85,9 +85,9 @@ submerged tone takes over, so ground, wet bank and lake bed meet without a line.
 
 ## Texture tiles
 
-`Tools/dai/textures.py` checks nothing by eye: `seam_ratio` compares the step across a tile's edge with the
-steepest line inside it. The photo tiles that did not meet themselves (sand, grunge, corrugated sheet, water
-ripples) are sewn up by `patch_edge`: the best matching strip from inside the tile is laid over the edge along
+`seam_ratio` compares the step across a tile's edge with the steepest line inside the tile; the tests hold every
+shipped tile to 1.0 or less. The photo tiles that did not meet themselves (sand, grunge, corrugated sheet, water
+ripples, grass, leaves, fabric, the outer joint of paving slabs and roof tiles) are sewn up by `patch_edge`: the best matching strip from inside the tile is laid over the edge along
 a path of least difference. Which tiles, how wide and how soft: `"patch"` in `Tools/thirdparty/registry/`.
 `level` takes the broad light and dark blotches out of the photos, which would otherwise show the repeat.
 
@@ -97,7 +97,11 @@ Meshes get box-projected UVs, which switch axis at 45 degrees: a tower had four 
 `MeshBuilder.wrap_uv` unrolls smooth grids that have a detail texture instead. Round a ring the length is
 stretched to a whole number of repeats; domes and boulders with a texture without courses are laid out from
 their top; courses keep the height they have on the flat wall beside them. Things thinner than about half a
-repeat, untextured ones and flat ones keep the box projection. The UVs are part of a mesh's signature, so the
+repeat, untextured ones and flat ones keep the box projection.
+
+Roof slopes are laid out in their own plane (`MeshBuilder.roof_uvs`). From above, tiles on a slope to the east
+or west ran across it, at right angles to those on the next slope, and were stretched. Now they run down every
+slope, unstretched, and the courses of slopes of one pitch meet at the hips. The UVs are part of a mesh's signature, so the
 layout stage re-exports just the meshes that have such surfaces.
 
 ## Roads are the terrain
@@ -146,7 +150,7 @@ ribbon ended in a hard line. Now:
 | Vertex colours on meshes | `Tools/dai/geo.py` `MeshBuilder.cquad` / `colors` |
 | Footpath strips | `Tools/dai/strips.py`, `Tools/dai/assets/village.py` `Village.footpaths` |
 | Seams in tiles | `Tools/dai/textures.py` `close_seams`, `patch_edge`, `level`, `seam_ratio` |
-| UVs of round surfaces | `Tools/dai/geo.py` `MeshBuilder.wrap_uv` |
+| UVs of round surfaces, roof slopes | `Tools/dai/geo.py` `MeshBuilder.wrap_uv`, `roof_uvs` |
 | Masters | `materials.py` `_height_blend`, `_cliff_layer`, `_terrain_surface`, `_terrain_finish`, `build_terrain`, `build_road` |
 | Blender preview of both | `Tools/dai/render.py` `_terrain_material` |
 | Checks | `Tools/tests/test_material_transitions.py`, `Tools/alignment_check.py` (ribbon rim, ends) |

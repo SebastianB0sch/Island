@@ -101,6 +101,12 @@ Palette keys are documented at the top of `Tools/dai/palette.py`.
 Today: the **Academy River** (lake -> past the academy and Millbrook -> Willow Pond -> the sea below the gym,
 1.9 km) and the **Forest Creek** (a spring in the forest -> the east coast, 0.7 km), with six bridges.
 
+Where a river meets the lake or the sea its surface dips under the other one. `M_DA_River` takes on that
+water's colour on the way - the last metre above the sea, the last decimetres at the lake's level, with the
+same shallow-water tint from `T_WaterShore` - so the two are the same colour where they cross. The instance
+gets both colours from the palette (`LakeScatter` / `LakeAbsorption`, `SeaScatter` / `SeaAbsorption`,
+`LakeLevel`). The ripples are not cross-faded: the river's run with the stream, the others with the wind.
+
 ## The lake's arms
 
 `config.LAKE_INLETS`: an arm of the lake is a polyline with the water's half width at each point, from its

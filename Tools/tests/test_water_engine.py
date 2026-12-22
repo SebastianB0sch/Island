@@ -464,7 +464,7 @@ class WaterMaterialTests(unittest.TestCase):
                     self.assertEqual(e.props.get("sampler_source"), clamp, f"{mat.name}: {tex.name}")
                     seen.add((mat.name, tex.name))
         self.assertEqual(seen, {("M_DA_Water", "T_WaveMask"), ("M_DA_Water", "T_WaterShore"),
-                                ("M_DA_Terrain", "T_WaterShore")})
+                                ("M_DA_River", "T_WaterShore"), ("M_DA_Terrain", "T_WaterShore")})
 
     def test_builds_against_source_assets_from_before_the_upgrade(self):
         # no water.json, none of the new textures: everything still builds, the sea is simply flat
@@ -546,7 +546,7 @@ class WaterMaterialTests(unittest.TestCase):
     def test_mirrored_level_mirrors_the_waves_and_the_mask_lookup(self):
         self.project()
         _, instances = self.build()
-        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 3)   # sea, lake, terrain
+        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 4)   # sea, lake, river, terrain
         self.assertCleanBuild()
         ocean = instances["M_Ocean"]
         self.assertEqual(ocean.scalars["MirrorY"], 1.0)
@@ -611,6 +611,42 @@ class WaterMaterialTests(unittest.TestCase):
                               textures=ramp)
         for a, b in zip(now, later):
             self.assertAlmostEqual(a, b, places=9)
+
+    def water_colour(self, instance, position, shore):
+        """What an instance feeds into its single layer water output: scattering + absorption coefficients."""
+        mat = instance.parent
+        slw = next(e for e in mat.expressions if type(e).__name__.endswith("SingleLayerWaterMaterialOutput"))
+        out = []
+        for pin in ("Scattering Coefficients", "Absorption Coefficients"):
+            mat.outputs["probe"] = slw.inputs[pin]
+            try:
+                out += self.unreal.evaluate(instance, "probe", world_position=position, time=0.0, textures=dict(
+                    {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES},
+                    T_WaterShore=shore))
+            finally:
+                del mat.outputs["probe"]
+        return out
+
+    def test_a_river_becomes_the_water_it_runs_into(self):
+        self.project()
+        _, instances = self.build()
+        self.assertCleanBuild()
+        river = instances["M_River"]
+        for depth in (0.0, 0.1, 0.6):
+            shore = lambda u, v, d=depth: (d, 0.2, 1.0, 0.0)        # noqa: E731
+            for other, z in (("M_Ocean", 0.0), ("M_LakeWater", 3000.0), ("M_LakeWater", 2994.0)):
+                p = (31234.5, -48987.6, z)
+                for a, b in zip(self.water_colour(river, p, shore), self.water_colour(instances[other], p, shore)):
+                    self.assertAlmostEqual(a, b, places=9, msg=f"{other} at depth {depth}")
+            own = self.water_colour(river, (0.0, 0.0, 1500.0), shore)
+            self.assertAlmostEqual(own[1], 0.2 * 0.35, places=9, msg="its own colour in between")
+            # and no step on the way
+            last = None
+            for z in range(0, 121):
+                c = self.water_colour(river, (0.0, 0.0, float(z)), shore)
+                if last is not None:
+                    self.assertLess(max(abs(a - b) for a, b in zip(c, last)), 0.006)
+                last = c
 
     def test_pool_rings_are_finite_and_switch_off(self):
         self.project()

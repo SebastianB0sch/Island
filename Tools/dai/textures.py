@@ -523,10 +523,16 @@ def patch_edge(maps, guide, axis, slide=True, width=0.09, feather=0.005):
     return out
 
 
-def renormal(nrm):
-    """Unit length again after filtering a normal map (0..1 encoded)."""
+def _normal_length(nrm):
+    return np.linalg.norm(np.asarray(nrm, np.float32) * 2.0 - 1.0, axis=-1, keepdims=True)
+
+
+def renormal(nrm, length):
+    """The given length per texel again after mixing normals (0..1 encoded). Not simply 1: the photo sets carry
+    shortened normals where the relief is finer than a texel, and stretching those would roughen the whole
+    tile - the engine keeps x and y only."""
     n = np.asarray(nrm, np.float32) * 2.0 - 1.0
-    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    n *= length / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
     return n * 0.5 + 0.5
 
 
@@ -542,12 +548,13 @@ def close_seams(albedo, normal=None, rough=None, axes="", width=0.09, feather=0.
         guide = [maps[1]] if maps[1] is not None else []
         guide.append(maps[0].mean(-1, keepdims=True) if maps[0].ndim == 3 else maps[0][..., None])
         guide = np.concatenate([(g - g.mean((0, 1))) / (g.std() + 1e-9) for g in guide], -1)
-        patched = patch_edge([maps[i] for i in have], guide, ax, slide=(1 - ax) not in todo[k + 1:],
+        length = [] if maps[1] is None else [_normal_length(maps[1])]
+        patched = patch_edge([maps[i] for i in have] + length, guide, ax, slide=(1 - ax) not in todo[k + 1:],
                              width=width, feather=feather)
         for i, m in zip(have, patched):
             maps[i] = m
-    if maps[1] is not None and todo:
-        maps[1] = renormal(maps[1])
+        if length:
+            maps[1] = renormal(maps[1], patched[-1])
     return tuple(None if m is None else np.clip(m, 0.0, 1.0) for m in maps)
 
 

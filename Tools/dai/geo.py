@@ -8,7 +8,8 @@ Blender mesh object with box-projected UVs (1 UV unit = 1 metre) and material
 slots named exactly like the palette entries, which is what the Unreal import
 keys on. Smooth round surfaces with a tiling texture are unrolled instead
 (MeshBuilder.wrap_uv): a projection that switches axis half way round a tower
-would cut the plaster or the bricks along four vertical lines.
+would cut the plaster or the bricks along four vertical lines. Roof slopes are
+laid out in their own plane (MeshBuilder.roof_uvs).
 
 Faces are never welded between primitives, so flat-shaded boxes stay crisp and
 smooth surfaces (lathe/cylinder sides) smooth only among themselves.
@@ -28,6 +29,7 @@ TAU = math.pi * 2.0
 # Detail textures with a direction (courses, boards, ribs, joints): on a dome or a cone they run round it. The
 # others are grain without a direction and are laid over a dome from its top.
 COURSED = {"RoofTiles", "Bricks", "Siding", "Planks", "Corrugated", "FloorTiles", "Paving", "Bark", "Fabric"}
+ROOFING = {"RoofTiles", "Corrugated"}        # laid along the slope they are on (MeshBuilder.roof_uvs)
 WRAP_MIN_REPEATS = 0.62      # thinner round things keep the box projection (one repeat would be squeezed)
 
 
@@ -224,6 +226,36 @@ class MeshBuilder:
             for k, uv in zip(members, corner.tolist()):
                 f = self.faces[k]
                 self.uvs[frozenset(f)] = {i: (u, v) for i, (u, v) in zip(f, uv)}
+
+    def roof_uvs(self):
+        """UVs (as in self.uvs) of the sloping flat faces with a roofing texture: u level along the slope, v up
+        it. The box projection sees a roof of less than 45 degrees from above, which stretches the tiles and
+        lays the courses of every slope that falls to east or west across it, at right angles to those of the
+        slope next to it. With v = height / sin(pitch) the courses of slopes of one pitch meet at the hips."""
+        out = {}
+        for f, mat, smooth in zip(self.faces, self.face_mats, self.face_smooth):
+            if smooth or palette.MATERIALS.get(mat, {}).get("detail") not in ROOFING:
+                continue
+            key = frozenset(f)
+            if key in self.uvs:
+                continue
+            p = [self.verts[i] for i in f]
+            n = Vector((0.0, 0.0, 0.0))                                   # Newell: any planar polygon
+            for a, b in zip(p, p[1:] + p[:1]):
+                n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+            if n.length < 1e-9:
+                continue
+            n.normalize()
+            pitch = math.hypot(n.x, n.y)                                  # sine of the slope
+            if not 0.1 < pitch < 0.995:
+                continue
+            tx, ty = -n.y / pitch, n.x / pitch
+            out[key] = {i: (q.x * tx + q.y * ty, q.z / pitch) for i, q in zip(f, p)}
+        return out
+
+    def own_uvs(self):
+        """Every face that is not left to the box projection: unrolled round surfaces and roof slopes."""
+        return {**self.roof_uvs(), **self.uvs}
 
     # ------------------------------------------------------------------ boxes
     def box(self, center, size, mat, skip=(), mats=None):
@@ -706,10 +738,11 @@ class MeshBuilder:
             except Exception:  # noqa: BLE001
                 pass
         blend.box_uv(mesh, uv_scale)
-        if self.uvs:
+        own_uvs = self.own_uvs()
+        if own_uvs:
             data = mesh.uv_layers["UVMap"].data
             for poly in mesh.polygons:
-                own = self.uvs.get(frozenset(poly.vertices))
+                own = own_uvs.get(frozenset(poly.vertices))
                 if own:
                     for loop, vert in zip(poly.loop_indices, poly.vertices):
                         u, v = own[vert]

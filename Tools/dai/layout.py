@@ -183,7 +183,7 @@ class Layout:
     @staticmethod
     def mesh_signature(mb):
         """Fingerprint of a mesh's geometry (vertices to the millimetre, faces, materials,
-        the unrolled UVs of round surfaces)."""
+        the UVs of round surfaces and roof slopes)."""
         import hashlib
         h = hashlib.sha1()
         h.update(np.round(np.asarray([tuple(v) for v in mb.verts], np.float64).reshape(-1, 3) * 1000.0)
@@ -192,8 +192,9 @@ class Layout:
         h.update("|".join(mb.face_mats).encode())
         if mb.colors:
             h.update(repr(sorted((i, tuple(round(c, 3) for c in col)) for i, col in mb.colors.items())).encode())
-        if mb.uvs:
-            h.update(repr(sorted((i, round(u, 3), round(v, 3)) for f in mb.uvs.values()
+        uvs = mb.own_uvs()
+        if uvs:
+            h.update(repr(sorted((i, round(u, 3), round(v, 3)) for f in uvs.values()
                                  for i, (u, v) in f.items())).encode())
         return h.hexdigest()[:16]
 
