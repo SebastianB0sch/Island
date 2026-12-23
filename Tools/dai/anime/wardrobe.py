@@ -32,7 +32,7 @@ from . import footwear, skeleton as S
 
 TEX_REL = "Characters"
 OBJECT_NAME = "Wardrobe"            # models.add_outline skips it: the parts bring their own ink hull
-ARM_PARTS = ("sleeve", "band", "glove")
+ARM_PARTS = ("sleeve", "band", "glove", "pauldron")
 RIGID_PARTS = ("buckle", "deckbox", "clasp", "button", "emblem", "knot", "tieknot", "capeclasp")
 # narrow bands hide too little skin to cut away: a base-model skin face is about as tall as one of them is
 # wide, so deleting the faces under it opens holes beside it (the thigh strap showed the background)

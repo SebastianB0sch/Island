@@ -13,7 +13,9 @@ A design lists its garments as (kind, params) pairs; Kit.wear() dispatches to th
 records which skin the outfit leaves visible (Kit.skin).
 """
 
+import hashlib
 import math
+import pickle
 
 import numpy as np
 
@@ -111,18 +113,28 @@ class Kit:
             mine = [j for j in jobs if j[2] == slot]
             order = sorted(range(len(mine)), key=lambda i: -(mine[i][3][0] * mine[i][3][1]) if mine[i][4] else 1)
             src = self.atlas[slot]
-            for scale in (4, 2, 1):
+            # painted alike (the left and the right of a pair): one place for both
+            first, same = {}, {}
+            for i in order:
+                if mine[i][4] and "_finish" not in mine[i][4]:
+                    k = pickle.dumps((np.round(mine[i][1], 5).tolist(), mine[i][3], sorted(mine[i][4].items(), key=lambda q: q[0])), protocol=4)
+                    same[i] = first.setdefault(hashlib.md5(k).digest(), i)
+            for scale, small in ((4, 4), (2, 2), (2, 1), (1, 1)):             # small: the scale of single-cell parts
                 atlas = P.Atlas(src.size, src.cell)
                 try:
-                    rects = {i: atlas.alloc(mine[i][3][0] * scale, mine[i][3][1] * scale) for i in order
-                             if mine[i][4] and "_finish" not in mine[i][4]}
+                    rects = {}
+                    for i in order:
+                        if same.get(i) == i:
+                            k = scale if mine[i][3][0] * mine[i][3][1] > 1 else small
+                            rects[i] = atlas.alloc(mine[i][3][0] * k, mine[i][3][1] * k)
+                    rects.update({i: rects[k] for i, k in same.items()})
                     for i in order:
                         if not mine[i][4]:
                             rects[i] = atlas.swatch(mine[i][1])
                         elif "_finish" in mine[i][4]:
                             rects[i] = atlas.finish(mine[i][1], mine[i][4]["_finish"])
                 except ValueError:
-                    if scale == 1:
+                    if (scale, small) == (1, 1):
                         raise
                     continue
                 break
@@ -131,7 +143,8 @@ class Kit:
                 if "_finish" in style:
                     part.uv = atlas.uv(rects[i], part.uv)
                 elif style:
-                    atlas.paint(rects[i], color, **style)
+                    if same[i] == i:
+                        atlas.paint(rects[i], color, **style)
                     part.uv = atlas.uv(rects[i], part.uv)
                 else:
                     part.uv = atlas.uv(rects[i], np.full((len(part.v), 2), 0.5), inset=8.0)
@@ -579,7 +592,7 @@ def _drape(b, rings, th, taper, closed, z_back=1.30, z_side=0.97):
     return R
 
 
-ARM_PARTS = ("sleeve", "band", "glove", "cuff")
+ARM_PARTS = ("sleeve", "band", "glove", "cuff", "pauldron")
 
 
 def _clear_inner(kit, rings, clear, dz=0.010, nth=96):
@@ -1571,7 +1584,140 @@ def bracer(kit, color, side="r", x0=0.43, x1=0.57, trim=(0.90, 0.72, 0.30), disk
     kit.cover_arms(x0, x1)
 
 
-GARMENTS = dict(top=top, skirt=skirt, pants=pants, legwear=legwear, shoes=shoes, collar=collar, bow=bow, tie=tie,
+def pauldron(kit, color, trim=(0.90, 0.72, 0.30), side="l", plates=3, x0=0.176, x1=0.292, ease=0.007, stud=None, finish_="metal", spread=78.0):
+    """A shoulder guard of overlapping plates: every lame starts under the one above it, stands off a little less and runs
+    out into a blunt point on the outside of the arm; each has a raised metal rim. finish_: "metal" | None (leather)."""
+    b = kit.body
+    s = 1.0 if side == "l" else -1.0
+    span = (x1 - x0) / (plates * 0.62 + 0.38)
+    # what it sits on: the sleeve as it was cut, puff and folds and all
+    ring = b.arm_ring(0.5 * (x0 + x1), 0.0, n=48, side=s)
+    cy_, cz_ = float(ring[:, 1].mean()), float(ring[:, 2].mean())
+    pts = [p.v[(p.v[:, 0] * s > x0 - 0.03) & (p.v[:, 0] * s < x1 + 0.05)] for p in kit.parts if p.name.startswith(f"sleeve_{side}")]
+    pts = np.concatenate(pts) if pts else np.empty((0, 3))
+    pr, pa, px = np.hypot(pts[:, 1] - cy_, pts[:, 2] - cz_), np.arctan2(pts[:, 1] - cy_, pts[:, 2] - cz_), pts[:, 0] * s
+
+    def under(x, a):
+        rr = b.arm_ring(x, 0.0, n=48, side=s)
+        base = float(np.hypot(rr[:, 1] - cy_, rr[:, 2] - cz_).mean())
+        if len(pr):
+            w = np.exp(-((px - x) / 0.012) ** 2 - ((pa - a) / 0.22) ** 2)
+            if w.sum() > 1e-3:
+                near = w > 0.15 * w.max()
+                return max(base, 0.5 * float((w * pr).sum() / w.sum()) + 0.5 * float(pr[near].max()))
+        return base
+    for k in range(plates - 1, -1, -1):
+        a0 = x0 + span * 0.62 * k
+        off = ease + 0.0065 * (plates - 1 - k)
+        half = math.radians(spread * (1.0 - 0.07 * k))
+        th = np.linspace(-half, half, 25)                        # 0 on top of the arm, + towards the back
+        rows, rim = [], []
+        for t in np.linspace(0.0, 1.0, 9):
+            row = []
+            for a in th:
+                x = a0 + span * (t * (1.0 + 0.24 * math.cos(1.5 * a) ** 2 * (abs(a) < 1.04)) - 0.05 * t * (1.0 - math.cos(a)))
+                # the root of the top plate dips to the shoulder seam: with the arm down it would stand up like a horn
+                dip = (0.020 * (1.0 - t) ** 2 if k == 0 else 0.0)
+                edge_ = (abs(a) / half) ** 4                      # the plate's front and back edges close in on the sleeve
+                rad = under(x, a) + (off - dip) * (1.0 - 0.75 * edge_) + 0.0060 * math.sin(math.pi * min(1.0, 0.25 + 0.75 * t)) * (1.0 - edge_)
+                row.append([s * x, cy_ + math.sin(a) * rad, cz_ + math.cos(a) * rad])
+            rows.append(row if s > 0 else row[::-1])
+        g = np.array(rows)
+        p = M.solidify(M.loft(f"pauldron_{side}{k}", None, g, closed=False, us=np.linspace(0, 1, 25)).weights(M.w_arm(side)), 0.0045)
+        st = dict(dims=(0.24, span), edge=[(0.030, trim)], hem=[], top=[(0.16, trim)], gloss=[("v", 0.62, 0.05, 0.34)], made=0.95 if finish_ else 0.10,
+                  shade=dict(bottom=(0.012, 0.45)))
+        # v runs from the root (0) to the free edge (1): find out which end the loft put on top
+        kit.add(p, color, "cloth", cells=(1, 1), **st)
+        r = np.array([g[-1][i] for i in range(25)])
+        out = r - np.array([0.0, float(r[:, 1].mean()), float(r[:, 2].min())])
+        out[:, 0] = 0.0
+        out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+        tube = M.tube(f"pauldron_rim_{side}{k}", None, r + out * 0.001, 0.0034, n=8)
+        kit.add(tube.weights(M.w_arm(side)), trim, "cloth", finish="metal")
+        if stud is not None:
+            for i in (4, 20):
+                q = g[5][i]
+                n = q - np.array([q[0], float(g[5][:, 1].mean()), float(g[5][:, 2].min())])
+                n /= max(np.linalg.norm(n), 1e-9)
+                e = np.array([1.0, 0.0, 0.0])
+                rg = [M.ring(q + n * d, e, np.cross(n, e), 0.0062 * f, 0.0062 * f, 12) for d, f in ((0.000, 1.0), (0.004, 1.0), (0.007, 0.6))]
+                kit.add(M.loft("pauldron_stud", None, np.array(rg), closed=True, cap1=True, outline=0.5).weights(M.w_arm(side)), stud, "cloth", finish="metal")
+
+
+def _wave(a):
+    """Hanging cloth: broad round crests, narrow valleys (-1..1)."""
+    return 2.0 * (0.5 + 0.5 * np.sin(a)) ** 0.6 - 1.0
+
+
+def waistcape(kit, color, lining=None, trim=(0.90, 0.72, 0.30), at=(70.0, 290.0), z=1.000, length=0.42, front=0.55, flare=0.060, ease=0.036, waves=8.0, motif=None,
+              prefix="coattail"):
+    """Cloth hung from the belt round the back and the hips, open at the front. at: from / to (degrees round the body, 180 the
+    back); front: how long its front corners are against the back (the hem sweeps down); it falls in waves and swings on the
+    hem chains."""
+    b = kit.body
+    n, m = 97, 22
+    th = np.radians(np.linspace(at[0], at[1], n))
+    u = np.linspace(-1.0, 1.0, n)
+    ln = length * (front + (1.0 - front) * np.cos(0.5 * np.pi * u) ** 0.8)
+    g = np.empty((m, n, 3))
+    for r, t in enumerate(np.linspace(0.0, 1.0, m)):
+        zz = z - ln * t
+        P0 = np.array([b.torso_ring(max(q, 0.875), ease, theta=[a])[0] for q, a in zip(zz, th)])
+        P0[:, 2] = zz
+        if r < 14:
+            P0 = _over_layers(kit, P0, 0.006)
+        g[r] = P0
+    cy = b.centre_y(0.90)
+    rr = np.hypot(g[..., 0], g[..., 1] - cy)
+    from scipy import ndimage
+    rr = ndimage.gaussian_filter(np.maximum.accumulate(rr, axis=0), (1.0, 2.0), mode="nearest")
+    t = np.linspace(0.0, 1.0, m)[:, None]
+    rr = rr + flare * t ** 1.2 + (0.006 + 0.022 * t) * _wave(u[None] * np.pi * waves + 0.6 + 0.9 * np.sin(2.3 * u[None]) + 0.5 * t) * t ** 0.4
+    g[..., 0], g[..., 1] = np.sin(th)[None] * rr, cy - np.cos(th)[None] * rr
+    w = M.w_hips(0.93, 0.70, 0.55)
+    p = M.loft("waistcape", None, g, closed=False, vs=np.linspace(1.0, 0.0, m)).weights(w)
+    hang(p, prefix, 0.93, 0.93 - (z - length), share=0.65)
+    kit.cloth_prefixes.add(prefix)
+    q = M.Part("waistcape_lining", None, p.v - M.vertex_normals(p.v, p.f) * 0.0065, [tuple(reversed(f)) for f in p.f], p.uv.copy(), outline=0.0)
+    q.w = {k: a.copy() for k, a in p.w.items()}
+    # painted shade down in the folds, where the wave dips
+    depth = _wave(u * np.pi * waves + 0.6 + 0.9 * np.sin(2.3 * u))
+    low = [i for i in range(1, n - 1) if depth[i] < depth[i - 1] and depth[i] <= depth[i + 1]]
+    folds = [(i / (n - 1), 0.10, i / (n - 1) + 0.004, 0.80) for i in low]
+    st = dict(dims=(0.80, length), edge=[(0.012, trim)], hem=[(0.030, trim), (0.018, color), (0.010, trim)], shade=dict(under=[(0.94, 0.030, 0.55)], spots=[(i / (n - 1), 0.34, 0.022, 0.30, 0.62) for i in low]), stitch=[("v", 0.965, None, None)], made=0.10)
+    st["lines"] = [f for f in folds if 0.03 < f[0] < 0.97]
+    if motif:
+        st["motif"] = motif
+    kit.add(p, color, "cloth", cells=(2, 2), **st)
+    kit.add(q, lining or P.shade(color, v=0.55), "cloth", cells=(1, 1), made=0.25)
+
+
+def chain(kit, color=(0.80, 0.82, 0.86), a0=-28.0, a1=-105.0, z=0.985, drop=0.085, links=17, size=0.0092):
+    """A chain slung from the belt over one hip: interlocking oval links along a hanging curve."""
+    b = kit.body
+    t = np.linspace(0.0, 1.0, 120)
+    th = np.radians(a0 + (a1 - a0) * t)
+    zs = z - drop * 4.0 * t * (1.0 - t)
+    C = np.array([b.torso_ring(max(q, 0.875), 0.036, theta=[a])[0] for q, a in zip(zs, th)])
+    C[:, 2] = zs
+    C = _over_layers(kit, C, 0.009)
+    d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+    for i in range(links):
+        f = (i + 0.5) / links * d[-1]
+        c = np.array([np.interp(f, d, C[:, k]) for k in range(3)])
+        e = np.array([np.interp(f + 0.004, d, C[:, k]) - np.interp(f - 0.004, d, C[:, k]) for k in range(3)])
+        e /= max(np.linalg.norm(e), 1e-9)
+        n = np.array([c[0], c[1] - b.centre_y(0.95), 0.0])
+        n -= e * float(n @ e)
+        n /= max(np.linalg.norm(n), 1e-9)
+        side = np.cross(e, n)
+        w = side if i % 2 else 0.35 * side + 0.94 * n
+        q = np.linspace(0.0, 2 * np.pi, 15)
+        path = c + np.outer(np.cos(q) * 0.72 * d[-1] / links, e) + np.outer(np.sin(q) * size * 0.62, w)
+        kit.add(M.tube("chain", None, path, 0.0021, n=6, cap0=False, cap1=False, outline=0.5).weights(M.w_hips(0.93, 0.70, 0.55)), color, "cloth", finish="metal")
+
+
+GARMENTS = dict(pauldron=pauldron, waistcape=waistcape, chain=chain, top=top, skirt=skirt, pants=pants, legwear=legwear, shoes=shoes, collar=collar, bow=bow, tie=tie,
                 belt=belt, tails=tails, band=band, gloves=gloves, cape=cape, scarf=scarf, emblem=emblem, buttons=buttons,
                 strap=strap, legstrap=legstrap, bracer=bracer, boots=boots, wing_collar=wing_collar,
                 panels=panels, cuffs=cuffs)

@@ -204,7 +204,7 @@ def paint_iris(tex, color, female, color2=None, grow=1.0):
     ct = tuple(float(v) for v in c)
     ink = np.asarray(shade(ct, v=0.20, s=1.15, h=-0.04), np.float32)
     deep = np.asarray(shade(ct, v=0.44, s=1.25, h=-0.03), np.float32)
-    lite = np.asarray(color2 if color2 is not None else shade(ct, v=1.32, s=0.72, h=0.03), np.float32)
+    lite = np.asarray(color2 if color2 is not None else shade(ct, v=1.42, s=0.78, h=-0.045 if ct[2] > ct[0] else 0.03), np.float32)
     glow = np.minimum(lite * 1.08 + 0.12, 1.0)
     rgb = np.empty((h, w, 3), np.float32)
     rgb[:] = deep
@@ -217,8 +217,8 @@ def paint_iris(tex, color, female, color2=None, grow=1.0):
         col = np.empty((h, w, 3), np.float32)
         col[:] = deep
         ang = np.arctan2(dy, dx)
-        _mix(col, c, _sm((dy + 0.62) / 0.62))
-        _mix(col, lite, _sm((dy - 0.05) / 0.75) * 0.75)
+        _mix(col, c, _sm((dy + 0.50) / 0.62))
+        _mix(col, lite, _sm((dy - 0.02) / 0.62) * 0.88)
         # fibres
         fib = (0.5 + 0.5 * np.sin(ang * 46.0 + 2.1 * np.sin(ang * 5.0 + i))) ** 3
         zone = _sm((r - 0.36) / 0.12) * _sm((0.86 - r) / 0.10)
@@ -240,7 +240,9 @@ def paint_iris(tex, color, female, color2=None, grow=1.0):
         sky = _sm((-0.42 - dy) / 0.12) * _sm((0.80 - r) / 0.10)
         _mix(col, np.array([0.62, 0.70, 0.92], np.float32) * 0.55 + c * 0.35, sky * 0.42)
         # limbal ring, heavier at the top
-        _mix(col, ink * 0.8, _sm((r - (0.855 + 0.040 * np.clip(dy, -1, 1))) / 0.045) * 0.98)
+        # light caught just inside the rim, on the side away from the lamp
+        _mix(col, glow, np.exp(-((r - 0.775) / 0.040) ** 2) * _sm((0.55 * dx + dy - 0.05) / 0.5) * 0.75)
+        _mix(col, ink * 0.8, _sm((r - (0.835 + 0.040 * np.clip(dy, -1, 1))) / 0.045) * 0.98)
         rgb = np.where(sel[..., None], col, rgb)
         alpha = np.maximum(alpha, _sm((1.0 - r) * rx / 2.0 + 0.5))
     out = np.empty((h, w, 4), np.uint8)
@@ -349,13 +351,13 @@ def paint_eyeline(tex, ink, female, weight=1.0, crease=(0.62, 0.36, 0.33)):
     a = np.maximum(a, dc / px + 0.5)
     # lower line (its own strip below y = 120): thin, only over the outer two thirds
     lo_y = 124.0
-    lw = (1.9 + 4.4 * _sm((x - 0.42) / 0.5)) * _sm((x - 0.14) / 0.18)
-    dl = np.where(x > 0.12, np.minimum(lw - np.abs(y - lo_y), (0.955 - x) * 194.0), -9.0)
+    lw = (2.6 + (6.6 if female else 5.4) * _sm((x - 0.40) / 0.5)) * _sm((x - 0.06) / 0.16)
+    dl = np.where(x > 0.05, np.minimum(lw - np.abs(y - lo_y), (0.955 - x) * 194.0), -9.0)
     if female:
-        for x0, x1 in ((0.86, 0.91), (0.72, 0.755)):
-            dl = np.maximum(dl, _tuft(x, y, x0, lo_y, x1, lo_y + 13.0, 4.5, 1.0))
+        for x0, x1, dn, b in ((0.90, 0.965, 17.0, 7.0), (0.80, 0.850, 16.0, 6.0), (0.69, 0.725, 13.0, 5.0)):
+            dl = np.maximum(dl, _tuft(x, y, x0, lo_y, x1, lo_y + dn, b, 1.0))
     low = y > 118.5
-    rgb = np.where(low[..., None], np.asarray(shade(tuple(ink), v=1.5, s=1.1), np.float32) * 0.5 + warm * 0.5, rgb)
+    rgb = np.where(low[..., None], np.asarray(shade(tuple(ink), v=1.2, s=1.1), np.float32) * 0.62 + warm * 0.38, rgb)
     a = np.where(low & (x < 0.965), dl / px + 0.5, np.where(low, a, a))
     out = np.empty((h, w, 4), np.uint8)
     out[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -599,6 +601,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
             for ek in q.edge_keys:
                 count[ek] = count.get(ek, 0) + 1
     rim = co[sorted({i for ek, c in count.items() if c == 1 for i in ek})]
+    loops = _loops(co, [ek for ek, c in count.items() if c == 1])
     rim = rim[(np.abs(rim[:, 0]) < 0.004) & (np.abs(rim[:, 2] - mz) < 0.010)] if len(rim) else rim
     seam = float(rim[:, 2].mean()) if len(rim) else None
     log(f"  anime: {key}: lip seam {seam if seam is None else round(seam, 4)} ({len(rim)}), painted {mz:.4f}")
@@ -631,7 +634,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         _mix(img, tint, lidc * front * p.get("shadow_amount", 0.62 if female else 0.36))
         # the fold under the eye, and the light on the cheekbone below it
         low = np.hypot((X - sx * ex * 1.06) / (0.50 * ex), (Z - (ez - 0.235 * fh)) / (0.030 * fh))
-        _mix(img, tint, (1.0 - _sm(low)) * front * (0.20 if female else 0.13))
+        _mix(img, tint, (1.0 - _sm(low)) * front * (0.12 if female else 0.08))
         bone = np.hypot((X - sx * ex * 1.30) / (0.34 * ex), (Z - (ez - 0.33 * fh)) / (0.055 * fh))
         _mix(img, np.minimum(skin * 1.035 + 0.02, 1.0), (1.0 - _sm(bone)) * front * 0.55)
         # a hollow below the cheekbone for the lean faces
@@ -640,6 +643,33 @@ def paint_skin(key, face, hair_obj, entry, log=print):
             _mix(img, sh, _sm(hx) * _sm((ez - 0.36 * fh - Z) / (0.10 * fh)) * _sm((Z - (ez - 0.86 * fh)) / (0.20 * fh)) * (X * sx > 0) * p["hollow"])
         corner = np.hypot((X - sx * ex * 1.62) / (0.30 * ex), (Z - (ez + 0.01 * fh)) / (0.13 * fh))
         _mix(img, skin * np.array([0.98, 0.68, 0.62], np.float32), (1.0 - _sm(corner)) * front * (0.42 if female else 0.18))
+    # the lower lid, drawn along the eye's own edge: a line that swells towards the outer corner, a lit rim below it (the lid's
+    # thickness), then the soft shade of the socket
+    lash = p.get("lash_ink") or shade(hair, v=min(0.9, 0.13 / max(0.3 * hair[0] + 0.59 * hair[1] + 0.11 * hair[2], 0.03)), s=0.9)
+    k_, texel_, tint_low = fh / 0.075, 0.20 / SKIN_SIZE, np.array((0.80, 0.50, 0.46), np.float32) * tone
+    for sx in (-1.0, 1.0):
+        near = [q for q in loops if len(q) >= 8 and np.hypot(0.5 * (q[:, 0].min() + q[:, 0].max()) * sx - ex, 0.5 * (q[:, 2].min() + q[:, 2].max()) - ez) < 0.35 * ex
+                and np.ptp(q[:, 0]) < 2.2 * ex]
+        q = max(near, key=lambda a: np.ptp(a[:, 0])) if near else np.empty((0, 3))
+        if len(q) < 8:
+            continue
+        x0, x1 = (q[:, 0] * sx).min(), (q[:, 0] * sx).max()
+        zm = 0.5 * (q[:, 2].min() + q[:, 2].max())
+        bins = np.linspace(x0, x1, 15)
+        at = np.clip(np.digitize(q[:, 0] * sx, bins) - 1, 0, 13)
+        lowz = [(0.5 * (bins[b] + bins[b + 1]), q[at == b, 2].min()) for b in range(14) if (at == b).any() and q[at == b, 2].min() < zm + 0.02 * fh]
+        if len(lowz) < 4:
+            continue
+        lx, lz = np.array(lowz).T
+        fit = np.polyfit(lx, lz, min(4, len(lx) - 1))
+        xs = X * sx
+        d = np.polyval(fit, np.clip(xs, x0, x1)) - Z                    # metres below the edge
+        u = np.clip((xs - x0) / max(x1 - x0, 1e-6), 0.0, 1.0)          # 0 inner corner .. 1 outer
+        inside = mask & (xs > x0) & (xs < x1) & (d > -0.004)
+        th = 0.0011 * k_ * (0.40 + 1.10 * _sm((u - 0.35) / 0.55)) * _sm((u - 0.04) / 0.16) * _sm((1.0 - u) / 0.04)
+        _mix(img, np.minimum(skin * np.array([1.05, 0.98, 0.97], np.float32) + 0.015, 1.0), np.exp(-((d - th - 0.0013 * k_) / (0.0010 * k_)) ** 2) * inside * 0.8)
+        _mix(img, tint_low, np.exp(-((d - th - 0.0036 * k_) / (0.0012 * k_)) ** 2) * inside * _sm((u - 0.15) / 0.3) * _sm((0.95 - u) / 0.2) * (0.30 if female else 0.22))
+        _mix(img, np.asarray(lash, np.float32) * 0.75 + np.array((0.30, 0.12, 0.10), np.float32) * 0.25, np.clip((th - d) / texel_ * 0.6 + 0.5, 0, 1) * inside * 0.92)
     # nose: drawn, not modelled - a plane of shade down the side away from the light and an inked wedge at the nostril
     k = fh / 0.075
     texel = 0.20 / SKIN_SIZE
@@ -708,6 +738,24 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         face.material_slots[i].material = new
     log(f"  anime: {key}: face skin painted (mouth z {mz:.3f}, half width {1000 * mw:.1f} mm, nose z {nose[2]:.3f})")
     return name
+
+
+def _loops(co, edges):
+    """The connected groups of boundary edges, as point arrays (coincident vertices count as one)."""
+    group = {}
+
+    def find(a):
+        while group.setdefault(a, a) != a:
+            group[a] = group[group[a]]
+            a = group[a]
+        return a
+    spot = {i: tuple(np.round(co[i], 5)) for ek in edges for i in ek}
+    for a, b in edges:
+        group[find(spot[a])] = find(spot[b])
+    out = {}
+    for q in set(spot.values()):
+        out.setdefault(find(q), []).append(q)
+    return [np.array(q) for q in out.values()]
 
 
 def _poly(x, y, pts, soft):

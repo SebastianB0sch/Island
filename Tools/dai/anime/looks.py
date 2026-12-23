@@ -146,13 +146,16 @@ def _suit_marks(color, n=30, v=0.075, h=0.016, size=0.32):
 
 
 def geared(wear, leather=LEATHER, metal=GOLD, buckle=D.SILVER, boots=None, boot_top=0.33, lace=True, belts=1, tilt=0.07, pouch=None, legstrap=None, strap=None,
-           bracer=None, glow=None, gloves=None, armband=None, stripe=None, knees=None, marks=None, crest=None, boot=None, tails=None):
+           bracer=None, glow=None, gloves=None, armband=None, stripe=None, knees=None, marks=None, crest=None, boot=None, tails=None,
+           guard=None, cape=None, chain=None, wing=None):
     """The duelist's kit over a uniform, built from the same pieces as the protagonists' (hero.py), so that nobody on the
     island is dressed more simply than they are. boots: leather colour of tall boots the trousers are tucked into; belts: how
     many cross the hips (under an open jacket the first holds the trousers; the last hangs aslant over everything with the deck box); legstrap: (side, z) a thigh strap; strap: side a shoulder
     strap starts at; bracer: side of the duel-disk guard; gloves: colour of fingerless gloves; armband: (side, colour);
     stripe / knees: colour of a side stripe and of knee panels; marks: colour of the suit marks round the hem; crest: colour of
-    the crest on the back; boot: further boots() settings; tails: loose strap ends hanging from the belt [(azimuth, length)]."""
+    the crest on the back; boot: further boots() settings; tails: loose strap ends hanging from the belt [(azimuth, length)];
+    guard: pauldron() settings, or a list of them; cape: waistcape() settings; chain: chain() settings; wing: size of the winged
+    collar (1 = the uniform's)."""
     out = []
     pouch = pouch or shade(leather, v=0.90)
     skirted = any(k == "skirt" for k, _ in wear)
@@ -173,6 +176,8 @@ def geared(wear, leather=LEATHER, metal=GOLD, buckle=D.SILVER, boots=None, boot_
                 p.update(hem=boot_top - 0.10, taper=0.75)
         if kind in ("belt", "legstrap"):
             continue
+        if kind == "wing_collar" and wing:
+            p.update(height=p.get("height", 0.052) * wing, flare=p.get("flare", 0.034) * (0.5 + 0.5 * wing), tip=p.get("tip", 0.026) * wing ** 1.6)
         if i == outer:
             if crest:
                 p["style"] = dict(p.get("style") or {}, crest=dict(u=0.5, v=0.74 if long_ else 0.62, size=0.062 if long_ else 0.11, color=crest, outline=shade(p["color"], v=0.45), rim=0.05, alpha=0.95))
@@ -190,8 +195,14 @@ def geared(wear, leather=LEATHER, metal=GOLD, buckle=D.SILVER, boots=None, boot_
                 side, zl = legstrap
                 out.append(("legstrap", dict(color=shade(leather, v=0.8), side=side, z=zl, ease=0.006 if skirted else 0.022, buckle=buckle, pouch=pouch,
                                              pouch_at=-80.0 if skirted else -40.0)))
+    if cape:
+        out.append(("waistcape", dict(dict(trim=metal), **cape)))
     if belts > 1 or (belts and not long_):                   # slung over coat, skirt or jacket hem
         out.append(("belt", dict(color=shade(leather, v=0.72), z=0.985, width=0.024, buckle=metal, ease=0.030, tilt=tilt, pouch=pouch, over=True)))
+    if chain is not None:
+        out.append(("chain", dict(dict(color=buckle), **chain)))
+    for g in ([guard] if isinstance(guard, dict) else guard or ()):
+        out.append(("pauldron", dict(dict(color=GUNMETAL, trim=metal, stud=metal), **g)))
     if tails:
         out.append(("tails", dict(color=shade(leather, v=0.85), at=tails, tip=buckle)))
     if strap:
@@ -219,6 +230,7 @@ def uniform(accent, jacket=None, plate=WHITE, trim=None, shirt=(0.20, 0.20, 0.25
     op, v, hem = dict(open=(15.0, 0.13, 0.80), short=(0.0, 0.115, 0.955), long=(14.0, 0.15, 0.52))[cut]
     top = dict(color=jacket, hem=hem, ease=0.024, open=op, v=v, slot=slot, cuff=0.0, sleeve_to=0.640,
                style=dict(edge=[(0.012, trim)], hem=[(0.035 if cut == "long" else 0.045, trim)]),
+               sleeve_style=dict(blocks=[(0.455, 0.545, 0.0, 1.0, shade(jacket, v=0.80, s=1.05))], seams=[("u", 0.45, 0.0, 1.0), ("u", 0.55, 0.0, 1.0)]),
                detail=dict(yoke=True, back_seam=cut != "short", pockets=() if cut == "short" else ("welt",), pocket_z=0.94))
     if cut == "short":
         top.update(flare=-0.006, style=dict(hem=[(0.115, shade(jacket, v=0.82, h=-0.02, s=1.1)), (0.012, trim)]), detail=dict(yoke=True, zip=False))
@@ -520,17 +532,17 @@ WEAR = {
 # notes, the elite's silver.
 _STEEL = D.SILVER
 KIT = {
-    "jaden": dict(tails=((-52.0, 0.17),), belts=2, legstrap=("r", 0.70), bracer="r", glow=(0.95, 0.55, 0.20), gloves=INK, knees=(0.26, 0.27, 0.33), stripe=RED, crest=GOLD, marks=GOLD),
-    "syrus": dict(boot=dict(straps=(), cuff=(0.93, 0.90, 0.84), flare=0.018), boots=(0.42, 0.16, 0.15), boot_top=0.27, belts=2, strap="l", stripe=(0.90, 0.90, 0.92), crest=GOLD, marks=GOLD),
-    "chumley": dict(boot=dict(straps=(0.150,), cuff=(0.93, 0.88, 0.78), peak=0.0), belts=1, strap="r", boots=(0.30, 0.20, 0.14), boot_top=0.26, crest=GOLD, marks=GOLD),
-    "bastion": dict(boot=dict(straps=(0.150, 0.215), cuff=(0.52, 0.38, 0.24), peak=0.010), boots=(0.32, 0.21, 0.14), boot_top=0.34, belts=2, strap="r", bracer="r", glow=(0.35, 0.85, 0.60), gloves=(0.22, 0.16, 0.13), knees=(0.27, 0.28, 0.34), crest=shade(YELLOW, v=0.42), marks=shade(YELLOW, v=0.45)),
-    "chazz": dict(boot=dict(straps=(0.135, 0.205, 0.275), cuff=(0.24, 0.17, 0.29), lace=False), tails=((58.0, 0.24), (-48.0, 0.30)), leather=(0.16, 0.15, 0.19), metal=_STEEL, boots=(0.15, 0.14, 0.18), boot_top=0.40, belts=2, legstrap=("r", 0.70), gloves=(0.10, 0.10, 0.13), armband=("l", (0.30, 0.17, 0.33)), knees=(0.20, 0.19, 0.25),
+    "jaden": dict(guard=dict(side="l", plates=2, color=GUNMETAL), chain=dict(a0=28.0, a1=100.0), wing=1.30, tails=((-52.0, 0.17),), belts=2, legstrap=("r", 0.70), bracer="r", glow=(0.95, 0.55, 0.20), gloves=INK, knees=(0.26, 0.27, 0.33), stripe=RED, crest=GOLD, marks=GOLD),
+    "syrus": dict(guard=dict(side="r", plates=2, color=(0.46, 0.22, 0.17), finish_=None), wing=1.25, boot=dict(straps=(), cuff=(0.93, 0.90, 0.84), flare=0.018), boots=(0.42, 0.16, 0.15), boot_top=0.27, belts=2, strap="l", stripe=(0.90, 0.90, 0.92), crest=GOLD, marks=GOLD),
+    "chumley": dict(wing=1.15, boot=dict(straps=(0.150,), cuff=(0.93, 0.88, 0.78), peak=0.0), belts=1, strap="r", boots=(0.30, 0.20, 0.14), boot_top=0.26, crest=GOLD, marks=GOLD),
+    "bastion": dict(guard=dict(side="l", plates=3, color=(0.42, 0.29, 0.18), finish_=None), wing=1.30, boot=dict(straps=(0.150, 0.215), cuff=(0.52, 0.38, 0.24), peak=0.010), boots=(0.32, 0.21, 0.14), boot_top=0.34, belts=2, strap="r", bracer="r", glow=(0.35, 0.85, 0.60), gloves=(0.22, 0.16, 0.13), knees=(0.27, 0.28, 0.34), crest=shade(YELLOW, v=0.42), marks=shade(YELLOW, v=0.45)),
+    "chazz": dict(guard=[dict(side="l", plates=2, color=(0.22, 0.22, 0.28)), dict(side="r", plates=2, color=(0.22, 0.22, 0.28))], chain=dict(a0=-24.0, a1=-100.0, drop=0.10), wing=1.45, boot=dict(straps=(0.135, 0.205, 0.275), cuff=(0.24, 0.17, 0.29), lace=False), tails=((58.0, 0.24), (-48.0, 0.30)), leather=(0.16, 0.15, 0.19), metal=_STEEL, boots=(0.15, 0.14, 0.18), boot_top=0.40, belts=2, legstrap=("r", 0.70), gloves=(0.10, 0.10, 0.13), armband=("l", (0.30, 0.17, 0.33)), knees=(0.20, 0.19, 0.25),
                   crest=(0.52, 0.54, 0.62), marks=(0.56, 0.58, 0.68), pouch=(0.30, 0.17, 0.33)),
-    "zane": dict(boot=dict(straps=(), cuff=(0.20, 0.23, 0.27), peak=0.060, lace=False), tails=((40.0, 0.34), (72.0, 0.25), (-62.0, 0.32)), leather=(0.17, 0.19, 0.22), metal=_STEEL, boots=(0.125, 0.14, 0.17), boot_top=0.42, belts=2, strap="r", bracer="r", glow=(0.40, 0.80, 0.98), gloves=(0.10, 0.11, 0.14), stripe=(0.80, 0.27, 0.27), crest=(0.72, 0.76, 0.82), marks=(0.72, 0.76, 0.82)),
-    "alexis": dict(boot=dict(straps=(), cuff=(0.92, 0.93, 0.96), peak=0.055), leather=(0.20, 0.23, 0.36), boots=shade(BLUE, v=0.68, s=0.88), boot_top=0.43, lace=False, belts=2, legstrap=("l", 0.665), crest=BLUE),
-    "jasmine": dict(leather=LEATHER, boots=(0.36, 0.23, 0.16), boot_top=0.27, belts=2, armband=("l", BLUE), crest=BLUE),
-    "mindy": dict(boot=dict(straps=(0.200,), peak=0.045), leather=(0.16, 0.15, 0.19), boots=(0.15, 0.14, 0.18), boot_top=0.36, belts=2, legstrap=("r", 0.665), crest=BLUE),
-    "crowler": dict(boot=dict(straps=(), cuff=(0.95, 0.62, 0.74), peak=0.050), tails=((55.0, 0.28),), leather=(0.20, 0.23, 0.42), boots=(0.13, 0.17, 0.36), boot_top=0.42, belts=2, crest=GOLD),
+    "zane": dict(guard=dict(side="l", plates=3, color=(0.40, 0.44, 0.50)), chain=dict(a0=24.0, a1=104.0, drop=0.095), wing=1.60, boot=dict(straps=(), cuff=(0.20, 0.23, 0.27), peak=0.060, lace=False), tails=((40.0, 0.34), (72.0, 0.25), (-62.0, 0.32)), leather=(0.17, 0.19, 0.22), metal=_STEEL, boots=(0.125, 0.14, 0.17), boot_top=0.42, belts=2, strap="r", bracer="r", glow=(0.40, 0.80, 0.98), gloves=(0.10, 0.11, 0.14), stripe=(0.80, 0.27, 0.27), crest=(0.72, 0.76, 0.82), marks=(0.72, 0.76, 0.82)),
+    "alexis": dict(cape=dict(color=BLUE, lining=WHITE, at=(78.0, 282.0), length=0.50, front=0.45, trim=(0.92, 0.93, 0.96)), wing=1.40, boot=dict(straps=(), cuff=(0.92, 0.93, 0.96), peak=0.055), leather=(0.20, 0.23, 0.36), boots=shade(BLUE, v=0.68, s=0.88), boot_top=0.43, lace=False, belts=2, legstrap=("l", 0.665), crest=BLUE),
+    "jasmine": dict(cape=dict(color=shade(BLUE, v=0.75), lining=(0.93, 0.80, 0.84), at=(20.0, 150.0), length=0.36, front=0.60), wing=1.15, leather=LEATHER, boots=(0.36, 0.23, 0.16), boot_top=0.27, belts=2, armband=("l", BLUE), crest=BLUE),
+    "mindy": dict(cape=dict(color=(0.14, 0.13, 0.19), lining=(0.62, 0.42, 0.70), at=(100.0, 260.0), length=0.52, front=0.62), guard=dict(side="r", plates=2, color=(0.20, 0.20, 0.26)), wing=1.25, boot=dict(straps=(0.200,), peak=0.045), leather=(0.16, 0.15, 0.19), boots=(0.15, 0.14, 0.18), boot_top=0.36, belts=2, legstrap=("r", 0.665), crest=BLUE),
+    "crowler": dict(guard=[dict(side="l", plates=2, color=(0.93, 0.76, 0.34)), dict(side="r", plates=2, color=(0.93, 0.76, 0.34))], boot=dict(straps=(), cuff=(0.95, 0.62, 0.74), peak=0.050), tails=((55.0, 0.28),), leather=(0.20, 0.23, 0.42), boots=(0.13, 0.17, 0.36), boot_top=0.42, belts=2, crest=GOLD),
     "student_m1": dict(belts=1, legstrap=("r", 0.70), boots=(0.27, 0.19, 0.17), boot_top=0.28, knees=(0.26, 0.27, 0.33)),
     "student_f1": dict(belts=2, boots=(0.36, 0.23, 0.16), boot_top=0.26),
     "student_f2": dict(belts=1, legstrap=("l", 0.665), boots=(0.15, 0.14, 0.18), boot_top=0.30),
@@ -554,7 +566,7 @@ def _f(eye=(1.0, 1.0), brow_w=None, lash=None, iris=None, hollow=None, shadow=No
 
 FACES = {
     "jaden": _f((1.10, 1.16), tilt=0.03, brow=0.0030, cheeks=0.05, round=0.04, chin=-0.002, brow_w=6.0, slant=0.25, mouth_w=1.45, smile=0.0032, smirk=0.0016, iris=1.12),
-    "syrus": _f((1.14, 1.22), tilt=-0.18, spread=0.0014, cheeks=0.12, round=0.10, wedge=0.02, chin=-0.009, nose=-0.0030, brow=0.0015, brow_w=2.0, slant=-0.85, mouth_w=0.88, smile=-0.0012, iris=1.18),
+    "syrus": _f((1.14, 1.22), tilt=-0.18, spread=0.0014, cheeks=0.06, round=0.08, wedge=0.02, chin=-0.007, nose=-0.0030, brow=0.0015, brow_w=4.5, slant=-0.85, mouth_w=1.05, smile=-0.0012, iris=1.18),
     "chumley": _f((0.94, 0.84), tilt=-0.12, width=0.05, cheeks=0.12, jaw=0.10, wedge=0.0, nose=-0.001, brow_w=7.0, slant=-0.30, mouth_w=1.45, smile=0.0022),
     "bastion": _f((0.96, 0.68), tilt=0.13, chin=0.006, jaw=0.09, width=0.01, round=0.08, brow=-0.0025, wedge=0.0, nose=0.003, brow_w=8.0, slant=0.45, mouth_w=1.38, smile=0.0010, smirk=0.0008, hollow=0.35, iris=1.02),
     "chazz": _f((1.06, 0.80), tilt=0.24, chin=0.007, jaw=-0.08, nose=0.003, brow=-0.0020, brow_w=5.0, slant=0.95, mouth_w=1.30, smile=-0.0014, smirk=0.0034, hollow=0.60, shadow=(0.62, 0.44, 0.52), iris=1.04),
