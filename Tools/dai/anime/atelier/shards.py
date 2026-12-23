@@ -113,11 +113,12 @@ CLEAR = 1.42                          # skull radii from which a blade's point s
 
 
 def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, fork_w=0.50, fan=0.35, spring=False, under=False,
-        accent=False, angular=ANGULAR, normal=None, lay=None, sector=None, seed=0, wrap=1.0, front=0.0, roots=True):
+        accent=False, angular=ANGULAR, normal=None, lay=None, sector=None, seed=0, wrap=1.0, front=0.0, roots=True, plain=False):
     """Place one shard on a hair.Hair. thick: thickness / width; ridge: where the facets meet (-1..1 across);
     twist: degrees the blade turns towards its tip; forks: number of side points; front: 0..1 how far the blade's face
     turns to the viewer; lay: "front" / "back" which side of the shoulders it falls on; spring: hanging hair on a spring chain
-    (blades standing clear of the head get a short stiff one by themselves)."""
+    (blades standing clear of the head get a short stiff one by themselves); plain: one smooth combed face - no locks laid over it,
+    no splitting."""
     from .hair import Lock
     k = hr.k
     P, W = path_of(hr.head, k, pts, angular)
@@ -145,7 +146,7 @@ def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, for
     # a blade whose point stands clear of the head bounces on a short stiff chain from where it leaves the head;
     # what lies on the skull or hangs over the face stays put
     clear = not spring and not under and rel[-1] > CLEAR and P[-1][1] > c[1] - 0.075 * k
-    if clear and rel[-1] > SPIKE and W.max() > 0.052 * k:
+    if clear and not plain and rel[-1] > SPIKE and W.max() > 0.052 * k:
         # a spike is a lock of hair, not a cone: it bends on its way out, thins where it leaves the head, and splits into
         # several finer points of different lengths
         rng = np.random.default_rng(311 + seed + 7 * len(hr.locks))
@@ -164,7 +165,7 @@ def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, for
               kind=("long" if a[-1] - a[free] > 0.2 * k else "short") if spring else "blade" if clear else "fringe")
     lk.tier = int(np.clip(np.floor((P[-1][2] - P[free][2]) / max(a[-1] - a[free], 1e-6) / 0.5 + 0.5), -1, 1)) if clear else 0
     lk.accent = bool(accent)
-    lk.shard = dict(w=W, thick=thick, ridge=ridge, twist=twist, under=under, rel=rel, wrap=wrap,
+    lk.shard = dict(w=W, thick=thick, ridge=ridge, twist=twist, under=under, rel=rel, wrap=wrap, plain=plain,
                     forks=_forks(forks, fork_from, fork_w, fan, seed + len(hr.locks)))
     hr.locks.append(lk)
     if roots and clear and len(pts) >= 4 and pts[-1][0] != "drop":
@@ -240,7 +241,7 @@ def _overlays(hr, lk):
     """The slender locks combed over a broad shard: [(P, N, W, arc)]."""
     sp, S = lk.shard, hr.k
     wmax = float(sp["w"].max()) / S
-    if sp["under"] or wmax < STRAND_MIN or len(lk.p) < 12:
+    if sp["under"] or sp.get("plain") or wmax < STRAND_MIN or len(lk.p) < 12:
         return []
     rng = np.random.default_rng(977 + int(lk.arc[-1] * 1e5) + int(abs(lk.sector) * 1000))
     n = len(lk.p)

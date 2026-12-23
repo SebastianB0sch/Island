@@ -777,6 +777,7 @@ def build_model(cid, entry, key_name, log=print):
         facepaint.smooth_mesh(face)
         facepaint.lift_brows(face)
         facepaint.settle_tongue(face)
+        facepaint.seal_lips(face)
         clump, hair_mats = clumphair.build(arm, meshes, entry, key, log)
         tailored |= hair_mats
         if rig is not None and entry.get("accessories"):

@@ -253,26 +253,29 @@ def queen(hr):
 
 
 def raptor(hr):
-    """Bastion: swept straight back from a widow's peak into one smooth wedge, points only at the back, angular sideburns."""
+    """Bastion: swept straight back from a widow's peak into one smooth, high wedge that runs out into points behind the head;
+    clean stacked rows over the ears, each with its own point, and angular sideburns."""
     shell(hr, volume=1.10, to=-34.0, front=40.0)
     # the wedge: broad blades that share one surface (they grow out of the hairline and overlap by half) and part only
     # behind the crown; the outer ones close down over the temples, so nothing stands off the sides from the front
-    for az, e0, r1, back, el, tr in ((0, 25, 1.34, 180, 40, 1.98), (-17, 39, 1.33, -166, 34, 1.86), (17, 39, 1.33, 166, 34, 1.86),
-                                     (-36, 36, 1.28, -150, 22, 1.76), (36, 36, 1.28, 150, 22, 1.76)):
+    for az, e0, r1, back, el, tr in ((0, 25, 1.40, 180, 44, 2.10), (-17, 39, 1.38, -164, 34, 2.00), (17, 39, 1.38, 164, 34, 2.00),
+                                     (-36, 36, 1.31, -148, 22, 1.92), (36, 36, 1.31, 148, 22, 1.92)):
         s_ = -1.0 if az < 0 else 1.0
         mid = 180 if az == 0 else s_ * 118
-        X.add(hr, [(az, e0 - 8, 1.00, 0.004), (az, e0 + 4, 1.09, 0.052), (az, e0 + 19, r1 - 0.09, 0.094), (az * 1.3, 74, r1, 0.100),
-                   (mid, 70 if az == 0 else 60, r1 + 0.05, 0.092), (back, el + 8, r1 + 0.22, 0.066), (back, el, tr, 0.0)],
-              thick=0.30, forks=0, angular=0.25, roots=False)
-    # the sides: flat rows swept over the ear, their points behind the head
-    for az, el0, el1, r, w in ((58, 24, 18, 1.74, 0.080), (70, 10, 2, 1.80, 0.076), (84, -8, -12, 1.66, 0.066)):
-        _both(hr, [(az - 12, el0 + 4, 1.03, 0.034), (az + 16, el0 + 8, 1.12, w * 1.15), (az + 48, el1 + 6, 1.18, w * 1.1), (az + 82, el1, r, 0.0)],
-              thick=0.18, forks=1, angular=0.35, jitter=-0.05, roots=False)
-    flicks(hr, [(150, -26, -34, 1.46, 0.070), (180, -28, -36, 1.48, 0.074)], forks=1)
+        X.add(hr, [(az, e0 - 8, 1.00, 0.004), (az, e0 + 4, 1.10, 0.054), (az, e0 + 19, r1 - 0.09, 0.098), (az * 1.3, 74, r1, 0.106),
+                   (mid, 70 if az == 0 else 60, r1 + 0.05, 0.100), (back, el + 8, r1 + 0.22, 0.070), (back, el, tr, 0.0)],
+              thick=0.30, forks=0, angular=0.35, roots=False, plain=True)
+    # the sides: three rows laid like roof tiles, the upper over the lower, every point clear of the next one
+    for az, el0, el1, r0, r, w in ((86, -6, -20, 1.12, 1.62, 0.078), (74, 10, -4, 1.16, 1.78, 0.086), (60, 26, 12, 1.20, 1.90, 0.090)):
+        _both(hr, [(az - 14, el0 + 4, 1.03, 0.030), (az + 12, el0 + 8, r0, w), (az + 44, el1 + 10, r0 + 0.08, w * 1.05), (az + 74, el1 + 3, r0 + 0.24, w * 0.62), (az + 84, el1, r, 0.0)],
+              thick=0.24, forks=0, angular=0.40, roots=False, plain=True)
+    # the nape: short points close to the neck
+    for az, el, r, w in ((180, -40, 1.34, 0.080), (150, -36, 1.32, 0.074), (-150, -36, 1.32, 0.074)):
+        X.add(hr, [(az, 26, 1.22, 0.050), (az, 2, 1.27, w), (az, el + 14, 1.22, w * 0.8), (az, el, r, 0.0)], thick=0.22, forks=1, angular=0.4, roots=False, plain=True)
     # the peak and the sideburns
-    X.add(hr, [(0, 58, 1.27, 0.080), (0, 38, 1.17, 0.060), (0, 14, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False)
-    _both(hr, [(24, 58, 1.26, 0.076), (28, 44, 1.18, 0.066), (33, 24, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False)
-    _both(hr, [(74, 30, 1.12, 0.050), (77, 0, 1.12, 0.036), (72, -34, 1.12, 0.0)], thick=0.24, angular=0.8)
+    X.add(hr, [(0, 58, 1.30, 0.080), (0, 38, 1.18, 0.060), (0, 14, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False, plain=True)
+    _both(hr, [(24, 58, 1.29, 0.076), (28, 44, 1.19, 0.066), (33, 24, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False, plain=True)
+    _both(hr, [(74, 30, 1.12, 0.050), (77, 0, 1.12, 0.036), (72, -34, 1.12, 0.0)], thick=0.24, angular=0.8, plain=True)
 
 
 def professor(hr):

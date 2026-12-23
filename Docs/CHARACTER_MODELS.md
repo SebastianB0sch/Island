@@ -46,31 +46,33 @@ is mixed: it counts wind-blown points of cropped action poses against models tha
 material, and they share one atlas, so its zeros mean nothing here; look at `cast_turnaround.py --state Run` / `Sit`.
 
 **Against the leading action games** (Wuthering Waves is the bar we look at): the studio publishes no mesh or texture
-figures, so quality was judged blind. In five rounds two fresh reviewers (AI agents, not people) got two unlabelled sheets of
-the same eight characters, old and new in swapped order, with the drawn portraits and official game screenshots as the
-references, and always the same questions. The last round, with the game at 10:
+figures, so quality was judged blind. In six rounds fresh reviewers (AI agents, not people) got two unlabelled sheets of
+the same eight characters - the cast before the rework and the current one, order swapped between them - next to the drawn
+and the game references, and always the same questions. The sixth round had four reviewers, with the game at 10:
 
-| | reviewer 1, before | now | reviewer 2, before | now |
-|---|---|---|---|---|
-| Hair | 3 | 4.5 | 4 | 5 |
-| Face | 4 | 4.5 | 4.5 | 4.5 |
-| Clothing | 3 | 5 | 3 | 5 |
-| Materials | 2.5 | 4.5 | 3 | 4.5 |
-| Accessories | 2.5 | 4.5 | 3 | 5 |
-| Silhouette | 3 | 5 | 3.5 | 5 |
-| **Mean** | **3.0** | **4.7** | **3.5** | **4.8** |
+| mean of four reviewers | before | now |
+|---|---|---|
+| Hair modelling | 3.75 | 4.75 |
+| Face | 4.4 | 4.6 |
+| Clothing construction and layering | 3.0 | 5.0 |
+| Material separation | 2.5 | 4.75 |
+| Accessories | 2.5 | 5.0 |
+| Silhouette | 3.0 | 5.0 |
+| **Mean** | **3.2** | **4.8** |
 
-Both called the new cast *much* closer to the drawn style (as all ten reviews did) and *much* closer to the game's quality.
-The latter is new in this round - the four before it said "slightly" or "tie", at scores up to 4.8, so the verdict sits on the line - and both limit it to the
-six story characters: the hero and the heroine, who already had their gear, are only slightly closer. It is a clear step and
-not parity: about half the reference. What they still see: faces that share one template, small mouths, little lid and lash
-depth; long hair in heavy ropes; thin, simply built jackets; the same boots, belts and pouches on several characters. The
-faces and the clothes are where a sculptor's hand would show most (see artist-made models, below).
+All four called the new cast *much* closer to the drawn style (as every review before them did) and *much* closer to the
+game's quality. On the latter rounds one to four said "slightly" or "tie" and round five "much" twice. The gain is in clothes,
+materials, accessories and silhouette; hair is a step better, and **faces hardly moved** (two of the four call them level). It is
+a clear step and not parity: about half the reference. What they still see: faces that share one template with little lid, lash and lip depth;
+long hair in heavy ropes, and Bastion's as a lumpy cap; plain trouser legs; one kit of plates, belts, pouches and boots
+recoloured from character to character. The faces are where a sculptor's hand would show most (see artist-made models, below).
 
 ### Gear and materials
 
 * **Kits** (`looks.KIT`, `looks.geared`): every named character has its own set of boots, belts, straps, pouches, bracers,
-  gloves, knee pads, stripes, crest and hanging strap ends on top of the uniform.
+  gloves, knee pads, stripes, crest and hanging strap ends on top of the uniform, and signature pieces: shoulder guards of
+  overlapping plates (`guard`, seated on the sleeve as it was cut), waist capes on the hem chains (`cape`), slung belt chains
+  (`chain`) and the size of the winged collar (`wing`). Parts painted alike share one tile of the garment atlas.
 * **Material response** (`cel.GLOSS`): the garment atlas carries a gloss code in its alpha channel
   (`alpha = 1 - 0.85 * gloss`): 0 cloth, 0.25 satin, 0.5 leather, 1 metal. Leather and metal get a hard-edged highlight that
   moves with the light and the eye, metal also mirrors sky and ground. The previews (`build._cel_nodes`) and Unreal
@@ -79,6 +81,7 @@ faces and the clothes are where a sculptor's hand would show most (see artist-ma
 * **Skin tones** (`facepaint.SKIN_TONES`, `skin_tone=` in a look): body and face sheets follow it; Bastion is tanned as drawn.
 * **Faces** (`looks.FACES`): besides the shape of eyes, jaw and chin every character has their own mouth (`smile`, `smirk`
   move the lips in the mesh and in the paint, `mouth_w`, `lips`, `lip_full`) and brows (`brow_w`, `slant`).
+  The lower lid is drawn on the skin along the eye's real edge; irises glow in a second hue inside a heavy rim.
 * **Hair** (`atelier/shards.py`): blades that stand far off the head (`SPIKE`) bend, thin out and split into several points;
   slender locks are combed over the broad blades, and blades that do not start at the crown get
   root locks (`roots=False` opts out, for hair that grows out of a hairline).

@@ -415,7 +415,7 @@ LOOKS = {
     "jaden": look("vroid_c", ((0.90, 0.50, 0.19), (0.40, 0.26, 0.20)), (0.46, 0.25, 0.15),
                   hair_style=_sculpt("kuri", ombre=(0.150, 0.02), jag=0.060),
                   colors=_dorm(RED, CHARCOAL, WHITE), footwear=dict(accent=RED), expression=dict(Fun=0.5)),
-    "syrus": look("vroid_c", ((0.60, 0.87, 0.91), None), (0.35, 0.60, 0.62),
+    "syrus": look("vroid_c", ((0.60, 0.87, 0.91), None), (0.36, 0.52, 0.51),
                   hair_style=_sculpt("jelly"), accessories=_glasses(),
                   colors=_dorm(RED, CREAM, shade(RED, v=0.45)), expression=dict(BrowSorrow=0.45)),
     "chumley": look("vroid_c", ((0.24, 0.17, 0.14), None), (0.40, 0.28, 0.16), hair_style=_sculpt("koala"),
@@ -428,7 +428,7 @@ LOOKS = {
     "zane": look("vroid_c", ((0.17, 0.42, 0.49), None), (0.32, 0.50, 0.58),
                  hair_style=_sculpt("kaiser"),
                  colors=_dorm((0.115, 0.145, 0.165), NAVY, NAVY)),
-    "alexis": look("vroid_a", ((0.86, 0.73, 0.42), None), (0.52, 0.40, 0.24),
+    "alexis": look("vroid_a", ((0.86, 0.73, 0.42), None), (0.50, 0.34, 0.19),
                    hair_style=_sculpt("queen"),
                    colors=_dorm(WHITE, BLUE, BROWN, BLUE), expression=dict(Fun=0.2)),
     "jasmine": look("vroid_a", ((0.60, 0.26, 0.16), None), (0.45, 0.30, 0.20), hair_style=_sculpt("starlet", tie=BLUE),
@@ -558,20 +558,20 @@ for _cid, _wear in WEAR.items():
 # The cast shares three base heads: what tells one face from the next is set here (facepaint.warp's terms):
 # round and sloping down for the gentle ones, narrow and rising for the sharp ones.
 # eye: (width, height) factor; tilt: slope of the eyes; brow_w: brow thickness; lash: lash weight; iris: iris size.
-def _f(eye=(1.0, 1.0), brow_w=None, lash=None, iris=None, hollow=None, shadow=None, slant=None, mouth_w=None, lips=None, full=None, **shape):
+def _f(eye=(1.0, 1.0), brow_w=None, lash=None, iris=None, hollow=None, shadow=None, slant=None, mouth_w=None, lips=None, full=None, nose_s=None, **shape):
     paint = {k: v for k, v in (("brow_weight", brow_w), ("lash", lash), ("grow", iris), ("hollow", hollow), ("shadow", shadow), ("brow_slant", slant),
-                               ("mouth_w", mouth_w), ("lips", lips), ("lip_full", full)) if v is not None}
+                               ("mouth_w", mouth_w), ("lips", lips), ("lip_full", full), ("nose", nose_s)) if v is not None}
     return dict(eye=eye, **shape), paint
 
 
 FACES = {
-    "jaden": _f((1.10, 1.16), tilt=0.03, brow=0.0030, cheeks=0.05, round=0.04, chin=-0.002, brow_w=6.0, slant=0.25, mouth_w=1.45, smile=0.0032, smirk=0.0016, iris=1.12),
-    "syrus": _f((1.14, 1.22), tilt=-0.18, spread=0.0014, cheeks=0.06, round=0.08, wedge=0.02, chin=-0.007, nose=-0.0030, brow=0.0015, brow_w=4.5, slant=-0.85, mouth_w=1.05, smile=-0.0012, iris=1.18),
+    "jaden": _f((1.14, 1.24), tilt=0.06, brow=0.0030, cheeks=0.05, round=0.02, chin=-0.003, brow_w=8.5, slant=0.35, lash=1.25, mouth_w=1.60, smile=0.0030, smirk=0.0018, iris=1.14),
+    "syrus": _f((1.16, 1.25), tilt=-0.19, spread=0.0014, cheeks=0.07, round=0.12, wedge=0.0, chin=-0.008, nose=-0.0030, brow=0.0010, brow_w=5.0, slant=-1.0, mouth_w=1.05, smile=-0.0016, iris=1.14, nose_s=0.75),
     "chumley": _f((0.94, 0.84), tilt=-0.12, width=0.05, cheeks=0.12, jaw=0.10, wedge=0.0, nose=-0.001, brow_w=7.0, slant=-0.30, mouth_w=1.45, smile=0.0022),
-    "bastion": _f((0.96, 0.68), tilt=0.13, chin=0.006, jaw=0.09, width=0.01, round=0.08, brow=-0.0025, wedge=0.0, nose=0.003, brow_w=8.0, slant=0.45, mouth_w=1.38, smile=0.0010, smirk=0.0008, hollow=0.35, iris=1.02),
-    "chazz": _f((1.06, 0.80), tilt=0.24, chin=0.007, jaw=-0.08, nose=0.003, brow=-0.0020, brow_w=5.0, slant=0.95, mouth_w=1.30, smile=-0.0014, smirk=0.0034, hollow=0.60, shadow=(0.62, 0.44, 0.52), iris=1.04),
-    "zane": _f((0.98, 0.58), tilt=0.18, chin=0.013, wedge=0.045, jaw=0.0, width=-0.03, nose=0.0045, brow=-0.0015, brow_w=4.0, slant=0.50, mouth_w=1.12, smile=-0.0018, hollow=0.80, shadow=(0.58, 0.46, 0.50), iris=1.0),
-    "alexis": _f((1.04, 0.92), tilt=0.13, chin=0.005, lash=1.3, brow_w=2.5, slant=0.30, mouth_w=1.12, smile=0.0010, full=1.20, lips=(0.86, 0.40, 0.42), shadow=(0.86, 0.46, 0.44)),
+    "bastion": _f((0.92, 0.60), tilt=0.16, chin=0.009, jaw=0.13, width=0.02, round=0.10, brow=-0.0035, wedge=0.0, nose=0.0045, brow_w=13.0, slant=0.75, lash=1.15, mouth_w=1.75, smile=0.0004, smirk=0.0012, hollow=0.45, iris=0.98, nose_s=1.25),
+    "chazz": _f((1.04, 0.70), tilt=0.30, chin=0.009, jaw=-0.10, nose=0.0035, brow=-0.0025, brow_w=7.5, slant=1.15, lash=1.3, mouth_w=1.60, smile=-0.0016, smirk=0.0040, hollow=0.60, shadow=(0.62, 0.44, 0.52), iris=1.0),
+    "zane": _f((0.95, 0.52), tilt=0.22, chin=0.011, wedge=0.035, jaw=0.03, width=-0.04, nose=0.0055, brow=-0.0022, brow_w=6.0, slant=0.75, lash=1.2, mouth_w=1.45, smile=-0.0024, hollow=0.80, shadow=(0.58, 0.46, 0.50), iris=0.95, nose_s=1.20),
+    "alexis": _f((1.05, 0.98), tilt=0.15, chin=0.005, lash=1.55, brow_w=4.0, slant=0.40, mouth_w=1.32, smile=0.0012, full=1.30, lips=(0.86, 0.40, 0.42), shadow=(0.86, 0.46, 0.44)),
     "jasmine": _f((1.08, 1.12), tilt=-0.11, cheeks=0.06, chin=-0.005, brow_w=1.5, slant=-0.35, smile=0.0016, full=0.95, iris=1.14),
     "mindy": _f((1.02, 0.86), tilt=0.17, chin=0.004, lash=1.45, brow_w=2.0, slant=0.35, mouth_w=1.15, smile=0.0008, smirk=0.0024, full=1.30, lips=(0.78, 0.30, 0.42), shadow=(0.80, 0.42, 0.62)),
     "crowler": _f((0.98, 0.62), tilt=0.22, width=-0.03, chin=0.014, jaw=-0.10, nose=0.007, mouth=0.20, brow=0.004, brow_w=1.5, slant=0.70, smile=-0.0020, smirk=0.0030, lips=(0.62, 0.24, 0.42), full=1.10, hollow=0.65, shadow=(0.72, 0.40, 0.62)),

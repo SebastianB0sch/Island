@@ -674,7 +674,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     k = fh / 0.075
     texel = 0.20 / SKIN_SIZE
     nx, nz = X / k, (Z - nose[2]) / k
-    size = p.get("nose", 1.0) * (0.80 if female else 1.0)
+    size = p.get("nose", 1.0) * (0.92 if female else 1.22)
     plane = _poly(nx, nz, [(0.0002, 0.0150 * size), (0.0066 * size, -0.0030), (0.0010, -0.0056)], texel)
     _mix(img, sh * np.array([1.0, 0.97, 0.96], np.float32), plane * front * (0.42 if female else 0.62))
     wedge = _poly(nx, nz, [(0.0006, 0.0052 * size), (0.0034 * size, -0.0040), (0.0002, -0.0054 * size)], texel)
@@ -690,7 +690,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     mc = mz + bend                                          # the mouth's own middle line
     line = mc + 0.0007 * k * (t ** 2.2) - 0.0005 * k * np.exp(-(X / (0.22 * mw)) ** 2)
     # pressed firmly in the middle and at the corners, lighter in between
-    lw = (0.00088 * k) * (0.62 + 0.38 * np.exp(-((t - 0.10) / 0.28) ** 2) + 0.50 * np.exp(-((t - 0.90) / 0.12) ** 2)) * (t < 1.0)
+    lw = (0.00088 if female else 0.00112) * k * (0.62 + 0.38 * np.exp(-((t - 0.10) / 0.28) ** 2) + 0.50 * np.exp(-((t - 0.90) / 0.12) ** 2)) * (t < 1.0)
     mouth = zone | (mask & (np.abs(X) < 1.35 * mw) & (np.abs(Z - mc) < 0.012))
     lip = np.asarray(p.get("lips", (0.89, 0.47, 0.47) if female else (0.90, 0.66, 0.62)), np.float32)
     if "lips" not in p:
@@ -863,3 +863,29 @@ def match_body(rgb, skin=SKIN):
     k = 1.0 + (lum / ref - 1.0) * 0.30
     out = np.where(warm[..., None], np.asarray(skin, np.float32) * np.clip(k, 0.80, 1.008)[..., None], a)
     return (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
+def seal_lips(face, overlap=0.0003):
+    """Close the resting mouth: the bases leave half a millimetre between the lips' edges, and the teeth show through it as a pale
+    slit. The edges meet on their middle line; the morphs are offsets, so the mouth opens as before."""
+    me = face.data
+    names = [s.material.name.lower() if s.material else "" for s in face.material_slots]
+    count = {}
+    for p in me.polygons:
+        if "skin" in names[p.material_index]:
+            for ek in p.edge_keys:
+                count[ek] = count.get(ek, 0) + 1
+    ids = sorted({i for ek, c in count.items() if c == 1 for i in ek})
+    co = np.array([me.vertices[i].co[:] for i in ids])
+    span = [q for q in _loops(np.array([v.co[:] for v in me.vertices]), [ek for ek, c in count.items() if c == 1])
+            if np.abs(q[:, 0]).max() < 0.045 and abs(q[:, 0].mean()) < 0.004 and q[:, 1].mean() < -0.05]
+    if not span:
+        return
+    rim = max(span, key=len)
+    fit = np.polyfit(rim[:, 0], rim[:, 2], 6)
+    for i, q in zip(ids, co):
+        if np.abs(rim - q).sum(1).min() < 1e-4:
+            off = q[2] - np.polyval(fit, q[0])
+            if abs(off) < 0.0025:
+                me.vertices[i].co.z = float(q[2] - off - np.sign(off) * overlap)
+    me.update()
