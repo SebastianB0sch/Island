@@ -531,9 +531,9 @@ class AtelierCastTests(unittest.TestCase):
     def test_body_sheet_takes_the_tone_of_its_faces(self) -> None:
         import numpy as np
         from dai.anime import facepaint
-        self.assertNotEqual(facepaint.skin_of("vroid_b"), facepaint.skin_of("vroid_a"))       # keeps its own skin
+        self.assertNotEqual(facepaint.skin_of(dict(model="vroid_b")), facepaint.skin_of(dict(model="vroid_a")))       # keeps its own skin
         for base, sheet in (("vroid_a", (250, 214, 190)), ("vroid_b", (176, 116, 92))):
-            tone = np.array(facepaint.skin_of(base))
+            tone = np.array(facepaint.skin_of(dict(model=base)))
             out = facepaint.match_body(np.full((64, 64, 3), sheet, np.uint8), tone) / 255.0
             self.assertLess(float(np.abs(out - tone).max()), 0.02, base)
 

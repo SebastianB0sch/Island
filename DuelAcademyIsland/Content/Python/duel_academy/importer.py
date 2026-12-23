@@ -620,9 +620,9 @@ def _cleanup_abandoned_backups():
 
 
 # Generated LODs of the cast: share of the triangles kept and the screen size (bounding sphere diameter / screen) below
-# which each takes over. The cast models are 100-150k triangles (the protagonists about twice that) and dozens of
+# which each takes over. The cast models are 190-410k triangles (the protagonists up to 585k) and dozens of
 # students walk around: a student across the room is LOD 2, a crowd on the campus LOD 3.
-CAST_LODS = ((0.45, 0.60), (0.18, 0.28), (0.07, 0.11))
+CAST_LODS = ((0.22, 0.60), (0.08, 0.28), (0.03, 0.11))
 
 
 def _lods(mesh):

@@ -176,7 +176,7 @@ class Kit:
             name = self.mats[slot]
             rel = f"{tex_rel}/T_{name[2:]}"
             atlas.save(os.path.join(tex_dir, rel + ".png"))
-            specs[name] = dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.5, base=rel)
+            specs[name] = dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.5, base=rel, gloss=True)
         return specs
 
 
@@ -870,7 +870,7 @@ def legwear(kit, color, top=0.60, style=None, ease=0.0018, bottom=S.ANKLE - 0.01
                                    shade=dict(bottom=(0.05, 0.12), under=[(1.0 - 0.012 / H, 0.012, 0.25)]),
                                    ribs=dict(n=22, v0=1.0 - 0.030 / H, depth=0.22),
                                    # knitted cloth stretched over the leg: a soft light down the shin
-                                   gloss=[("u", 0.20, 0.070, 0.34), ("u", 0.90, 0.045, 0.18)]))
+                                   gloss=[("u", 0.20, 0.070, 0.34), ("u", 0.90, 0.045, 0.18)], made=0.12))
         kit.add(leg, color, "cloth", cells=(1, 2), **st)
     kit.cover_legs(0.0, top)
 
@@ -952,7 +952,7 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
                   seams=[("u", 0.5, 0.0, 1.0 - band), ("u", 0.0, 0.0, 1.0 - band), ("u", 0.75, 0.0, 1.0)],
                   stitch=[("u", 0.02, 0.0, 1.0 - band), ("u", 0.48, 0.0, 1.0 - band)],
                   shade=dict(bottom=(0.05, 0.35), under=[(1.0 - band - 0.011 / H, 0.016, 0.45)]),
-                  gloss=[("u", 0.14, 0.045, 0.34), ("u", 0.90, 0.030, 0.20)])
+                  gloss=[("u", 0.13, 0.040, 0.60), ("u", 0.36, 0.018, 0.34), ("u", 0.90, 0.030, 0.34)])
         if lace:
             zs = np.arange(0.135, top - 0.085, 0.022)
             st["lines"] = [(0.215, (z - z0) / H, 0.285, (z + 0.013 - z0) / H) for z in zs] + \
@@ -965,7 +965,7 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
             w = 0.022
             bd = M.solidify(_leg_shell(kit, f"legstrap_{side}", side, z - w / 2, z + w / 2, lambda q: fit(q) + 0.006), 0.003)
             kit.add(bd.weights(M.w_leg(side)), strap, "cloth", dims=(W, w), wrap=True, hem=[(0.12, P.shade(strap, v=0.62))],
-                    top=[(0.12, P.shade(strap, v=0.62))], gloss=[("v", 0.62, 0.16, 0.45)])
+                    top=[(0.12, P.shade(strap, v=0.62))], gloss=[("v", 0.62, 0.16, 0.62)])
             ring = b.leg_ring(z, fit(z) + 0.009, n=24, side=s)
             c = ring[:, :2].mean(0)
             a = math.radians(38.0)
@@ -1089,7 +1089,7 @@ def wing_collar(kit, color, inner=None, trim=None, height=0.052, flare=0.034, op
         n[..., :2] = cen + q * (1.0 - 0.0052 / np.maximum(np.linalg.norm(q, axis=-1), 1e-6))[..., None]
         n[-1, :, 2] -= 0.003
         lin = M.loft("collar_lining", None, n[:, ::-1], closed=False, outline=0.0).weights(M.w_spine)
-        kit.add(lin, inner, "cloth", cells=(1, 1), dims=(0.46, 0.06), shade=dict(bottom=(0.030, 0.6)))
+        kit.add(lin, inner, "cloth", cells=(1, 1), made=0.25, dims=(0.46, 0.06), shade=dict(bottom=(0.030, 0.6)))
 
 
 def panels(kit, color, trim=None, open=0.0, v=0.10, bottom=1.205, width=0.058, cut=1.262, stud=None, ring=(0.90, 0.72, 0.30), ease=0.030, slot="cloth",
@@ -1124,7 +1124,8 @@ def panels(kit, color, trim=None, open=0.0, v=0.10, bottom=1.205, width=0.058, c
             P0 = P0[:, ::-1]
         p = M.loft(f"panel_{'left' if sg > 0 else 'right'}", None, P0, closed=False, vs=np.linspace(1.0, 0.0, len(zs)))
         p = M.solidify(p.weights(M.w_torso), 0.005)
-        st = dict(dims=(width, 1.386 - bottom))
+        st = dict(dims=(width, 1.386 - bottom), gradient=(P.shade(color, v=0.80, s=1.05), 0.10, 0.75), gloss=[("u", 0.36, 0.11, 0.30)], made=0.25,
+                  stitch=[("u", 0.16, 0.0, 1.0), ("u", 0.84, 0.0, 1.0)])
         if trim is not None:
             st["edge"] = [(0.10, trim)]
         kit.add(p, color, slot, cells=(1, 2), **st)
@@ -1191,27 +1192,38 @@ def _pouch_style(col):
                 shade=dict(under=[(0.60, 0.014, 0.5)]), gloss=[("v", 0.80, 0.07, 0.42), ("v", 0.40, 0.06, 0.30)])
 
 
-def belt(kit, color, z=1.02, width=0.026, buckle=(0.86, 0.70, 0.30), pouch=None, ease=0.016, tilt=0.0):
-    """Belt with a buckle; pouch: colour of a deck box worn on the left hip."""
+def belt(kit, color, z=1.02, width=0.026, buckle=(0.86, 0.70, 0.30), pouch=None, ease=0.016, tilt=0.0, over=False):
+    """Belt with a buckle; pouch: colour of a deck box worn on the left hip; over: worn over a coat, lying on its cloth."""
     b = kit.body
     th = np.linspace(0.0, 2 * np.pi, 40, endpoint=False)
-    rings = []
+    rings, out_x, out_y = [], 0.0, 0.0
     for dz in (-width / 2, width / 2):
         r = b.torso_ring(z + dz, ease, theta=th)
         r[:, 2] += tilt * np.sin(th) * 0.5
         rings.append(r)
+    if over:
+        mid = 0.5 * (rings[0] + rings[1])
+        lie = _over_layers(kit, mid, 0.004)
+        q = mid[:, :2] - (0.0, b.centre_y(z))
+        r0 = np.linalg.norm(q, axis=1)
+        r1 = np.linalg.norm(lie[:, :2] - (0.0, b.centre_y(z)), axis=1)
+        for _ in range(4):                                      # taut: it spans the hollows of the cloth
+            r1 = np.maximum(r1, (np.roll(r1, 1) + np.roll(r1, -1)) * 0.5)
+        for r in rings:
+            r[:, :2] += q / r0[:, None] * (r1 - r0)[:, None]
+        out_x, out_y = float((r1 - r0)[len(th) // 4]), float((r1 - r0)[0])
     p = M.solidify(M.loft("belt", None, np.array(rings), closed=True), 0.004)
-    kit.add(p.weights(M.w_spine), color, "cloth", dims=(0.8, width), edge=[], gloss=[("v", 0.62, 0.16, 0.45)],
+    kit.add(p.weights(M.w_spine), color, "cloth", dims=(0.8, width), edge=[], gloss=[("v", 0.62, 0.16, 0.62)],
             hem=[(0.12, P.shade(color, v=0.62))], top=[(0.12, P.shade(color, v=0.62))],
             stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], wrap=True)
-    fy = b.front_y(z) - ease
+    fy = b.front_y(z) - ease - out_y
     bk = _box("buckle", (0, fy - 0.004, z), (0.036, 0.010, width * 1.30))
     kit.add(bk.weights(M.w_spine), buckle, "cloth", finish="metal")
     # a frame buckle: the belt shows through its window, a prong across it
     kit.add(_box("buckle", (0, fy - 0.0075, z), (0.024, 0.006, width * 0.78)).weights(M.w_spine), color, "cloth", finish="leather")
     kit.add(_box("buckle", (0.002, fy - 0.0095, z), (0.020, 0.004, width * 0.20)).weights(M.w_spine), buckle, "cloth", finish="metal")
     if pouch is not None:
-        a = b.side_x(z - 0.04)
+        a = b.side_x(z - 0.04) + out_x
         cy = b.centre_y(z - 0.04)
         bx = _box("deckbox", (a + ease + 0.016, cy - 0.012, z - 0.045), (0.030, 0.062, 0.080))
         kit.add(bx.weights(M.w_spine), pouch, "cloth", **_pouch_style(pouch))
@@ -1423,6 +1435,18 @@ def strap(kit, color, path, width=0.024, ease=0.012, thick=0.0035, buckles=(), b
     Q = _over_layers(kit, Q, 0.005)                               # it lies on the coat, wherever the coat drapes
     if over is not None:
         Q[nf - 1: nf + 11] = _over_shoulder(kit, Q[nf - 1: nf + 11], 0.004)
+        # stiff leather: the run over the shoulder is one even curve, and the band faces away from it
+        from scipy import ndimage
+        up = np.exp(-(np.maximum(1.33 - Q[:, 2], 0.0) / 0.03) ** 2)[:, None]
+        sm = ndimage.gaussian_filter1d(Q, 2.6, axis=0, mode="nearest")
+        lift = np.maximum(Q[:, 2:] - sm[:, 2:], 0.0) * up
+        Q = Q * (1.0 - up) + sm * up
+        Q[:, 2:] += ndimage.gaussian_filter1d(ndimage.maximum_filter1d(lift, 5, axis=0), 2.0, axis=0)
+        N = ndimage.gaussian_filter1d(N, 3.0, axis=0, mode="nearest")
+        T = np.gradient(Q, axis=0)
+        T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        N = N - T * (N * T).sum(1, keepdims=True)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     st = dict(edge=[(0.10, P.shade(color, v=0.70))], stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)],
               gloss=[("u", 0.125, 0.035, 0.40)])
     st.update(style or {})
@@ -1441,6 +1465,44 @@ def strap(kit, color, path, width=0.024, ease=0.012, thick=0.0035, buckles=(), b
                 name="clasp")
 
 
+def tails(kit, color, at=((62.0, 0.30),), z=0.975, width=0.026, tip=(0.80, 0.82, 0.86), prefix="coattail", drop=0.38, thick=0.0035):
+    """Loose strap ends hanging from the belt over the coat, each with a pointed metal end. at: [(azimuth deg, length)]."""
+    b = kit.body
+    for a, ln in at:
+        n = 22
+        zs = np.linspace(z, z - ln, n)
+        th = np.radians(a)
+        P = np.array([b.torso_ring(max(q, 0.875), 0.034, theta=[th])[0] for q in zs])
+        P[:, 2] = zs
+        P = _over_layers(kit, P, 0.006)
+        cy = b.centre_y(0.90)
+        r = np.maximum.accumulate(np.hypot(P[:, 0], P[:, 1] - cy))            # it hangs: never back in under the coat
+        d = np.array([math.sin(th), -math.cos(th)])
+        P[:, 0], P[:, 1] = d[0] * r, cy + d[1] * r
+        N = np.tile([d[0], d[1], 0.0], (n, 1))
+        w = M.w_hips(0.93, 0.70, 0.55)
+
+        def done(p, *args, **kw):
+            p.weights(w)
+            hang(p, prefix, 0.90, drop, share=0.55)
+            kit.add(p, *args, **kw)
+        k = n - 5
+        done(_strap_part("strap_tail", P[:k + 1], N[:k + 1], width, thick), color, "cloth", edge=[(0.10, _dim(color))],
+             stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)], gloss=[("u", 0.125, 0.035, 0.40)])
+        # the metal end: a plate that comes to a point
+        s = np.array([1.0, 0.0, 0.0]) * -N[0][1] + np.array([0.0, 1.0, 0.0]) * N[0][0]
+        rows = []
+        for i, f in zip(range(k - 1, n), (1.20, 1.25, 1.25, 1.22, 0.75, 0.04)):
+            h = 0.5 * width * f
+            rows.append([P[i] + s * h + N[i] * 0.0045, P[i] + N[i] * 0.0085, P[i] - s * h + N[i] * 0.0045, P[i] - s * h - N[i] * 0.001, P[i] + s * h - N[i] * 0.001])
+        done(M.loft("clasp_tail", None, np.array(rows), closed=True, cap0=True, cap1=True, outline=0.6), tip, "cloth", finish="metal")
+
+
+def _dim(color):
+    """The worn edge of a strap (tails() keeps `P` for its points)."""
+    return P.shade(color, v=0.70)
+
+
 def legstrap(kit, color, side="r", z=0.72, width=0.026, ease=0.006, buckle=(0.80, 0.82, 0.86), pouch=None,
              pouch_at=0.0, buckle_at=35.5):
     """Strap round the thigh with a buckle on the outer front; pouch: colour of a slim pouch on the outside.
@@ -1450,7 +1512,7 @@ def legstrap(kit, color, side="r", z=0.72, width=0.026, ease=0.006, buckle=(0.80
     s = 1.0 if side == "l" else -1.0
     p = M.solidify(_leg_shell(kit, f"legstrap_{side}", side, z - width / 2, z + width / 2, ease), 0.003)
     kit.add(p, color, "cloth", dims=(0.5, width), wrap=True, hem=[(0.12, P.shade(color, v=0.62))], top=[(0.12, P.shade(color, v=0.62))],
-            stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], gloss=[("v", 0.62, 0.16, 0.45)])
+            stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], gloss=[("v", 0.62, 0.16, 0.62)])
     ring = b.leg_ring(z, ease + 0.003, n=24, side=s)
     cx = float(ring[:, 0].mean())
     cyy = float(ring[:, 1].mean())
@@ -1471,20 +1533,20 @@ def legstrap(kit, color, side="r", z=0.72, width=0.026, ease=0.006, buckle=(0.80
 
 
 def bracer(kit, color, side="r", x0=0.43, x1=0.57, trim=(0.90, 0.72, 0.30), disk=(0.20, 0.21, 0.26),
-           glow=(0.95, 0.55, 0.20)):
+           glow=(0.95, 0.55, 0.20), ease=0.016):
     """Armoured forearm guard carrying a compact duel-disk plate: a hard shell with raised rims, segment
     lines, and a round disk with a lit ring on the back of the forearm."""
-    sh = M.solidify(_sleeve(kit, f"band_bracer_{side}", side, x0, x1, 0.016), 0.005)
-    kit.add(sh, color, "cloth", hem=[(0.10, trim)], top=[(0.10, trim)],
+    sh = M.solidify(_sleeve(kit, f"band_bracer_{side}", side, x0, x1, ease), 0.005)
+    kit.add(sh, color, "cloth", made=0.72, gloss=[("u", 0.20, 0.05, 0.40), ("u", 0.92, 0.03, 0.22)], wrap=True, dims=(0.30, x1 - x0), hem=[(0.10, trim)], top=[(0.10, trim)],
             seams=[("v", 0.38, None, None), ("v", 0.62, None, None)])
     for x in (x0 + 0.006, x1 - 0.006):
-        rim = M.solidify(_sleeve(kit, f"band_rim_{side}", side, x - 0.006, x + 0.006, 0.022), 0.003)
+        rim = M.solidify(_sleeve(kit, f"band_rim_{side}", side, x - 0.006, x + 0.006, ease + 0.006), 0.003)
         kit.add(rim, trim, "cloth", finish="metal")
     # the disk: a low cylinder on the back of the forearm (+z in the T-pose design space), a lit ring round it
     b = kit.body
     s = 1.0 if side == "l" else -1.0
     xm = 0.5 * (x0 + x1)
-    top = b.arm_ring(xm, 0.022, n=24, side=s)
+    top = b.arm_ring(xm, ease + 0.006, n=24, side=s)
     c = top[int(np.argmax(top[:, 2]))].copy()
     for name, r, h0, h1, col in (("band_disk", 0.040, 0.000, 0.010, disk), ("band_diskring", 0.030, 0.010, 0.0125, glow),
                                  ("band_diskhub", 0.016, 0.0125, 0.016, color)):
@@ -1495,6 +1557,6 @@ def bracer(kit, color, side="r", x0=0.43, x1=0.57, trim=(0.90, 0.72, 0.30), disk
 
 
 GARMENTS = dict(top=top, skirt=skirt, pants=pants, legwear=legwear, shoes=shoes, collar=collar, bow=bow, tie=tie,
-                belt=belt, band=band, gloves=gloves, cape=cape, scarf=scarf, emblem=emblem, buttons=buttons,
+                belt=belt, tails=tails, band=band, gloves=gloves, cape=cape, scarf=scarf, emblem=emblem, buttons=buttons,
                 strap=strap, legstrap=legstrap, bracer=bracer, boots=boots, wing_collar=wing_collar,
                 panels=panels, cuffs=cuffs)

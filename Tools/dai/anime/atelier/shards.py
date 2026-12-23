@@ -14,6 +14,8 @@ a triangle, a jellyfish, a swept crest. A shard is
   section   two flat facets meeting in a ridge and a hollow underside, with real thickness: each facet takes one cel
             tone, the way the locks are inked in two flat colours
   forks     smaller points that leave the shard's flank on the way to its tip
+  strands   slender locks combed over the shard: some lie raised on its face, some slip off its edge and end on their own,
+            so that a mass reads as layered hair up close and still as one shape from afar
 """
 
 import numpy as np
@@ -110,7 +112,7 @@ CLEAR = 1.42                          # skull radii from which a blade's point s
 
 
 def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, fork_w=0.50, fan=0.35, spring=False, under=False,
-        accent=False, angular=ANGULAR, normal=None, lay=None, sector=None, seed=0, wrap=1.0, front=0.0):
+        accent=False, angular=ANGULAR, normal=None, lay=None, sector=None, seed=0, wrap=1.0, front=0.0, roots=True):
     """Place one shard on a hair.Hair. thick: thickness / width; ridge: where the facets meet (-1..1 across);
     twist: degrees the blade turns towards its tip; forks: number of side points; front: 0..1 how far the blade's face
     turns to the viewer; lay: "front" / "back" which side of the shoulders it falls on; spring: hanging hair on a spring chain
@@ -151,7 +153,35 @@ def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, for
     lk.shard = dict(w=W, thick=thick, ridge=ridge, twist=twist, under=under, rel=rel, wrap=wrap,
                     forks=_forks(forks, fork_from, fork_w, fan, seed + len(hr.locks)))
     hr.locks.append(lk)
+    if roots and clear and len(pts) >= 4 and pts[-1][0] != "drop":
+        _roots(hr, pts, k, thick, th, accent)
     return lk
+
+
+def _place(hr, pts, thick, th, accent):
+    return add(hr, pts, thick=thick, accent=accent, sector=float(np.degrees(th)), roots=False)
+
+
+def _roots(hr, pts, k, thick, th, accent):
+    """A blade that starts on the side or the back of the head grows out of locks combed up to it from the hairline and the
+    crown; without them it looks plugged into the skull."""
+    (a0, e0, _, _), (a1, e1, r1, w1), mid, tip = pts[0], pts[1], pts[2], pts[-1]
+    if np.degrees(np.arccos(np.clip(direction(a0, e0) @ direction(a1, e1), -1, 1))) > 32.0:
+        return                                                  # it is combed from the crown already
+    d1, dt = direction(a1, e1), direction(tip[0], tip[1])
+    up = _unit(np.array([0.0, -0.35, 1.0]) - d1 * float(np.array([0.0, -0.35, 1.0]) @ d1))
+    across = np.cross(up, d1)
+    for s, (lift, turn) in enumerate(((0.95, 0.15), (0.45, 0.80), (0.45, -0.80))):
+        off = up * lift + across * turn
+        way = [(_unit(d1 + 0.62 * off), 1.10, 0.35), (_unit(d1 + 0.34 * off), 1.26, 0.62), (_unit(d1 + 0.12 * off), 0.5 * (r1 + 1.30), 0.60),
+               (_unit(d1 * 0.5 + dt * 0.5 + 0.10 * off), 0.55 * mid[2] + 0.45 * r1, 0.42), (_unit(d1 * 0.25 + dt * 0.75 + 0.05 * off), 0.45 * mid[2] + 0.55 * (0.5 * (mid[2] + tip[2])), 0.0)]
+        ctrl = [(float(np.degrees(np.arctan2(d[0], -d[1]))), float(np.degrees(np.arcsin(np.clip(d[2], -1, 1)))), r, w1 * w) for d, r, w in way]
+        for i in range(1, len(ctrl)):                            # the azimuth runs on through the back of the head
+            a = ctrl[i][0]
+            a += 360.0 * round((ctrl[i - 1][0] - a) / 360.0)
+            ctrl[i] = (a,) + ctrl[i][1:]
+        lk = _place(hr, ctrl, thick * 0.8, th, accent)
+        lk.root_of = True
 
 
 def _drape(body, P, low, margin, in_front):
@@ -189,8 +219,53 @@ def _forks(n, start, width, fan, seed):
     return out
 
 
+STRAND_MIN = 0.040                    # m: blades narrower than this stay whole
+
+
+def _overlays(hr, lk):
+    """The slender locks combed over a broad shard: [(P, N, W, arc)]."""
+    sp, S = lk.shard, hr.k
+    wmax = float(sp["w"].max()) / S
+    if sp["under"] or wmax < STRAND_MIN or len(lk.p) < 12:
+        return []
+    rng = np.random.default_rng(977 + int(lk.arc[-1] * 1e5) + int(abs(lk.sector) * 1000))
+    n = len(lk.p)
+    T = _unit(np.gradient(lk.p, axis=0))
+    side = _unit(np.cross(T, lk.n))
+    out = []
+    # (where across the blade, 0..1 along it: from, to, width, how far it wanders outwards)
+    lanes = [(-0.62, 0.10, 0.97, 0.21, -0.16), (0.50, 0.16, 0.90, 0.24, 0.20), (-0.12, 0.05, 0.80, 0.17, 0.10)]
+    for x0, t0, t1, wd, out_ in lanes[:3 if wmax > 0.058 else 2]:
+        x0, t0, t1 = x0 + rng.uniform(-0.10, 0.10), t0 + rng.uniform(0.0, 0.10), t1 - rng.uniform(0.0, 0.10)
+        i = np.unique(np.linspace(t0 * (n - 1), t1 * (n - 1), max(9, int(n * 0.6))).astype(int))
+        if len(i) < 7:
+            continue
+        P, N, W = lk.p[i], lk.n[i], sp["w"][i]
+        t = np.linspace(0.0, 1.0, len(i))
+        x = np.clip(x0 + out_ * t ** 1.3 + 0.05 * np.sin(5.0 * t + rng.uniform(0, 6)), -0.98, 0.98)
+        wmid = np.maximum(W, 0.25 * W.max())                     # past the blade's own point the strand keeps its course
+        h = 0.5 * wmid
+        # the blade's own surface at x: two facets, wrapped round the head near it (_solid)
+        th = np.minimum(W * sp["thick"] * 0.62, 0.030 * S)
+        rx = sp["ridge"]
+        z = np.where(x < rx, np.interp(x, [-1.0, -0.72, -0.36, rx], [0.0, 0.30, 0.66, 1.0]), np.interp(x, [rx, 0.5 * (rx + 1.0), 0.80, 1.0], [1.0, 0.56, 0.22, 0.0]))
+        near = np.interp(sp["rel"][i], [1.25, 1.55], [1.0, 0.0]) * sp["wrap"]
+        half = x * h
+        lift = th * z - half ** 2 / (0.21 * S) * near
+        rise = 0.0012 * S * M.smooth(t / 0.12) - 0.0040 * S * (1.0 - M.smooth(t / 0.10))      # sunk in at the root
+        Q = P + side[i] * half[:, None] + N * (lift + rise)[:, None]
+        Q[1:-1] = 0.25 * Q[:-2] + 0.5 * Q[1:-1] + 0.25 * Q[2:]
+        w = wd * W.max() * (0.30 + 0.70 * M.smooth(t / 0.25)) * np.clip((1.0 - t) / 0.55, 0.0, 1.0) ** 0.8
+        tilt = _unit(N + side[i] * (0.45 * x)[:, None])          # it lies on a flank, not on the ridge
+        TT = _unit(np.gradient(Q, axis=0))
+        out.append((Q, _unit(tilt - TT * (tilt * TT).sum(1, keepdims=True)), w, lk.arc[i]))
+    return out
+
+
 def parts(hr, lk, mat):
     out = [_solid(hr, lk, mat, lk.p, lk.n, lk.shard["w"], lk.arc)]
+    for j, (P, N, W, a) in enumerate(_overlays(hr, lk)):
+        out.append(_solid(hr, lk, mat, P, N, W, a, shift=j + 1))
     for f in lk.shard["forks"]:
         n = len(lk.p)
         i0, i1 = int(f["start"] * (n - 1)), max(int(f["reach"] * (n - 1)), int(f["start"] * (n - 1)) + 4)
@@ -208,7 +283,7 @@ def parts(hr, lk, mat):
     return out
 
 
-def _solid(hr, lk, mat, P, N, W, arc):
+def _solid(hr, lk, mat, P, N, W, arc, shift=0):
     from .hair import UV_LENGTH, _lane_u, TOP_U
     S, sp = hr.k, lk.shard
     K = len(P)
@@ -231,8 +306,8 @@ def _solid(hr, lk, mat, P, N, W, arc):
     near = np.interp(sp["rel"], [1.25, 1.55], [1.0, 0.0])
     near = np.interp(arc, lk.arc, near) * sp["wrap"]
     lane = UNDER_LANE if sp["under"] else int(abs(lk.sector) * 97 + lk.arc[-1] * 5000) % UNDER_LANE
-    if hr.split:
-        pass
+    if shift and not sp["under"]:                                # neighbours in another tone: the strands separate
+        lane = (lane + shift) % UNDER_LANE
     v = 1.0 - np.clip(np.abs(lk.d0 + arc / S) / UV_LENGTH, 0.0, 0.999)
     vs, fs, uvs, nrm, off = [], [], [], [], 0
     for xs, zs, kind in ((lx, lz, "top"), (qx, qz, "top"), (ux, uz, "under")):

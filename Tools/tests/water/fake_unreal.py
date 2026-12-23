@@ -435,7 +435,7 @@ def _zip(fn, a, b):
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
-             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0):
+             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0)):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
@@ -475,6 +475,8 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return channel(tuple(float(c) for c in vertex_color), out)
         if cls == "VertexNormalWS":
             return tuple(float(c) for c in vertex_normal)
+        if cls == "CameraVectorWS":
+            return tuple(float(c) for c in camera_vector)
         if cls == "SceneTexture":
             return tuple(float(c) for c in scene[node.props["scene_texture_id"].split(".")[1]])
         if cls == "EyeAdaptation":
@@ -548,6 +550,14 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             v = pin(node, "VectorInput")
             length = math.sqrt(sum(x * x for x in v)) or 1.0
             return tuple(x / length for x in v)
+        if cls == "CollectionParameter":
+            want = node.props["parameter_name"]
+            for group in node.props["collection"].props.values():
+                for q in group:
+                    if str(q.get_editor_property("parameter_name")) == want:
+                        d = q.get_editor_property("default_value")
+                        return tuple(float(c) for c in d) if isinstance(d, (tuple, list)) else \
+                            tuple(float(getattr(d, c)) for c in "rgba") if hasattr(d, "r") else (float(d),)
         raise NotImplementedError(f"evaluate: {cls}")
 
     node, out = material.outputs[prop]

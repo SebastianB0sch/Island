@@ -71,5 +71,70 @@ class CelPost(unittest.TestCase):
         self.assertGreater(blonde, black)
 
 
+class Gloss(unittest.TestCase):
+    """The outfits' gloss code: matte cloth is left alone, leather takes a drawn highlight, metal mirrors sky and ground."""
+
+    def setUp(self):
+        self.materials = load_editor_module("materials")
+        self.unreal = _EDITOR_MODULES["unreal"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.unreal.reset(tmp.name)
+        self.unreal.register_texture("T_White", "color")
+
+    def test_the_numbers_are_the_previews_numbers(self):
+        from dai.anime.atelier import paint
+        m = self.materials
+        self.assertEqual(m.GLOSS_CODE, cel.GLOSS_CODE)
+        self.assertEqual(paint.GLOSS_CODE, cel.GLOSS_CODE)
+        for k, v in cel.GLOSS.items():
+            self.assertEqual(m.GLOSS[k], v[1] if k == "strength" else v, k)
+
+    def test_only_cloth_sheets_with_a_code_ask_for_it(self):
+        self.assertNotIn("gloss", cel.params("M_Anime_X_Hair", {}))
+        self.assertEqual(cel.params("M_Anime_X_Cloth", {"gloss": True})["gloss"], 1.0)
+
+    def test_the_masters_build(self):
+        mpc = self.materials.build_mpc() if hasattr(self.materials, "build_mpc") else self.unreal.MaterialParameterCollection("MPC")
+        for name, masked in (("M_DA_Cel", False), ("M_DA_CelMasked", True)):
+            mat = self.materials.build_cel(name, mpc, masked=masked)
+            names = [e.props.get("parameter_name") for e in mat.expressions]
+            self.assertEqual("Gloss" in names, not masked)
+        self.assertEqual(self.unreal.LOG["warning"] + self.unreal.LOG["error"] + self.unreal.PROBLEMS, [])
+
+    def look(self, gloss, normal, camera, prop, on=1.0):
+        """Base colour or emission of a mid grey texel with this gloss, seen along `camera`, lit from the front above."""
+        u = self.unreal
+        mpc = self.materials.build_mpc()
+        mat = self.materials.build_cel("M_DA_Cel", mpc)
+        for e in mat.expressions:
+            if e.props.get("parameter_name") == "Gloss":
+                e.props["default_value"] = on
+        alpha = 1.0 - cel.GLOSS_CODE * gloss
+        got = u.evaluate(mat, getattr(u.MaterialProperty, prop), textures={"T_White": lambda *_: (0.4, 0.4, 0.4, alpha)},
+                         vertex_normal=normal, camera_vector=camera)
+        return lum(got)
+
+    def test_each_surface_answers_the_light_in_its_own_way(self):
+        import math
+        sun = (0.3, 0.2, 0.93)
+        size = math.sqrt(sum(c * c for c in sun))
+        sun = tuple(c / size for c in sun)
+        side = (1.0, 0.0, 0.0)
+        facing = lambda gl, **kw: self.look(gl, sun, sun, "MP_EMISSIVE_COLOR", **kw)          # noqa: E731
+        away = lambda gl: self.look(gl, side, sun, "MP_EMISSIVE_COLOR")                       # noqa: E731
+        cloth, satin, leather, metal = (facing(g) for g in (0.0, cel.SATIN, cel.LEATHER, cel.METAL))
+        self.assertLess(cloth, satin)
+        self.assertLess(satin, leather)
+        self.assertLess(leather, metal)
+        self.assertGreater(leather, away(cel.LEATHER) + 0.05)                                 # a highlight, not a glow
+        self.assertAlmostEqual(facing(cel.LEATHER, on=0.0), cloth, places=6)                  # materials without a code stay matte
+        up, down = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
+        eye = (0.0, 0.8, 0.6)
+        base = lambda gl, n, e: self.look(gl, n, e, "MP_BASE_COLOR")                          # noqa: E731
+        self.assertGreater(base(cel.METAL, up, eye), 1.5 * base(cel.METAL, down, (0.0, 0.8, -0.6)))
+        self.assertAlmostEqual(base(0.0, up, eye), base(0.0, down, (0.0, 0.8, -0.6)), places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

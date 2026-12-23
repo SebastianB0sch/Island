@@ -5,7 +5,7 @@ How close is the cast to the drawn style it is modelled after? Measures the draw
     python Tools/style_check.py out/shots [--before old/shots] [--json out.json]
 
 Compared are the hair and skin of the reference portraits (DuelAcademyIsland/Content/Data/Portraits/<id>_face.png) with
-the frontal head shots <id>_0.png of cast_turnaround.py. Hair is found by its colours (SEEDS), so every number is about
+the head shots <id>_<view>.png of cast_turnaround.py (--view, default 35: the drawings are three-quarter views). Hair is found by its colours (SEEDS), so every number is about
 the hair alone and independent of the picture's size:
 
   points   sharp corners of the outline per head: spikes against a smooth cap
@@ -13,7 +13,7 @@ the hair alone and independent of the picture's size:
   noise    how far the pixels stray from their own three flat tones (Lab): drawn hair is flat, painted strands are not
   hair dE  colour distance (CIE76) of the average hair colour to the drawing's; skin dE the same for the face
 
-The drawings are cropped action poses in three-quarter view and the models look straight ahead, so `points` and `solid`
+The drawings are cropped action poses with an open mouth and wind in the hair, the models stand still, so `points` and `solid`
 only tell a cap from a spiky head; judge the shapes by eye. The colour columns and `noise` compare directly.
 """
 
@@ -175,6 +175,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("shots")
     ap.add_argument("--before", default=None)
+    ap.add_argument("--view", type=int, default=35, help="which head shot: 35 (the drawings are three-quarter views), 0, 90")
     ap.add_argument("--json", default=None)
     ap.add_argument("--masks", default=None, help="write the hair masks here, to see what was measured")
     a = ap.parse_args()
@@ -183,7 +184,7 @@ def main():
     for cid in IDS:
         row = {}
         for name, folder in sets:
-            path = os.path.join(folder, f"{cid}_0.png") if folder else os.path.join(PORTRAITS, f"{cid}_face.png")
+            path = os.path.join(folder, f"{cid}_{a.view}.png") if folder else os.path.join(PORTRAITS, f"{cid}_face.png")
             if not os.path.exists(path):
                 continue
             row[name], m = measure(cid, path, ref=folder is None)

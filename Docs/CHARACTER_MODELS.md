@@ -28,27 +28,74 @@ collars on short jackets or long coats. It is one system, so everybody belongs t
 ![Before and now](renders/cast_before_after.jpg)
 
 `Tools/cast_turnaround.py` renders a character from every side; `Tools/style_check.py` compares the shots with the
-reference portraits. Result of the six characters that have one, mean distance to the drawing:
+reference portraits. Result of the six characters that have one, mean distance to the drawing (lower is closer), seen from
+the front and turned by 35 degrees (`--view`; the drawings are three-quarter views):
 
-| | before | now |
-|---|---|---|
-| Hair colour (CIE76 dE) | 18.9 | 6.9 |
-| Skin colour (dE) | 11.0 | 7.9 |
-| Flatness of the hair's tones (Lab) | 1.31 | 0.90 |
-| Syrus: hair width at the jaw / near the crown (drawing 1.58) | 1.17 | 1.80 |
-| Corner count of the outline | 3.8 | 4.2 |
-| Solidity of the outline | 0.106 | 0.118 |
+| | before, front | now, front | before, 35 | now, 35 |
+|---|---|---|---|---|
+| Hair colour (CIE76 dE) | 18.9 | 7.8 | 18.5 | 8.9 |
+| Skin colour (dE) | 11.0 | 7.5 | 10.8 | 7.5 |
+| Flatness of the hair's tones (Lab) | 1.31 | 1.14 | 1.11 | 1.07 |
+| Solidity of the outline | 0.106 | 0.110 | 0.180 | 0.161 |
+| Corner count of the outline | 3.8 | 5.2 | 4.5 | 4.7 |
 
-The last two did not improve. They compare cropped action poses in three-quarter view with a frontal model, so they say
-little either way: the shapes were judged by eye on the turnarounds.
+Syrus' hair is 1.58 times as wide at the jaw as near the crown in the drawing; it was 1.17 and is now 1.79. The corner count
+did not improve: it counts wind-blown points of cropped action poses against models that stand still. Judge the shapes by eye.
 
 `Tools/hair_check.py` covers these heads. `Tools/fit_check.py` does not cover these clothes: it tells layers apart by
 material, and they share one atlas, so its zeros mean nothing here; look at `cast_turnaround.py --state Run` / `Sit`.
 
-**Against the leading action games** (Wuthering Waves is the bar we look at): their studios publish no mesh or texture
-figures, so no parity is claimed here. What a viewer of both still sees: faces sculpted per character instead of three
-shared topologies, hand-modelled layered clothes with accessories, hand-painted textures, face shadows from an authored
-map, and animation made for each character.
+**Against the leading action games** (Wuthering Waves is the bar we look at): the studio publishes no mesh or texture
+figures, so quality was judged blind. In four rounds two fresh reviewers (AI agents, not people) got two unlabelled sheets of
+the same eight characters, old and new in swapped order, with the drawn portraits and official game screenshots as the
+references. The last round, mean of six items with the game at 10:
+
+| | reviewer 1, before | now | reviewer 2, before | now |
+|---|---|---|---|---|
+| Hair | 3.5 | 4.5 | 4 | 4.5 |
+| Face | 4.5 | 4.5 | 4 | 4 |
+| Clothing | 3 | 5 | 3 | 4.5 |
+| Materials | 2.5 | 4.5 | 2.5 | 4 |
+| Accessories | 2.5 | 4.5 | 2.5 | 4.5 |
+| Silhouette | 3 | 5 | 3 | 4.5 |
+| **Mean** | **3.2** | **4.7** | **3.2** | **4.3** |
+
+Both called the new cast *much* closer to the drawn style and *slightly* closer to the game's quality. So: a clear step, not
+parity, and less than half the reference. (Bastion's hair, which both named among the weakest, was reworked after that round, and Zane's skin made lighter.) What
+they still see: near-identical faces with a small neutral mouth and little lid and lash depth; the back spikes of Chazz and
+the hero as thick cones; stiff long hair; plain trousers and skirts; the same boots, belts and pouches on several characters.
+The faces and the clothes are where a sculptor's hand would show most (see artist-made models, below).
+
+### Gear and materials
+
+* **Kits** (`looks.KIT`, `looks.geared`): every named character has its own set of boots, belts, straps, pouches, bracers,
+  gloves, knee pads, stripes, crest and hanging strap ends on top of the uniform.
+* **Material response** (`cel.GLOSS`): the garment atlas carries a gloss code in its alpha channel
+  (`alpha = 1 - 0.85 * gloss`): 0 cloth, 0.25 satin, 0.5 leather, 1 metal. Leather and metal get a hard-edged highlight that
+  moves with the light and the eye, metal also mirrors sky and ground. The previews (`build._cel_nodes`) and Unreal
+  (`materials.build_cel`, parameter `Gloss`) use the same numbers; `Tools/tests/test_cel_materials.py` compares them and
+  evaluates the Unreal graph without the engine.
+* **Skin tones** (`facepaint.SKIN_TONES`, `skin_tone=` in a look): body and face sheets follow it; Bastion is tanned as drawn.
+* **Hair** (`atelier/shards.py`): slender locks are combed over the broad blades, and blades that do not start at the crown get
+  root locks (`roots=False` opts out, for hair that grows out of a hairline).
+
+### What it costs
+
+Measured on the exported meshes (LOD 0, ink outline included); "moving" is the share of vertices that follow a spring chain:
+
+| | hair tris, before | now | all tris, before | now | spring bones, before | now | moving, before | now |
+|---|---|---|---|---|---|---|---|---|
+| Jaden | 20k | 111k | 140k | 335k | 15 | 38 | 1 % | 22 % |
+| Syrus | 14k | 133k | 124k | 377k | 0 | 21 | 0 % | 21 % |
+| Chazz | 21k | 74k | 151k | 281k | 41 | 43 | 14 % | 18 % |
+| Alexis | 19k | 147k | 131k | 411k | 52 | 72 | 15 % | 45 % |
+| Bastion | 12k | 37k | 122k | 192k | 0 | 18 | 0 % | 10 % |
+| Zane | 25k | 107k | 147k | 344k | 18 | 69 | 6 % | 26 % |
+| Hero | 35k | 138k | 264k | 471k | 36 | 48 | 8 % | 22 % |
+| Heroine | 54k | 197k | 292k | 584k | 81 | 89 | 20 % | 33 % |
+
+More triangles are not quality by themselves, and they are paid for close up only: `importer.CAST_LODS` keeps 22 / 8 / 3 % for
+LOD 1-3, so a student across the room costs about what they did before. The frame time has not been measured in Unreal.
 
 A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c` for boys), a hair sculpt
 (`atelier/sculpts.py`), hair and iris colours, `face_shape`, `expression` and the garments it wears
@@ -127,7 +174,7 @@ python Tools/preview_anime.py alexis --portrait      # close-up
 
 What a build produces per character: `SK_Anime_<Design>.fbx` on the shared `Cast` skeleton, a face sheet,
 a hair sheet and a cloth atlas under `SourceAssets/Textures/Characters/<Design>/`, and its entry in
-`SourceAssets/Data/cast.json`. A character is about 140-235k triangles (LOD 0, ink outline included) and 8-10 materials.
+`SourceAssets/Data/cast.json`. A character is about 190-410k triangles (LOD 0, ink outline included; the protagonists 470-585k) and 8-10 materials.
 
 ## Proportions
 

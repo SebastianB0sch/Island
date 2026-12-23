@@ -48,8 +48,9 @@ class CastIdentity(unittest.TestCase):
         kinds = {cid: footwear.of_entry(e, e["female"])["kind"] for cid, e in looks.LOOKS.items() if e.get("wear")}
         self.assertEqual(kinds["hero"], "boot")
         self.assertEqual(kinds["jaden"], "sneaker")
-        self.assertEqual(kinds["alexis"], "loafer")
-        self.assertEqual(kinds["bastion"], "derby")
+        self.assertEqual(kinds["alexis"], "boot")             # looks.KIT: knee boots, as drawn
+        self.assertEqual(kinds["blair"], "loafer")
+        self.assertEqual(kinds["sheppard"], "derby")
 
 
 if __name__ == "__main__":

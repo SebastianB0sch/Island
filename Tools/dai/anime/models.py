@@ -403,9 +403,9 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                 from .facepaint import skin_of
                 from .outfit import fix_skin
                 worn = bool(entry.get("wear"))
-                base_png = fix_skin(obj, slot_idx, base_png, base_png[:-4] + ("_plain.png" if worn else "_bare.png"),
+                base_png = fix_skin(obj, slot_idx, base_png, base_png[:-4] + (f"_plain{entry.get('skin_tone') or ''}.png" if worn else "_bare.png"),
                                     rig, legs=bool(entry.get("body", {}).get("female")), plain_neck=worn,
-                                    skin=skin_of(entry.get("model")) if worn else None)
+                                    skin=skin_of(entry) if worn else None)
             target = recolor.get(role)
             if neutral.get(role):
                 target = (0.94, 0.94, 0.94)
@@ -424,7 +424,8 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                           "hair": "_HairTint" if neutral["hair"] else ""}.get(role, "")
                 name = f"M_Anime_{key}_{safe}{suffix}"
             elif base_png:
-                rel = f"{TEX_REL}/{base}/T_{base}_{safe}"
+                tone = (entry.get("skin_tone") or "") if role == "skin" and "body" in mat.name.lower() else ""
+                rel = f"{TEX_REL}/{base}/T_{base}{tone}_{safe}"
                 dst = os.path.join(C.OUT_TEXTURES, rel + ".png")
                 # Always refresh the output copy: the cache may predate a texture
                 # or material change, and the previous code kept stale files forever.
@@ -432,9 +433,9 @@ def materials(key, base, entry, meshes, alpha=None, log=print, skip=(), rig=None
                     if role == "skin" and "body" in mat.name.lower() and entry.get("wear"):
                         from .facepaint import match_body, skin_of
                         cached = Image.fromarray(match_body(np.asarray(cached.convert("RGB")),
-                                                            skin_of(entry.get("model"))))
+                                                            skin_of(entry)))
                     atomic.save_image(cached, dst, optimize=True)
-                name = f"M_Anime_{base}_{safe}"
+                name = f"M_Anime_{base}{tone}_{safe}"
             else:
                 rel = None
                 name = f"M_Anime_{base}_{safe}"

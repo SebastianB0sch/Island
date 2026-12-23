@@ -86,9 +86,10 @@ def _register_glow():
 
 
 # --------------------------------------------------------------------------- preview materials (Cycles)
-def _cel_nodes(nt, color, p):
+def _cel_nodes(nt, color, p, code=None):
     """Cel ramp (cel.py) as Cycles nodes: half-Lambert step against the key light, tinted shadow side, rim on
-    the lit side, angel-ring highlight for hair. Returns the shaded colour socket (rendered as emission)."""
+    the lit side, angel-ring highlight for hair, the gloss response of the outfits (code: the socket with the
+    gloss code, cel.GLOSS). Returns the shaded colour socket (rendered as emission)."""
     def math_node(op, a=None, b=None, va=None, vb=None):
         n = nt.nodes.new("ShaderNodeMath")
         n.operation = op
@@ -117,6 +118,39 @@ def _cel_nodes(nt, color, p):
     if p["cel"] == "flat":
         return color
     geo = nt.nodes.new("ShaderNodeNewGeometry")
+
+    def step(sock, lo, hi):
+        n = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(sock, n.inputs["Value"])
+        n.inputs["From Min"].default_value, n.inputs["From Max"].default_value = lo, hi
+        return n.outputs["Result"]
+
+    def vec(op, a, b):
+        n = nt.nodes.new("ShaderNodeVectorMath")
+        n.operation = op
+        nt.links.new(a, n.inputs[0])
+        if b is not None:
+            nt.links.new(b, n.inputs[1])
+        return n.outputs["Value" if op == "DOT_PRODUCT" else "Vector"]
+    gloss = None
+    if code is not None:
+        gloss = math_node("DIVIDE", math_node("SUBTRACT", None, code, 1.0), None, None, CEL.GLOSS_CODE)
+        G = CEL.GLOSS
+        metal = step(gloss, *G["metal"])
+        # metal mirrors the ground below the horizon and the sky above it
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        refl = vec("REFLECT", vec("SCALE", geo.outputs["Incoming"], None), geo.outputs["Normal"])
+        refl.node.inputs[0].links[0].from_node.inputs["Scale"].default_value = -1.0
+        nt.links.new(refl, sep.inputs[0])
+        up_ = math_node("MULTIPLY_ADD", step(sep.outputs["Z"], *G["horizon"]), None, None, G["sky"] - G["ground"])
+        up_.node.inputs[2].default_value = G["ground"]
+        k = math_node("MULTIPLY_ADD", metal, math_node("SUBTRACT", up_, None, None, 1.0))
+        k.node.inputs[2].default_value = 1.0
+        scale = nt.nodes.new("ShaderNodeVectorMath")
+        scale.operation = "SCALE"
+        nt.links.new(color, scale.inputs[0])
+        nt.links.new(k, scale.inputs["Scale"])
+        color = scale.outputs["Vector"]
     light = nt.nodes.new("ShaderNodeCombineXYZ")
     for i, v in enumerate(CEL.LIGHT_DIR):
         light.inputs[i].default_value = v
@@ -167,8 +201,20 @@ def _cel_nodes(nt, color, p):
         rim_ramp.inputs["From Max"].default_value = 0.80
         rim = math_node("MULTIPLY", rim_ramp.outputs["Result"], lit)
         rim = math_node("MULTIPLY", rim, None, None, p["rim"])
+        if gloss is not None:
+            more = math_node("MULTIPLY_ADD", gloss, None, None, CEL.GLOSS["rim"])
+            more.node.inputs[2].default_value = 1.0
+            rim = math_node("MULTIPLY", rim, more)
         # the rim takes the surface's own colour (white would bleach dark hair and cloth to grey)
         out = mix_rgb(rim, out, mix_rgb(0.14, color, (1.0, 0.98, 0.95)), "ADD")
+    if gloss is not None:
+        G = CEL.GLOSS
+        nh = vec("DOT_PRODUCT", geo.outputs["Normal"], vec("NORMALIZE", vec("ADD", geo.outputs["Incoming"], norm_l.outputs[0]), None))
+        edge = math_node("MULTIPLY_ADD", gloss, None, None, G["nh"][1] - G["nh"][0])       # shinier: narrower
+        edge.node.inputs[2].default_value = G["nh"][0]
+        hot = step(math_node("SUBTRACT", nh, edge), 0.0, G["soft"])
+        hot = math_node("MULTIPLY", math_node("MULTIPLY", hot, lit), math_node("MULTIPLY", math_node("MULTIPLY", gloss, gloss), None, None, G["strength"][1]))
+        out = mix_rgb(1.0, out, mix_rgb(hot, (0.0, 0.0, 0.0), mix_rgb(0.45, color, (1.0, 0.97, 0.92))), "ADD")
     if p["spec"] > 0:
         # angel ring: an annulus of N.H (half vector between the light and the eye) - on a head of hair that is
         # the glossy arc round the crown; the spiky strands break it into strand-wise streaks
@@ -236,7 +282,9 @@ def preview_material(name):
         tex.image = bpy.data.images.load(img_path, check_existing=True)
         src = tex.outputs["Color"]
     alpha = tex.outputs["Alpha"] if tex is not None and spec.get("masked") else None
-    shaded = _cel_nodes(nt, src, CEL.params(name, spec))
+    if spec.get("gloss") and tex is not None:
+        tex.image.alpha_mode = "CHANNEL_PACKED"                  # alpha is data here, not coverage
+    shaded = _cel_nodes(nt, src, CEL.params(name, spec), tex.outputs["Alpha"] if spec.get("gloss") and tex is not None else None)
     em = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(shaded, em.inputs["Color"])
     em.inputs["Strength"].default_value = 1.0

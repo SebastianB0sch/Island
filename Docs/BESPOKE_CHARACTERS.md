@@ -125,7 +125,7 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
   near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
 - **Budget.** A bespoke character is ~290-370k triangles including its ink outlines, with 13 materials (the
   regular cast ~140-235k, 8-10). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
-  generates LOD 1-3 at 45 / 18 / 7 % of the triangles (`importer.CAST_LODS`).
+  generates LOD 1-3 at 22 / 8 / 3 % of the triangles (`importer.CAST_LODS`).
 
 ## Still to do for real parity
 

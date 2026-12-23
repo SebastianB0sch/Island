@@ -1068,6 +1068,11 @@ def shadow_tone(spec):
     return SHADOW_COOL + (SHADOW_WARM - SHADOW_COOL) * k
 
 
+# The outfits' answer to the light, by the gloss code in their texture's alpha (= cel.GLOSS_CODE / cel.GLOSS)
+GLOSS_CODE = 0.85
+GLOSS = dict(nh=(0.900, 0.955), soft=0.012, strength=1.35, metal=(0.70, 0.95), ground=0.62, sky=1.34, horizon=(-0.08, 0.30), rim=1.6)
+
+
 def build_cel(name, mpc, masked=False):
     """Anime cast master (see the module docstring and Tools/dai/anime/cel.py)."""
     g = Graph(name)
@@ -1076,7 +1081,17 @@ def build_cel(name, mpc, masked=False):
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
     col = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
-    col = _view_ring(g, base, col)
+    n = g.node(unreal.MaterialExpressionVertexNormalWS)
+    v = g.node(unreal.MaterialExpressionCameraVectorWS)
+    ndv = g.op(unreal.MaterialExpressionDotProduct, n, v)
+    gloss = None
+    if not masked:                                      # (there alpha is the cut-out)
+        gloss = g.mul(g.sat(g.mul(g.sub(g.const(1.0), base, "", "A"), g.const(1.0 / GLOSS_CODE))), g.scalar("Gloss", 0.0))
+        metal = _smooth_band(g, gloss, *GLOSS["metal"])
+        # metal mirrors the ground below the horizon and the sky above it: the z of the reflected view vector
+        up = g.sub(g.mul(g.mul(ndv, g.const(2.0)), g.mask(n, "b")), g.mask(v, "b"))
+        mirror = g.lerp(g.const(GLOSS["ground"]), g.const(GLOSS["sky"]), _smooth_band(g, up, *GLOSS["horizon"]))
+        col = g.mul(col, g.lerp(g.const(1.0), mirror, metal))
     g.out(col, unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.const(0.0), unreal.MaterialProperty.MP_SPECULAR)
     # nothing here is glossy (specular 0), so the roughness channel is free: it tells PP_DA_Cel which shadow this
@@ -1086,17 +1101,16 @@ def build_cel(name, mpc, masked=False):
     key = g.node(unreal.MaterialExpressionCollectionParameter, collection=mpc, parameter_name="SunDirection")
     key_dir = g.one_input(unreal.MaterialExpressionComponentMask, key, "", r=True, g=True, b=True, a=False)
     key_w = g.one_input(unreal.MaterialExpressionComponentMask, key, "", r=False, g=False, b=False, a=True)
-    n = g.node(unreal.MaterialExpressionVertexNormalWS)
-    v = g.node(unreal.MaterialExpressionCameraVectorWS)
     ndl = g.op(unreal.MaterialExpressionDotProduct, n, key_dir)
     # lit side of the half-Lambert ramp (the post process does the actual banding with real shadows)
     lit = _smooth_band(g, g.add(g.mul(ndl, g.const(0.5)), g.const(0.5)), 0.40, 0.55)
     day = g.sub(g.const(1.0), g.mul(night_factor(g, mpc), g.const(0.7)))
     # rim: thin bright edge on the silhouette, on the side the key light comes from
-    ndv = g.op(unreal.MaterialExpressionDotProduct, n, v)
     edge = _smooth_band(g, ndv, 0.32, 0.20)
     side = _smooth_band(g, g.op(unreal.MaterialExpressionDotProduct, key_dir, g.mul(v, g.const(-1.0))), -0.6, 0.2)
     rim = g.mul(g.mul(edge, side), g.scalar("Rim", 0.18))
+    if gloss is not None:
+        rim = g.mul(rim, g.add(g.const(1.0), g.mul(gloss, g.const(GLOSS["rim"]))))
     rim_col = g.lerp(col, g.const3((1.0, 0.98, 0.95)), g.const(0.55))
     emissive = g.mul(rim_col, rim)
     # angel ring on hair: annulus of N.H (cel.RING_NH)
@@ -1105,6 +1119,12 @@ def build_cel(name, mpc, masked=False):
     ring = g.mul(_smooth_band(g, nh, 0.785, 0.80), _smooth_band(g, nh, 0.875, 0.86))
     ring = g.mul(g.mul(ring, lit), g.scalar("HairSpec", 0.0))
     emissive = g.add(emissive, g.mul(g.const3((1.0, 0.97, 0.92)), g.mul(ring, g.const(2.0))))
+    if gloss is not None:
+        # the drawn highlight on leather and metal: a hard step of N.H, narrower and stronger the shinier the surface
+        lo = g.lerp(g.const(GLOSS["nh"][0]), g.const(GLOSS["nh"][1]), gloss)
+        hot = g.sat(g.mul(g.sub(nh, lo), g.const(1.0 / GLOSS["soft"])))
+        hot = g.mul(g.mul(hot, lit), g.mul(g.mul(gloss, gloss), g.const(GLOSS["strength"])))
+        emissive = g.add(emissive, g.mul(g.lerp(col, g.const3((1.0, 0.97, 0.92)), g.const(0.45)), hot))
     # a little self-illumination so the shadow side never goes muddy (anime shadows are a colour, not black)
     emissive = g.add(emissive, g.mul(col, g.scalar("Fill", 0.08)))
     g.out(g.mul(g.mul(emissive, day), key_w), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -1697,6 +1717,7 @@ def build_instances(palette, masters):
                 MEL.set_material_instance_vector_parameter_value(mi, "Tint", col)
                 MEL.set_material_instance_scalar_parameter_value(mi, "Rim", float(spec.get("rim", 0.18)))
                 MEL.set_material_instance_scalar_parameter_value(mi, "HairSpec", float(spec.get("spec", 0.0)))
+                MEL.set_material_instance_scalar_parameter_value(mi, "Gloss", float(spec.get("gloss", 0.0)))
                 # flat parts (eyes, brows, mouth) glow a little more so the post-process never darkens them
                 fill = 0.35 if spec.get("cel") == "flat" else 0.08
                 MEL.set_material_instance_scalar_parameter_value(mi, "Fill", fill)

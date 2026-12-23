@@ -32,15 +32,27 @@ CLASSES = {
                  threshold2=0.20, shadow2=(0.86, 0.57, 0.55), terminator=(1.0, 0.50, 0.40), terminator_strength=0.38),
     "face": dict(threshold=0.30, soft=0.10, shadow=(0.96, 0.76, 0.72), rim=0.10, spec=0.0,
                  terminator=(1.0, 0.56, 0.46), terminator_strength=0.22),
-    "hair": dict(threshold=0.48, soft=0.03, shadow=(0.62, 0.60, 0.76), rim=0.16, spec=0.45,
+    "hair": dict(threshold=0.48, soft=0.03, shadow=(0.62, 0.60, 0.76), rim=0.26, spec=0.45,
                  threshold2=0.18, shadow2=(0.44, 0.43, 0.62)),
-    "cloth": dict(threshold=0.50, soft=0.03, shadow=(0.66, 0.67, 0.84), rim=0.15, spec=0.0,
+    "cloth": dict(threshold=0.50, soft=0.03, shadow=(0.66, 0.67, 0.84), rim=0.22, spec=0.0,
                   threshold2=0.045, shadow2=(0.50, 0.51, 0.72)),
     "flat": dict(threshold=-1.0, soft=0.0, shadow=(1.0, 1.0, 1.0), rim=0.0, spec=0.0),
 }
 
 # hair highlight: the annulus of N.H between these two values (the arc of an 'angel ring')
 RING_NH = (0.80, 0.86)
+
+# Material response of the outfits. The garment atlas carries one number per texel in its alpha channel (atelier/paint.Atlas):
+# alpha = 1 - GLOSS_CODE * gloss, so a sheet without one (alpha 1) is matte cloth. A surface answers the light by its gloss:
+#   0     cloth      nothing but the ramp
+#   0.25  satin      facings, linings: a wide faint sheen
+#   0.5   leather    boots, belts, straps: a crisp drawn highlight that runs over the form as the light or the eye moves
+#   1     metal      buckles, studs, gold trim: the same, narrower and stronger, over a sky / ground reflection
+# Every highlight is a hard-edged step of N.H, so it reads as inked light and not as plastic. Both renderers use these numbers:
+# build._cel_nodes in the previews, materials.build_cel in Unreal.
+GLOSS_CODE = 0.85
+SATIN, LEATHER, METAL = 0.25, 0.5, 1.0
+GLOSS = dict(nh=(0.900, 0.955), soft=0.012, strength=(0.0, 1.35), metal=(0.70, 0.95), ground=0.62, sky=1.34, horizon=(-0.08, 0.30), rim=1.6)
 
 # direction *towards* the key light of the previews (matches the sun in build.render_lineup)
 LIGHT_DIR = (-0.278, -0.689, 0.669)   # = the preview sun at (48, 0, -22) deg
@@ -87,4 +99,6 @@ def params(name, spec=None):
             out[k] = tuple(spec[k])
     if spec and spec.get("ring") is not None:      # painted highlights (atelier hair): tune the shader ring
         out["spec"] = float(spec["ring"])
+    if spec and spec.get("gloss"):                 # its texture carries the gloss code in alpha
+        out["gloss"] = 1.0
     return out

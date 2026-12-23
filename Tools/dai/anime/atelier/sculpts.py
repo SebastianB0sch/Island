@@ -221,9 +221,9 @@ def kaiser(hr):
     curtain(hr, length=0.17, start=92, n=8, w=0.078, flare=0.10, taper=0.2)
     flicks(hr, [(102, -30, -40, 1.74, 0.074), (126, -34, -44, 1.76, 0.078)], jitter=-0.05)
     # the folds: out from the parting, a hard corner at the temple, then straight down
-    _both(hr, [(10, 82, 1.30, 0.040), (44, 60, 1.60, 0.082), (66, 34, 1.66, 0.088), (70, 0, 1.52, 0.076), (62, -48, 1.52, 0.050), ("drop", 0.004, 0.0, -0.085, 0.0)],
+    _both(hr, [(10, 82, 1.30, 0.040), (42, 58, 1.38, 0.074), (64, 32, 1.45, 0.078), (68, 0, 1.38, 0.068), (62, -48, 1.52, 0.050), ("drop", 0.004, 0.0, -0.085, 0.0)],
           thick=0.42, angular=0.8, jitter=0.03, sector=68)
-    _both(hr, [(24, 82, 1.28, 0.040), (74, 58, 1.50, 0.082), (92, 26, 1.56, 0.084), (92, -12, 1.48, 0.072), (84, -48, 1.56, 0.0)], thick=0.42, angular=0.75, forks=1)
+    _both(hr, [(24, 82, 1.28, 0.040), (72, 56, 1.35, 0.076), (90, 24, 1.42, 0.078), (92, -12, 1.38, 0.068), (84, -48, 1.56, 0.0)], thick=0.42, angular=0.75, forks=1)
     crown_mass(hr, r=1.32, el=6, start=106, n=6, tip=1.52, w=0.088)
     # the M: two bent locks from the middle, short points between them
     _both(hr, [(4, 80, 1.32, 0.034), (12, 58, 1.44, 0.058), (25, 32, 1.42, 0.060), (36, -4, 1.32, 0.0)], thick=0.42, forks=1, angular=0.7)
@@ -252,18 +252,25 @@ def queen(hr):
 
 
 def raptor(hr):
-    """Bastion: swept straight back from a widow's peak into a wedge, with angular sideburns."""
-    shell(hr, volume=1.08, to=-34.0, front=52.0)
-    for az, r0, r1, wd, tr in ((0, 1.10, 1.40, 0.070, 1.62), (-20, 1.09, 1.42, 0.070, 1.62), (20, 1.09, 1.42, 0.070, 1.62), (-42, 1.08, 1.36, 0.068, 1.72), (42, 1.08, 1.36, 0.068, 1.72)):
-        e0 = 26 if az == 0 else 34 if abs(az) < 30 else 28
-        X.add(hr, [(az, e0, r0, 0.026), (az, e0 + 18, r1 - 0.10, wd), (az * 1.25, 74, r1, wd * 1.1), (180 - az * 1.2, 56, tr - 0.10, wd * 0.8), (180 - az * 0.8, 38, tr + 0.62, 0.0)],
-              thick=0.40, forks=1, angular=0.55)
-    for az, el0, el1, r, w in ((66, 22, 28, 2.15, 0.074), (72, 4, 10, 2.20, 0.072), (80, -14, -8, 2.00, 0.066)):
-        _both(hr, [(az - 10, el0, 1.03, 0.030), (az + 22, el0 + 8, 1.12, w), (az + 50, el1 + 2, 1.20, w * 0.95), (az + 78, el1, r, 0.0)], thick=0.24, forks=1, angular=0.5, jitter=-0.05)
+    """Bastion: swept straight back from a widow's peak into one smooth wedge, points only at the back, angular sideburns."""
+    shell(hr, volume=1.10, to=-34.0, front=40.0)
+    # the wedge: broad blades that share one surface (they grow out of the hairline and overlap by half) and part only
+    # behind the crown; the outer ones close down over the temples, so nothing stands off the sides from the front
+    for az, e0, r1, back, el, tr in ((0, 25, 1.34, 180, 40, 1.98), (-17, 39, 1.33, -166, 34, 1.86), (17, 39, 1.33, 166, 34, 1.86),
+                                     (-36, 36, 1.28, -150, 22, 1.76), (36, 36, 1.28, 150, 22, 1.76)):
+        s_ = -1.0 if az < 0 else 1.0
+        mid = 180 if az == 0 else s_ * 118
+        X.add(hr, [(az, e0 - 8, 1.00, 0.004), (az, e0 + 4, 1.09, 0.052), (az, e0 + 19, r1 - 0.09, 0.094), (az * 1.3, 74, r1, 0.100),
+                   (mid, 70 if az == 0 else 60, r1 + 0.05, 0.092), (back, el + 8, r1 + 0.22, 0.066), (back, el, tr, 0.0)],
+              thick=0.30, forks=0, angular=0.25, roots=False)
+    # the sides: flat rows swept over the ear, their points behind the head
+    for az, el0, el1, r, w in ((58, 24, 18, 1.74, 0.080), (70, 10, 2, 1.80, 0.076), (84, -8, -12, 1.66, 0.066)):
+        _both(hr, [(az - 12, el0 + 4, 1.03, 0.034), (az + 16, el0 + 8, 1.12, w * 1.15), (az + 48, el1 + 6, 1.18, w * 1.1), (az + 82, el1, r, 0.0)],
+              thick=0.18, forks=1, angular=0.35, jitter=-0.05, roots=False)
     flicks(hr, [(150, -26, -34, 1.46, 0.070), (180, -28, -36, 1.48, 0.074)], forks=1)
     # the peak and the sideburns
-    X.add(hr, [(0, 58, 1.30, 0.060), (0, 40, 1.24, 0.048), (0, 13, 1.13, 0.0)], thick=0.34, angular=0.8)
-    _both(hr, [(14, 60, 1.28, 0.050), (17, 42, 1.22, 0.042), (22, 20, 1.13, 0.0)], thick=0.34, angular=0.8)
+    X.add(hr, [(0, 58, 1.27, 0.080), (0, 38, 1.17, 0.060), (0, 14, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False)
+    _both(hr, [(24, 58, 1.26, 0.076), (28, 44, 1.18, 0.066), (33, 24, 1.05, 0.0)], thick=0.22, angular=0.7, roots=False)
     _both(hr, [(74, 30, 1.12, 0.050), (77, 0, 1.12, 0.036), (72, -34, 1.12, 0.0)], thick=0.24, angular=0.8)
 
 

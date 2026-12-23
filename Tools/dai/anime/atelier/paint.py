@@ -363,7 +363,16 @@ def _shard_sheet(color, color2, highlight, band, ombre, size, length, rng, contr
         ton[0], ton[1] = np.minimum(ton[0] * tone, 1.0), ton[1] * tone
         base, dark, rim, ink, gloss = [np.broadcast_to(t, T.shape + (3,)) for t in ton]
         broad, fine = _strands(T, D, rng, 5, 0.012), _strands(T, D, rng, 52, 0.003)
+        silk = _strands(T, D, rng, 23, 0.006)
         col = base.copy()
+        # a long soft gradient under the drawn tones: deep at the roots, clear and light towards the ends
+        col += (dark - col) * (0.42 * contrast * (1.0 - _smooth(D / 0.10)))[..., None]
+        col += (rim - col) * (0.30 * contrast * _smooth((D - 0.16) / 0.22))[..., None]
+        # the soft glow round the highlight, combed into streaks
+        mid, wide = 0.5 * (band[0] + band[1]), 0.075
+        if lane < HAIR_LANES - 1:
+            glow = np.exp(-((D - mid - 0.012 * silk) / wide) ** 2) * (0.55 + 0.45 * silk) * np.sin(np.pi * np.clip(T, 0, 1)) ** 0.6
+            col += (gloss - col) * (0.34 * sheen * np.clip(glow, 0.0, 1.0))[..., None]
         # the body of the lock: a slow gradient and the faintest hair, so big flats do not look like plastic
         col += (rim - col) * (0.10 * contrast * _smooth((broad - 0.1) / 0.6))[..., None]
         col += (dark - col) * (contrast * (0.16 * _smooth((-broad - 0.1) / 0.6) + 0.17 * _smooth((-fine - 0.35) / 0.4)))[..., None]
@@ -412,7 +421,7 @@ def _shard_sheet(color, color2, highlight, band, ombre, size, length, rng, contr
 # colours - seams, pockets, plackets, lapels, pleat and fold shading, soft ambient darkening. Positions are
 # in the part's UVs (u round the part, v along it); sizes are in metres, converted with style["dims"] =
 # (metres round the part, metres along it). wrap: u is periodic (closed shells).
-_DETAIL_KEYS = ("blocks", "lapel", "pleats", "shade", "creases", "seams", "lines", "stitch", "pockets", "dots", "ribs")
+_DETAIL_KEYS = ("blocks", "patches", "lapel", "pleats", "shade", "creases", "seams", "lines", "stitch", "pockets", "dots", "ribs")
 SHADOW_TINT = (0.70, 0.72, 0.86)          # painted cloth shadow: darker and a touch cooler
 
 
@@ -455,6 +464,18 @@ def _detail(img, U, V, style):
         uc, uh = 0.5 * (u0 + u1), 0.5 * abs(u1 - u0)
         a = _aa((uh - np.abs(du(uc))) * W, px) * _aa((V - v0) * H, px) * _aa((v1 - V) * H, px)
         _over(img, col, a)
+    for u0, u1, v0, v1, col in style.get("patches", ()):      # a quilted pad: a hexagon, a raised rim, stitched channels
+        uc, vc, hw, hh = 0.5 * (u0 + u1), 0.5 * (v0 + v1), 0.5 * abs(u1 - u0) * W, 0.5 * (v1 - v0) * H
+        x_, y_ = np.abs(du(uc)) * W, (V - vc) * H
+        d = np.minimum(hh - np.abs(y_), hw - x_ - np.maximum(np.abs(y_) - 0.45 * hh, 0.0) * 0.62)
+        on = _aa(d, px)
+        _over(img, col, on)
+        _over(img, shade(col, v=0.62), on * _aa(0.006 - d, px))
+        inner = on * _aa(d - 0.007, px)
+        ch = np.abs(((y_ + 0.35 * x_) / 0.022) % 1.0 - 0.5) * 2.0
+        _tone(img, _smooth((ch - 0.70) / 0.25) * inner, 0.55)
+        _lift(img, _smooth((0.50 - np.abs(ch - 0.30)) / 0.3) * inner, 0.38)
+        _tone(img, np.exp(-np.maximum(-d, 0.0) / 0.006) * (d < 0), 0.35)
     lp = style.get("lapel")
     if lp:
         # open fronts: a turned-back lapel along both front edges above the button point, with a notch
@@ -582,7 +603,7 @@ def _relief(img, field, U, V, dims):
     lum = (img @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
     dark = _smooth((0.34 - lum) / 0.22)                    # near-black cloth: its folds read by their lit side
     img += (np.minimum(img * 1.12 + 0.045, 1.0) - img) * (light * 0.55)[..., None] * (1.0 - dark)
-    img += np.array([0.070, 0.074, 0.105], np.float32) * light[..., None] * dark
+    img += np.array([0.120, 0.128, 0.165], np.float32) * light[..., None] * dark
     img *= 1.0 + (np.array([0.735, 0.725, 0.850], np.float32) - 1.0) * (sh * 0.92)[..., None]
     img *= 1.0 + (np.array([0.70, 0.68, 0.80], np.float32) - 1.0) * (core * 0.80)[..., None]
 
@@ -634,6 +655,9 @@ def finish(color, kind, px):
 
 
 # --------------------------------------------------------------------------- cloth atlas
+GLOSS_CODE = 0.85               # = cel.GLOSS_CODE: alpha = 1 - GLOSS_CODE * gloss
+
+
 class Atlas:
     """Garment texture atlas: every garment part gets a rectangle; part UVs (0..1) are remapped into it and
     the rectangle is painted with that part's pattern."""
@@ -641,6 +665,7 @@ class Atlas:
     def __init__(self, size=2048, cell=256):
         self.size, self.cell = size, cell
         self.img = np.full((size, size, 3), 0.5, np.float32)
+        self.gloss = np.zeros((size, size), np.float32)          # what each texel is made of (cel.GLOSS)
         self.sky = None
         self.swatches = {}
         self.swatch_cell = None
@@ -687,6 +712,7 @@ class Atlas:
         if key not in self.swatches:
             x, y, px, _ = self.swatches[key] = self._tile()
             self.img[y:y + px, x:x + px] = finish(color, kind, px)
+            self.gloss[y:y + px, x:x + px] = 1.0 if kind == "metal" else 0.5
         return self.swatches[key]
 
     def paint(self, rect, color, **style):
@@ -774,10 +800,17 @@ class Atlas:
             d = (U - pos) if axis == "u" else (V - pos)
             if axis == "u" and style.get("wrap"):
                 d = (d + 0.5) % 1.0 - 0.5
-            _lift(img, np.exp(-(d / wd) ** 2), s)
+            g_ = np.exp(-(d / wd) ** 2)
+            _lift(img, g_, s)
+            if float(np.dot(color, (0.299, 0.587, 0.114))) < 0.30:      # dark leather: the light on it is what shows it is leather
+                core = _smooth((g_ - 0.62) / 0.10)                      # a crisp streak inside the soft one
+                img += (np.asarray(color, np.float32) * 0.9 + np.array([0.085, 0.090, 0.115], np.float32)) * ((0.35 * g_ + 0.75 * core) * s)[..., None]
         if style.get("relief") is not None:
             _relief(img, style["relief"], U, V, dims)
         self.img[y:y + h, x:x + w] = img
+        # made of: what the garment says (made=), else leather where it is painted with a sheen, and metal where it is gilded
+        made = style.get("made", 0.5 if style.get("gloss") else 0.0)
+        self.gloss[y:y + h, x:x + w] = np.where(gold, 1.0, made)
         # bleed the border texels outwards one pixel so bilinear filtering never picks up the neighbour
         return rect
 
@@ -791,8 +824,8 @@ class Atlas:
 
     def save(self, path):
         from PIL import Image
-        out = (np.clip(self.img, 0, 1) * 255 + 0.5).astype(np.uint8)
-        _save(Image.fromarray(out, "RGB"), path)
+        rgba = np.concatenate([np.clip(self.img, 0, 1), 1.0 - GLOSS_CODE * self.gloss[..., None]], axis=2)
+        _save(Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA"), path)
 
 
 def _save(image, path):

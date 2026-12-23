@@ -34,10 +34,15 @@ SKIN_SHADE = (0.872, 0.640, 0.545)           # fringe / nose shadow on it
 SKIN_BASE = {"vroid_b": (0.800, 0.595, 0.495)}   # bases with a skin tone of their own: its characters keep it
 
 
-def skin_of(base):
-    """The skin tone (sRGB) of everybody built on a base: the body sheet is shared per base, so face and body
-    both take it from here."""
-    return SKIN_BASE.get(base, SKIN)
+SKIN_TONES = {"Tan": (0.925, 0.755, 0.610)}      # further tones a look can ask for (entry["skin_tone"])
+
+
+def skin_of(entry):
+    """The skin tone (sRGB) of a cast entry, for its face and its body alike. The body sheet is shared by everybody of the
+    same base and tone."""
+    return SKIN_TONES.get(entry.get("skin_tone")) or SKIN_BASE.get(entry.get("model"), SKIN)
+
+
 TEX_REL = "Characters"
 
 
@@ -63,8 +68,8 @@ FACE_DEFAULTS = {
     # eye: (width, height) scale round each iris; round: how far the straight jaw is filled out into a curve;
     # tip: how blunt the chin is
     # wedge: how much the cheeks run straight down to it (a duelist's face is a wedge, not an egg)
-    True: dict(eye=(1.14, 1.32), round=0.0, chin=0.0015, tip=0.0, wedge=0.075),
-    False: dict(eye=(1.16, 1.70), round=0.0, chin=-0.001, tip=0.13, wedge=0.070),
+    True: dict(eye=(1.14, 1.32), round=0.0, chin=0.001, tip=0.09, wedge=0.060),
+    False: dict(eye=(1.16, 1.70), round=0.0, chin=-0.001, tip=0.26, wedge=0.055),
 }
 
 
@@ -542,7 +547,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     hair = entry.get("hair", {}).get("color", (0.3, 0.2, 0.15))
     if "hair" in entry.get("tint", ()):
         hair = (0.45, 0.42, 0.42)
-    skin = np.asarray(p.get("skin", skin_of(entry.get("model"))), np.float32)
+    skin = np.asarray(p.get("skin", skin_of(entry)), np.float32)
     tone = skin / np.asarray(SKIN, np.float32)              # the painter's colours are mixed for SKIN: 1 = as is
     sh = np.asarray(SKIN_SHADE, np.float32) * tone
 
@@ -588,6 +593,21 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         _mix(img, bc, (1.0 - _sm(d / 1.25)) * front * blush * 1.5)
         lid = np.hypot((X - sx * ex * 1.10) / (0.70 * ex), (Z - (ez + 0.150 * fh)) / (0.135 * fh))
         _mix(img, skin * np.array([0.97, 0.76, 0.71], np.float32), (1.0 - _sm(lid / 1.15)) * front * (0.50 if female else 0.34))
+        # eye shadow: strongest along the lash line, carried out past the corner
+        tint = np.asarray(p.get("shadow", (0.86, 0.50, 0.50) if female else (0.74, 0.50, 0.46)), np.float32) * tone
+        out_ = (X * sx - ex) / (0.55 * ex)                           # -1 inner corner .. 1 outer corner
+        rise = (Z - (ez + (0.105 + 0.030 * out_) * fh)) / (0.095 * fh)
+        lidc = (1.0 - _sm(np.abs(rise) / (0.95 + 0.25 * np.clip(out_, -1, 1)))) * _sm((out_ + 1.15) / 0.9) * (1.0 - _sm((out_ - 0.95) / 0.65))
+        _mix(img, tint, lidc * front * p.get("shadow_amount", 0.62 if female else 0.36))
+        # the fold under the eye, and the light on the cheekbone below it
+        low = np.hypot((X - sx * ex * 1.06) / (0.50 * ex), (Z - (ez - 0.235 * fh)) / (0.030 * fh))
+        _mix(img, tint, (1.0 - _sm(low)) * front * (0.20 if female else 0.13))
+        bone = np.hypot((X - sx * ex * 1.30) / (0.34 * ex), (Z - (ez - 0.33 * fh)) / (0.055 * fh))
+        _mix(img, np.minimum(skin * 1.035 + 0.02, 1.0), (1.0 - _sm(bone)) * front * 0.55)
+        # a hollow below the cheekbone for the lean faces
+        if p.get("hollow"):
+            hx = (np.abs(X) - (1.62 * ex + 0.55 * (Z - (ez - 0.55 * fh)))) / (0.26 * ex)
+            _mix(img, sh, _sm(hx) * _sm((ez - 0.36 * fh - Z) / (0.10 * fh)) * _sm((Z - (ez - 0.86 * fh)) / (0.20 * fh)) * (X * sx > 0) * p["hollow"])
         corner = np.hypot((X - sx * ex * 1.62) / (0.30 * ex), (Z - (ez + 0.01 * fh)) / (0.13 * fh))
         _mix(img, skin * np.array([0.98, 0.68, 0.62], np.float32), (1.0 - _sm(corner)) * front * (0.42 if female else 0.18))
     # nose: drawn, not modelled - a plane of shade down the side away from the light and an inked wedge at the nostril
@@ -599,19 +619,22 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     _mix(img, sh * np.array([1.0, 0.97, 0.96], np.float32), plane * front * (0.42 if female else 0.62))
     wedge = _poly(nx, nz, [(0.0006, 0.0052 * size), (0.0034 * size, -0.0040), (0.0002, -0.0054 * size)], texel)
     _mix(img, (0.36, 0.15, 0.14), wedge * front * (0.62 if female else 0.90))
+    ridge = np.exp(-(nx / 0.0016) ** 2) * _sm((nz - 0.004) / 0.004) * _sm((0.030 - nz) / 0.012)          # light down the bridge, a spot on the tip
+    ridge = np.maximum(ridge, np.exp(-((nx + 0.0010) / 0.0013) ** 2 - ((nz - 0.0012) / 0.0014) ** 2))
+    _mix(img, np.minimum(skin * 1.05 + 0.03, 1.0), ridge * front * 0.60)
     # mouth: a tapered line that lifts at the corners, a tinted lower lip and its small light
     mw = mw * p.get("mouth_w", 1.0 if female else 1.22)
     t = np.clip(np.abs(X) / mw, 0, 1.4)
     line = mz + 0.0009 * k * (t ** 2.2) - 0.0004 * k * np.exp(-(X / (0.22 * mw)) ** 2)
     lw = (0.00074 * k) * (1.0 - 0.35 * _sm(t)) * (t < 1.0)
     mouth = zone | (mask & (np.abs(X) < 1.35 * mw) & (np.abs(Z - mz) < 0.012))
-    lip = np.asarray(p.get("lips", (0.90, 0.56, 0.54) if female else (0.90, 0.66, 0.62)), np.float32)
+    lip = np.asarray(p.get("lips", (0.89, 0.47, 0.47) if female else (0.90, 0.66, 0.62)), np.float32)
     if "lips" not in p:
         lip = lip * tone
     dl = np.hypot(X / (0.62 * mw), (Z - (mz - 0.0027 * k)) / (0.0030 * k))
-    _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * (0.42 if female else 0.0))
+    _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * p.get("lip", 0.80 if female else 0.30))
     du = np.hypot(X / (0.70 * mw), (Z - (mz + 0.0012 * k)) / (0.0014 * k))
-    _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * (0.30 if female else 0.0))
+    _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * p.get("lip", 0.80 if female else 0.30) * 0.8)
     if female:
         dg = np.hypot((X + 0.0008) / (0.22 * mw), (Z - (mz - 0.0024 * k)) / (0.0007 * k))
         _mix(img, np.array((1.0, 0.94, 0.92), np.float32) * tone ** 0.6, _sm((1.0 - dg) / 0.8) * mouth * 0.75)
