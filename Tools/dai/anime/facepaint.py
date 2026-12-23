@@ -73,12 +73,19 @@ FACE_DEFAULTS = {
 }
 
 
+def mouth_curve(x, smile, smirk):
+    """How far the mouth line rises at x (metres from the middle): level in the middle, curved up or down at the corners."""
+    c = _sm((np.abs(x) - 0.003) / 0.017)
+    return c * (smile + smirk * _sm((x + 0.016) / 0.032))
+
+
 def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt=0.0, spread=0.0, width=0.0, nose=0.0, brow=0.0,
-         mouth=0.0, wedge=None, log=None):
+         mouth=0.0, wedge=None, smile=0.0, smirk=0.0, log=None):
     """Reshape the face mesh and its stored morph offsets (models.MORPH_ATTR attributes) with one smooth map.
     eye: (width, height) factors of the eyes on top of the base's own; tilt: slope of the eyes (+ outer corners up,
     sharp; - down, gentle); spread: metres the eyes move apart; width: face width; nose: metres the nose tip comes
-    forward; brow: metres the brows rise; mouth: mouth width."""
+    forward; brow: metres the brows rise; mouth: mouth width; smile: metres the corners of the mouth rise (- fall), smirk:
+    metres the character's left corner rises above the other one."""
     from scipy.spatial import cKDTree
     from .hairdo import _eyes
     from .models import MORPH_ATTR
@@ -103,6 +110,10 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt
     ez = 0.5 * (eyes[0][2] + eyes[1][2])
     ex = 0.5 * (abs(eyes[0][0]) + abs(eyes[1][0]))
     lo = co[:, 2].min()
+    lips = co[sorted({i for ek, c in count.items() if c == 1 for i in ek})]
+    lips = lips[(np.abs(lips[:, 0]) < 0.005) & (lips[:, 2] < ez - 0.35 * (ez - lo)) & (lips[:, 2] > lo + 0.15 * (ez - lo))]
+    lips = lips[lips[:, 1] < co[:, 1].min() + 0.030] if len(lips) else lips
+    mouth_z = float(lips[:, 2].mean()) if len(lips) else ez - 0.60 * (ez - lo)
 
     def fn(p, seal):
         q = p.copy()
@@ -124,6 +135,10 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt
             q[:, 1] -= nose * mid * tip * front
             m = np.exp(-((p[:, 2] - (ez - 0.57 * (ez - lo))) / 0.012) ** 2) * np.exp(-(p[:, 0] / 0.034) ** 4) * front
             q[:, 0] *= 1.0 + mouth * m
+        if smile or smirk:
+            away = np.maximum(np.abs(p[:, 2] - mouth_z) - 0.006, 0.0)      # the lips move as one, what is round them eases off
+            near = np.exp(-(away / 0.012) ** 2) * _sm((co[:, 1].min() + 0.045 - p[:, 1]) / 0.020)
+            q[:, 2] += mouth_curve(p[:, 0], smile, smirk) * near
         t = np.clip((ez - p[:, 2]) / max(ez - lo, 1e-3), 0, 1)              # 0 at the eyes .. 1 at the chin
         q[:, 2] -= chin * t * seal
         # a small rounded chin instead of a point: the lowest part widens, and its very tip comes up
@@ -319,8 +334,8 @@ def paint_eyeline(tex, ink, female, weight=1.0, crease=(0.62, 0.36, 0.33)):
         for x0, x1, up, b in ((0.80, 0.93, 38.0, 10.0), (0.62, 0.71, 33.0, 8.0)):
             d = np.maximum(d, _tuft(x, y, x0, lid - 13.0, x1, lid - up, b, -3.0))
     else:
-        # a boy's line ends in a plain heavy corner, no lashes
-        d = np.maximum(d, _tuft(x, y, 0.88, lid - 11.0, 1.12, lid - 24.0, 23.0, -2.0))
+        # a boy's line ends in one sharp heavy corner, no lashes
+        d = np.maximum(d, _tuft(x, y, 0.84, lid - 11.0, 1.215, lid - 33.0, 25.0, -4.0))
     a = d / px + 0.5
     # the line's lower edge and its ends glow a warm brown, as if light came through the lashes
     warm = np.asarray((0.50, 0.24, 0.20), np.float32)
@@ -334,7 +349,7 @@ def paint_eyeline(tex, ink, female, weight=1.0, crease=(0.62, 0.36, 0.33)):
     a = np.maximum(a, dc / px + 0.5)
     # lower line (its own strip below y = 120): thin, only over the outer two thirds
     lo_y = 124.0
-    lw = (1.7 + 2.5 * _sm((x - 0.40) / 0.5)) * _sm((x - 0.14) / 0.18)
+    lw = (1.9 + 4.4 * _sm((x - 0.42) / 0.5)) * _sm((x - 0.14) / 0.18)
     dl = np.where(x > 0.12, np.minimum(lw - np.abs(y - lo_y), (0.955 - x) * 194.0), -9.0)
     if female:
         for x0, x1 in ((0.86, 0.91), (0.72, 0.755)):
@@ -367,9 +382,10 @@ def paint_lashes(tex, ink, female, weight=1.0):
     return out
 
 
-def paint_brows(tex, color, weight=0.0, female=False):
+def paint_brows(tex, color, weight=0.0, female=False, slant=0.0):
     """Drawn brows along the base's own (so the brow morphs still fit): a solid wedge, blunt and heavy at the inner end,
-    with a bend two thirds out and a long sharp tail. weight: 0 a fine line .. 5 a heavy bar."""
+    with a bend two thirds out and a long sharp tail. weight: 0 a fine line .. 8 a heavy bar; slant: how far the inner end
+    drops and the bend rises (-1 worried .. 1 fierce)."""
     h, w = tex.shape[:2]
     a0 = tex[..., 3].astype(np.float32) / 255.0
     Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -394,6 +410,7 @@ def paint_brows(tex, color, weight=0.0, female=False):
         fit = np.polyfit(c, mid, 2)
         t = (X - inner) / (outer - inner)                    # 0 at the nose .. 1 at the tail
         line = np.polyval(fit, X) - u * 16.0 * np.clip(1.0 - np.abs(t - 0.64) / 0.36, 0, 1) + u * 5.0 * np.clip((0.12 - t) / 0.12, 0, 1)
+        line = line + u * 26.0 * slant * np.clip(1.0 - t / 0.64, -0.2, 1.0) - u * 9.0 * slant * np.clip(1.0 - np.abs(t - 0.64) / 0.36, 0, 1)
         thick = u * (24.0 + 6.0 * weight) * (0.80 if female else 1.0)
         prof = np.where(t < 0.64, 1.0 - 0.18 * t / 0.64, 0.82 * np.clip((1.04 - t) / 0.40, 0, 1) ** 0.9)
         d = thick * prof - np.abs(Y - line)
@@ -443,7 +460,7 @@ def repaint_for(entry):
             return paint_mouth(tex)
         s = source.lower()
         if "eyeiris" in s:
-            return paint_iris(resize(tex), iris, female, p.get("iris_ring"), p.get("grow", 1.0))
+            return paint_iris(resize(tex), iris, female, p.get("iris_ring"), p.get("grow", 1.08))
         if "eyehighlight" in s:
             return paint_highlight(resize(tex), female, p.get("sparkle", female))
         if "eyewhite" in s:
@@ -453,7 +470,7 @@ def repaint_for(entry):
         if "faceeyelash" in s:
             return paint_lashes(resize(tex), lash, female, p.get("lash", 1.0))
         if "facebrow" in s:
-            return paint_brows(resize(tex), brow, p.get("brow_weight", 3.0 if not female else 1.0), female)
+            return paint_brows(resize(tex), brow, p.get("brow_weight", 3.0 if not female else 1.0), female, p.get("brow_slant", 0.0))
         return tex
     return repaint
 
@@ -570,9 +587,22 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     if zone.any() and np.ptp(lum[zone]) > 0.1:
         thr = lum[zone].min() + 0.35 * np.ptp(lum[zone])
         m = zone & (lum < thr)
-        mz, mw = float(np.median(Z[m])), float(np.percentile(np.abs(X[m]), 97))
+        core = m & (np.abs(X) < 0.005)
+        mz, mw = float(np.median(Z[core if core.sum() > 20 else m])), float(np.percentile(np.abs(X[m]), 97))
     else:
         mz, mw = float(co[mv][:, 2].max()) if mv else lo + 0.4 * fh, 0.012
+
+    # the lips' real seam (the skin's open edge in there): the drawn line has to lie on it, or a pale slit shows beside it
+    count = {}
+    for q in face.data.polygons:
+        if q.material_index in slots:
+            for ek in q.edge_keys:
+                count[ek] = count.get(ek, 0) + 1
+    rim = co[sorted({i for ek, c in count.items() if c == 1 for i in ek})]
+    rim = rim[(np.abs(rim[:, 0]) < 0.004) & (np.abs(rim[:, 2] - mz) < 0.010)] if len(rim) else rim
+    seam = float(rim[:, 2].mean()) if len(rim) else None
+    log(f"  anime: {key}: lip seam {seam if seam is None else round(seam, 4)} ({len(rim)}), painted {mz:.4f}")
+    mz = mz if seam is None else seam
 
     img = np.empty((SKIN_SIZE, SKIN_SIZE, 3), np.float32)
     img[:] = skin
@@ -625,22 +655,34 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     # mouth: a tapered line that lifts at the corners, a tinted lower lip and its small light
     mw = mw * p.get("mouth_w", 1.0 if female else 1.22)
     t = np.clip(np.abs(X) / mw, 0, 1.4)
-    line = mz + 0.0009 * k * (t ** 2.2) - 0.0004 * k * np.exp(-(X / (0.22 * mw)) ** 2)
-    lw = (0.00074 * k) * (1.0 - 0.35 * _sm(t)) * (t < 1.0)
-    mouth = zone | (mask & (np.abs(X) < 1.35 * mw) & (np.abs(Z - mz) < 0.012))
+    shape = entry.get("face_shape") or {}
+    bend = mouth_curve(X, shape.get("smile", 0.0), shape.get("smirk", 0.0))
+    mc = mz + bend                                          # the mouth's own middle line
+    line = mc + 0.0007 * k * (t ** 2.2) - 0.0005 * k * np.exp(-(X / (0.22 * mw)) ** 2)
+    # pressed firmly in the middle and at the corners, lighter in between
+    lw = (0.00088 * k) * (0.62 + 0.38 * np.exp(-((t - 0.10) / 0.28) ** 2) + 0.50 * np.exp(-((t - 0.90) / 0.12) ** 2)) * (t < 1.0)
+    mouth = zone | (mask & (np.abs(X) < 1.35 * mw) & (np.abs(Z - mc) < 0.012))
     lip = np.asarray(p.get("lips", (0.89, 0.47, 0.47) if female else (0.90, 0.66, 0.62)), np.float32)
     if "lips" not in p:
         lip = lip * tone
-    dl = np.hypot(X / (0.62 * mw), (Z - (mz - 0.0027 * k)) / (0.0030 * k))
-    _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * p.get("lip", 0.80 if female else 0.30))
-    du = np.hypot(X / (0.70 * mw), (Z - (mz + 0.0012 * k)) / (0.0014 * k))
-    _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * p.get("lip", 0.80 if female else 0.30) * 0.8)
-    if female:
-        dg = np.hypot((X + 0.0008) / (0.22 * mw), (Z - (mz - 0.0024 * k)) / (0.0007 * k))
-        _mix(img, np.array((1.0, 0.94, 0.92), np.float32) * tone ** 0.6, _sm((1.0 - dg) / 0.8) * mouth * 0.75)
-    _mix(img, (0.42, 0.15, 0.15), np.clip((lw - np.abs(Z - line)) / texel * 0.6 + 0.5, 0, 1) * mouth * (t < 1.0) * 0.92)
-    under = _poly(X / k, (Z - mz) / k, [(-0.0042, -0.0062), (0.0042, -0.0062), (0.0004, -0.0092)], texel)
-    _mix(img, sh, under * front * (0.40 if female else 0.75))
+    am = p.get("lip", 0.85 if female else 0.42)
+    full = p.get("lip_full", 1.0)
+    # lower lip: full in the middle; upper lip: two peaks with a dip between them; a small light on the lower one
+    low_h = 0.0056 * k * full * np.sqrt(np.clip(1.0 - (X / (0.80 * mw)) ** 2, 0, 1))
+    dl = np.clip((mc - Z) / texel, 0, 1) * np.clip((low_h - (mc - Z)) / (0.0016 * k), 0, 1)
+    _mix(img, lip, dl * mouth * am)
+    up_h = 0.0026 * k * full * np.clip(1.0 - t, 0, 1) ** 0.7 * (1.0 - 0.32 * np.exp(-(X / (0.13 * mw)) ** 2))
+    du = np.clip((Z - mc) / texel, 0, 1) * np.clip((up_h - (Z - mc)) / (0.0008 * k), 0, 1)
+    _mix(img, lip * np.array([0.93, 0.86, 0.86], np.float32), du * mouth * am)
+    dg = np.hypot((X + 0.0010) / (0.26 * mw), (Z - (mc - 0.0026 * k * full)) / (0.0008 * k))
+    _mix(img, np.array((1.0, 0.94, 0.92), np.float32) * tone ** 0.6, _sm((1.0 - dg) / 0.8) * mouth * (0.80 if female else 0.30))
+    _mix(img, (0.36, 0.11, 0.12), np.clip((lw - np.abs(Z - line)) / texel * 0.6 + 0.5, 0, 1) * mouth * (t < 1.0) * 0.95)
+    # the corners sink in, and the lower lip throws its shade on the chin
+    for sx in (-1.0, 1.0):
+        dc = np.hypot((X - sx * 1.02 * mw) / (0.16 * mw), (Z - mc) / (0.0024 * k))
+        _mix(img, sh, (1.0 - _sm(dc)) * mouth * 0.75)
+    under = _poly(X / k, (Z - mc) / k, [(-0.0046, -0.0066 * full), (0.0046, -0.0066 * full), (0.0004, -0.0066 * full - 0.0032)], texel)
+    _mix(img, sh, under * front * (0.55 if female else 0.80))
     # the fringe's own shadow
     if hair_obj is not None:
         s = fringe_shadow(pos, nrm, mask, hair_obj) * mask
@@ -717,7 +759,7 @@ def lift_brows(face, off=0.0022):
     me.update()
 
 
-def settle_tongue(face, flat=0.30, back=0.014):
+def settle_tongue(face, flat=0.30, back=0.014, deeper=0.0035):
     """The bases' tongue fills the whole mouth, so an open mouth shows nothing else: lay it flat and further back, and the
     dark of the mouth is seen above it. The morphs are stored as offsets, they carry it along."""
     me = face.data
@@ -729,6 +771,9 @@ def settle_tongue(face, flat=0.30, back=0.014):
             q = [uv[i].uv for i in p.loop_indices]
             if min(u.x for u in q) % 1.0 > 0.5 and min(u.y for u in q) % 1.0 > 0.5:           # the sheet's tongue quarter
                 pick.update(p.vertices)
+    # the teeth touch the lips from behind and show as a pale slit in a closed mouth: the whole inside sits a little deeper
+    for i in {v for p in me.polygons if "facemouth" in names[p.material_index] for v in p.vertices}:
+        me.vertices[i].co.y += deeper
     if not pick:
         return
     low = min(me.vertices[i].co.z for i in pick)

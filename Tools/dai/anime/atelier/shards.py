@@ -24,6 +24,7 @@ from . import mesh as M
 
 ANGULAR = 0.45                  # 0 a smooth spline through the control points .. 1 a polyline
 UNDER_LANE = 3                  # the hair sheet's lane painted in the shade tone (inner layers)
+SPIKE = 1.55                    # blades that reach further out than this (skull radii) are split into several points
 STEP = 0.0085                   # m between rings
 
 
@@ -144,6 +145,19 @@ def add(hr, pts, thick=0.42, ridge=0.12, twist=0.0, forks=0, fork_from=0.42, for
     # a blade whose point stands clear of the head bounces on a short stiff chain from where it leaves the head;
     # what lies on the skull or hangs over the face stays put
     clear = not spring and not under and rel[-1] > CLEAR and P[-1][1] > c[1] - 0.075 * k
+    if clear and rel[-1] > SPIKE and W.max() > 0.052 * k:
+        # a spike is a lock of hair, not a cone: it bends on its way out, thins where it leaves the head, and splits into
+        # several finer points of different lengths
+        rng = np.random.default_rng(311 + seed + 7 * len(hr.locks))
+        out = M.smooth((rel - 1.25) / max(rel[-1] - 1.25, 0.2))
+        T = _unit(np.gradient(P, axis=0))
+        across = _unit(np.cross(T, N))
+        ln = float(a[-1]) * float(np.clip((rel[-1] - 1.0) / rel[-1], 0.0, 1.0))
+        P = P + across * (rng.choice([-1.0, 1.0]) * rng.uniform(0.10, 0.17) * ln * out ** 2 * 1.1)[:, None] - N * (0.13 * ln * out ** 2)[:, None]
+        N = _unit(N - _unit(np.gradient(P, axis=0)) * (N * _unit(np.gradient(P, axis=0))).sum(1, keepdims=True))
+        W = W * (1.0 - 0.34 * out ** 0.7)
+        thick = min(thick, 0.33)
+        forks, fork_from, fork_w, fan = max(forks, 4), min(fork_from, 0.36), 0.40, max(fan, 0.62)
     if clear:
         free = int(np.clip(np.nonzero(rel < 1.0 + 0.55 * (rel[-1] - 1.0))[0].max(initial=2), 2, len(P) - 4))
     lk = Lock(P, N, float(W.max()), thick, free, d0=d0, sector=th,
@@ -213,7 +227,7 @@ def _forks(n, start, width, fan, seed):
     rng = np.random.default_rng(4242 + seed)
     out, side = [], rng.choice([-1.0, 1.0])
     for i in range(int(n)):
-        out.append(dict(side=side, start=min(0.8, start + 0.13 * i + rng.uniform(-0.03, 0.03)), reach=rng.uniform(0.74, 0.90) - 0.04 * i,
+        out.append(dict(side=side, start=min(0.8, start + (0.13 if n < 4 else 0.085) * i + rng.uniform(-0.03, 0.03)), reach=rng.uniform(0.74, 0.92) - 0.035 * (i // 2),
                         width=width * rng.uniform(0.85, 1.1), fan=fan * rng.uniform(0.8, 1.25)))
         side = -side
     return out

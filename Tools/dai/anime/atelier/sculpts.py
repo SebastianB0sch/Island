@@ -117,10 +117,11 @@ def curtain(hr, length=0.40, start=84.0, n=9, w=0.070, flare=0.0, r=1.24, taper=
             ln = length * (1.0 + taper * (1.0 - u)) * (1.0 - 0.14 * layer) * (1.0 + 0.05 * math.sin(i * 2.4))
             sx, sy = math.sin(math.radians(a)), -math.cos(math.radians(a))
             fx, fy = flare * sx + 0.02 * swing, 0.35 * flare * sy
+            wave = 0.030 * ln / 0.40 * math.sin(i * 2.1 + 1.3 * layer)          # each lock sways its own way, no comb of parallel sheets
             X.add(hr, [(a * 0.8, 82, 1.22, 0.034), (a, 48, r + 0.10 - 0.05 * layer, w), (a, 6, r + 0.08 - 0.05 * layer, w), (a, -30, r + 0.04 - 0.05 * layer, w),
-                       ("drop", 0.10 * fx, 0.10 * fy, -0.30 * ln, w), ("drop", 0.30 * fx, 0.30 * fy, -0.36 * ln, w * (0.88 + 0.1 * blunt)),
-                       ("drop", 0.90 * fx, 0.90 * fy, -0.34 * ln, 0.0)], spring=spring, under=layer == 1, forks=1 + (i % 2), fan=0.22,
-                  fork_from=0.55, thick=0.30, sector=az, angular=0.25, lay="back")
+                       ("drop", 0.10 * fx + wave, 0.10 * fy, -0.30 * ln, w), ("drop", 0.30 * fx - 1.7 * wave, 0.30 * fy, -0.36 * ln, w * (0.80 + 0.1 * blunt)),
+                       ("drop", 0.55 * fx + 1.2 * wave, 0.55 * fy, -0.34 * ln, 0.0)], spring=spring, under=layer == 1, forks=3 if layer == 0 else 2, fan=0.30,
+                  fork_from=0.40, thick=0.28, sector=az, angular=0.25, lay="back")
 
 
 def tail(hr, az=180, el=18, length=0.42, w=0.060, n=6, out=0.09, side=0.0, spread=0.022, flick=0.05, ring=0.017):

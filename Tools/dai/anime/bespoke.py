@@ -111,7 +111,7 @@ def look(design, cid):
     out["wear"] = L._fit(list(design["wear"]))
     out["bespoke"] = cid
     out["face_paint"] = {k: f[k] for k in ("iris", "iris_ring", "sparkle", "lash", "lash_ink", "brows", "brow_weight",
-                                           "grow", "blush", "lips", "skin", "mouth_w") if k in f}
+                                           "grow", "blush", "lips", "skin", "mouth_w", "brow_slant", "lip", "lip_full", "shadow", "hollow") if k in f}
     return out
 
 

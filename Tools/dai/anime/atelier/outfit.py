@@ -259,16 +259,31 @@ def _leg_folds(kit, hem, top_z, ease, dims, amount=1.0):
     vz = lambda z: (z - hem) / H
     f = F.Folds(dims, wrap=True, seed=_seed(kit, "leg"), keep=0.012)
     a = 0.0052 * amount * min(1.15, 0.45 + ease / 0.016)
-    f.ridge(0.47, vz(0.800), 0.16, vz(0.700), a * 0.9, 0.016, bow=-0.004)              # pulls out of the crotch
+    j = np.random.default_rng(_seed(kit, "leg")).uniform(-1.0, 1.0, 16)      # everybody's cloth falls a little differently
+    # a fan of pulls out of the crotch: long and strong at the top, thinner and steeper below it
+    f.ridge(0.47, vz(0.808), 0.17 + 0.03 * j[0], vz(0.742), a * 1.05, 0.013, bow=-0.003)
+    f.ridge(0.48, vz(0.792), 0.25 + 0.03 * j[1], vz(0.668), a * 0.85, 0.011, bow=-0.005)
+    f.ridge(0.50, vz(0.775), 0.38, vz(0.610 + 0.02 * j[2]), a * 0.60, 0.010, bow=-0.003)
     f.ridge(0.55, vz(0.800), 0.86, vz(0.770), a * 0.9, 0.014, bow=0.012)         # under the seat
     if hem < S.KNEE - 0.08:
-        f.rings(0.75, vz(S.KNEE + 0.005), span=0.46, n=3, gap=0.032, amp=a * 1.2, width=0.016, tilt=0.24)
-        # the knee: one long pull from the inside down to the shin, a short one answering it
-        f.ridge(0.44, vz(S.KNEE + 0.075), 0.12, vz(S.KNEE - 0.005), a * 1.1, 0.018, bow=0.004)
-        f.ridge(0.08, vz(S.KNEE - 0.030), 0.36, vz(S.KNEE - 0.110), a * 0.8, 0.018, bow=-0.004)
-    if hem < 0.20:
-        f.rings(0.22, vz(hem + 0.060), span=0.52, n=2, gap=0.036, amp=a * 1.2, width=0.018, tilt=0.26)
-        f.rings(0.72, vz(hem + 0.070), span=0.48, n=2, gap=0.036, amp=a * 1.1, width=0.018, tilt=0.26)
+        K = S.KNEE
+        # the cloth hangs from the outside of the hip across the thigh to the inside of the knee
+        f.ridge(0.05, vz(0.735), 0.25 + 0.03 * j[3], vz(K + 0.075), a * 0.62, 0.017, bow=0.008)
+        # behind the knee it is squeezed, in front it is pulled: short folds run out of the inner side and die on the shin
+        f.rings(0.75, vz(K + 0.005), span=0.40, n=4, gap=0.022, amp=a * 1.2, width=0.011, tilt=0.20)
+        f.ridge(0.50, vz(K + 0.045), 0.25, vz(K + 0.030 + 0.006 * j[4]), a * 0.80, 0.010, bow=0.004)
+        f.ridge(0.50, vz(K + 0.010), 0.17, vz(K - 0.030), a * 1.10, 0.012, bow=0.005)
+        f.ridge(0.49, vz(K - 0.022), 0.24, vz(K - 0.095 + 0.01 * j[5]), a * 0.80, 0.011, bow=0.004)
+        f.ridge(0.98, vz(K - 0.010), 0.12, vz(K - 0.060), a * 0.70, 0.010, bow=-0.004)
+        f.ridge(0.33, vz(K - 0.070), 0.21 + 0.02 * j[6], vz(max(hem + 0.09, K - 0.27)), a * 0.55, 0.013, bow=0.006)
+    if 0.12 < hem < S.KNEE - 0.08:
+        # tucked into a boot (its top is 10 cm above the hem): the cloth piles up over the edge
+        z = hem + 0.10
+        for u, dz, half, k in ((0.20, 0.014, 0.17, 1.35), (0.36, 0.030, 0.13, 1.10), (0.10, 0.044, 0.12, 0.85), (0.72, 0.016, 0.20, 1.30), (0.60, 0.036, 0.14, 0.95)):
+            f.ridge(u - half, vz(z + dz + 0.010), u + half, vz(z + dz - 0.006), a * k, 0.010, bow=0.009)
+    elif hem < 0.20:
+        for u, dz, half, k in ((0.24, 0.026, 0.20, 1.20), (0.12, 0.052, 0.13, 0.90), (0.38, 0.074, 0.12, 0.75), (0.74, 0.030, 0.20, 1.20), (0.62, 0.062, 0.14, 0.90)):
+            f.ridge(u - half, vz(hem + dz + 0.012), u + half, vz(hem + dz - 0.008), a * k, 0.012, bow=0.010)
     return f
 
 
@@ -965,7 +980,7 @@ def boots(kit, color, top=0.36, ease=0.009, cuff=None, trim=(0.90, 0.72, 0.30), 
             w = 0.022
             bd = M.solidify(_leg_shell(kit, f"legstrap_{side}", side, z - w / 2, z + w / 2, lambda q: fit(q) + 0.006), 0.003)
             kit.add(bd.weights(M.w_leg(side)), strap, "cloth", dims=(W, w), wrap=True, hem=[(0.12, P.shade(strap, v=0.62))],
-                    top=[(0.12, P.shade(strap, v=0.62))], gloss=[("v", 0.62, 0.16, 0.62)])
+                    top=[(0.12, P.shade(strap, v=0.62))], gloss=[("v", 0.62, 0.16, 0.62)], made=0.28)
             ring = b.leg_ring(z, fit(z) + 0.009, n=24, side=s)
             c = ring[:, :2].mean(0)
             a = math.radians(38.0)
@@ -1213,7 +1228,7 @@ def belt(kit, color, z=1.02, width=0.026, buckle=(0.86, 0.70, 0.30), pouch=None,
             r[:, :2] += q / r0[:, None] * (r1 - r0)[:, None]
         out_x, out_y = float((r1 - r0)[len(th) // 4]), float((r1 - r0)[0])
     p = M.solidify(M.loft("belt", None, np.array(rings), closed=True), 0.004)
-    kit.add(p.weights(M.w_spine), color, "cloth", dims=(0.8, width), edge=[], gloss=[("v", 0.62, 0.16, 0.62)],
+    kit.add(p.weights(M.w_spine), color, "cloth", dims=(0.8, width), edge=[], gloss=[("v", 0.62, 0.16, 0.62)], made=0.28,
             hem=[(0.12, P.shade(color, v=0.62))], top=[(0.12, P.shade(color, v=0.62))],
             stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], wrap=True)
     fy = b.front_y(z) - ease - out_y
@@ -1448,7 +1463,7 @@ def strap(kit, color, path, width=0.024, ease=0.012, thick=0.0035, buckles=(), b
         N = N - T * (N * T).sum(1, keepdims=True)
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     st = dict(edge=[(0.10, P.shade(color, v=0.70))], stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)],
-              gloss=[("u", 0.125, 0.035, 0.40)])
+              gloss=[("u", 0.125, 0.035, 0.40)], made=0.28)
     st.update(style or {})
     kit.add(_strap_part(name, Q, N, width, thick).weights(M.w_spine), color, "cloth", **st)
     for f in buckles:
@@ -1488,7 +1503,7 @@ def tails(kit, color, at=((62.0, 0.30),), z=0.975, width=0.026, tip=(0.80, 0.82,
             kit.add(p, *args, **kw)
         k = n - 5
         done(_strap_part("strap_tail", P[:k + 1], N[:k + 1], width, thick), color, "cloth", edge=[(0.10, _dim(color))],
-             stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)], gloss=[("u", 0.125, 0.035, 0.40)])
+             stitch=[("u", 0.22, 0.0, 1.0), ("u", 0.78, 0.0, 1.0)], gloss=[("u", 0.125, 0.035, 0.40)], made=0.28)
         # the metal end: a plate that comes to a point
         s = np.array([1.0, 0.0, 0.0]) * -N[0][1] + np.array([0.0, 1.0, 0.0]) * N[0][0]
         rows = []
@@ -1512,7 +1527,7 @@ def legstrap(kit, color, side="r", z=0.72, width=0.026, ease=0.006, buckle=(0.80
     s = 1.0 if side == "l" else -1.0
     p = M.solidify(_leg_shell(kit, f"legstrap_{side}", side, z - width / 2, z + width / 2, ease), 0.003)
     kit.add(p, color, "cloth", dims=(0.5, width), wrap=True, hem=[(0.12, P.shade(color, v=0.62))], top=[(0.12, P.shade(color, v=0.62))],
-            stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], gloss=[("v", 0.62, 0.16, 0.62)])
+            stitch=[("v", 0.20, None, None), ("v", 0.80, None, None)], gloss=[("v", 0.62, 0.16, 0.62)], made=0.28)
     ring = b.leg_ring(z, ease + 0.003, n=24, side=s)
     cx = float(ring[:, 0].mean())
     cyy = float(ring[:, 1].mean())

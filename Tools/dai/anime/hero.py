@@ -48,7 +48,7 @@ HAIR_COMMON = dict(color=HAIR, tip=HAIR_TIP, accent=COPPER, accent_tip=COPPER_TI
 HERO = dict(
     key="Hero", base="vroid_c", female=False, height=172, stance="ready", tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=11, sculpt="comet"),
-    face=dict(iris=(0.90, 0.52, 0.13), lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), face_shape=dict(chin=0.004, jaw=-0.04, eye=(1.04, 1.06), tilt=0.07),
+    face=dict(iris=(0.90, 0.52, 0.13), lash=1.0, expression=dict(BrowAngry=0.30, Fun=0.04), brow_weight=5.0, brow_slant=0.60, mouth_w=1.25, face_shape=dict(chin=0.003, jaw=0.02, width=0.01, eye=(1.06, 0.98), tilt=0.10, smile=0.0004, smirk=0.0022),
               earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, pants=PANTS, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
 )
@@ -103,7 +103,7 @@ HEROINE = dict(
     key="Heroine", base="vroid_a", female=True, height=163, stance="poised", tint=("jacket",),
     hair=dict(HAIR_COMMON, seed=23, sculpt="nova"),
     face=dict(iris=(0.92, 0.62, 0.20), iris_ring=(0.82, 0.32, 0.16), sparkle=True, lash=1.2,
-              expression=dict(Fun=0.06, BrowAngry=0.06), face_shape=dict(chin=0.004, eye=(1.03, 1.0), tilt=0.05), earrings=(GOLD, CORD)),
+              expression=dict(Fun=0.06, BrowAngry=0.06), brow_weight=2.0, brow_slant=0.15, mouth_w=1.10, lip_full=1.15, face_shape=dict(chin=0.001, cheeks=0.03, eye=(1.07, 1.06), tilt=0.05, smile=0.0018), earrings=(GOLD, CORD)),
     colors=dict(jacket=TINT, skirt=INK, pants=INK, shoes=BOOTS, sole=(0.10, 0.10, 0.11)),
 )
 
