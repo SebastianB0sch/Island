@@ -33,11 +33,11 @@ the front and turned by 35 degrees (`--view`; the drawings are three-quarter vie
 
 | | before, front | now, front | before, 35 | now, 35 |
 |---|---|---|---|---|
-| Hair colour (CIE76 dE) | 18.9 | 7.5 | 18.5 | 8.6 |
+| Hair colour (CIE76 dE) | 18.9 | 7.7 | 18.5 | 8.8 |
 | Skin colour (dE) | 11.0 | 7.4 | 10.8 | 7.5 |
-| Flatness of the hair's tones (Lab) | 1.31 | 1.05 | 1.11 | 1.02 |
-| Solidity of the outline | 0.106 | 0.099 | 0.180 | 0.155 |
-| Corner count of the outline | 3.8 | 5.0 | 4.5 | 3.8 |
+| Flatness of the hair's tones (Lab) | 1.31 | 1.17 | 1.11 | 1.19 |
+| Solidity of the outline | 0.106 | 0.103 | 0.180 | 0.162 |
+| Corner count of the outline | 3.8 | 5.0 | 4.5 | 3.7 |
 
 Syrus' hair is 1.58 times as wide at the jaw as near the crown in the drawing; it was 1.17 and is now 1.90. The corner count
 is mixed: it counts wind-blown points of cropped action poses against models that stand still. Judge the shapes by eye.
@@ -100,14 +100,14 @@ Measured on the exported meshes (LOD 0, ink outline included); "moving" is the s
 
 | | hair tris, before | now | all tris, before | now | spring bones, before | now | moving, before | now |
 |---|---|---|---|---|---|---|---|---|
-| Jaden | 20k | 122k | 140k | 355k | 15 | 35 | 1 % | 22 % |
-| Syrus | 14k | 143k | 124k | 397k | 0 | 21 | 0 % | 22 % |
-| Chazz | 21k | 83k | 151k | 299k | 41 | 46 | 14 % | 24 % |
-| Alexis | 19k | 164k | 131k | 447k | 52 | 72 | 15 % | 49 % |
-| Bastion | 12k | 41k | 122k | 200k | 0 | 18 | 0 % | 11 % |
-| Zane | 25k | 117k | 147k | 365k | 18 | 72 | 6 % | 28 % |
-| Hero | 35k | 147k | 264k | 489k | 36 | 45 | 8 % | 22 % |
-| Heroine | 54k | 216k | 292k | 623k | 81 | 89 | 20 % | 36 % |
+| Jaden | 20k | 122k | 140k | 366k | 15 | 35 | 1 % | 22 % |
+| Syrus | 14k | 143k | 124k | 402k | 0 | 21 | 0 % | 22 % |
+| Chazz | 21k | 83k | 151k | 313k | 41 | 46 | 14 % | 23 % |
+| Alexis | 19k | 164k | 131k | 458k | 52 | 86 | 15 % | 50 % |
+| Bastion | 12k | 19k | 122k | 163k | 0 | 9 | 0 % | 2 % |
+| Zane | 25k | 120k | 147k | 382k | 18 | 75 | 6 % | 28 % |
+| Hero | 35k | 147k | 264k | 502k | 36 | 45 | 8 % | 22 % |
+| Heroine | 54k | 216k | 292k | 633k | 81 | 89 | 20 % | 36 % |
 
 More triangles are not quality by themselves, and they are paid for close up only: `importer.CAST_LODS` keeps 22 / 8 / 3 % for
 LOD 1-3, so a student across the room costs about what they did before. The frame time has not been measured in Unreal.
@@ -189,7 +189,7 @@ python Tools/preview_anime.py alexis --portrait      # close-up
 
 What a build produces per character: `SK_Anime_<Design>.fbx` on the shared `Cast` skeleton, a face sheet,
 a hair sheet and a cloth atlas under `SourceAssets/Textures/Characters/<Design>/`, and its entry in
-`SourceAssets/Data/cast.json`. A character is about 200-450k triangles (LOD 0, ink outline included; the protagonists 490-625k) and 8-10 materials.
+`SourceAssets/Data/cast.json`. A character is about 160-460k triangles (LOD 0, ink outline included; the protagonists 500-635k) and 8-10 materials.
 
 ## Proportions
 
