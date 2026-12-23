@@ -31,14 +31,9 @@
         "zone": "opponent_monster",
         "count": "all",
         "filter": {
-          "all": [
-            {
-              "position": "defense"
-            },
-            {
-              "face_up": true
-            }
-          ]
+          "not": {
+            "position": "attack"
+          }
         }
       },
       "source_text": "You can only activate this card when your opponent's monster declares an attack. Remove all monsters in Defense Position on your opponent's side of the field from play."

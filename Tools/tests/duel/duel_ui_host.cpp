@@ -136,6 +136,15 @@ namespace
 				for (const FDuelCard& C : Side.Graveyard) Look(C, false);
 				for (const FDuelCard& C : Side.Banished) Look(C, false);
 			}
+			// A search lists the player's own Deck.
+			if (const FDuelChoiceRequest* Request = Engine.GetPendingChoice())
+			{
+				for (const FDuelChoiceOption& Option : Request->Options)
+				{
+					const FDuelCard* Card = Option.CardUid ? Engine.FindCard(Option.CardUid) : nullptr;
+					if (Card && Card->Owner == EDuelOwner::Player && Card->Controller == EDuelOwner::Player) Known.insert(Upper(Card->Data.Name.S));
+				}
+			}
 			// What a card did in the open is public; what was drawn, Set or picked up face-down is not.
 			for (const FDuelLogEntry& Entry : Engine.GetLog())
 			{
@@ -248,6 +257,7 @@ namespace
 			else if (Ui.DuelPileType != EDuelPileType::None) Save("pile");
 			else if (Ui.IsDuelTributeMode()) Save("tribute");
 			else if (Engine.IsAwaitingDiscard()) Save("discard");
+			else if (Ui.DuelGoals.Num() > 0 && Ui.DuelSelectedUid == 0 && !Ui.IsDuelPresentationActive() && Engine.GetTurnNumber() > 2) Save("practical");
 			else if (Ui.DuelFx.Num() > 0 && Random.RandHelper(40) == 0) Save("animation");
 			else if (Ui.DuelSelectedUid != 0 && !Ui.IsDuelPresentationActive() && Engine.GetTurnNumber() > 5)
 			{
@@ -281,6 +291,159 @@ namespace
 				}
 			}
 			return false;
+		}
+
+		/** Lets the animations end, the way an impatient player does. */
+		void Settle()
+		{
+			Step();
+			for (int32 I = 0; I < 400 && Ui.DuelMode == EDuelUiMode::Duel && (Ui.IsDuelPresentationActive() || Ui.IsDuelResponseHoldActive()); ++I) Press(EKeys::SpaceBar);
+			Step();
+		}
+
+		bool ClickOn(const char* Action, int32 Value)
+		{
+			for (const FDuelHitTarget& Hit : Ui.DuelHitTargets)
+			{
+				if (Hit.Action != Action || Hit.Value != Value) continue;
+				// Cards of a full hand overlap: any visible part will do.
+				for (const double Part : { 0.5, 0.2, 0.8 })
+				{
+					const double X = Hit.X + Hit.W * Part, Y = Hit.Y + Hit.H * 0.5;
+					if (TopAt(X, Y) != &Hit) continue;
+					++Clicks[Action];
+					Click(X, Y);
+					Settle();
+					return true;
+				}
+			}
+			return false;
+		}
+
+		bool AnswerQuestions(TArray<TArray<FString>>& Answers, std::string& Why)
+		{
+			for (int32 I = 0; Ui.DuelMode == EDuelUiMode::Duel && Ui.DuelEngine->HasPendingChoice(); ++I)
+			{
+				const FDuelChoiceRequest Request = *Ui.DuelEngine->GetPendingChoice();
+				TArray<int32> Ids = FDAPuzzleRuntime::PickAnswer(*Ui.DuelEngine, Request, Answers);
+				if (Ids.IsEmpty()) Ui.DuelEngine->BuildAutoChoiceAnswer(Request, Ids);
+				bool bOk = I < 64;
+				for (const int32 Id : Ids)
+				{
+					bool bClicked = false;
+					while (ClickOn("choiceprev", 0)) {}
+					do bClicked = ClickOn("choiceoption", Id); while (!bClicked && ClickOn("choicenext", 0));
+					bOk &= bClicked;
+				}
+				if (Request.MaxSelections > 1 || Ids.IsEmpty()) bOk &= ClickOn("choiceconfirm", 0) || ClickOn("choicecancel", 0);
+				if (bOk) continue;
+				Why = "the question \"" + Request.Prompt.S + "\" cannot be answered";
+				return false;
+			}
+			return true;
+		}
+
+		/** One step of a timed duel's solution, with nothing but clicks. */
+		bool PlayStep(const FDAPuzzleSolutionStep& Step, std::string& Why)
+		{
+			const std::string Action = Step.Action.S;
+			const FDuelEngine& Engine = *Ui.DuelEngine;
+			const FDuelSide& Side = Engine.GetSide(EDuelOwner::Player);
+			TArray<TArray<FString>> Answers = Step.Choose;
+			if (Action == "main_phase_2") return ClickOn("endbattle", 0) && AnswerQuestions(Answers, Why);
+			if (Action == "attack" && Engine.GetPhase() != EDuelPhase::Battle && !(ClickOn("battle", 0) && AnswerQuestions(Answers, Why))) return false;
+
+			// Where the card can be, and the button that does this step there.
+			TArray<int32> InPlay, InGrave;
+			const auto Collect = [&](const TArray<FDuelCard>& Cards, TArray<int32>& Out)
+			{
+				for (const FDuelCard& Card : Cards)
+				{
+					if (Card.IsValid() && (Step.AttackerName.IsEmpty() ? Card.Data.Id == (Action == "attack" ? Step.AttackerCardId : Step.CardId) : Card.Data.Name == Step.AttackerName)) Out.Add(Card.Uid);
+				}
+			};
+			Collect(Side.Hand, InPlay);
+			Collect(Side.Monsters, InPlay);
+			Collect(Side.Spells, InPlay);
+			Collect({ Side.Field }, InPlay);
+			Collect(Side.Graveyard, InGrave);
+			std::vector<const char*> Buttons;
+			int32 Target = -1;
+			if (Action == "attack")
+			{
+				Buttons = { "attack" };
+				Target = 0;
+				for (const FDuelCard& Card : Engine.GetSide(EDuelOwner::Opponent).Monsters)
+				{
+					if (!Step.bTargetDirect && Card.IsValid() && (Step.TargetName.IsEmpty() ? Card.Data.Id == Step.TargetCardId : Card.Data.Name == Step.TargetName)) { Target = Card.Uid; break; }
+				}
+			}
+			else if (Action == "normal_summon") Buttons = { "summon" };
+			else if (Action == "set_monster") Buttons = { "setmonster" };
+			else if (Action == "special_summon") Buttons = { "special" };
+			else if (Action == "activate_spell") Buttons = { "activatespell", "activatetrap" };
+			else if (Action == "set_spell_trap") Buttons = { "settrap" };
+			else if (Action == "activate_trap") Buttons = { "activatetrap" };
+			else if (Action == "flip_summon") Buttons = { "flip" };
+			else if (Action == "change_position") Buttons = { "position" };
+			else if (Action == "contact_fusion") Buttons = { "contactfusion" };
+			else if (Action == "activate_effect") Buttons = { "effect", "fieldeffect" };
+			for (const TArray<int32>* Zone : { &InPlay, &InGrave })
+			{
+				for (const int32 Uid : *Zone)
+				{
+					if (Ui.DuelSelectedUid != Uid)
+					{
+						if (Zone == &InPlay ? !ClickOn("select", Uid) : !(ClickOn("pile", (int32)EDuelPileType::Graveyard) && ClickOn("inspect", Uid))) continue;
+					}
+					for (const char* Button : Buttons)
+					{
+						if (!ClickOn(Button, Target >= 0 ? Target : Uid)) continue;
+						if (Ui.IsDuelTributeMode())
+						{
+							TSet<int32> Used;
+							for (const int32 Id : Step.TributeCardIds)
+							{
+								for (const FDuelCard& Card : Side.Monsters)
+								{
+									if (Card.Data.Id != Id || Used.Contains(Card.Uid) || !ClickOn("tribute", Card.Uid)) continue;
+									Used.Add(Card.Uid);
+									break;
+								}
+							}
+							if (!ClickOn("confirmtribute", 0)) { Why = "the Tributes cannot be chosen"; return false; }
+						}
+						if (Frames["timed"] < 3 && Random.RandHelper(3) == 0) Save("timed");
+						return AnswerQuestions(Answers, Why);
+					}
+				}
+			}
+			Why = "no button for it";
+			return false;
+		}
+
+		/** Solves the open timed duel; the board must offer every step of the documented solution. */
+		bool SolveBoard(const FDAPuzzleDefinition& Puzzle)
+		{
+			Known.clear();
+			PublicLog.clear();
+			Settle();
+			// Ending the only turn takes two clicks, and the first one says so.
+			const int32 Turn = Ui.DuelEngine->GetTurnNumber();
+			if (!ClickOn("endturn", 0) || Ui.DuelEngine->GetTurnNumber() != Turn || Ui.DuelEngine->HasWinner()) Problem("a timed duel gives up on the first click: " + Puzzle.Id.S);
+			for (int32 I = 0; I < Puzzle.Solution.Num(); ++I)
+			{
+				std::string Why;
+				if (Ui.DuelMode == EDuelUiMode::Duel && PlayStep(Puzzle.Solution[I], Why)) continue;
+				Problem("the board does not offer the solution of " + Puzzle.Id.S + ", step " + std::to_string(I + 1) + " " + Puzzle.Solution[I].Action.S + " "
+					+ std::to_string(FMath::Max(Puzzle.Solution[I].CardId, Puzzle.Solution[I].AttackerCardId)) + ": " + Why);
+				Save("unsolved");
+				return false;
+			}
+			for (int32 I = 0; I < 200 && Ui.DuelMode == EDuelUiMode::Duel; ++I) Step();
+			for (int32 I = 0; I < 40; ++I) Step();
+			Save("solved");
+			return Ui.DuelMode == EDuelUiMode::Result && Ui.bDuelResultWon;
 		}
 
 		/** Plays the open board to its result screen. */
@@ -394,6 +557,8 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 	FDAPuzzleRuntime::LoadPuzzleDirectory(FPaths::Combine(FPaths::ProjectContentDir(), "Data/Puzzles"), Puzzles, Error);
 	const TArray<FDADuelDeckOption> Decks = UGameInstance::Get()->GetSubsystem<UDADeckLogic>()->GetDuelDeckOptions();
 	int32 ExamDuels = 0;
+	const TArray<FDADuelGoal> Goals = { { "battle", "Destroy 3 monsters by battle", 3 }, { "spells", "Activate 3 Spell Cards", 3 }, { "traps", "Activate 2 Trap Cards", 2 },
+		{ "damage", "Inflict 3000 battle damage", 3000 }, { "fusion", "Perform 1 Fusion Summon", 1 }, { "ritual", "Perform 1 Ritual Summon", 1 }, { "special_summon", "Perform 2 Special Summons", 2 } };
 	for (int32 Game = 0; Game < Games / 2 && !Puzzles.IsEmpty(); ++Game)
 	{
 		Host.Random.Initialize(Game * 104729 + 5);
@@ -403,7 +568,7 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 		const std::string Name = bPuzzle ? "puzzle " + Puzzle.Id.S : "practical against " + Opponent.Id.S;
 		FDuelScenario Scenario;
 		if (!(bPuzzle ? FDAPuzzleRuntime::BuildScenario(Puzzle, Scenario, Error) && Host.Ui.StartScenarioDuel(Scenario, TEXT("timed_puzzle"), true, Error)
-			: Host.Ui.StartPracticalDuel(Opponent.Id, Opponent.Name, Opponent.DefaultDeck, Decks[0].Deck.Id, 6, 600.f, Error)))
+			: Host.Ui.StartPracticalDuel(Opponent.Id, Opponent.Name, Opponent.DefaultDeck, Decks[0].Deck.Id, 6, 600.f, Goals, Error)))
 		{
 			Host.Problem(Name + " did not start: " + Error.S);
 			continue;
@@ -415,6 +580,44 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 		if (!Host.Ui.ConsumeScenarioDuelResult(Result) || Host.Ui.ConsumeScenarioDuelResult(Result)) Host.Problem("the exam did not get exactly one result: " + Name);
 		++ExamDuels;
 	}
+
+	// Every timed duel must be solvable on the board itself, with the clicks a player has. A few runs do a part.
+	int32 Solved = 0, Tried = 0;
+	for (int32 I = 0; I < Puzzles.Num(); I += Games >= 40 ? 1 : 10)
+	{
+		Host.Random.Initialize(I + 77);
+		const FVector2D Window = Host.FrameDir.empty() ? Windows[I % UE_ARRAY_COUNT(Windows)] : Windows[0];
+		Host.Canvas.ClipX = (float)Window.X;
+		Host.Canvas.ClipY = (float)Window.Y;
+		FDuelScenario Scenario;
+		++Tried;
+		if (!FDAPuzzleRuntime::BuildScenario(Puzzles[I], Scenario, Error) || !Host.Ui.StartScenarioDuel(Scenario, TEXT("timed_puzzle"), true, Error))
+		{
+			Host.Problem(Puzzles[I].Id.S + " did not start: " + Error.S);
+			continue;
+		}
+		const bool bWon = Host.SolveBoard(Puzzles[I]);
+		if (Host.Ui.DuelMode == EDuelUiMode::Result) Host.ClickSomething("return"); else Host.Ui.CloseDuel();
+		FDAScenarioDuelResult Result;
+		if (Host.Ui.ConsumeScenarioDuelResult(Result) && Result.bSolved && bWon) ++Solved;
+		else Host.Problem("the solution of " + Puzzles[I].Id.S + " did not count as solved: " + Result.EndReason.S);
+	}
+	// The clock runs while the player thinks, and running out of it loses.
+	FDuelScenario Clock;
+	if (!Puzzles.IsEmpty() && FDAPuzzleRuntime::BuildScenario(Puzzles[0], Clock, Error) && Host.Ui.StartScenarioDuel(Clock, TEXT("timed_puzzle"), true, Error))
+	{
+		Host.Settle();
+		float Waited = 0.f;
+		for (; Host.Ui.DuelMode == EDuelUiMode::Duel && !Host.Ui.DuelEngine->HasWinner() && Waited < 1000.f; Waited += 0.5f) Host.Step(0.5f);
+		if (FMath::Abs(Waited - Puzzles[0].TimeLimitSeconds) > 2.f) Host.Problem("the clock of a timed duel ran for " + std::to_string(Waited) + " seconds");
+		for (int32 I = 0; I < 200 && Host.Ui.DuelMode == EDuelUiMode::Duel; ++I) Host.Step();
+		Host.Step();
+		Host.Save("timeout");
+		Host.ClickSomething("return");
+		FDAScenarioDuelResult Result;
+		if (!Host.Ui.ConsumeScenarioDuelResult(Result) || Result.bSolved || !Result.bTimedOut) Host.Problem("running out of time is not reported: " + Result.EndReason.S);
+	}
+	std::printf("Timed duels: %d of %d solved with clicks on the board\n", Solved, Tried);
 
 	for (const auto& [Text, Count] : Host.Problems) std::printf("FAIL %s (%d frames)\n", Text.c_str(), Count);
 	std::string Used;

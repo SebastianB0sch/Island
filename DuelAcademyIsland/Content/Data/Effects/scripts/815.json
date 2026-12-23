@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This card can only be Special Summoned by the effect of \"Contract with Exodia\". This card is not destroyed as a result of battle at any time or by the effects of Spell or Trap Cards. During each of your Standby Phases, increase the ATK of this card by 500 points. This card is destroyed when you do not have all 5 of these cards in your Graveyard: \"Exodia the Forbidden One\", \"Right Arm of the Forbidden One\", \"Left Arm of the Forbidden One\", \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\".",
   "notes": [
-    "Protected from every destruction while the five pieces are in the Graveyard; effects of monsters are included, which the card text does not grant."
+    "Effects of monsters can still destroy it."
   ],
   "scripts": [
     {
@@ -81,7 +81,12 @@
         {
           "op": "destruction_replacement",
           "target": "$self",
-          "mode": "cannot_be_destroyed"
+          "mode": "cannot_be_destroyed_by_battle"
+        },
+        {
+          "op": "destruction_replacement",
+          "target": "$self",
+          "mode": "spell_trap"
         }
       ],
       "duration": "while_face_up",

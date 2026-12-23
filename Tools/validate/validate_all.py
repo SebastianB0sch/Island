@@ -103,6 +103,8 @@ PUZZLE_ACTIONS = {
     "set_spell_trap",
     "activate_trap",
     "flip_summon",
+    "contact_fusion",
+    "main_phase_2",
     "change_position",
     "activate_effect",
     "attack",

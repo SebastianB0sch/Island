@@ -537,6 +537,16 @@ int32 FDAEffectRuntime::EstimateEquip(const FDuelCard& Equip, const FDuelCard& B
 	{
 		for (const FDEffectScript& Script : *Scripts)
 		{
+			if (Script.Trigger == EDEffectTrigger::Continuous)
+			{
+				// Spellbinding Circle and its kind hold the monster by a rule of their own.
+				for (const TSharedPtr<FJsonObject>& Operation : Script.Operations)
+				{
+					const FString Op = ReadString(Operation, TEXT("op"));
+					if (ReadString(Operation, TEXT("target")) != TEXT("$equipped")) continue;
+					if (Op == TEXT("attack_lock") || Op == TEXT("battle_position_lock")) Total -= 80;
+				}
+			}
 			if (Script.Trigger != EDEffectTrigger::EquipContinuous) continue;
 			FDEffectContext Context;
 			Context.Script = Script;

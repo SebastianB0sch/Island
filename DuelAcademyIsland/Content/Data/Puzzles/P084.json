@@ -2,33 +2,42 @@
   "schema_version": 1,
   "id": "P084",
   "level": 5,
-  "title": "Tribute Summon L5-2",
-  "template": "tribute_summon",
+  "title": "Exile's Return",
   "opponent": "mimicry",
-  "seed": 2084,
+  "seed": 1084,
   "turn_limit": 1,
-  "time_limit": 90,
+  "time_limit": 120,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      1
+      477,
+      654,
+      110,
+      907
     ],
+    "field": [],
+    "spell_traps": [],
+    "graveyard": [
+      651,
+      649
+    ],
+    "deck": [],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 3500,
+    "hand": [],
     "field": [
       {
-        "card_id": 2,
+        "card_id": 447,
         "position": "attack",
         "face_up": true
       },
       {
-        "card_id": 165,
-        "position": "attack",
-        "face_up": true
-      },
-      {
-        "card_id": 363,
-        "position": "attack",
-        "face_up": true
+        "card_id": 694,
+        "position": "defense",
+        "face_up": false
       }
     ],
     "spell_traps": [],
@@ -36,47 +45,80 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 5500,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
+      "action": "activate_spell",
+      "card_id": 477,
+      "choose": [
+        [
+          "651"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 651,
+      "choose": [
+        [
+          "foe:447"
+        ]
+      ]
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 654,
+      "choose": [
+        [
+          "649"
+        ]
+      ]
+    },
+    {
       "action": "normal_summon",
-      "card_id": 1,
-      "tribute_card_ids": [
-        2,
-        165
+      "card_id": 649,
+      "choose": [
+        [
+          "907"
+        ]
+      ]
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 110,
+      "choose": [
+        [
+          "907"
+        ]
       ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_card_id": 907,
+      "target": 694
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 907,
       "target": "direct"
     },
     {
       "action": "attack",
-      "attacker_card_id": 363,
+      "attacker_card_id": 649,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 200,
+    "dp": 260,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'tribute_summon', level 5, variant 2. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Tribute Mystical Elf, La Jinn the Mystical Genie of the Lamp for Blue-Eyes White Dragon, then attack for exactly 5500.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_084",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       110,
       447,
@@ -111,6 +153,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

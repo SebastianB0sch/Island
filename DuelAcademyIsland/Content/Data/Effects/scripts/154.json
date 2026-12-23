@@ -24,7 +24,7 @@
       "spell_speed": 2,
       "once_per_turn": false,
       "target": {
-        "zone": "opponent_monster",
+        "zone": "any_monster",
         "count": 1
       },
       "source_text": "Select 1 monster.  As long as this card remains face-up on the field, the selected monster cannot attack or change its battle position. When the selected monster is destroyed, this card is also destroyed."

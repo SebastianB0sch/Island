@@ -2,27 +2,43 @@
   "schema_version": 1,
   "id": "P016",
   "level": 1,
-  "title": "Sparks Finish",
+  "title": "The Price of an Attack",
   "opponent": "mimicry",
   "seed": 1016,
   "turn_limit": 1,
-  "time_limit": 30,
+  "time_limit": 45,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 4000,
     "hand": [
-      148
+      905,
+      477,
+      282
     ],
     "field": [],
-    "spell_traps": [],
-    "graveyard": [],
+    "spell_traps": [
+      {
+        "card_id": 684,
+        "face_up": true,
+        "set_turn": 0
+      }
+    ],
+    "graveyard": [
+      244
+    ],
     "deck": [],
     "extra": []
   },
   "opponent_state": {
-    "lp": 200,
+    "lp": 3200,
     "hand": [],
-    "field": [],
+    "field": [
+      {
+        "card_id": 584,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
     "spell_traps": [],
     "graveyard": [],
     "deck": [],
@@ -30,21 +46,50 @@
   },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 905
+    },
+    {
       "action": "activate_spell",
-      "card_id": 148
+      "card_id": 477,
+      "choose": [
+        [
+          "244"
+        ]
+      ]
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 282,
+      "choose": [
+        [
+          "905"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 244,
+      "target": 584
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 905,
+      "target": "direct"
     }
   ],
   "reward": {
     "dp": 100,
     "cards": []
   },
-  "confidence": "high",
-  "source": "Engine-ready authored setup/solution for this pass; canonical A01 solution is in canon_reference. No decoded GBA fixed-board table was available when this script was authored.",
-  "notes": "Sparks deals 200 direct damage for the exact finish.",
+  "engine_ready": true,
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_016",
-    "setup_status": "unknown in A01; this pass ships an engine-ready authored setup",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       244,
       282,
@@ -72,7 +117,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution is recorded for traceability. The fixed board, time limit and reward below are authored and may need revision when A01 publishes the original setup."
-  },
-  "engine_ready": true
+    "note": "The solution is the original's; the board, time limit and reward are not."
+  }
 }

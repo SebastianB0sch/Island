@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This card cannot attack unless you offer 1 of your monsters on the field as a Tribute. The ATK of this card increases by 200 points for each Insect-Type monster on the field. When this card destroys an enemy monster, you can place an \"Insect Monster Token\" (face-up Attack Position/Insect-Type/EARTH/1 Star/ATK 100/DEF 100) on the field at the end of your turn.",
   "notes": [
-    "The Token arrives at once instead of at the end of the turn."
+    "One Token for a turn in which it destroyed a monster by battle."
   ],
   "scripts": [
     {
@@ -60,7 +60,7 @@
     },
     {
       "id": "354_lay",
-      "trigger": "on_battle_destroy_by_attacker",
+      "trigger": "on_end",
       "operations": [
         {
           "op": "summon_token",
@@ -71,15 +71,20 @@
           "attribute": "EARTH",
           "level": 1,
           "atk": 100,
-          "def": 100
+          "def": 100,
+          "position": "attack"
         }
       ],
       "duration": "instant",
-      "optional": false,
+      "optional": true,
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
-        "custom": "battle_involving_self"
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "turn": "self",
+        "custom": "battle_kill_this_turn"
       },
       "source_text": "This card cannot attack unless you offer 1 of your monsters on the field as a Tribute. The ATK of this card increases by 200 points for each Insect-Type monster on the field. When this card destroys an enemy monster, you can place an \"Insect Monster Token\" (face-up Attack Position/Insect-Type/EARTH/1 Star/ATK 100/DEF 100) on the field at the end of your turn."
     }

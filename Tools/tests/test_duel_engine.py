@@ -45,6 +45,10 @@ class DuelEngineTests(unittest.TestCase):
     def test_puzzles(self):
         self.play("puzzles")
 
+    def test_timed_duels_follow_their_solutions(self):
+        """Every documented line wins on its last step, and past Level 1 ordinary play does not."""
+        self.assertIn("Puzzles: 100, 0 not solved", self.play("replay"))
+
     def test_exams(self):
         self.play("exams")
 
@@ -60,11 +64,19 @@ class DuelEngineTests(unittest.TestCase):
         """Whole duels, puzzles and practical exams through the shipped duel screen, by a scripted mouse and keyboard."""
         self.play("ui", "60")
 
+    def test_every_card_effect(self):
+        """Each scripted card, dealt with the cards it needs. "coverage 1500" also demands that every effect runs."""
+        self.play("coverage", "4")
+
     def test_ai_duels_finish(self):
         self.play("selftest", "300")
 
     def test_interactive_duels_finish(self):
         self.play("interactive", "300")
+
+    def test_arena(self):
+        """The bench that compares two ways of playing: with the same AI on both sides it must run through."""
+        self.assertIn("%", self.play("arena", "40"))
 
     def test_random_deck_duels_finish(self):
         """Random decks from every scripted card reach effects the shipped decks never combine."""

@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Cannot attack on the turn it is Summoned, Flip Summoned, or Special Summoned. This card is destroyed when the \"Toon World\" on the Field is destroyed. When you have a \"Toon World\" on your Field and your opponent does not control a Toon Monster, you may attack your opponent directly. When this card inflicts battle damage against your opponent, draw one card from your Deck.",
   "notes": [
-    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+    "Attacks like any other monster while the opponent controls a Toon Monster."
   ],
   "scripts": [
     {
@@ -41,7 +41,15 @@
           {
             "count_zone": "opponent_monster",
             "count_filter": {
-              "name_contains": "Toon"
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
             },
             "count_max": 0
           }

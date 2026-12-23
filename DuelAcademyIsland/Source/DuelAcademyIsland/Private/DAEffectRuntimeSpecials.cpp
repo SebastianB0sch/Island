@@ -218,6 +218,7 @@ bool FDAEffectRuntime::ExecuteSpecialOperation(const FString& Op, const TSharedP
 		TArray<int32> Uids;
 		ResolveOperationTargets(Operation, Context, Source, Context.Event, Uids);
 		FDuelCard* Card = Uids.Num() > 0 ? Engine->FindSpellTrap(Source.Uid) : nullptr;
+		if (!Card && Uids.Num() > 0) Card = Engine->FindMonster(Source.Uid);
 		if (Card) Card->TiedToUid = Uids[0];
 	}
 	else if (Op == TEXT("doom_battlers"))
@@ -231,6 +232,7 @@ bool FDAEffectRuntime::ExecuteSpecialOperation(const FString& Op, const TSharedP
 	{
 		TArray<int32> Uids;
 		LastMovedCount = 0;
+		LastMovedUid = 0;
 		if (bTributeLocked) return true;
 		ResolveOperationTargets(Operation, Context, Source, Context.Event, Uids);
 		for (int32 Uid : Uids)
@@ -427,13 +429,11 @@ void FDAEffectRuntime::OfferRevival(const FDuelCard& Source)
 			{
 				FDuelCard Copy;
 				if (Picked.Num() == 0 || Engine->EmptyMonsterZone(Side) == INDEX_NONE || !Engine->RemoveFromZone(Copy, Picked[0])) return;
-				if (!Engine->PlaceMonster(Side, Copy, true, Engine->PreferredSummonPosition(Copy, Side))) return;
-				FDuelCard* Placed = Engine->FindMonster(Copy.Uid);
-				Placed->bSpecialSummoned = true;
-				Placed->SummonedBy = CardName(Cause);
+				Copy.SummonedBy = CardName(Cause);
+				if (!Engine->PlaceMonster(Side, Copy, true, EDuelPosition::Attack)) return;
 				Engine->Log(FString::Printf(TEXT("%s %s from the Graveyard."), *Engine->SideDoes(Side, TEXT("Special Summon")),
-					*CardName(*Placed)), TEXT("summon"));
-				Engine->OnSummon(*Placed, true, 0);
+					*CardName(Copy)), TEXT("summon"));
+				Engine->ChooseSummonPosition(Side, Copy.Uid, [this](FDuelCard& Placed) { Engine->OnSummon(Placed, true, 0); });
 			});
 	};
 	if (Side != EDuelOwner::Player) { Choose(true); return; }

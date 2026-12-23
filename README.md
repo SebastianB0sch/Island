@@ -75,7 +75,7 @@ Run the runtime suites from the editor/game command line:
 -DAProfileSelfTest        # 182/182
 -DAEconomySelfTest        # 446/446
 -DADuelRulesSelfTest      # 517/517 (incl. player response windows)
--DAEffectRuntimeSelfTest  # 193/193 (card scripts)
+-DAEffectRuntimeSelfTest  # 194/194 (card scripts)
 -DAStorySelfTest          # 14/14 opening checks + 5 day-flow checks
 -DAFullStorySelfTest      # 20/20, 35/35 reachable with progress
 -DAPuzzleSelfTest         # 100/100 authored puzzles replayed in-engine

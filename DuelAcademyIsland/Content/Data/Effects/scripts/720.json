@@ -17,7 +17,7 @@
         {
           "op": "inherent_special_summon",
           "target": "$self",
-          "position": "attack",
+          "position": "choose",
           "to": "opponent"
         },
         {
@@ -38,6 +38,9 @@
           {
             "count_zone": "opponent_monster",
             "count_min": 2
+          },
+          {
+            "custom": "not_normal_summoned_this_turn"
           }
         ]
       },

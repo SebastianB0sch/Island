@@ -2,45 +2,51 @@
   "schema_version": 1,
   "id": "P031",
   "level": 2,
-  "title": "Trap Negation L2-1",
-  "template": "trap_negation",
+  "title": "The Kuriboh Feast",
   "opponent": "mimicry",
-  "seed": 2031,
+  "seed": 1031,
   "turn_limit": 1,
-  "time_limit": 45,
+  "time_limit": 60,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [],
     "field": [
       {
-        "card_id": 234,
+        "card_id": 511,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 31,
         "position": "attack",
         "face_up": true
       }
     ],
     "spell_traps": [
       {
-        "card_id": 403,
+        "card_id": 1141,
         "face_up": false,
         "set_turn": 0
       }
     ],
     "graveyard": [],
-    "deck": [],
+    "deck": [
+      369
+    ],
     "extra": []
   },
   "opponent_state": {
-    "lp": 1900,
+    "lp": 2000,
     "hand": [],
-    "field": [],
-    "spell_traps": [
+    "field": [
       {
-        "card_id": 421,
-        "face_up": false,
-        "set_turn": 0
+        "card_id": 248,
+        "position": "attack",
+        "face_up": true
       }
     ],
+    "spell_traps": [],
     "graveyard": [],
     "deck": [],
     "extra": []
@@ -48,8 +54,22 @@
   "solution": [
     {
       "action": "attack",
-      "attacker_card_id": 234,
+      "attacker_card_id": 511,
+      "target": 248
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 31,
       "target": "direct"
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 369,
+      "choose": [
+        [
+          "1141"
+        ]
+      ]
     }
   ],
   "reward": {
@@ -57,13 +77,13 @@
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'trap_negation', level 2, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Seven Tools of the Bandit is already Set; the engine auto-negates Mirror Force when the lethal direct attack is declared.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_031",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       31,
       369,
@@ -89,6 +109,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

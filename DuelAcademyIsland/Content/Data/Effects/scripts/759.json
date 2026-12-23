@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this monster is Normal Summoned successfully, you can Special Summon 1 \"Des Dendle\" from your hand.",
   "notes": [
-    "Special Summons 'Des Dendle' from the hand in Attack Position."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

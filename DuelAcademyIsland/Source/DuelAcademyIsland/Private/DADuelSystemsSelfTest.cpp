@@ -274,6 +274,185 @@ namespace DADuelSystemsSelfTest
 			B.PlayOpponentTurn();
 			Check(B.Duel.IsOver() && B.Me().LP == 0, TEXT("AI: finds the Power Bond that wins the duel"));
 		}
+		for (const bool bPlans : { true, false })
+		{
+			// One Vorse Raider has to fall so that the other can attack directly for the win.
+			FBoard B(Db, TEXT("SYS_AI_TRADE"));
+			B.Setup.PlayerLp = 1900;
+			B.Put(EDuelOwner::Player, TEXT("Vorse Raider"));
+			B.Put(EDuelOwner::Opponent, TEXT("Vorse Raider"));
+			B.Put(EDuelOwner::Opponent, TEXT("Vorse Raider"));
+			FDuelAiProfile Profile;
+			Profile.Aggression = 0.2f;
+			Profile.bPlanBattles = bPlans;
+			B.Duel.SetAiProfile(EDuelOwner::Opponent, Profile);
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check((B.Duel.IsOver() && B.Me().LP == 0) == bPlans, bPlans ? TEXT("AI: trades a monster when the next attack then wins") : TEXT("AI: a beginner does not see the win behind a trade"));
+		}
+		{
+			// Both can attack directly: together that wins, stopping to destroy a monster does not.
+			FBoard B(Db, TEXT("SYS_AI_DIRECT"));
+			B.Setup.PlayerLp = 2600;
+			B.Put(EDuelOwner::Player, TEXT("Cyber-Stein"));
+			B.Put(EDuelOwner::Opponent, TEXT("Umi"), EDuelZone::Field);
+			B.Put(EDuelOwner::Opponent, TEXT("Amphibious Bugroth MK-3"));
+			B.Put(EDuelOwner::Opponent, TEXT("Amphibious Bugroth MK-3"));
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check(B.Duel.IsOver() && B.Me().LP == 0, TEXT("AI: adds up its direct attacks"));
+		}
+		for (const int32 Level : { 1, 2 })
+		{
+			FBoard B(Db, TEXT("SYS_AI_SET"));
+			B.Put(EDuelOwner::Player, TEXT("Kuriboh"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			FDuelAiProfile Profile;
+			Profile.Difficulty = Level;
+			B.Duel.SetAiProfile(EDuelOwner::Opponent, Profile);
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check(B.Has(B.Me().Monsters, TEXT("Kuriboh")) == (Level == 1), Level == 1 ? TEXT("AI: a beginner is afraid of a Set monster") : TEXT("AI: attacks a Set monster"));
+		}
+	}
+
+	/** Bugs the timed duels brought to light, and the rules they rest on. */
+	void TestTimedDuelRules(UCardDatabaseSubsystem* Db, FCheck Check)
+	{
+		FString Error;
+		{
+			FBoard B(Db, TEXT("SYS_SET_SPELL"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Raigeki")), B.Card(TEXT("Umi")), B.Card(TEXT("Dian Keto the Cure Master")) };
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Start();
+			const int32 Raigeki = B.Find(B.Me().Hand, TEXT("Raigeki"));
+			const int32 Keto = B.Find(B.Me().Hand, TEXT("Dian Keto the Cure Master"));
+			const bool bOffered = B.Duel.GetHandActions(Raigeki).ContainsByPredicate([](const FDuelActionInfo& A) { return A.Action == EDuelAction::SetSpellTrap; });
+			Check(bOffered && B.Duel.SetSpellTrap(Raigeki, Error) && B.Duel.SetSpellTrap(Keto, Error), TEXT("a Normal Spell can be Set"));
+			Check(!B.Duel.SetSpellTrap(B.Find(B.Me().Hand, TEXT("Umi")), Error), TEXT("a Field Spell cannot be Set"));
+			Check(B.Duel.ActivateSetSpell(Raigeki, Error) && B.Has(B.Me().Graveyard, TEXT("Raigeki")) && !B.Has(B.Foe().Monsters, TEXT("Gemini Elf")),
+				TEXT("a Set Normal Spell can be activated in the same turn"));
+			B.Duel.EnterBattlePhase();
+			Check(!B.Duel.ActivateSetSpell(Keto, Error) && B.Me().LP == 8000, TEXT("a Set Normal Spell waits for the Main Phase"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_SWORDS_EMPTY"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Swords of Revealing Light")) };
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Start();
+			B.Cast(TEXT("Swords of Revealing Light"));
+			B.Hit(TEXT("Gemini Elf"));
+			Check(B.Foe().LP == 6100, TEXT("Swords of Revealing Light never binds its own side, not even against an empty field"));
+		}
+		for (const bool bSet : { false, true })
+		{
+			FBoard B(Db, TEXT("SYS_LAST_DISCARD"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Back to Square One")), B.Card(TEXT("Kuriboh")) };
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Start();
+			const int32 Uid = B.Find(B.Me().Hand, TEXT("Back to Square One"));
+			const bool bPlayed = bSet ? B.Duel.SetSpellTrap(Uid, Error) && B.Duel.ActivateSetSpell(Uid, Error) : B.Duel.ActivateSpell(Uid, Error);
+			B.Settle();
+			Check(bPlayed && B.Has(B.Me().Graveyard, TEXT("Kuriboh")) && !B.Has(B.Foe().Monsters, TEXT("Gemini Elf")),
+				bSet ? TEXT("Back to Square One, Set before, discards the last card in the hand") : TEXT("Back to Square One can discard the last other card"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_NO_DISCARD"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Back to Square One")) };
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Start();
+			Check(!B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Back to Square One")), Error), TEXT("Back to Square One cannot discard itself"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_MANJU"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Manju of the Ten Thousand Hands")) };
+			B.Setup.PlayerDeck = { B.Card(TEXT("Black Luster Ritual")), B.Card(TEXT("Gemini Elf")), B.Card(TEXT("Raigeki")) };
+			B.Start();
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Manju of the Ten Thousand Hands")), {}, false, Error);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Black Luster Ritual")), TEXT("Manju of the Ten Thousand Hands finds a Ritual Spell"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_OWN_TOKENS"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Multiply")) };
+			B.Put(EDuelOwner::Player, TEXT("Kuriboh"));
+			B.Put(EDuelOwner::Player, TEXT("Token Feastevil"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Duel.ActivateQuickPlayFromHand(B.Find(B.Me().Hand, TEXT("Multiply")), Error);
+			const int32 Trap = B.Find(B.Me().Spells, TEXT("Token Feastevil"));
+			Check(B.Offers(Trap), TEXT("a Set Trap is offered when the own Quick-Play Spell sets it off"));
+			B.Pick({ Trap });
+			B.Settle();
+			Check(B.Foe().LP == 6500, TEXT("Token Feastevil burns for the five own Tokens"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_LILY_DIRECT"));
+			B.Put(EDuelOwner::Player, TEXT("Injection Fairy Lily"));
+			B.Start();
+			B.Hit(TEXT("Injection Fairy Lily"));
+			Check(B.Me().LP == 6000 && B.Foe().LP == 4600, TEXT("Injection Fairy Lily can boost a direct attack"));
+			Check(B.Atk(B.Me(), TEXT("Injection Fairy Lily")) == 400, TEXT("the boost ends with the Damage Step of a direct attack"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_EXODIA_CHOICE"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Exodia the Forbidden One")), B.Card(TEXT("Left Arm of the Forbidden One")),
+				B.Card(TEXT("Right Arm of the Forbidden One")), B.Card(TEXT("Left Leg of the Forbidden One")), B.Card(TEXT("Monster Reincarnation")), B.Card(TEXT("Kuriboh")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Right Leg of the Forbidden One")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Monster Reincarnation")), Error);
+			B.Pick({ B.Find(B.Me().Hand, TEXT("Kuriboh")) });
+			B.Pick({ B.Find(B.Me().Graveyard, TEXT("Right Leg of the Forbidden One")) });
+			Check(B.Duel.IsOver() && B.Duel.GetWinner() == EDuelOwner::Player, TEXT("Exodia wins the moment an answer completes the hand"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_CONTACT_DOWN"));
+			B.Setup.PlayerExtra = { B.Card(TEXT("XYZ-Dragon Cannon")) };
+			B.Put(EDuelOwner::Player, TEXT("X-Head Cannon"), EDuelZone::Monster, true, true);
+			B.Put(EDuelOwner::Player, TEXT("Y-Dragon Head"));
+			B.Put(EDuelOwner::Player, TEXT("Z-Metal Tank"));
+			B.Start();
+			B.Duel.ContactFusion(B.Find(B.Me().Monsters, TEXT("Y-Dragon Head")), Error);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("XYZ-Dragon Cannon")) && B.Me().Banished.Num() == 3, TEXT("a face-down monster can be banished for XYZ-Dragon Cannon"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_ANT_POSITION"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Multiplication of Ants")) };
+			B.Put(EDuelOwner::Player, TEXT("Pinch Hopper"));
+			B.Start();
+			B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Multiplication of Ants")), Error);
+			Check(B.Duel.HasPendingChoice() && B.Duel.GetPendingChoice()->Prompt.Contains(TEXT("position")), TEXT("the player chooses the position of the Army Ant Tokens"));
+		}
+		{
+			FBoard B(Db, TEXT("SYS_WIN_THIS_TURN"));
+			B.Setup.Objective = TEXT("win_this_turn");
+			B.Setup.TurnLimit = 1;
+			B.Setup.PlayerDeck.Reset();
+			B.Setup.OpponentDeck.Reset();
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Start();
+			B.Duel.EndTurn();
+			B.PlayOpponentTurn();
+			Check(B.Duel.IsOver() && B.Duel.GetWinner() == EDuelOwner::Opponent, TEXT("a timed duel is lost when its last turn ends"));
+		}
+		{
+			// The opponent stole this monster before the duel begins; the equipment goes, the monster comes home.
+			FBoard B(Db, TEXT("SYS_STOLEN"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Mystical Space Typhoon")) };
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Setup.OpponentField.Last().bStolen = true;
+			B.Put(EDuelOwner::Opponent, TEXT("Snatch Steal"), EDuelZone::SpellTrap);
+			B.Setup.OpponentField.Last().AttachedTo = 0;
+			B.Setup.bStartInMainPhase = true;
+			B.Start();
+			Check(B.Me().LP == 8000, TEXT("a timed duel opens in the Main Phase, after the Standby Phase"));
+			B.Duel.ActivateQuickPlayFromHand(B.Find(B.Me().Hand, TEXT("Mystical Space Typhoon")), Error);
+			B.Settle();
+			Check(B.Has(B.Me().Monsters, TEXT("Gemini Elf")) && !B.Has(B.Foe().Monsters, TEXT("Gemini Elf")), TEXT("a stolen monster returns when Snatch Steal leaves the field"));
+		}
 	}
 
 	void Run(UCardDatabaseSubsystem* Database, FCheck Check)
@@ -291,6 +470,9 @@ namespace DADuelSystemsSelfTest
 		TestBattleRules(Database, Check);
 		TestBothSeats(Database, Check);
 		TestOpponentAi(Database, Check);
+		TestTimedDuelRules(Database, Check);
 		TestCardScripts(Database, Check);
+		TestEngineCards(Database, Check);
+		TestCardRulings(Database, Check);
 	}
 }

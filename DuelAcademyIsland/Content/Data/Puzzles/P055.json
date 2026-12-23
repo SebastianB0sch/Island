@@ -2,37 +2,46 @@
   "schema_version": 1,
   "id": "P055",
   "level": 3,
-  "title": "Piercing L3-1",
-  "template": "piercing",
+  "title": "Creation and Soul",
   "opponent": "mimicry",
-  "seed": 2055,
+  "seed": 1055,
   "turn_limit": 1,
-  "time_limit": 65,
+  "time_limit": 75,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      117
+      1041,
+      619,
+      477
     ],
     "field": [
       {
-        "card_id": 655,
+        "card_id": 1042,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 963,
         "position": "attack",
         "face_up": true
       }
     ],
     "spell_traps": [],
-    "graveyard": [],
+    "graveyard": [
+      1074,
+      19
+    ],
     "deck": [],
     "extra": []
   },
   "opponent_state": {
-    "lp": 400,
+    "lp": 4000,
     "hand": [],
     "field": [
       {
-        "card_id": 37,
-        "position": "defense",
+        "card_id": 663,
+        "position": "attack",
         "face_up": true
       }
     ],
@@ -43,27 +52,73 @@
   },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 1041,
+      "tribute_card_ids": [
+        1042,
+        963
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 1041,
+      "choose": [
+        [
+          "1042"
+        ],
+        [
+          "619"
+        ]
+      ]
+    },
+    {
       "action": "activate_spell",
-      "card_id": 117
+      "card_id": 477,
+      "choose": [
+        [
+          "619"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 619,
+      "choose": [
+        [
+          "963",
+          "1074",
+          "19"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 655,
-      "target": 37
+      "attacker_card_id": 619,
+      "target": 663
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 1042,
+      "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 1041,
+      "target": "direct"
     }
   ],
   "reward": {
-    "dp": 160,
+    "dp": 180,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'piercing', level 3, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Spear Dragon's built-in piercing damage, boosted by the equipped cards, deals exact battle damage to the Defense Position monster.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_055",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       963
     ],
@@ -84,6 +139,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

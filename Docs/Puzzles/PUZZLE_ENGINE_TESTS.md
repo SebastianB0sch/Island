@@ -57,16 +57,17 @@ command.
 Puzzle suite (all 100 pass):
 
 ```text
-PASS: P001 Opening Strike: win in 1 step(s), 30ms budget
-PASS: P002 Two Beats: win in 2 step(s), 45ms budget
+PASS: P001 The Forbidden Ally: win in 4 step(s), 45ms budget
+PASS: P002 Dust to Dust: win in 5 step(s), 45ms budget
 ...
-PASS: P100 Special Summon L5-2: win in 4 step(s), 90ms budget
+PASS: P100 After the Flood: win in 5 step(s), 120ms budget
 INFO: 100/100 authored puzzles won in the engine
-PuzzleSelfTest: 102 passed, 0 failed. ALL PASS
+PuzzleSelfTest: 105 passed, 0 failed. ALL PASS
 ```
 
-The `102` is the number of assertions in this suite (one directory check,
-100 per-puzzle checks and one unique-id check). The stable acceptance marker
+The `105` is the number of assertions in this suite (100 per-puzzle checks and five of the loader and the
+retry). A puzzle passes when its line wins on the last step, ending the turn at once loses, and, past
+Level 1, the opponent AI does not win from the player's seat. The stable acceptance marker
 is `0 failed. ALL PASS`; per-puzzle lines are deliberately explicit so a
 failure names the puzzle and the first rejected step.
 
@@ -90,7 +91,7 @@ new assertions are added; the stable contract is the per-cycle lines plus
 Combined suite (both pass):
 
 ```text
-PuzzleSelfTest: 102 passed, 0 failed. ALL PASS
+PuzzleSelfTest: 105 passed, 0 failed. ALL PASS
 ExamSelfTest: <N> passed, 0 failed. ALL PASS
 A07SelfTest: BOTH SUITES PASS
 ```
@@ -113,14 +114,15 @@ For every `P001`..`P100` the suite:
 4. Probes the timer on a separate engine instance: it must not fire at
    `time_limit - 0.5` and must end the duel as an opponent win after
    `time_limit + 0.01`.
-5. Replays every authored step through `FDuelEngine` (`normal_summon`,
-   `activate_spell`, `set_spell_trap`, `activate_trap`, `change_position`,
-   `attack`), requiring the player to win on the final authored step and no
+5. Replays every authored step through `FDuelEngine`, answering the questions
+   it raises with the step's `choose`, requiring the player to win on the final authored step and no
    pending choice to remain.
-6. Emits one PASS/FAIL line per puzzle and a `100/100` count.
+6. Ends the turn on a fresh copy of the board, which must lose, and past Level 1
+   lets the opponent AI play the player's seat, which must not win.
+7. Emits one PASS/FAIL line per puzzle and a `100/100` count.
 
-The engine test is intentionally stricter than the Python simulator: it uses
-the real effect runtime, automatic Trap timing (Mirror Force / Seven Tools),
+`duel_runner ... replay [folder [puzzle id]]` runs the same lines without Unreal;
+with an id it prints the whole duel log. The replay uses the real effect runtime, automatic Trap timing (Mirror Force / Seven Tools),
 battle resolution, equip bonuses and fusion/ritual paths.
 
 ## 5. Exam coverage
@@ -157,8 +159,7 @@ It also checks:
 | Defect | Fix |
 | --- | --- |
 | `UDAExamSubsystem` ignored `Exams/exams.json`: every month used the formula-selected puzzle instead of the authored `timed_puzzle_id`, and cycle question sets were not the authority. | Added `FDAExamCycle`, `LoadCyclesFile`, `GetCycles`/`GetCycle`, and made `StartExam`/`PickTimedPuzzle` use the authored cycle. |
-| `P015` asked the harness to `set_spell_trap` Black Pendant (an Equip Spell). A04's `SetSpellTrap` accepts only Traps and Quick-Play Spells, so the authored line could not run. | P015 now Sets `Seven Tools of the Bandit` (still two Spell/Trap cards for Mage Power, still exactly 2600 damage). This is a data workaround for the A04 API limitation; the intended rules behavior of Setting any Spell remains an A04 item. |
-| `P047` ritual line had a Level 4 field body and Level 4 hand tributes. A04's ritual tribute selection is level-sorted, so the field body could be consumed and the later authored attack would have no attacker. | Replaced the field body with Level 5 `Jack's Knight` (1900 ATK, same 4300 exact damage) and updated the generator table so regeneration keeps the deterministic split. |
+| `P015` asked the harness to Set an Equip Spell, which the engine refused. | Every Spell except a Field Spell can now be Set. |
 | Exam results had no explicit DP field even though A02 consumes the payload. | Added `FDAExamResult::DPReward` and cycle-level optional `dp_reward`/`reward.dp`, defaulting to 0 until A01 verifies an exam DP amount. |
 
 ## 7. Remaining blockers / risks
@@ -167,9 +168,8 @@ It also checks:
   The code is compile-safe by inspection only; the first real run must confirm
   the expected summaries.
 - **Canonical puzzle boards and timers are unknown.** A01 has canonical
-  solutions but no decoded fixed-board table. P001–P020 remain authored
-  fallbacks; P021–P100 remain generated templates. The suite proves the
-  authored data, not GBA fidelity.
+  solutions but no decoded fixed-board table. The lines are the documented ones,
+  the boards around them are this port's (`Tools/puzzles/canon_boards.py`).
 - **Actual wall-clock timer UI is not exercised.** The test drives
   `FDuelEngine::CheckScenarioTimeout` directly. The HUD timer/visual warning
   remains an A09/manual item.

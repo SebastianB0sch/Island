@@ -87,6 +87,8 @@ struct FDEffectEvent
 	int32 DamageAmount = 0;
 	EDuelOwner DamageReceiver = EDuelOwner::Player;
 	int32 TributeCount = 0;
+	/** The card was discarded as a cost or to the hand limit. */
+	bool bCostDiscard = false;
 	EDuelPosition PreviousPosition = EDuelPosition::Attack;
 	int32 ChainLink = 0;
 	bool bFromField = false;
@@ -151,7 +153,7 @@ public:
 	void OnCardActivated(EDuelOwner Side, bool bTrap, const FDuelCard* Card);
 	void OnDamageTaken(EDuelOwner Side, int32 Amount, bool bByBattle);
 	void OnStandby(EDuelOwner Side);
-	void OnMonsterSet(const FDuelCard& Card);
+	void OnMonsterSet(const FDuelCard& Card, int32 TributeCount);
 	void OnMain(EDuelOwner Side);
 	void OnBattleStart(EDuelOwner Side);
 	void OnBattleEnd();
@@ -176,7 +178,7 @@ public:
 	 * before damage calculation, because either may be gone by now.  Effects
 	 * that last "during the Damage Step only" end here.
 	 */
-	void OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard& Target);
+	void OnDamageStepEnd(const FDuelCard& Attacker, const FDuelCard* Target);
 	void OnBattleDamage(EDuelOwner Receiver, int32 Amount, FDuelCard& Attacker, FDuelCard* Target, bool bDirect);
 	void OnBattleDestroyByAttacker(FDuelCard& Attacker, const FDuelCard& Destroyed);
 	void OnPositionChanged(FDuelCard& Card, EDuelPosition PreviousPosition);
@@ -246,6 +248,11 @@ public:
 	bool CanDeclareAttack(const FDuelCard& Attacker, bool bDirect) const;
 	bool CanAttackDirectly(const FDuelCard& Attacker) const;
 	bool MustAttack(const FDuelCard& Attacker) const;
+	/** False while a card effect makes this attacker choose another monster (Toon Monsters). */
+	bool CanTarget(const FDuelCard& Attacker, const FDuelCard& Target) const;
+	bool SharesBattleDamage(int32 Uid) const { return ShareDamageUids.Contains(Uid); }
+	/** Whether this side may not remove cards in a Graveyard from play (Kycoo the Ghost Destroyer). */
+	bool IsGraveBanishLocked(EDuelOwner Side) const { return GraveBanishLockSides.Contains(static_cast<uint8>(Side)); }
 	bool IsPositionChangeLocked(const FDuelCard& Card) const;
 	int32 GetMaxAttackers(EDuelOwner Side) const;
 	bool ConsumeAttackNegated();
@@ -270,6 +277,9 @@ public:
 	/** Destruction replacement / destination hooks. */
 	bool ShouldPreventDestruction(const FDuelCard& Card, bool bByBattle, const FString& Reason) const;
 	bool ShouldBanishInsteadOfGrave(const FDuelCard& Card) const;
+	bool IsBanishedOnLeaving(int32 Uid) const { return BanishInsteadOfGraveUids.Contains(Uid) || ContinuousBanishInsteadOfGraveUids.Contains(Uid); }
+	/** Monsters each monster destroyed by battle this turn (Insect Queen). */
+	int32 BattleKillsThisTurn(int32 Uid) const { return BattleKills.FindRef(Uid); }
 	/** Uses up "once per turn, not destroyed by battle" (Gyroid). */
 	void ConsumeBattleProtection(int32 Uid);
 
@@ -322,6 +332,8 @@ public:
 
 	/** Summon and activation locks. */
 	bool IsSummonLocked(EDuelOwner Side, bool bSpecial) const;
+	bool IsMonsterSetLocked(EDuelOwner Side) const;
+	bool IsFlipSummonLocked(EDuelOwner Side) const;
 
 	// Rules that face-up cards change for everyone (DAEffectRuntimeSpecials.cpp).
 	/** Attributes a card has besides the printed one, wherever it is. */
@@ -348,6 +360,8 @@ public:
 
 	int32 GetPromptCount() const { return PromptCount; }
 	int32 GetExecutedScriptCount() const { return ExecutedScripts; }
+	/** The effects that ran to their end in this duel. */
+	const TSet<FString>& GetExecutedScriptIds() const { return ExecutedScriptIds; }
 	int32 GetFailedScriptCount() const { return FailedScripts; }
 	void ResetTestStats();
 
@@ -457,6 +471,17 @@ private:
 	TSet<int32> SelfDestructUids;
 	/** Monsters that cannot attack up to and including this turn. */
 	TMap<int32, int32> AttackLockUntilTurn;
+	TMap<int32, int32> BattleKills;
+	/** Monsters whose player cannot change their position up to and including this turn (Goblin Attack Force). */
+	TMap<int32, int32> PositionLockUntilTurn;
+	/** Continuous: while one of these monsters is there, the attacker has to choose among them (Toon Monsters). */
+	TMap<int32, TArray<int32>> RequiredTargets;
+	/** Continuous: battle damage taken through these monsters also hits the other side (Relinquished). */
+	TSet<int32> ShareDamageUids;
+	/** Continuous: Spell and Trap effects cannot destroy these monsters (Exodia Necross). */
+	TSet<int32> SpellTrapProofUids;
+	/** Continuous: sides that cannot remove cards in a Graveyard from play (Kycoo). */
+	TSet<uint8> GraveBanishLockSides;
 	TSet<uint8> DrawLockSides;
 	/** Cards whose own effects stay negated until they are summoned again. */
 	TSet<int32> NegatedUids;
@@ -484,10 +509,19 @@ private:
 	TSet<uint8> CannotAttackDirectlySidesThisTurn;
 	TMap<uint8, int32> MaxAttackersPerSide;
 	TMap<uint8, int32> MaxAttackersThisTurn;
-	TSet<uint8> NormalSummonLockSides;
-	TSet<uint8> SpecialSummonLockSides;
-	TSet<uint8> ContinuousNormalSummonLockSides;
-	TSet<uint8> ContinuousSpecialSummonLockSides;
+	/** What each side may not do: Setting a monster is not a Summon, and a Flip Summon is its own kind. */
+	struct FSummonLocks
+	{
+		TSet<uint8> Normal;
+		TSet<uint8> Set;
+		TSet<uint8> Flip;
+		TSet<uint8> Special;
+
+		void Add(EDuelOwner Side, const FString& Mode);
+		void Reset() { Normal.Reset(); Set.Reset(); Flip.Reset(); Special.Reset(); }
+	};
+	FSummonLocks SummonLocks;
+	FSummonLocks ContinuousSummonLocks;
 	int32 LastRandomResult = 0;
 	/** Heads of the last coin toss, or the total of the last die roll. */
 	int32 LastOutcome = 0;
@@ -496,7 +530,7 @@ private:
 	/** How many cards the running script's last moving operation affected. */
 	int32 LastMovedCount = 0;
 	/** Copy of the running script's reference card, for "ref" filters. */
-	FDuelCard ReferenceCard;
+	mutable FDuelCard ReferenceCard;
 	int32 ReferenceCardAtk = 0;
 	/** Monsters handed back to their owner when this turn ends. */
 	TSet<int32> ControlReturnUids;
@@ -543,6 +577,7 @@ private:
 	int32 PromptCount = 0;
 	int32 ExecutedScripts = 0;
 	int32 FailedScripts = 0;
+	TSet<FString> ExecutedScriptIds;
 
 	FString ScriptKey(int32 SourceUid, const FDEffectScript& Script) const;
 	int32 FireEventInternal(const FDEffectEvent& Event, bool bRequireGraveyardDestination);
@@ -615,9 +650,13 @@ private:
 	bool CollectStepOptions(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
 		TArray<int32>& OutUids, int32& OutMin, int32& OutMax) const;
 	/** The picks for such a step: the stored choice, otherwise the best ranked cards. */
+	/** Kycoo: this side cannot remove that card from play while it lies in a Graveyard. */
+	bool IsBanishBlocked(const FDuelCard& Card, EDuelOwner Side) const;
 	bool ResolveStepSelector(const TSharedPtr<FJsonObject>& Step, const FDEffectContext& Context,
 		TArray<int32>& OutUids) const;
 	/** Asks the player which cards a step takes.  True when the script is suspended (or was resumed). */
+	/** Who picks the cards of one step: "chooser": "opponent" lets the other side do it. */
+	EDuelOwner StepChooser(const TSharedPtr<FJsonObject>& Step, EDuelOwner Controller) const;
 	bool RequestStepPick(const FDEffectContext& Context, const TSharedPtr<FJsonObject>& Step);
 	bool ResolveCostTargets(const TSharedPtr<FJsonObject>& Cost, const FDEffectContext& Context,
 		TArray<int32>& OutUids) const;
@@ -662,6 +701,9 @@ private:
 	bool ExecuteDiscard(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);
 	bool ExecuteSearch(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);
 	bool ExecuteMill(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);
+	/** Remembers whose Deck a card is taken from; ShuffleOpened shuffles those Decks afterwards. */
+	void NoteDeckOpened(int32 Uid, TSet<uint8>& Opened) const;
+	void ShuffleOpened(const TSet<uint8>& Opened);
 	bool ExecuteBanish(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);
 	bool ExecuteDestroy(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);
 	bool ExecuteSendToGrave(const TSharedPtr<FJsonObject>& Operation, const FDEffectContext& Context, FString& OutError);

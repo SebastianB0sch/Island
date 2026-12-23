@@ -1155,8 +1155,13 @@ FDEffectRuntimeSelfTestReport FDAEffectRuntimeSelfTest::Run(UCardDatabaseSubsyst
 		{
 			Runtime->RecomputeContinuous();
 			Runtime->OnBattleEnd();
+			Report.Check(Duel.FindMonster(BlueEyesUid)->Position == EDuelPosition::Attack,
+				TEXT("battle_position_lock mode=defense_at_end leaves a monster alone that did not attack"));
+			Runtime->RecomputeContinuous();
+			Duel.FindMonster(BlueEyesUid)->AttacksUsed = 1;
+			Runtime->OnBattleEnd();
 			const FDuelCard* BlueEyes = Duel.FindMonster(BlueEyesUid);
-			Report.Check(BlueEyes && BlueEyes->Position == EDuelPosition::Defense,
+			Report.Check(BlueEyes && BlueEyes->Position == EDuelPosition::Defense && Runtime->IsPositionChangeLocked(*BlueEyes),
 				TEXT("battle_position_lock mode=defense_at_end changes position after the Battle Phase"));
 		}
 	}

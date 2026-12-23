@@ -15,9 +15,19 @@
       "trigger": "on_activate",
       "operations": [
         {
+          "op": "tribute",
+          "target": "$target"
+        },
+        {
           "op": "destroy",
-          "target": "$target",
-          "reason": "Order to Charge"
+          "target": {
+            "zone": "opponent_monster",
+            "count": 1
+          },
+          "reason": "Order to Charge",
+          "if_last": {
+            "card_type": "Monster"
+          }
         }
       ],
       "duration": "instant",
@@ -25,32 +35,25 @@
       "spell_speed": 2,
       "once_per_turn": false,
       "condition": {
-        "count_zone": "self_monster",
-        "count_filter": {
+        "all": [
+          {
+            "custom": "can_tribute"
+          },
+          {
+            "count_zone": "opponent_monster",
+            "count_min": 1
+          }
+        ]
+      },
+      "target": {
+        "zone": "self_monster",
+        "count": 1,
+        "filter": {
           "card_type": "Normal Monster",
           "face_up": true,
           "token": false
-        },
-        "count_min": 1
-      },
-      "target": {
-        "zone": "opponent_monster",
-        "count": 1
-      },
-      "cost": [
-        {
-          "op": "tribute",
-          "target": {
-            "zone": "self_monster",
-            "count": 1,
-            "filter": {
-              "card_type": "Normal Monster",
-              "face_up": true,
-              "token": false
-            }
-          }
         }
-      ],
+      },
       "source_text": "Select 1 face-up Normal Monster (except a Token) on your side of the field when you activate this card. When this card resolves, offer the selected Normal Monster as a Tribute and destroy 1 monster on your opponent's side of the field."
     }
   ]

@@ -2,68 +2,94 @@
   "schema_version": 1,
   "id": "P051",
   "level": 3,
-  "title": "Trap Negation L3-1",
-  "template": "trap_negation",
+  "title": "Cavalry",
   "opponent": "mimicry",
-  "seed": 2051,
+  "seed": 1051,
   "turn_limit": 1,
-  "time_limit": 60,
+  "time_limit": 75,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
-    "hand": [],
+    "lp": 1000,
+    "hand": [
+      756,
+      757
+    ],
     "field": [
       {
-        "card_id": 40,
+        "card_id": 442,
         "position": "attack",
         "face_up": true
       }
     ],
-    "spell_traps": [
-      {
-        "card_id": 403,
-        "face_up": false,
-        "set_turn": 0
-      }
-    ],
+    "spell_traps": [],
     "graveyard": [],
-    "deck": [],
+    "deck": [
+      231
+    ],
     "extra": []
   },
   "opponent_state": {
-    "lp": 2400,
+    "lp": 900,
     "hand": [],
-    "field": [],
-    "spell_traps": [
+    "field": [
       {
-        "card_id": 421,
-        "face_up": false,
-        "set_turn": 0
+        "card_id": 502,
+        "position": "attack",
+        "face_up": true
       }
     ],
+    "spell_traps": [],
     "graveyard": [],
     "deck": [],
     "extra": []
   },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 756,
+      "choose": [
+        [
+          "757"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 757
+    },
+    {
       "action": "attack",
-      "attacker_card_id": 40,
+      "attacker_card_id": 442,
+      "target": 502,
+      "choose": [
+        [
+          "231"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 756,
+      "target": 502
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 231,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 160,
+    "dp": 180,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'trap_negation', level 3, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Seven Tools of the Bandit is already Set; the engine auto-negates Mirror Force when the lethal direct attack is declared.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_051",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       757
     ],
@@ -84,6 +110,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

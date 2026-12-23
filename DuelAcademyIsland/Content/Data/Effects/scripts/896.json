@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is Normal Summoned or Special Summoned successfully, you can add 1 Spell Card from your Graveyard to your hand. A monster that is destroyed by this monster as a result of battle is removed from play instead of going to the Graveyard. When this card is destroyed or removed from the field, it is removed from play.",
   "notes": [
-    "Hand-authored."
+    "It is removed from play however it leaves the field."
   ],
   "scripts": [
     {
@@ -26,7 +26,10 @@
       "once_per_turn": false,
       "condition": {
         "controller": "self",
-        "zone": "self_monster"
+        "zone": "self_monster",
+        "not": {
+          "summon_type": "flip"
+        }
       },
       "target": {
         "zone": "self_graveyard",

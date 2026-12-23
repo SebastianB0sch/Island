@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack",
+          "position": "choose",
           "to": "self",
           "mode": "ignore_summon_conditions"
         },

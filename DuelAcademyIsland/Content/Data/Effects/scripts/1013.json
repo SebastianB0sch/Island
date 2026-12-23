@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is destroyed and sent to the Graveyard as a result of battle, you can Special Summon 1 Dragon-Type monster with an ATK of 1500 or less to your side of the field from your Deck. Then shuffle your Deck.",
   "notes": [
-    "Recruits a Dragon monster with ATK <= 1500 in face-up Attack Position."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         },
         {
           "op": "shuffle",

@@ -17,7 +17,7 @@
         {
           "op": "inherent_special_summon",
           "target": "$self",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",
@@ -30,7 +30,7 @@
             "zone": "self_hand"
           },
           {
-            "hand_min": 2
+            "hand_min": 1
           }
         ]
       },

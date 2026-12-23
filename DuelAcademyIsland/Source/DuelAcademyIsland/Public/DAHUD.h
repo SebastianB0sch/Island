@@ -66,7 +66,7 @@ public:
 	bool StartExamTimedDuel(const FDuelScenario& Scenario, FString& OutError);
 	/** Starts the exam's practical duel with the player's active deck. */
 	bool StartExamPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
-		int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
+		int32 TurnLimit, float TimeLimitSeconds, const TArray<struct FDADuelGoal>& Goals, FString& OutError);
 	/** True while the timed puzzle or the practical duel is on screen. */
 	bool IsExamTimedDuelOpen() const;
 	bool ConsumeExamTimedDuelResult(FDAScenarioDuelResult& OutResult);

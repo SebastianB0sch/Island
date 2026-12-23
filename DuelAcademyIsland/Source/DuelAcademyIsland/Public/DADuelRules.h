@@ -263,6 +263,11 @@ struct FDuelScenarioCard
 	int32 ZoneIndex = INDEX_NONE;
 	bool bFaceDown = false;
 	bool bDefense = false;
+	/** A face-up Spell or Trap: the zone of the monster it is equipped to, or keeps on the field. */
+	int32 AttachedTo = INDEX_NONE;
+	/** The other duelist owns this card; its controller only took it. */
+	bool bStolen = false;
+	bool bSpecialSummoned = false;
 };
 
 /**
@@ -276,6 +281,9 @@ struct FDuelScenario
 	FString Name;
 	FString Objective;
 	FString Mode = TEXT("puzzle");
+	/** Who sits across the table; without a name the duel's own name is used. */
+	FString OpponentId;
+	FString OpponentName;
 
 	int32 PlayerLp = 8000;
 	int32 OpponentLp = 8000;
@@ -283,10 +291,12 @@ struct FDuelScenario
 	TArray<int32> PlayerDeck;
 	TArray<int32> PlayerGraveyard;
 	TArray<int32> PlayerExtra;
+	TArray<int32> PlayerBanished;
 	TArray<int32> OpponentHand;
 	TArray<int32> OpponentDeck;
 	TArray<int32> OpponentGraveyard;
 	TArray<int32> OpponentExtra;
+	TArray<int32> OpponentBanished;
 	TArray<FDuelScenarioCard> PlayerField;
 	TArray<FDuelScenarioCard> OpponentField;
 
@@ -294,6 +304,8 @@ struct FDuelScenario
 	float TimeLimitSeconds = 0.f;
 	bool bPlayerGoesFirst = true;
 	bool bDrawOnFirstTurn = false;
+	/** A timed duel opens in the Main Phase, on exactly the board it describes. */
+	bool bStartInMainPhase = false;
 	int32 Seed = 0;
 
 	// Practical-exam objective counters (0 = not required).
@@ -329,7 +341,7 @@ struct FDuelAiProfile
 	/** Taste per action kind: attack, direct_attack, removal, equip, burn, stall, ... */
 	TMap<FString, float> Weights;
 	/** ATK from which attacking an unknown Set monster is worth the risk. */
-	int32 AttackIntoSetAtk = 1900;
+	int32 AttackIntoSetAtk = 1200;
 	/** Minimum ATK gained over the best monster given up in a Tribute Summon. */
 	int32 TributeMinGain = 200;
 	/** Removal is kept for monsters at least this strong unless the board is lost without it. */
@@ -338,6 +350,8 @@ struct FDuelAiProfile
 	int32 HoldTrapLp = 2500;
 	bool bDirectAttackWhenLethal = true;
 	bool bRespectFaceDown = true;
+	/** Looks at the whole Battle Phase before the first attack: which monster takes which target, and is it enough to win? */
+	bool bPlanBattles = true;
 	TArray<FString> PreferredCards;
 	TArray<FString> AvoidCards;
 

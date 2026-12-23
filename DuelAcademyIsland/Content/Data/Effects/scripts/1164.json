@@ -51,7 +51,7 @@
       "duration": "instant",
       "optional": false,
       "spell_speed": 1,
-      "once_per_turn": true,
+      "once_per_turn": false,
       "condition": {
         "controller": "self",
         "face_up": true,

@@ -31,7 +31,7 @@
       "condition": {
         "all": [
           {
-            "hand_min": 2
+            "hand_min": 1
           },
           {
             "graveyard_min": 1

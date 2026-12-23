@@ -20,7 +20,9 @@
             "zone": "opponent_monster",
             "count": "all",
             "filter": {
-              "position": "defense"
+              "not": {
+                "position": "attack"
+              }
             }
           },
           "reason": "Tragedy"

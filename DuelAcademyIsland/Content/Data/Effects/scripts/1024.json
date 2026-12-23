@@ -47,7 +47,15 @@
           "face_up": true
         }
       },
-      "source_text": "Select 1 face-up \"Red-Eyes B. Dragon\" on your side of the field to activatre this card. Inflict damage to your opponent's Life Points equal to the original ATK of the selected \"Red-Eyes B. Dragon\". \"Red-Eyes B. Dragon\" cannot attack during the turn you use this card."
+      "source_text": "Select 1 face-up \"Red-Eyes B. Dragon\" on your side of the field to activatre this card. Inflict damage to your opponent's Life Points equal to the original ATK of the selected \"Red-Eyes B. Dragon\". \"Red-Eyes B. Dragon\" cannot attack during the turn you use this card.",
+      "condition": {
+        "count_zone": "self_monster",
+        "count_filter": {
+          "name": "Red-Eyes B. Dragon",
+          "has_attacked": true
+        },
+        "count_max": 0
+      }
     }
   ]
 }

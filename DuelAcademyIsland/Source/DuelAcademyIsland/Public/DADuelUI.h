@@ -93,6 +93,15 @@ struct FDAScenarioDuelResult
 	FDuelResultStats Stats;
 };
 
+/** Something the practical exam scores; the board shows how far the player is. */
+struct FDADuelGoal
+{
+	/** Objective id of the exam: battle, spells, traps, damage, fusion, ritual or special_summon. */
+	FString Id;
+	FString Label;
+	int32 Target = 0;
+};
+
 /**
  * Self-contained duel session: owns the deterministic rules engine and draws
  * the full Canvas board (deck picker, hand, field, piles, log, result).
@@ -156,7 +165,7 @@ public:
 	 * is held for ConsumeScenarioDuelResult, like a scenario's.
 	 */
 	bool StartPracticalDuel(const FString& OpponentId, const FString& OpponentName, const FString& OpponentDeckId,
-		const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, FString& OutError);
+		const FString& PlayerDeckId, int32 TurnLimit, float TimeLimitSeconds, const TArray<FDADuelGoal>& Goals, FString& OutError);
 	bool IsScenarioDuelActive() const { return bDuelScenarioActive; }
 	bool ConsumeScenarioDuelResult(FDAScenarioDuelResult& OutResult);
 	/** Records a cancelled duel as a loss, then closes the board. */
@@ -232,6 +241,16 @@ private:
 	void DrawDuelDeckSelect();
 	void DrawDuelActive();
 	void DrawDuelLog();
+	/** Exam duels: what is asked, the turns left and the clock, between the scoreboards. */
+	void DrawDuelExamBar();
+	/** Practical exam: every objective with its count so far. */
+	void DrawDuelGoals(float X, float Y, float W);
+	int32 GetDuelGoalCount(const FDADuelGoal& Goal) const;
+	FString GetOpponentPortraitId() const;
+	/** A timed duel that must be won this turn. */
+	bool IsTimedDuel() const;
+	/** Ends the turn; in the last turn of a timed duel only when asked twice. */
+	void RequestDuelEndTurn();
 	void DrawDuelHand(const FDuelSide& PlayerSide);
 	void DrawDuelCommandPanel(const FDuelSide& PlayerSide, const FDuelCard* Selected,
 		bool bPlayerTurn, bool bAiTurn, bool bChoicePending);
@@ -362,6 +381,9 @@ private:
 	bool bDuelScenarioActive = false;
 	bool bScenarioResultValid = false;
 	float DuelScenarioElapsed = 0.0f;
+	/** While above zero, END TURN gives a timed duel up. */
+	float DuelGiveUpTimer = 0.0f;
+	TArray<FDADuelGoal> DuelGoals;
 	FDAScenarioDuelResult ScenarioDuelResult;
 
 	/** True when the result screen should tell the story subsystem on close. */

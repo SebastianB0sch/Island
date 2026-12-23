@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This card cannot be Special Summoned unless \"Toon World\" is on your Field. If \"Toon World\" is destroyed, this card is also destroyed. If your opponent controls no Toon Monsters then this card can directly attack your opponent; if your opponent controls one or more Toon Monsters then choose a Toon Monster to attack. Also, this card receives 300 extra ATK for each \"Dark Magician\" and/or \"Magician of Black Chaos\" in your Graveyard and your opponent's Graveyard.",
   "notes": [
-    "When the opponent controls a Toon Monster this card attacks like any other monster instead of being forced to attack a Toon."
+    "While the opponent controls a face-up Toon Monster, only a Toon Monster can be attacked."
   ],
   "scripts": [
     {
@@ -41,7 +41,15 @@
           {
             "count_zone": "opponent_monster",
             "count_filter": {
-              "name_contains": "Toon"
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
             },
             "count_max": 0
           }
@@ -99,6 +107,40 @@
                 "name": "Magician of Black Chaos"
               }
             ]
+          }
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster"
+      },
+      "source_text": "This card cannot be Special Summoned unless \"Toon World\" is on your Field. If \"Toon World\" is destroyed, this card is also destroyed. If your opponent controls no Toon Monsters then this card can directly attack your opponent; if your opponent controls one or more Toon Monsters then choose a Toon Monster to attack. Also, this card receives 300 extra ATK for each \"Dark Magician\" and/or \"Magician of Black Chaos\" in your Graveyard and your opponent's Graveyard."
+    },
+    {
+      "id": "707_duty",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "must_target",
+          "target": {
+            "zone": "opponent_monster",
+            "count": "all",
+            "filter": {
+              "face_up": true,
+              "any": [
+                {
+                  "name_contains": "Toon"
+                },
+                {
+                  "name": "Manga Ryu-Ran"
+                }
+              ]
+            }
           }
         }
       ],

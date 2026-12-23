@@ -37,8 +37,15 @@
       "spell_speed": 2,
       "once_per_turn": false,
       "condition": {
-        "count_zone": "self_monster",
-        "count_max": 1
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_max": 1
+          },
+          {
+            "custom": "not_summoned_this_turn"
+          }
+        ]
       },
       "source_text": "When this card is activated, you cannot summon any monster in the same turn (including Flip Summon and Special Summon). Place 4 \"Sheep Token\" (Beast-Type/EARTH/1 Star/ATK 0/DEF 0) in Defense Position on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon."
     }

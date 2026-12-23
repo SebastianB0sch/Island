@@ -7,21 +7,24 @@
   "status": "scripted",
   "source_text": "During your Battle Phase only, increase the ATK of all monsters on your side of the field by 200 points.",
   "notes": [
-    "Applies at the controller's Battle Phase start and expires with the Battle Phase."
+    "The bonus follows the board: it lasts through the controller's Battle Phase while this card is face-up."
   ],
   "scripts": [
     {
       "id": "739_battle_phase_team_boost",
-      "trigger": "on_battle_start",
+      "trigger": "continuous",
       "operations": [
         {
           "op": "modify_atk",
-          "target": "$target",
+          "target": {
+            "zone": "self_monster",
+            "count": "all"
+          },
           "amount": 200,
           "mode": "flat"
         }
       ],
-      "duration": "until_end_of_battle_phase",
+      "duration": "while_face_up",
       "optional": false,
       "spell_speed": 1,
       "once_per_turn": false,
@@ -29,14 +32,8 @@
         "controller": "self",
         "face_up": true,
         "zone": "self_spell_trap",
-        "is_turn_player": true
-      },
-      "target": {
-        "zone": "all_monsters",
-        "count": "all",
-        "filter": {
-          "controller": "self"
-        }
+        "is_turn_player": true,
+        "phase": "battle"
       },
       "source_text": "During your Battle Phase only, increase the ATK of all monsters on your side of the field by 200 points."
     }

@@ -2,31 +2,59 @@
   "schema_version": 1,
   "id": "P039",
   "level": 2,
-  "title": "Special Summon L2-1",
-  "template": "special_summon",
+  "title": "Frog Chorus",
   "opponent": "mimicry",
-  "seed": 2039,
+  "seed": 1039,
   "turn_limit": 1,
-  "time_limit": 45,
+  "time_limit": 60,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      477
+      370,
+      1176,
+      1176,
+      1176,
+      1187
     ],
-    "field": [],
+    "field": [
+      {
+        "card_id": 450,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
     "spell_traps": [],
-    "graveyard": [
-      1
+    "graveyard": [],
+    "deck": [
+      1177,
+      1177,
+      19
     ],
-    "deck": [],
     "extra": []
   },
   "opponent_state": {
-    "lp": 3000,
+    "lp": 5700,
     "hand": [],
-    "field": [],
-    "spell_traps": [],
+    "field": [
+      {
+        "card_id": 1,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 159,
+        "position": "defense",
+        "face_up": true
+      }
+    ],
+    "spell_traps": [
+      {
+        "card_id": 421,
+        "face_up": false,
+        "set_turn": 0
+      }
+    ],
     "graveyard": [],
     "deck": [],
     "extra": []
@@ -34,11 +62,44 @@
   "solution": [
     {
       "action": "activate_spell",
-      "card_id": 477
+      "card_id": 370,
+      "choose": [
+        [
+          "1177",
+          "1177"
+        ]
+      ]
+    },
+    {
+      "action": "normal_summon",
+      "card_id": 1176,
+      "tribute_card_ids": [
+        450
+      ],
+      "choose": [
+        [
+          "1176",
+          "1176"
+        ]
+      ]
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 1187
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_card_id": 1176,
+      "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 1176,
+      "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 1176,
       "target": "direct"
     }
   ],
@@ -47,13 +108,13 @@
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'special_summon', level 2, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Premature Burial / Autonomous Action Unit revives a monster, then all available attackers deal exact damage.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_039",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       370,
       450,
@@ -80,6 +141,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

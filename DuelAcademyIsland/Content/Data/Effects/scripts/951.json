@@ -40,12 +40,24 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
-        "count_zone": "self_monster",
-        "count_filter": {
-          "name": "Blue-Eyes White Dragon",
-          "face_up": true
-        },
-        "count_min": 1
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Blue-Eyes White Dragon",
+              "face_up": true
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Blue-Eyes White Dragon",
+              "has_attacked": true
+            },
+            "count_max": 0
+          }
+        ]
       },
       "source_text": "You can only activate this card when there is a face-up \"Blue-Eyes White Dragon\" on your side of the field. Destroy all monsters on your opponent's side of the field. \"Blue-Eyes White Dragon\" cannot attack during the turn you activate this card."
     }

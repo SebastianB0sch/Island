@@ -46,14 +46,7 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
-        "all": [
-          {
-            "custom": "battle_involving_self"
-          },
-          {
-            "is_turn_player": true
-          }
-        ]
+        "custom": "damage_to_opponent"
       },
       "source_text": "When this card inflicts Battle Damage, draw 1 card."
     }

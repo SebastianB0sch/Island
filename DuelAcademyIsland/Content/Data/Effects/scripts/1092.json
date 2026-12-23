@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Tribute 1 \"Gearfried the Iron Knight\" on your side of the field to Special Summon 1 \"Gearfried the Swordmaster\" from your hand or Deck.",
   "notes": [
-    "Hand-authored."
+    "The Swordmaster comes from the hand or the Deck only."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": {
-            "zone": "self_hand_deck_graveyard",
+            "zone": "self_hand_deck",
             "count": 1,
             "filter": {
               "name": "Gearfried the Swordmaster"
@@ -33,11 +33,22 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
-        "count_zone": "self_monster",
-        "count_filter": {
-          "name": "Gearfried the Iron Knight"
-        },
-        "count_min": 1
+        "all": [
+          {
+            "count_zone": "self_monster",
+            "count_filter": {
+              "name": "Gearfried the Iron Knight"
+            },
+            "count_min": 1
+          },
+          {
+            "count_zone": "self_hand_deck",
+            "count_filter": {
+              "name": "Gearfried the Swordmaster"
+            },
+            "count_min": 1
+          }
+        ]
       },
       "cost": [
         {

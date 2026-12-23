@@ -709,6 +709,7 @@ FDuelAiProfile UDAOpponentSubsystem::MakeDuelAiProfile(const FDAIProfileDef& Def
 	Profile.HoldTrapLp = Threshold(TEXT("hold_trap_lp"), Profile.HoldTrapLp);
 	Profile.bDirectAttackWhenLethal = Flag(TEXT("direct_attack_when_lethal"), Profile.bDirectAttackWhenLethal);
 	Profile.bRespectFaceDown = Flag(TEXT("respect_face_down"), Profile.bRespectFaceDown);
+	Profile.bPlanBattles = Profile.Difficulty > 1;
 	Profile.PreferredCards = Definition.PreferredCardNames;
 	Profile.AvoidCards = Definition.AvoidCardNames;
 	return Profile;

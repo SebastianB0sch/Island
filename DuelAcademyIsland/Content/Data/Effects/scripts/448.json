@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card is sent to the Graveyard as a result of battle, increase your Life Points by 1000 points. You can also take cards of the same name from your Deck and Special Summon them to the field in face-down Defense Position. The Deck is then shuffled.",
   "notes": [
-    "Heal is mandatory; the same-name recruit is optional and uses face-down Defense."
+    "The Life Points are mandatory; the player chooses how many copies come, face-down."
   ],
   "scripts": [
     {
@@ -50,10 +50,14 @@
       "once_per_turn": false,
       "target": {
         "zone": "self_deck",
-        "count": "all",
+        "count": {
+          "min": 0,
+          "max": 3
+        },
         "filter": {
           "name": "Nimble Momonga"
-        }
+        },
+        "optional": true
       },
       "source_text": "Recruit all cards of the same name in face-down Defense Position.",
       "condition": {

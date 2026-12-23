@@ -14,6 +14,8 @@ namespace DADuelSystemsSelfTest
 		UCardDatabaseSubsystem* Db;
 		FDuelEngine Duel;
 		FDuelScenario Setup;
+		/** Names no card has: such a card is missing from the board, and a test of it proves nothing. */
+		inline static TArray<FString> UnknownCards;
 
 		FBoard(UCardDatabaseSubsystem* InDb, const TCHAR* Id) : Db(InDb), Duel(InDb, 4242)
 		{
@@ -30,6 +32,7 @@ namespace DADuelSystemsSelfTest
 			{
 				if (Pair.Value.Name == Name) return Pair.Key;
 			}
+			UnknownCards.AddUnique(Name);
 			return 0;
 		}
 
@@ -158,6 +161,86 @@ namespace DADuelSystemsSelfTest
 		bool Has(const TArray<FDuelCard>& Cards, const TCHAR* Name) const { return Find(Cards, Name) != 0; }
 	};
 
+	using FNames = std::initializer_list<const TCHAR*>;
+	using FCheck = TFunctionRef<void(bool, const FString&)>;
+
+	/** A board that is written down in one line. */
+	struct FCase : FBoard
+	{
+		explicit FCase(UCardDatabaseSubsystem* InDb) : FBoard(InDb, TEXT("ENGINE_CARD")) {}
+
+		FCase& Mine(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Player, N); return *this; }
+		FCase& MineDown(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Player, N, EDuelZone::Monster, true, true); return *this; }
+		FCase& MineSet(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Player, N, EDuelZone::SpellTrap, true); return *this; }
+		FCase& Theirs(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Opponent, N); return *this; }
+		FCase& TheirsUp(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Opponent, N, EDuelZone::Monster, false, true); return *this; }
+		FCase& TheirsDown(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Opponent, N, EDuelZone::Monster, true, true); return *this; }
+		FCase& TheirsSet(FNames Names) { for (const TCHAR* N : Names) Put(EDuelOwner::Opponent, N, EDuelZone::SpellTrap, true); return *this; }
+		FCase& Hand(FNames Names) { for (const TCHAR* N : Names) Setup.PlayerHand.Add(Card(N)); return *this; }
+		FCase& TheirHand(FNames Names) { for (const TCHAR* N : Names) Setup.OpponentHand.Add(Card(N)); return *this; }
+		FCase& Grave(FNames Names) { for (const TCHAR* N : Names) Setup.PlayerGraveyard.Add(Card(N)); return *this; }
+		FCase& TheirGrave(FNames Names) { for (const TCHAR* N : Names) Setup.OpponentGraveyard.Add(Card(N)); return *this; }
+		/** At the bottom of the Deck, so that it is not simply drawn. */
+		FCase& Deck(FNames Names) { for (const TCHAR* N : Names) Setup.PlayerDeck.Add(Card(N)); return *this; }
+		FCase& Extra(FNames Names) { for (const TCHAR* N : Names) Setup.PlayerExtra.Add(Card(N)); return *this; }
+		FCase& Go() { Start(); Settle(); return *this; }
+
+		int32 My(const TCHAR* Name) const { return Find(Me().Monsters, Name); }
+		int32 Their(const TCHAR* Name) const { return Find(Foe().Monsters, Name); }
+		int32 Def(const TCHAR* Name) const { const FDuelCard* C = Duel.FindMonster(My(Name)); return C ? Duel.GetDef(*C) : -1; }
+		bool Is(const TCHAR* Name, int32 WantAtk, int32 WantDef) const { return Atk(Me(), Name) == WantAtk && Def(Name) == WantDef; }
+
+		bool Flip(const TCHAR* Name) { FString E; return Duel.FlipSummon(My(Name), E); }
+		bool Use(const TCHAR* Name) { FString E; return Duel.ActivateMonsterEffect(My(Name), E); }
+		bool Special(const TCHAR* Name) { FString E; const bool b = Duel.SpecialSummon(Find(Me().Hand, Name), E); Settle(); return b; }
+		bool Normal(const TCHAR* Name, FNames Tributes = {})
+		{
+			TArray<int32> Uids;
+			for (const TCHAR* T : Tributes) Uids.Add(My(T));
+			FString E;
+			const bool b = Duel.NormalSummon(Find(Me().Hand, Name), Uids, false, E);
+			Settle();
+			return b;
+		}
+		/** Plays a card and points at these cards when it asks. */
+		bool CastAt(const TCHAR* Name, const TArray<int32>& Uids)
+		{
+			FString E;
+			const bool b = Duel.ActivateSpell(Find(Me().Hand, Name), E);
+			Pick(Uids);
+			Settle();
+			return b;
+		}
+		/** The opponent takes their turn; the first time this card may answer, it does. */
+		bool Answer(const TCHAR* Name)
+		{
+			Duel.EndTurn();
+			bool bDone = false;
+			for (int32 Guard = 0; Guard < 80 && !Duel.IsOver() && (Duel.HasPendingChoice() || Duel.IsAwaitingAi()); ++Guard)
+			{
+				const FDuelChoiceRequest* R = Duel.GetPendingChoice();
+				if (!R) { Duel.RunOpponentTurn(); continue; }
+				if (R->Type != EDuelChoiceType::ChainResponse) { Duel.AutoAnswerPendingChoice(); continue; }
+				int32 Uid = Find(Me().Spells, Name);
+				if (!Uid) Uid = My(Name);
+				if (!Uid) Uid = Find(Me().Hand, Name);
+				if (!bDone && Uid && Offers(Uid)) bDone = Pick({ Uid });
+				else Choose(FDuelEngine::ResponsePassOptionId);
+			}
+			return bDone;
+		}
+		int32 MyCount() const { return Count(Me().Monsters); }
+		int32 TheirCount() const { return Count(Foe().Monsters); }
+		int32 MySpells() const { return Count(Me().Spells); }
+		int32 TheirSpells() const { return Count(Foe().Spells); }
+	};
+
 	/** One question per scripted card (DADuelCardScriptSelfTest.cpp). */
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check);
+
+	/** The same for the cards the engine knows without a script (DADuelEngineCardSelfTest.cpp). */
+	void TestEngineCards(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check);
+
+	/** Fine print: how many cards, whose choice, which position, how long (DADuelCardRulingSelfTest.cpp). */
+	void TestCardRulings(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check);
 }

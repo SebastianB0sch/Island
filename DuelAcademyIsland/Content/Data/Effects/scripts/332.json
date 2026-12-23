@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Relinquished\". You may use this effect only once per turn and can equip \"Relinquished\" with only 1 monster at a time. When your opponent's monster attacks this monster with an ATK higher than \"Relinquished\", the equipped monster is destroyed instead of \"Relinquished\". Any Life Point damage you receive from the attacking monster when \"Relinquished\" is equipped is also inflicted on your opponent.",
   "notes": [
-    "The shared battle damage is not applied."
+    "Battle damage from an attacking monster is shared only while a monster is equipped."
   ],
   "scripts": [
     {
@@ -72,6 +72,37 @@
         "controller": "self",
         "face_up": true,
         "zone": "self_monster"
+      },
+      "source_text": "This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Relinquished\". You may use this effect only once per turn and can equip \"Relinquished\" with only 1 monster at a time. When your opponent's monster attacks this monster with an ATK higher than \"Relinquished\", the equipped monster is destroyed instead of \"Relinquished\". Any Life Point damage you receive from the attacking monster when \"Relinquished\" is equipped is also inflicted on your opponent."
+    },
+    {
+      "id": "332_share",
+      "trigger": "continuous",
+      "operations": [
+        {
+          "op": "share_battle_damage"
+        }
+      ],
+      "duration": "while_face_up",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "controller": "self",
+            "face_up": true,
+            "zone": "self_monster"
+          },
+          {
+            "count_zone": "all_spell_traps",
+            "count_filter": {
+              "custom": "equipped_to_source",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
       },
       "source_text": "This monster can take on the ATK and DEF of 1 opponent's monster on the field (a face-down monster results in an ATK and DEF of 0). Treat the selected monster as an Equip Spell Card and use it to equip \"Relinquished\". You may use this effect only once per turn and can equip \"Relinquished\" with only 1 monster at a time. When your opponent's monster attacks this monster with an ATK higher than \"Relinquished\", the equipped monster is destroyed instead of \"Relinquished\". Any Life Point damage you receive from the attacking monster when \"Relinquished\" is equipped is also inflicted on your opponent."
     }

@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Pay 1000 Life Points to Special Summon 1 level 6 or lower Fusion Monster from your Fusion Deck in face-up Attack or Defense Position. That Fusion Monster cannot attack your opponent's Life Points directly, and is returned to your Fusion Deck at the end of the turn.",
   "notes": [
-    "The Fusion Monster's ban on direct attacks is not enforced."
+    "The Fusion Monster returns to the Extra Deck in the End Phase."
   ],
   "scripts": [
     {
@@ -27,6 +27,11 @@
           "position": "choose",
           "to": "self",
           "mode": "ignore_summon_conditions"
+        },
+        {
+          "op": "attack_lock",
+          "target": "$last",
+          "mode": "cannot_attack_directly"
         },
         {
           "op": "destroy_at_end",

@@ -2,24 +2,48 @@
   "schema_version": 1,
   "id": "P047",
   "level": 3,
-  "title": "Ritual Summon L3-1",
-  "template": "ritual_summon",
+  "title": "Second Service",
   "opponent": "mimicry",
-  "seed": 2047,
+  "seed": 1047,
   "turn_limit": 1,
-  "time_limit": 65,
+  "time_limit": 75,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      843,
-      841,
-      2,
-      165
+      367,
+      332,
+      1026
     ],
     "field": [
       {
-        "card_id": 749,
+        "card_id": 615,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
+    "spell_traps": [
+      {
+        "card_id": 497,
+        "face_up": false,
+        "set_turn": 0
+      }
+    ],
+    "graveyard": [],
+    "deck": [],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 4100,
+    "hand": [],
+    "field": [
+      {
+        "card_id": 348,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 655,
         "position": "attack",
         "face_up": true
       }
@@ -29,43 +53,66 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 4300,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
       "action": "activate_spell",
-      "card_id": 843
+      "card_id": 367,
+      "choose": [
+        [
+          "615"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 332,
+      "choose": [
+        [
+          "foe:348"
+        ]
+      ]
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 1026,
+      "choose": [
+        [
+          "332"
+        ]
+      ]
+    },
+    {
+      "action": "activate_trap",
+      "card_id": 497,
+      "choose": [
+        [
+          "615"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 841,
-      "target": "direct"
+      "attacker_card_id": 615,
+      "target": 655
     },
     {
       "action": "attack",
-      "attacker_card_id": 749,
+      "attacker_card_id": 332,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 160,
+    "dp": 180,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'ritual_summon', level 3, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction. P047's field body is Level 5 so A04's lowest-level ritual tribute selection cannot consume it.",
-  "notes": "Ritual Summon Legendary Flame Lord with Incandescent Ordeal, then attack for exact LP. The field body is Level 5; the two Level 4 hand monsters are the deterministic ritual tributes.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_047",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       332,
       348,
@@ -97,6 +144,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

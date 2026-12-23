@@ -33,6 +33,8 @@ SOURCES = [
     "DADuelResponseSelfTest",
     "DADuelSystemsSelfTest",
     "DADuelCardScriptSelfTest",
+    "DADuelEngineCardSelfTest",
+    "DADuelCardRulingSelfTest",
     "DADuelRulesSelfTest",
     "DADuelistAI",
     "DAEffectRuntime",
@@ -106,7 +108,7 @@ def stage(out: Path) -> list[Path]:
         queue += re.findall(r'^\s*#include\s+"([^"]+)"', text, re.M)
     for name in forwards:
         _write(src / name, '#pragma once\n#include "UnrealShim.h"\n')
-    for path in list((HERE / "ue").glob("UnrealShim.*")) + [HERE / "duel_runner.cpp", HERE / "duel_ui_host.cpp"]:
+    for path in list((HERE / "ue").glob("UnrealShim.*")) + [HERE / "duel_runner.cpp", HERE / "duel_ui_host.cpp", HERE / "duel_coverage.cpp", HERE / "duel_arena.cpp"]:
         _write(src / path.name, path.read_text(encoding="utf-8"))
     return sorted(src.glob("*.cpp"))
 

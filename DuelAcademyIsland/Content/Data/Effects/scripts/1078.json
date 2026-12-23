@@ -26,6 +26,12 @@
       "spell_speed": 1,
       "once_per_turn": false,
       "condition": {
+        "source": {
+          "controller": "self",
+          "face_up": true,
+          "zone": "self_monster"
+        },
+        "field_scan": true,
         "monster_type": "Beast"
       },
       "source_text": "As long as this card remains face-up on the field, each time a Beast-Type monster(s) on the field is destroyed, increase the ATK of this card by 500 points."

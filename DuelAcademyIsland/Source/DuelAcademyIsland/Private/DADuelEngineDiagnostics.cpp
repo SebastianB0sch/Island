@@ -6,6 +6,7 @@
 // unchanged by the move.
 
 #include "DADuelEngine.h"
+#include "DAPuzzleRuntime.h"
 #include "DAEffectRuntime.h"
 
 #include "DACardRecords.h"
@@ -302,26 +303,6 @@ namespace
 		return Default;
 	}
 
-	int32 SelfTestReadInt(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field, int32 Default = 0)
-	{
-		int32 Value = Default;
-		if (Object.IsValid())
-		{
-			Object->TryGetNumberField(Field, Value);
-		}
-		return Value;
-	}
-
-	bool SelfTestReadBool(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field, bool bDefault = false)
-	{
-		bool bValue = bDefault;
-		if (Object.IsValid())
-		{
-			Object->TryGetBoolField(Field, bValue);
-		}
-		return bValue;
-	}
-
 	void SelfTestReadIntArray(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field, TArray<int32>& OutValues)
 	{
 		OutValues.Reset();
@@ -416,85 +397,6 @@ namespace
 			}
 		}
 		return false;
-	}
-
-	FDuelScenario SelfTestBuildPuzzleScenario(const TSharedPtr<FJsonObject>& Puzzle)
-	{
-		FDuelScenario Scenario;
-		Scenario.Id = SelfTestReadString(Puzzle, TEXT("id"));
-		Scenario.Name = SelfTestReadString(Puzzle, TEXT("title"));
-		Scenario.Mode = TEXT("puzzle");
-		Scenario.Seed = SelfTestReadInt(Puzzle, TEXT("seed"));
-		Scenario.TurnLimit = SelfTestReadInt(Puzzle, TEXT("turn_limit"));
-		Scenario.TimeLimitSeconds = static_cast<float>(SelfTestReadInt(Puzzle, TEXT("time_limit")));
-		Scenario.bPlayerGoesFirst = true;
-		Scenario.bDrawOnFirstTurn = false;
-
-		auto ReadSide = [&](const TCHAR* SideField, int32& OutLp, TArray<int32>& Hand,
-			TArray<int32>& Deck, TArray<int32>& Graveyard, TArray<int32>& Extra,
-			TArray<FDuelScenarioCard>& OutField)
-		{
-			const TSharedPtr<FJsonObject>* SideObject = nullptr;
-			if (!Puzzle.IsValid() || !Puzzle->TryGetObjectField(SideField, SideObject)
-				|| !SideObject || !SideObject->IsValid())
-			{
-				return;
-			}
-			const TSharedPtr<FJsonObject> Side = *SideObject;
-			OutLp = SelfTestReadInt(Side, TEXT("lp"), OutLp);
-			SelfTestReadIntArray(Side, TEXT("hand"), Hand);
-			SelfTestReadIntArray(Side, TEXT("deck"), Deck);
-			SelfTestReadIntArray(Side, TEXT("graveyard"), Graveyard);
-			SelfTestReadIntArray(Side, TEXT("extra"), Extra);
-
-			const TArray<TSharedPtr<FJsonValue>>* FieldValues = nullptr;
-			if (Side->TryGetArrayField(TEXT("field"), FieldValues) && FieldValues)
-			{
-				for (int32 I = 0; I < FieldValues->Num(); ++I)
-				{
-					const TSharedPtr<FJsonValue>& Value = (*FieldValues)[I];
-					const TSharedPtr<FJsonObject> Entry = Value.IsValid() ? Value->AsObject() : nullptr;
-					if (!Entry.IsValid())
-					{
-						continue;
-					}
-					FDuelScenarioCard Spec;
-					Spec.CardId = SelfTestReadInt(Entry, TEXT("card_id"));
-					Spec.Zone = EDuelZone::Monster;
-					Spec.ZoneIndex = I;
-					Spec.bFaceDown = !SelfTestReadBool(Entry, TEXT("face_up"), true);
-					Spec.bDefense = SelfTestReadString(Entry, TEXT("position"), TEXT("attack")).Equals(
-						TEXT("defense"), ESearchCase::IgnoreCase);
-					OutField.Add(Spec);
-				}
-			}
-
-			const TArray<TSharedPtr<FJsonValue>>* SpellValues = nullptr;
-			if (Side->TryGetArrayField(TEXT("spell_traps"), SpellValues) && SpellValues)
-			{
-				for (int32 I = 0; I < SpellValues->Num(); ++I)
-				{
-					const TSharedPtr<FJsonValue>& Value = (*SpellValues)[I];
-					const TSharedPtr<FJsonObject> Entry = Value.IsValid() ? Value->AsObject() : nullptr;
-					if (!Entry.IsValid())
-					{
-						continue;
-					}
-					FDuelScenarioCard Spec;
-					Spec.CardId = SelfTestReadInt(Entry, TEXT("card_id"));
-					Spec.Zone = EDuelZone::SpellTrap;
-					Spec.ZoneIndex = I;
-					Spec.bFaceDown = !SelfTestReadBool(Entry, TEXT("face_up"), false);
-					OutField.Add(Spec);
-				}
-			}
-		};
-
-		ReadSide(TEXT("player"), Scenario.PlayerLp, Scenario.PlayerHand, Scenario.PlayerDeck,
-			Scenario.PlayerGraveyard, Scenario.PlayerExtra, Scenario.PlayerField);
-		ReadSide(TEXT("opponent_state"), Scenario.OpponentLp, Scenario.OpponentHand, Scenario.OpponentDeck,
-			Scenario.OpponentGraveyard, Scenario.OpponentExtra, Scenario.OpponentField);
-		return Scenario;
 	}
 }
 
@@ -625,8 +527,7 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 	}
 
 	// Puzzle boards are fixed scenarios, not 40-card constructed decks.  They
-	// are still checked for known ids, copy/limit legality and a legal win
-	// condition, then actually constructed through StartScenario.
+	// are still checked for known ids and copy limits, then actually constructed through StartScenario.
 	{
 		const FString PuzzleDir = FPaths::ProjectContentDir() / TEXT("Data/Puzzles");
 		TArray<FString> Files;
@@ -638,58 +539,44 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 		for (const FString& File : Files)
 		{
 			++PuzzleTotal;
-			TSharedPtr<FJsonObject> Root;
+			FDAPuzzleDefinition Puzzle;
+			FDuelScenario Scenario;
 			FString LoadError;
 			TArray<FString> Errors;
-			if (!SelfTestLoadJsonObject(PuzzleDir / File, Root, LoadError))
+			if (!FDAPuzzleRuntime::LoadPuzzleFile(PuzzleDir / File, Puzzle, LoadError)
+				|| !FDAPuzzleRuntime::BuildScenario(Puzzle, Scenario, LoadError))
 			{
 				Errors.Add(LoadError);
 			}
 			else
 			{
-				const FDuelScenario Scenario = SelfTestBuildPuzzleScenario(Root);
-				TArray<int32> PlayerIds = Scenario.PlayerHand;
-				PlayerIds.Append(Scenario.PlayerDeck);
-				PlayerIds.Append(Scenario.PlayerGraveyard);
-				PlayerIds.Append(Scenario.PlayerExtra);
-				for (const FDuelScenarioCard& Spec : Scenario.PlayerField)
+				// The copy limits hold for each duelist's own cards; a stolen
+				// monster belongs to the other one.
+				TMap<int32, int32> Counts[2];
+				auto Count = [&](int32 Seat, int32 CardId)
 				{
-					PlayerIds.Add(Spec.CardId);
+					if (!Database->FindCard(CardId)) Errors.Add(FString::Printf(TEXT("unknown card %d"), CardId));
+					++Counts[Seat].FindOrAdd(CardId);
+				};
+				for (const TArray<int32>* Zone : { &Scenario.PlayerHand, &Scenario.PlayerDeck, &Scenario.PlayerGraveyard, &Scenario.PlayerExtra })
+				{
+					for (int32 CardId : *Zone) Count(0, CardId);
 				}
-				TArray<int32> AllIds = PlayerIds;
-				AllIds.Append(Scenario.OpponentHand);
-				AllIds.Append(Scenario.OpponentDeck);
-				AllIds.Append(Scenario.OpponentGraveyard);
-				AllIds.Append(Scenario.OpponentExtra);
-				for (const FDuelScenarioCard& Spec : Scenario.OpponentField)
+				for (const TArray<int32>* Zone : { &Scenario.OpponentHand, &Scenario.OpponentDeck, &Scenario.OpponentGraveyard, &Scenario.OpponentExtra })
 				{
-					AllIds.Add(Spec.CardId);
+					for (int32 CardId : *Zone) Count(1, CardId);
 				}
-
-				TMap<int32, int32> Counts;
-				for (int32 CardId : AllIds)
+				for (const FDuelScenarioCard& Spec : Scenario.PlayerField) Count(Spec.bStolen ? 1 : 0, Spec.CardId);
+				for (const FDuelScenarioCard& Spec : Scenario.OpponentField) Count(Spec.bStolen ? 0 : 1, Spec.CardId);
+				for (const TMap<int32, int32>& SeatCounts : Counts)
 				{
-					if (CardId <= 0)
+					for (const TPair<int32, int32>& Pair : SeatCounts)
 					{
-						Errors.Add(TEXT("board contains an invalid card id"));
-						continue;
-					}
-					if (!Database->FindCard(CardId))
-					{
-						Errors.Add(FString::Printf(TEXT("unknown card %d"), CardId));
-					}
-					++Counts.FindOrAdd(CardId);
-				}
-				for (const TPair<int32, int32>& Pair : Counts)
-				{
-					const int32 Limit = FMath::Min(GateBanned.GetLimit(Pair.Key), GateBanned.MaxCopies);
-					if (Limit == 0)
-					{
-						Errors.Add(FString::Printf(TEXT("banned card %d"), Pair.Key));
-					}
-					else if (Pair.Value > Limit)
-					{
-						Errors.Add(FString::Printf(TEXT("card %d has %d copies; limit %d"), Pair.Key, Pair.Value, Limit));
+						// The original's puzzles use forbidden cards (Dark Hole, Snatch Steal).
+						if (Pair.Value > GateBanned.MaxCopies)
+						{
+							Errors.Add(FString::Printf(TEXT("card %d has %d copies; limit %d"), Pair.Key, Pair.Value, GateBanned.MaxCopies));
+						}
 					}
 				}
 				if (Scenario.PlayerExtra.Num() > GateBanned.MaxExtra)
@@ -1009,7 +896,7 @@ FString FDuelEngine::RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterati
 	}
 
 	const double ElapsedSeconds = FPlatformTime::Seconds() - StartSeconds;
-	const bool bEnginePass = Stalls == 0 && GamesWithErrors == 0;
+	const bool bEnginePass = Stalls == 0 && GamesWithErrors == 0 && ConstructedPass == ConstructedTotal && PuzzlePass == PuzzleTotal;
 	return FString::Printf(
 		TEXT("Duel self-test: %d iterations, %d player wins, %d opponent wins, %d draws, %d stalls, average turns %.1f, ")
 		TEXT("invariant failures %d, gate deck failures %d, deck audit %d/%d, puzzle audit %d/%d, elapsed %.1fs, RESULT %s"),
@@ -1056,7 +943,43 @@ namespace
 	}
 }
 
-FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks)
+int32 FDuelEngine::PlayAiDuel(UCardDatabaseSubsystem* Database, const FDuelScenario& Setup,
+	const FDuelAiProfile& PlayerSeat, const FDuelAiProfile& OpponentSeat)
+{
+	FDuelEngine Duel(Database, Setup.Seed);
+	Duel.SetAutoAnswerAllChoices(true);
+	Duel.SetAiProfile(EDuelOwner::Player, PlayerSeat);
+	Duel.SetAiProfile(EDuelOwner::Opponent, OpponentSeat);
+	FString Error;
+	if (!Duel.StartScenario(Setup, Error)) return 0;
+	for (int32 Step = 0; Step < SelfTestMaxSteps && !Duel.IsOver(); ++Step)
+	{
+		if (Duel.GetActiveSide() == EDuelOwner::Player && !Duel.bAiTurnPending)
+		{
+			Duel.AiPlayMainPhase();
+			if (Duel.AiWantsBattlePhase())
+			{
+				Duel.EnterBattlePhase();
+				Duel.AiPlayBattlePhase();
+				Duel.EndBattlePhase();
+				Duel.AiPlayMainPhase();
+			}
+			if (!Duel.IsOver() && Duel.IsPlayerTurn()) Duel.AiDiscardToLimit();
+			Duel.EndTurn();
+		}
+		else
+		{
+			Duel.bAiTurnPending = true;
+			Duel.RunOpponentTurn();
+		}
+	}
+	EDuelOwner WinnerSide = EDuelOwner::Opponent;
+	if (!Duel.IsOver() || Duel.IsDraw() || !Duel.TryGetWinner(WinnerSide)) return 0;
+	return WinnerSide == EDuelOwner::Player ? 1 : -1;
+}
+
+FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks,
+	TFunction<void(int32, FRandomStream&, FDuelScenario&)> Deal, TFunction<void(const FDuelEngine&)> OnFinished)
 {
 	if (!Database)
 	{
@@ -1076,7 +999,7 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 	{
 		FDuelEngine Duel(Database, 9000 + Game * 13);
 		FRandomStream Rng(777 + Game);
-		if (bRandomDecks)
+		if (bRandomDecks || Deal)
 		{
 			FDuelScenario Setup;
 			Setup.Id = TEXT("random_decks");
@@ -1084,8 +1007,15 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 			Setup.Mode = TEXT("duel");
 			Setup.bDrawOnFirstTurn = true;
 			Setup.Seed = 9000 + Game * 13;
-			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.PlayerDeck, Setup.PlayerExtra, Setup.PlayerHand);
-			BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.OpponentDeck, Setup.OpponentExtra, Setup.OpponentHand);
+			if (Deal)
+			{
+				Deal(Game, Rng, Setup);
+			}
+			else
+			{
+				BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.PlayerDeck, Setup.PlayerExtra, Setup.PlayerHand);
+				BuildRandomDeck(*Database, Duel.EffectRuntime.Get(), Rng, Setup.OpponentDeck, Setup.OpponentExtra, Setup.OpponentHand);
+			}
 			FString StartError;
 			if (!Duel.StartScenario(Setup, StartError))
 			{
@@ -1205,9 +1135,10 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 				}
 				for (const FDuelCard& Card : Duel.Player.Spells)
 				{
-					if (Card.IsValid() && Duel.GetSpellTrapActions(Card.Uid).Num() > 0)
+					const TArray<FDuelActionInfo> Offered = Card.IsValid() ? Duel.GetSpellTrapActions(Card.Uid) : TArray<FDuelActionInfo>();
+					if (Offered.Num() > 0)
 					{
-						Candidates.Add({ EDuelAction::ActivateTrap, Card.Uid, 0, true });
+						Candidates.Add({ Offered[0].Action == EDuelAction::ActivateEffect ? EDuelAction::ActivateEffect : EDuelAction::ActivateTrap, Card.Uid, 0, true });
 					}
 				}
 				if (Duel.Player.Field.IsValid() && Duel.GetSpellTrapActions(Duel.Player.Field.Uid).Num() > 0)
@@ -1335,6 +1266,7 @@ FString FDuelEngine::RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, in
 		{
 			UE_LOG(LogDuelAcademyIsland, Warning, TEXT("Interactive self-test game %d: still running at turn %d."), Game, Duel.GetTurnNumber());
 		}
+		if (OnFinished) OnFinished(Duel);
 		if (Duel.EffectRuntime.IsValid())
 		{
 			ScriptsRun += Duel.EffectRuntime->GetExecutedScriptCount();

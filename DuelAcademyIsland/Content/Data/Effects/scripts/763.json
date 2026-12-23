@@ -39,7 +39,7 @@
         {
           "op": "special_summon",
           "target": {
-            "zone": "self_hand_deck_graveyard",
+            "zone": "self_hand_deck",
             "count": 1,
             "filter": {
               "name": "Blue-Eyes White Dragon"

@@ -2,22 +2,29 @@
   "schema_version": 1,
   "id": "P075",
   "level": 4,
-  "title": "Piercing L4-1",
-  "template": "piercing",
+  "title": "A Costly Guard",
   "opponent": "mimicry",
-  "seed": 2075,
+  "seed": 1075,
   "turn_limit": 1,
-  "time_limit": 80,
+  "time_limit": 90,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 2000,
     "hand": [
-      117,
-      593
+      724,
+      1188,
+      744,
+      746,
+      19
     ],
     "field": [
       {
-        "card_id": 655,
+        "card_id": 449,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 449,
         "position": "attack",
         "face_up": true
       }
@@ -25,50 +32,103 @@
     "spell_traps": [],
     "graveyard": [],
     "deck": [],
-    "extra": []
+    "extra": [
+      747
+    ]
   },
   "opponent_state": {
-    "lp": 1200,
+    "lp": 2000,
     "hand": [],
     "field": [
       {
-        "card_id": 37,
-        "position": "defense",
+        "card_id": 811,
+        "position": "attack",
         "face_up": true
       }
     ],
-    "spell_traps": [],
+    "spell_traps": [
+      {
+        "card_id": 420,
+        "face_up": false,
+        "set_turn": 0
+      }
+    ],
     "graveyard": [],
     "deck": [],
     "extra": []
   },
   "solution": [
     {
-      "action": "activate_spell",
-      "card_id": 117
+      "action": "normal_summon",
+      "card_id": 724
     },
     {
       "action": "activate_spell",
-      "card_id": 593
+      "card_id": 1188,
+      "choose": [
+        [
+          "744",
+          "746"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 655,
-      "target": 37
+      "attacker_card_id": 449,
+      "target": 811,
+      "choose": [
+        [
+          "746"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 449,
+      "target": 811,
+      "choose": [
+        [
+          "744"
+        ]
+      ]
+    },
+    {
+      "action": "main_phase_2"
+    },
+    {
+      "action": "contact_fusion",
+      "card_id": 724,
+      "choose": [
+        [
+          "747"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 747,
+      "choose": [
+        [
+          "19"
+        ],
+        [
+          "foe:811"
+        ]
+      ]
     }
   ],
   "reward": {
-    "dp": 180,
+    "dp": 220,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'piercing', level 4, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Spear Dragon's built-in piercing damage, boosted by the equipped cards, deals exact battle damage to the Defense Position monster.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_075",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       449,
       724,
@@ -93,6 +153,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

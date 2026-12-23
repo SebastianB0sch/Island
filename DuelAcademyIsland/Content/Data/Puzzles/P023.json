@@ -2,21 +2,38 @@
   "schema_version": 1,
   "id": "P023",
   "level": 2,
-  "title": "Tribute Summon L2-1",
-  "template": "tribute_summon",
+  "title": "Riddle of the Empty Hand",
   "opponent": "mimicry",
-  "seed": 2023,
+  "seed": 1023,
   "turn_limit": 1,
-  "time_limit": 45,
+  "time_limit": 60,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 2000,
     "hand": [
-      363
+      431,
+      699
     ],
     "field": [
       {
-        "card_id": 2,
+        "card_id": 696,
+        "position": "defense",
+        "face_up": false
+      }
+    ],
+    "spell_traps": [],
+    "graveyard": [],
+    "deck": [],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 3100,
+    "hand": [
+      31
+    ],
+    "field": [
+      {
+        "card_id": 1,
         "position": "attack",
         "face_up": true
       }
@@ -26,26 +43,27 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 2500,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
+      "action": "flip_summon",
+      "card_id": 696
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 431
+    },
+    {
       "action": "normal_summon",
-      "card_id": 363,
-      "tribute_card_ids": [
-        2
-      ]
+      "card_id": 699
     },
     {
       "action": "attack",
-      "attacker_card_id": 363,
+      "attacker_card_id": 699,
+      "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 696,
       "target": "direct"
     }
   ],
@@ -54,13 +72,13 @@
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'tribute_summon', level 2, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Tribute Mystical Elf for Cyber-Tech Alligator, then attack for exactly 2500.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_023",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       431,
       696,
@@ -83,6 +101,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

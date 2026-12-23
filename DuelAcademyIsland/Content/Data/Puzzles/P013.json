@@ -2,60 +2,88 @@
   "schema_version": 1,
   "id": "P013",
   "level": 1,
-  "title": "Pendant Overrun",
+  "title": "Do Not Press",
   "opponent": "mimicry",
   "seed": 1013,
   "turn_limit": 1,
   "time_limit": 45,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1000,
     "hand": [
-      117
+      787,
+      1138
     ],
-    "field": [
-      {
-        "card_id": 363,
-        "position": "attack",
-        "face_up": true
-      }
-    ],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
-  "opponent_state": {
-    "lp": 3000,
-    "hand": [],
     "field": [],
     "spell_traps": [],
     "graveyard": [],
     "deck": [],
     "extra": []
   },
+  "opponent_state": {
+    "lp": 1000,
+    "hand": [],
+    "field": [
+      {
+        "card_id": 348,
+        "position": "attack",
+        "face_up": true,
+        "special_summoned": true
+      },
+      {
+        "card_id": 87,
+        "position": "defense",
+        "face_up": false
+      }
+    ],
+    "spell_traps": [
+      {
+        "card_id": 477,
+        "face_up": true,
+        "set_turn": 0,
+        "attached_to": 0
+      }
+    ],
+    "graveyard": [],
+    "deck": [],
+    "extra": []
+  },
   "solution": [
     {
-      "action": "activate_spell",
-      "card_id": 117
+      "action": "normal_summon",
+      "card_id": 787
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 787,
+      "choose": [
+        [
+          "foe:477"
+        ]
+      ]
+    },
+    {
+      "action": "set_spell_trap",
+      "card_id": 1138
     },
     {
       "action": "attack",
-      "attacker_card_id": 363,
-      "target": "direct"
+      "attacker_card_id": 787,
+      "target": 87
     }
   ],
   "reward": {
-    "dp": 120,
+    "dp": 100,
     "cards": []
   },
-  "confidence": "high",
-  "source": "Engine-ready authored setup/solution for this pass; canonical A01 solution is in canon_reference. No decoded GBA fixed-board table was available when this script was authored.",
-  "notes": "Black Pendant gives +500 ATK, turning 2500 into exactly 3000.",
+  "engine_ready": true,
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_013",
-    "setup_status": "unknown in A01; this pass ships an engine-ready authored setup",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       348,
       477,
@@ -79,7 +107,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution is recorded for traceability. The fixed board, time limit and reward below are authored and may need revision when A01 publishes the original setup."
-  },
-  "engine_ready": true
+    "note": "The solution is the original's; the board, time limit and reward are not."
+  }
 }

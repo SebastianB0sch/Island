@@ -3,6 +3,7 @@
 #include "DAExamUI.h"
 
 #include "DACalendarSubsystem.h"
+#include "DADuelUI.h"
 #include "DAHUD.h"
 #include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
@@ -560,9 +561,14 @@ void FDAExamUI::LaunchPracticalDuel()
 		return;
 	}
 	const FString OpponentId = Exam->GetPracticalOpponent();
+	TArray<FDADuelGoal> Goals;
+	for (const FDAExamPracticalObjective& Objective : Exam->GetPracticalObjectives())
+	{
+		Goals.Add({ Objective.Id, Objective.Label, Objective.Target });
+	}
 	FString Error;
 	if (!HUD->StartExamPracticalDuel(OpponentId, GetPracticalOpponentName(), Exam->GetPracticalDeck(),
-		Exam->GetPracticalTurnLimit(), static_cast<float>(Exam->GetPracticalTimeLimit()), Error))
+		Exam->GetPracticalTurnLimit(), static_cast<float>(Exam->GetPracticalTimeLimit()), Goals, Error))
 	{
 		SetStatus(Error.IsEmpty() ? TEXT("Could not start the practical duel.") : Error, true);
 		return;
@@ -1158,7 +1164,7 @@ void FDAExamUI::DrawTimed()
 	}
 	else
 	{
-		DrawText(TEXT("Play the authored puzzle duel. A win or completed objective clears the section."),
+		DrawText(TEXT("Win on your only turn, before the clock runs out. Ending the turn loses."),
 			X + 30.f * S, Y + 166.f * S, ExamMuted, 0.78f);
 		DrawText(TEXT("ESC during the duel cancels it and records a failed timed section."),
 			X + 30.f * S, Y + 198.f * S, ExamMuted, 0.72f);

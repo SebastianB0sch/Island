@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "When this card on your side of the field is sent to the Graveyard, you can Special Summon 1 Insect-Type Monster from your hand.",
   "notes": [
-    "The Insect is summoned in face-up Attack Position."
+    "The player chooses the battle position."
   ],
   "scripts": [
     {
@@ -17,7 +17,7 @@
         {
           "op": "special_summon",
           "target": "$target",
-          "position": "attack"
+          "position": "choose"
         }
       ],
       "duration": "instant",

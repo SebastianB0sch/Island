@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "You can inflict 500 points of damage per card to your opponent's Life Points when your opponent's cards are discarded to the Graveyard by the effects of Spell, Trap or Effect Monster Cards.",
   "notes": [
-    "Discards to the hand limit and as a cost also count."
+    "Discards for a cost or to the hand limit do not count."
   ],
   "scripts": [
     {
@@ -46,7 +46,7 @@
           "zone": "self_spell_trap"
         },
         "field_scan": true,
-        "custom": "discarded",
+        "custom": "discarded_by_effect",
         "controller": "opponent"
       },
       "source_text": "You can inflict 500 points of damage per card to your opponent's Life Points when your opponent's cards are discarded to the Graveyard by the effects of Spell, Trap or Effect Monster Cards."

@@ -185,6 +185,10 @@ class AtomicGeneratorWriteTests(unittest.TestCase):
     def test_opponent_writer_preserves_json_dump_bytes(self) -> None:
         self._assert_atomic_json(import_canon_decks.write_json, ensure_ascii=False)
 
+    def test_timed_duels_match_their_boards(self) -> None:
+        with redirect_stdout(StringIO()):
+            self.assertEqual(generate_puzzles.main(["--check"]), 0)
+
     def test_puzzle_writer_preserves_json_dump_bytes(self) -> None:
         self._assert_atomic_json(generate_puzzles._write_json, ensure_ascii=True)
 

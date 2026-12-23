@@ -7,9 +7,53 @@
   "status": "scripted",
   "source_text": "This card can only be Special Summoned by removing 1 EARTH monster in your Graveyard from play. When this card is destroyed and sent to the Graveyard as a result of battle, destroy all Spell and Trap Cards on the field.",
   "notes": [
-    "The summoning condition is rules text; the script covers the destruction trigger."
+    "One EARTH monster in the Graveyard pays for the Special Summon."
   ],
   "scripts": [
+    {
+      "id": "864_inherent_summon",
+      "trigger": "inherent_summon",
+      "operations": [
+        {
+          "op": "inherent_special_summon",
+          "target": "$self",
+          "position": "choose"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "all": [
+          {
+            "zone": "self_hand"
+          },
+          {
+            "count_zone": "self_graveyard",
+            "count_filter": {
+              "attribute": "EARTH",
+              "card_type": "Monster"
+            },
+            "count_min": 1
+          }
+        ]
+      },
+      "cost": [
+        {
+          "op": "banish",
+          "target": {
+            "zone": "self_graveyard",
+            "count": 1,
+            "filter": {
+              "attribute": "EARTH",
+              "card_type": "Monster"
+            }
+          }
+        }
+      ],
+      "source_text": "This card can only be Special Summoned by removing 1 EARTH monster in your Graveyard from play. When this card is destroyed and sent to the Graveyard as a result of battle, destroy all Spell and Trap Cards on the field."
+    },
     {
       "id": "864_battle_destroy_spell_traps",
       "trigger": "on_battle_destroy",

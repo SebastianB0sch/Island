@@ -2,23 +2,39 @@
   "schema_version": 1,
   "id": "P065",
   "level": 4,
-  "title": "Fusion Summon L4-1",
-  "template": "fusion_summon",
+  "title": "The Colony",
   "opponent": "mimicry",
-  "seed": 2065,
+  "seed": 1065,
   "turn_limit": 1,
-  "time_limit": 80,
+  "time_limit": 90,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 1500,
     "hand": [
-      381,
-      40,
-      318
+      356,
+      548,
+      518
     ],
     "field": [
       {
-        "card_id": 1,
+        "card_id": 454,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
+    "spell_traps": [],
+    "graveyard": [],
+    "deck": [
+      225
+    ],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 4500,
+    "hand": [],
+    "field": [
+      {
+        "card_id": 234,
         "position": "attack",
         "face_up": true
       }
@@ -26,47 +42,102 @@
     "spell_traps": [],
     "graveyard": [],
     "deck": [],
-    "extra": [
-      319
-    ]
-  },
-  "opponent_state": {
-    "lp": 6500,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
     "extra": []
   },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 356
+    },
+    {
       "action": "activate_spell",
-      "card_id": 381
+      "card_id": 548,
+      "choose": [
+        [
+          "356"
+        ],
+        [
+          "518"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 319,
+      "attacker_card_id": 454,
+      "target": 234,
+      "choose": [
+        [
+          "225"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 518,
+      "target": 234
+    },
+    {
+      "action": "attack",
+      "attacker_name": "Army Ant Token",
       "target": "direct"
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_name": "Army Ant Token",
       "target": "direct"
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 225,
+      "target": "direct"
+    },
+    {
+      "action": "main_phase_2"
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225,
+      "choose": [
+        [
+          "Army Ant"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225,
+      "choose": [
+        [
+          "Army Ant"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225,
+      "choose": [
+        [
+          "518"
+        ]
+      ]
+    },
+    {
+      "action": "activate_effect",
+      "card_id": 225
     }
   ],
   "reward": {
-    "dp": 180,
+    "dp": 220,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'fusion_summon', level 4, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Fusion Summon Meteor B. Dragon with Polymerization, then attack for exactly 6500.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_065",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       225,
       234,
@@ -97,6 +168,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

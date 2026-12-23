@@ -24,7 +24,8 @@
           "level": 4,
           "atk": 500,
           "mode": "no_tribute_summon",
-          "def": 1200
+          "def": 1200,
+          "position": "choose"
         }
       ],
       "duration": "instant",

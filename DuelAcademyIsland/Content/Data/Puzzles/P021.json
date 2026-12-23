@@ -2,19 +2,36 @@
   "schema_version": 1,
   "id": "P021",
   "level": 2,
-  "title": "Direct Attack L2-1",
-  "template": "direct_attack",
+  "title": "Page One",
   "opponent": "mimicry",
-  "seed": 2021,
+  "seed": 1021,
   "turn_limit": 1,
-  "time_limit": 45,
+  "time_limit": 60,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 2000,
+    "hand": [
+      366,
+      370,
+      625,
+      707
+    ],
+    "field": [],
+    "spell_traps": [],
+    "graveyard": [],
+    "deck": [
+      23,
+      23,
+      19
+    ],
+    "extra": []
+  },
+  "opponent_state": {
+    "lp": 2600,
     "hand": [],
     "field": [
       {
-        "card_id": 234,
+        "card_id": 1,
         "position": "attack",
         "face_up": true
       }
@@ -24,19 +41,35 @@
     "deck": [],
     "extra": []
   },
-  "opponent_state": {
-    "lp": 1900,
-    "hand": [],
-    "field": [],
-    "spell_traps": [],
-    "graveyard": [],
-    "deck": [],
-    "extra": []
-  },
   "solution": [
     {
+      "action": "activate_spell",
+      "card_id": 366
+    },
+    {
+      "action": "activate_spell",
+      "card_id": 370,
+      "choose": [
+        [
+          "23",
+          "23"
+        ]
+      ]
+    },
+    {
+      "action": "special_summon",
+      "card_id": 625
+    },
+    {
+      "action": "normal_summon",
+      "card_id": 707,
+      "tribute_card_ids": [
+        625
+      ]
+    },
+    {
       "action": "attack",
-      "attacker_card_id": 234,
+      "attacker_card_id": 707,
       "target": "direct"
     }
   ],
@@ -45,13 +78,13 @@
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'direct_attack', level 2, variant 1. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Direct attack with Gemini Elf for exactly 1900 damage.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_021",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       23,
       366,
@@ -79,6 +112,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

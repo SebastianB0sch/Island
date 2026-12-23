@@ -2,44 +2,51 @@
   "schema_version": 1,
   "id": "P086",
   "level": 5,
-  "title": "Fusion Summon L5-2",
-  "template": "fusion_summon",
+  "title": "The Tomb Gives Up Its Own",
   "opponent": "mimicry",
-  "seed": 2086,
+  "seed": 1086,
   "turn_limit": 1,
-  "time_limit": 95,
+  "time_limit": 120,
   "objective": "win_this_turn",
   "player": {
-    "lp": 8000,
+    "lp": 3000,
     "hand": [
-      1184
+      697,
+      595
     ],
     "field": [
       {
-        "card_id": 1,
-        "position": "attack",
-        "face_up": true
-      },
-      {
-        "card_id": 363,
+        "card_id": 447,
         "position": "attack",
         "face_up": true
       }
     ],
     "spell_traps": [],
-    "graveyard": [
-      1106,
-      1107
+    "graveyard": [],
+    "deck": [
+      447,
+      447,
+      697,
+      697,
+      163
     ],
-    "deck": [],
-    "extra": [
-      1129
-    ]
+    "extra": []
   },
   "opponent_state": {
-    "lp": 7600,
+    "lp": 4500,
     "hand": [],
-    "field": [],
+    "field": [
+      {
+        "card_id": 52,
+        "position": "attack",
+        "face_up": true
+      },
+      {
+        "card_id": 449,
+        "position": "attack",
+        "face_up": true
+      }
+    ],
     "spell_traps": [],
     "graveyard": [],
     "deck": [],
@@ -47,37 +54,87 @@
   },
   "solution": [
     {
+      "action": "normal_summon",
+      "card_id": 697
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 447,
+      "target": 52,
+      "choose": [
+        [
+          "447",
+          "447"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 697,
+      "target": 449,
+      "choose": [
+        [
+          "697"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 697,
+      "target": 449,
+      "choose": [
+        [
+          "697"
+        ]
+      ]
+    },
+    {
+      "action": "attack",
+      "attacker_card_id": 697,
+      "target": 449,
+      "choose": [
+        [
+          "163"
+        ]
+      ]
+    },
+    {
       "action": "activate_spell",
-      "card_id": 1184
+      "card_id": 595,
+      "choose": [
+        [
+          "foe:449"
+        ]
+      ]
     },
     {
       "action": "attack",
-      "attacker_card_id": 1129,
+      "attacker_card_id": 163,
       "target": "direct"
     },
     {
       "action": "attack",
-      "attacker_card_id": 1,
+      "attacker_card_id": 447,
       "target": "direct"
     },
     {
       "action": "attack",
-      "attacker_card_id": 363,
+      "attacker_card_id": 447,
       "target": "direct"
     }
   ],
   "reward": {
-    "dp": 200,
+    "dp": 260,
     "cards": []
   },
   "engine_ready": true,
-  "confidence": "low",
-  "source": "Port-authored setup from Tools/puzzles/generate_puzzles.py template 'fusion_summon', level 5, variant 2. The line uses engine-supported cards but is not a GBA fixed-board reconstruction.",
-  "notes": "Fusion Summon Elemental Hero Flame Wingman with Miracle Fusion, then attack for exactly 7600.",
+  "confidence": "medium",
+  "source": "The original game's documented solution on a board of this port (Tools/puzzles/canon_boards.py); the original starting board, Life Points, time and reward are not documented.",
+  "notes": "Plays the documented solution.",
   "canon_reference": {
     "source": "DuelAcademyIsland/Content/Data/Canon/puzzles.json (A01 extraction)",
     "source_url": "https://yugipedia.com/wiki/Yu-Gi-Oh!_GX_Duel_Academy_Puzzle:_086",
-    "setup_status": "canon setup unavailable; this file uses a port-authored template",
+    "setup_status": "starting board undocumented; this board is written around the documented solution",
     "solution_card_ids": [
       52,
       163,
@@ -107,6 +164,6 @@
       "limits": "low",
       "reward": "low"
     },
-    "note": "Canonical solution metadata only; the generated board/time/reward are not canon."
+    "note": "The solution is the original's; the board, time limit and reward are not."
   }
 }

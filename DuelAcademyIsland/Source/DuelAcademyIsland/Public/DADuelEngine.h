@@ -75,6 +75,7 @@ struct FDuelCard
 	bool bNoTributeSummon = false;
 	/** Damage to the controller when the Token is destroyed (Ojama Trio). */
 	int32 TokenDamage = 0;
+	int32 TokenBattleDamage = 0;
 	/** Attributes the card has besides its own (Elemental Mistress Doriado). */
 	TArray<FString> ExtraAttributes;
 	/** The printed Type and Attribute while an effect replaces them; empty otherwise. */
@@ -90,6 +91,8 @@ struct FDuelCard
 	int32 BattleDestroyedTurn = -1;
 	/** Sent to the Graveyard as Fusion Material (Supply). */
 	bool bFusionMaterial = false;
+	/** Left the field under "removed from the field, it is removed from play" (Dark Magician of Chaos). */
+	bool bBanishOnLeave = false;
 
 	/** An Attribute given by an effect replaces every other one. */
 	bool HasAttribute(const FString& Attribute) const
@@ -121,6 +124,9 @@ struct FDuelTokenSpec
 	int32 Atk = 0;
 	int32 Def = 0;
 	int32 DestroyDamage = 0;
+	/** Damage to the controller's opponent when battle destroys the Token (Cobra Jar). */
+	int32 BattleDamage = 0;
+	EDuelPosition Position = EDuelPosition::Defense;
 	bool bNoTributeSummon = false;
 	bool bCannotAttack = false;
 };
@@ -157,6 +163,8 @@ struct FDuelSide
 	int32 SkipStandbys = 0;
 	/** The turn in which this side cannot Summon or Set monsters (Non Aggression Area). */
 	int32 SummonLockTurn = -1;
+	/** The turn in which this side last Normal, Flip or Special Summoned (Scapegoat). */
+	int32 LastSummonTurn = -1;
 	/** Direct damage this side's last attack did, until something else happens (Sebek's Blessing). */
 	int32 DirectDamageDealt = 0;
 	/** Battle damage this side took from the last attack (Inferno Tempest). */
@@ -335,7 +343,7 @@ public:
 	bool IsHandRevealed(EDuelOwner Side) const;
 	/** Light of Intervention: monsters are Set face-up. */
 	bool MustSetFaceUp() const;
-	/** The card was Set this turn and has to wait for the next one. */
+	/** The card was Set this turn and has to wait for the next one; a Spell that is no Quick-Play never does. */
 	bool IsSetTooRecently(const FDuelCard& Card) const;
 
 	TArray<FDuelActionInfo> GetHandActions(int32 Uid);
@@ -343,6 +351,8 @@ public:
 	TArray<FDuelActionInfo> GetSpellTrapActions(int32 Uid);
 	TArray<FDuelAttackTarget> GetAttackTargets(int32 AttackerUid) const;
 	bool CanNormalSummon(const FDuelCard& Card, TArray<int32>* OutTributeUids = nullptr);
+	/** Whether this side may still Normal Summon, or Set, a monster this turn. */
+	bool CanPlaceFromHand(EDuelOwner Side, bool bSet) const;
 	int32 GetRequiredTributes(int32 HandUid) const;
 
 	bool NormalSummon(int32 Uid, const TArray<int32>& TributeUids, bool bSet, FString& OutError);
@@ -373,6 +383,9 @@ public:
 
 	/** Debug/self-test helper: simulate a complete AI-vs-AI duel. */
 	static FString RunSelfTest(UCardDatabaseSubsystem* Database, int32 Iterations);
+	/** Test helper: the AI plays both seats.  1 = the player's seat won, -1 = the opponent's, 0 = undecided. */
+	static int32 PlayAiDuel(UCardDatabaseSubsystem* Database, const FDuelScenario& Setup,
+		const FDuelAiProfile& PlayerSeat, const FDuelAiProfile& OpponentSeat);
 	/**
 	 * Self-test helper: Games interactive duels with response windows on.
 	 * The player side plays random legal actions through the public API and
@@ -381,7 +394,8 @@ public:
 	 * bRandomDecks both decks are drawn from the whole card pool, so every
 	 * scripted card meets every other one sooner or later.
 	 */
-	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false);
+	static FString RunInteractiveSelfTest(UCardDatabaseSubsystem* Database, int32 Games, bool bRandomDecks = false,
+		TFunction<void(int32 Game, FRandomStream& Rng, FDuelScenario& Setup)> Deal = nullptr, TFunction<void(const FDuelEngine& Duel)> OnFinished = nullptr);
 
 	// -----------------------------------------------------------------------
 	// Choices / targeting (additive; no pending choice means legacy auto-play)
@@ -506,6 +520,7 @@ public:
 	int32 GetScenarioTurnsRemaining() const;
 	/** Player turns the duel allows; 0 when it has no turn limit. */
 	int32 GetTurnLimit() const { return bScenarioActive ? ActiveScenario.TurnLimit : DuelTurnLimit; }
+	float GetTimeLimit() const { return bScenarioActive ? ActiveScenario.TimeLimitSeconds : DuelTimeLimitSeconds; }
 	float GetScenarioElapsedSeconds() const { return ScenarioElapsedSeconds; }
 	bool CheckScenarioTimeout(float ElapsedSeconds);
 	/**
@@ -612,6 +627,8 @@ private:
 	void RevealActivatedTrap(FDuelCard& Trap, EDuelOwner Side);
 
 	bool OpenAttackResponseWindow(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
+	bool CanStillAttackDirectly(const FDuelCard& Attacker) const;
+	void ReplayAttack(FDuelCard& Attacker);
 	void ContinueAttackAfterResponses(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed);
 	void ContinueAttackAfterTrap(EDuelOwner AttackerSide, int32 AttackerUid, int32 TargetUid, bool bDirectAllowed,
 		int32 TrapUid, bool bNegated, bool bRevealed);
@@ -659,9 +676,10 @@ private:
 	void DrainOpponentChoices();
 
 	// ---- player-directed legacy targeting ----
-	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. */
+	/** Asks the player (or answers for the AI) to pick from Uids; OnPicked gets the chosen uids. bUpTo: fewer, or none, is fine too. */
 	void ChooseCardsFor(EDuelOwner Chooser, const FDuelCard& Source, const FString& Prompt, const TArray<int32>& Uids,
-		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked);
+		int32 Count, const TArray<int32>& Defaults, TFunction<void(const TArray<int32>&)> OnPicked, bool bUpTo = false,
+		int32 MinCount = INDEX_NONE);
 	/** Discards Count cards chosen by Side (the AI keeps its lowest-value heuristic). */
 	void DiscardChosen(EDuelOwner Side, const FDuelCard& Source, int32 Count, const FString& Reason,
 		TFunction<void()> OnDone, int32 KeepUid = 0);
@@ -714,7 +732,11 @@ private:
 	/** Chain Energy: what playing or Setting a card from the hand costs. */
 	bool CanAffordHandPlay(EDuelOwner Side) const;
 	void PayHandPlayCost(EDuelOwner Side);
-	void AfterMonsterSet(int32 Uid);
+	/** Set while a card is discarded as a cost or to the hand limit, not by an effect (Magical Thorn). */
+	bool bDiscardIsCost = false;
+	/** The side whose card effect is Summoning, or -1. */
+	int32 EffectSummoner = -1;
+	void AfterMonsterSet(int32 Uid, int32 TributeCount);
 	void RunStandbyPhase(EDuelOwner Side);
 	/** True when this side has to skip the turn it was about to begin; the turn is counted. */
 	bool ConsumeSkippedTurn(EDuelOwner Side);
@@ -762,6 +784,8 @@ private:
 	FString CardName(const FDuelCard& Card) const;
 	/** A face-down card of the opponent: the player may see that it is there, not what it is. */
 	static bool IsSecretCard(const FDuelCard& Card);
+	/** True for a card that just left the opponent's hand without being shown. */
+	bool IsFromHiddenHand(const FDuelCard& Card) const;
 	/** The card's name, or "a Set monster" / "a Set card" while it is secret. */
 	FString PublicCardName(const FDuelCard& Card) const;
 	bool IsName(const FDuelCard& Card, const TCHAR* Name) const;
@@ -789,11 +813,24 @@ private:
 	void CompleteSpecialSummon(EDuelOwner Side, int32 Uid);
 	void OnSummon(FDuelCard& Card, bool bSpecial, int32 TributeCount = 0, bool bFlipSummon = false);
 	void TriggerEndPhaseEffects(EDuelOwner Side);
+	void AiAnswerSummon(FDuelCard& Summoned, bool bNormalSummon);
 	void TriggerSummonTraps(FDuelCard& Summoned, bool bNormalSummon);
-	void SpecialSummonAttributeFromDeck(EDuelOwner Side, const FString& Attribute, int32 MaxAtk);
+	void SpecialSummonAttributeFromDeck(const FDuelCard& Source, const FString& Attribute, int32 MaxAtk);
+	/** Special Summons a card from the hand or the Deck in Attack Position; a searched Deck is shuffled. */
+	/** bAnyPosition: the card text leaves the battle position to the summoning duelist. */
+	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType, bool bAnyPosition = true);
+	/** Hero Signal answers a monster of this side that fell in battle. */
+	void OfferHeroSignal(EDuelOwner Side);
+	void ActivateHeroSignal(EDuelOwner Side, int32 SignalUid, int32 HeroUid);
+	TArray<int32> ElementalHeroUids(EDuelOwner Side) const;
+	/** Card names a duelist picks from in the Deck, in an order that does not give away the Deck. */
+	void SortByName(TArray<int32>& Uids) const;
+	/** What the engine-coded monsters do to the loser of a battle, whoever attacked. */
+	void AfterBattleKill(int32 KillerUid, const FDuelCard& Fallen);
+	/** Aqua Spirit and Garuda the Wind Spirit turn one face-up monster of Victim. */
+	void OfferPositionChange(const FDuelCard& Source, EDuelOwner Victim);
 	void AddFromDeckToHand(EDuelOwner Side, const FString& Name, int32 Limit = 1);
-	void SpecialSummonElementalHero(EDuelOwner Side);
-	void SpecialSummonHarpieSisters(EDuelOwner Side);
+	void SpecialSummonHarpieSisters(EDuelOwner Side, const FDuelCard& Source);
 
 	// ---- battle ----
 	bool CanAttack(const FDuelCard& Card) const;
@@ -802,6 +839,9 @@ private:
 	void ResolveBattle(int32 AttackerUid, int32 TargetUid, bool bWasFaceDown);
 	void ApplyBattleDamage(EDuelOwner Receiver, int32 Amount, int32 SourceUid, int32 ReceiverCardUid);
 	void AfterAttack(FDuelCard& Attacker);
+	/** The effects a monster has when it is destroyed and sent to the Graveyard. */
+	void DrawForPoisonDrawFrog(const FDuelCard& Frog);
+	void ResolveFallenMonster(const FDuelCard& Dead, bool bWasFaceUp);
 	FDuelCard* PickAttackTrap(EDuelOwner Defender, FDuelCard& Attacker, FDuelCard* Target);
 	bool ResolveAttackTrap(FDuelCard& Trap, EDuelOwner Defender, FDuelCard& Attacker, FDuelCard*& Target, EDuelOwner AttackerSide,
 		bool bRevealed = false);
@@ -813,7 +853,7 @@ private:
 	void DestroyAllMonsters(const FString& Reason);
 	void DestroyAllSpellTraps(bool bByEffect);
 	void ReturnSpellTrapToHand(FDuelCard& Spell);
-	void ReturnAllSpellTrapsToHand();
+	void ReturnAllSpellTrapsToHand(int32 KeepUid);
 	void AttachEquip(FDuelCard& Equip, FDuelCard& Target);
 	void CleanupEquips(FDuelCard& Card);
 	void ReturnControl(FDuelCard& Card);
@@ -846,6 +886,7 @@ private:
 		bool bNoNormalSummon = false;
 		bool bNoSpecialSummon = false;
 		bool bNeedsToonWorld = false;
+		bool bNotFromGraveyard = false;
 	};
 	const FSummonRules& GetSummonRules(const FDuelCard& Card) const;
 	mutable TMap<int32, FSummonRules> SummonRulesCache;
@@ -856,7 +897,9 @@ private:
 	void EndBattlePhaseByEffect();
 	void SummonTokens(EDuelOwner Side, const FDuelTokenSpec& Spec, int32 Count);
 	/** Marauding Captain and friends: false when the monster may not be chosen. */
-	bool CanBeAttackTarget(const FDuelCard& Target) const;
+	/** Whether the card named as the reason of a destruction is a Spell or Trap, not a monster or a rule. */
+	bool IsSpellTrapReason(const FString& Reason) const;
+	bool CanBeAttackTarget(const FDuelCard& Attacker, const FDuelCard& Target) const;
 	void InflictBattleDamage(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void GainLp(EDuelOwner Side, int32 Amount, const FString& Reason);
 	void PayLp(EDuelOwner Side, int32 Amount, const FString& Reason);
@@ -908,6 +951,10 @@ private:
 	void CompleteFusion(EDuelOwner Side, const FString& FusionType, int32 ResultUid, const TArray<int32>& MaterialUids);
 	void PlaceFromSpecialProcedure(EDuelOwner Side, const FDuelCard& Card, bool bRitual);
 	/** Summon triggers and responses, once the battle position is settled. */
+	/** Asks for the battle position of a monster that was just placed; OnChosen finishes its Special Summon. */
+	void ChooseSummonPosition(EDuelOwner Side, int32 Uid, TFunction<void(FDuelCard&)> OnChosen);
+	/** Cyber Jar: face-up Attack or face-down Defense Position. */
+	void ChooseCyberJarPosition(EDuelOwner Side, int32 Uid);
 	void FinishSpecialProcedure(EDuelOwner Side, int32 Uid, bool bRitual);
 	bool CanUseFusionGate(const FDuelCard& Card, EDuelOwner Side) const;
 	bool UseFusionGateFor(EDuelOwner Side, int32 Uid, FString& OutError);
@@ -963,6 +1010,16 @@ private:
 	void AiPlayBattlePhase();
 	/** True when at least one attack this Battle Phase is worth declaring. */
 	bool AiWantsBattlePhase() const;
+	struct FAiAttackPlan
+	{
+		int32 AttackerUid = 0;
+		int32 TargetUid = 0;
+		int32 Score = 0;
+		/** Battle damage the whole plan deals when nothing interferes. */
+		int32 Damage = 0;
+	};
+	/** The first attack of the best way to spend every attack that is left. */
+	FAiAttackPlan AiPlanAttacks(const TSet<int32>& Refused) const;
 	/** Worth of one attack; Target == nullptr is a direct attack.  <= 0 means do not. */
 	int32 AiScoreAttack(const FDuelCard& Attacker, const FDuelCard* Target) const;
 	/** Lets the AI answer the player's play with a Set card it activates by choice. */

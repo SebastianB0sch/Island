@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card. Remove any number of Spell Counters to destroy 1 face-up monster on the field with an ATK equal to or less than 700 points x the number of removed Spell Counters.",
   "notes": [
-    "Up to 4 counters can be spent on one use."
+    "Up to 7 counters can be spent on one use."
   ],
   "scripts": [
     {
@@ -195,6 +195,129 @@
           "op": "remove_counter",
           "counter": "spell",
           "count": 4
+        }
+      ],
+      "source_text": "Remove 4 Spell Counters: destroy 1 face-up monster with 2800 or less ATK."
+    },
+    {
+      "id": "1083_blast_5",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Blast Magician"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_counter": {
+          "counter": "spell",
+          "min": 5
+        }
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "atk_max": 3500
+        }
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 5
+        }
+      ],
+      "source_text": "Remove 4 Spell Counters: destroy 1 face-up monster with 2800 or less ATK."
+    },
+    {
+      "id": "1083_blast_6",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Blast Magician"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_counter": {
+          "counter": "spell",
+          "min": 6
+        }
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "atk_max": 4200
+        }
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 6
+        }
+      ],
+      "source_text": "Remove 4 Spell Counters: destroy 1 face-up monster with 2800 or less ATK."
+    },
+    {
+      "id": "1083_blast_7",
+      "trigger": "manual",
+      "operations": [
+        {
+          "op": "destroy",
+          "target": "$target",
+          "reason": "Blast Magician"
+        }
+      ],
+      "duration": "instant",
+      "optional": false,
+      "spell_speed": 1,
+      "once_per_turn": false,
+      "condition": {
+        "controller": "self",
+        "face_up": true,
+        "zone": "self_monster",
+        "custom": "ignition_main_phase",
+        "has_counter": {
+          "counter": "spell",
+          "min": 7
+        }
+      },
+      "target": {
+        "zone": "any_monster",
+        "count": 1,
+        "filter": {
+          "face_up": true,
+          "atk_max": 4900
+        }
+      },
+      "cost": [
+        {
+          "op": "remove_counter",
+          "counter": "spell",
+          "count": 7
         }
       ],
       "source_text": "Remove 4 Spell Counters: destroy 1 face-up monster with 2800 or less ATK."

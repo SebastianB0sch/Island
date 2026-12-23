@@ -1,15 +1,15 @@
 # Opponents / Exams / Puzzles — Validation Report
 
-- Generated: 2026-10-31
-- Root: `C:\dev\GX`
+- Generated: 2026-12-22
+- Root: `/home/user/Island`
 - Result: **PASS**
-- Checks: 141 · Failures: 0 · Warnings: 1
+- Checks: 144 · Failures: 0 · Warnings: 1
 
 ## Counts
 
 - Cards: 1200
-- Duelists: 25 (20 ranked)
-- Opponent decks: 31
+- Duelists: 26 (20 ranked)
+- Opponent decks: 32
 - AI profiles: 27
 - Puzzles: 100 (P001-P100; L1 20, L2 20, L3 20, L4 20, L5 20)
 - Canon puzzle references attached: 100/100
@@ -21,7 +21,7 @@
 
 ## Card support
 
-- Referenced card ids: 468 unique; unknown ids: 0
+- Referenced card ids: 634 unique; unknown ids: 0
 - Extra Deck cards without a `fusions.json` recipe: 0
 
 ## Deck results
@@ -53,6 +53,7 @@
 | `pharaoh_guardian` | pharaoh | 40 | 0 | medium | PASS |
 | `sartyr_curry` | sartyr | 43 | 0 | high | PASS |
 | `shadow_duelist_fiend` | shadow_duelist | 40 | 0 | medium | PASS |
+| `sheppard_year1` | sheppard | 48 | 3 | high | PASS |
 | `syrus_roids` | syrus | 45 | 1 | high | PASS |
 | `syrus_roids_plus` | syrus | 45 | 1 | high | PASS |
 | `topher_goblin` | topher | 40 | 0 | medium | PASS |
@@ -64,106 +65,106 @@
 
 | Puzzle | Time | Reward DP | Result |
 | --- | ---: | ---: | --- |
-| `P001` | 30s | 100 | PASS |
+| `P001` | 45s | 100 | PASS |
 | `P002` | 45s | 100 | PASS |
 | `P003` | 45s | 100 | PASS |
-| `P004` | 60s | 120 | PASS |
-| `P005` | 45s | 120 | PASS |
-| `P006` | 60s | 120 | PASS |
-| `P007` | 60s | 120 | PASS |
-| `P008` | 75s | 140 | PASS |
-| `P009` | 60s | 140 | PASS |
-| `P010` | 60s | 140 | PASS |
-| `P011` | 60s | 140 | PASS |
-| `P012` | 45s | 120 | PASS |
-| `P013` | 45s | 120 | PASS |
-| `P014` | 60s | 140 | PASS |
-| `P015` | 60s | 140 | PASS |
-| `P016` | 30s | 100 | PASS |
-| `P017` | 75s | 160 | PASS |
-| `P018` | 75s | 180 | PASS |
-| `P019` | 75s | 180 | PASS |
-| `P020` | 60s | 160 | PASS |
-| `P021` | 45s | 140 | PASS |
-| `P022` | 45s | 140 | PASS |
-| `P023` | 45s | 140 | PASS |
-| `P024` | 45s | 140 | PASS |
-| `P025` | 50s | 140 | PASS |
-| `P026` | 50s | 140 | PASS |
-| `P027` | 50s | 140 | PASS |
-| `P028` | 50s | 140 | PASS |
-| `P029` | 45s | 140 | PASS |
-| `P030` | 45s | 140 | PASS |
-| `P031` | 45s | 140 | PASS |
-| `P032` | 45s | 140 | PASS |
-| `P033` | 45s | 140 | PASS |
-| `P034` | 45s | 140 | PASS |
-| `P035` | 50s | 140 | PASS |
-| `P036` | 50s | 140 | PASS |
-| `P037` | 45s | 140 | PASS |
-| `P038` | 45s | 140 | PASS |
-| `P039` | 45s | 140 | PASS |
-| `P040` | 45s | 140 | PASS |
-| `P041` | 60s | 160 | PASS |
-| `P042` | 60s | 160 | PASS |
-| `P043` | 60s | 160 | PASS |
-| `P044` | 60s | 160 | PASS |
-| `P045` | 65s | 160 | PASS |
-| `P046` | 65s | 160 | PASS |
-| `P047` | 65s | 160 | PASS |
-| `P048` | 65s | 160 | PASS |
-| `P049` | 60s | 160 | PASS |
-| `P050` | 60s | 160 | PASS |
-| `P051` | 60s | 160 | PASS |
-| `P052` | 60s | 160 | PASS |
-| `P053` | 60s | 160 | PASS |
-| `P054` | 60s | 160 | PASS |
-| `P055` | 65s | 160 | PASS |
-| `P056` | 65s | 160 | PASS |
-| `P057` | 60s | 160 | PASS |
-| `P058` | 60s | 160 | PASS |
-| `P059` | 60s | 160 | PASS |
-| `P060` | 60s | 160 | PASS |
-| `P061` | 75s | 180 | PASS |
-| `P062` | 75s | 180 | PASS |
-| `P063` | 75s | 180 | PASS |
-| `P064` | 75s | 180 | PASS |
-| `P065` | 80s | 180 | PASS |
-| `P066` | 80s | 180 | PASS |
-| `P067` | 80s | 180 | PASS |
-| `P068` | 80s | 180 | PASS |
-| `P069` | 75s | 180 | PASS |
-| `P070` | 75s | 180 | PASS |
-| `P071` | 75s | 180 | PASS |
-| `P072` | 75s | 180 | PASS |
-| `P073` | 75s | 180 | PASS |
-| `P074` | 75s | 180 | PASS |
-| `P075` | 80s | 180 | PASS |
-| `P076` | 80s | 180 | PASS |
-| `P077` | 75s | 180 | PASS |
-| `P078` | 75s | 180 | PASS |
-| `P079` | 75s | 180 | PASS |
-| `P080` | 75s | 180 | PASS |
-| `P081` | 90s | 200 | PASS |
-| `P082` | 90s | 200 | PASS |
-| `P083` | 90s | 200 | PASS |
-| `P084` | 90s | 200 | PASS |
-| `P085` | 95s | 200 | PASS |
-| `P086` | 95s | 200 | PASS |
-| `P087` | 95s | 200 | PASS |
-| `P088` | 95s | 200 | PASS |
-| `P089` | 90s | 200 | PASS |
-| `P090` | 90s | 200 | PASS |
-| `P091` | 90s | 200 | PASS |
-| `P092` | 90s | 200 | PASS |
-| `P093` | 90s | 200 | PASS |
-| `P094` | 90s | 200 | PASS |
-| `P095` | 95s | 200 | PASS |
-| `P096` | 95s | 200 | PASS |
-| `P097` | 90s | 200 | PASS |
-| `P098` | 90s | 200 | PASS |
-| `P099` | 90s | 200 | PASS |
-| `P100` | 90s | 200 | PASS |
+| `P004` | 45s | 100 | PASS |
+| `P005` | 45s | 100 | PASS |
+| `P006` | 45s | 100 | PASS |
+| `P007` | 45s | 100 | PASS |
+| `P008` | 45s | 100 | PASS |
+| `P009` | 45s | 100 | PASS |
+| `P010` | 45s | 100 | PASS |
+| `P011` | 45s | 100 | PASS |
+| `P012` | 45s | 100 | PASS |
+| `P013` | 45s | 100 | PASS |
+| `P014` | 45s | 100 | PASS |
+| `P015` | 45s | 100 | PASS |
+| `P016` | 45s | 100 | PASS |
+| `P017` | 45s | 100 | PASS |
+| `P018` | 45s | 100 | PASS |
+| `P019` | 45s | 100 | PASS |
+| `P020` | 45s | 100 | PASS |
+| `P021` | 60s | 140 | PASS |
+| `P022` | 60s | 140 | PASS |
+| `P023` | 60s | 140 | PASS |
+| `P024` | 60s | 140 | PASS |
+| `P025` | 60s | 140 | PASS |
+| `P026` | 60s | 140 | PASS |
+| `P027` | 60s | 140 | PASS |
+| `P028` | 60s | 140 | PASS |
+| `P029` | 60s | 140 | PASS |
+| `P030` | 60s | 140 | PASS |
+| `P031` | 60s | 140 | PASS |
+| `P032` | 60s | 140 | PASS |
+| `P033` | 60s | 140 | PASS |
+| `P034` | 60s | 140 | PASS |
+| `P035` | 60s | 140 | PASS |
+| `P036` | 60s | 140 | PASS |
+| `P037` | 60s | 140 | PASS |
+| `P038` | 60s | 140 | PASS |
+| `P039` | 60s | 140 | PASS |
+| `P040` | 60s | 140 | PASS |
+| `P041` | 75s | 180 | PASS |
+| `P042` | 75s | 180 | PASS |
+| `P043` | 75s | 180 | PASS |
+| `P044` | 75s | 180 | PASS |
+| `P045` | 75s | 180 | PASS |
+| `P046` | 75s | 180 | PASS |
+| `P047` | 75s | 180 | PASS |
+| `P048` | 75s | 180 | PASS |
+| `P049` | 75s | 180 | PASS |
+| `P050` | 75s | 180 | PASS |
+| `P051` | 75s | 180 | PASS |
+| `P052` | 75s | 180 | PASS |
+| `P053` | 75s | 180 | PASS |
+| `P054` | 75s | 180 | PASS |
+| `P055` | 75s | 180 | PASS |
+| `P056` | 75s | 180 | PASS |
+| `P057` | 75s | 180 | PASS |
+| `P058` | 75s | 180 | PASS |
+| `P059` | 75s | 180 | PASS |
+| `P060` | 75s | 180 | PASS |
+| `P061` | 90s | 220 | PASS |
+| `P062` | 90s | 220 | PASS |
+| `P063` | 90s | 220 | PASS |
+| `P064` | 90s | 220 | PASS |
+| `P065` | 90s | 220 | PASS |
+| `P066` | 90s | 220 | PASS |
+| `P067` | 90s | 220 | PASS |
+| `P068` | 90s | 220 | PASS |
+| `P069` | 90s | 220 | PASS |
+| `P070` | 90s | 220 | PASS |
+| `P071` | 90s | 220 | PASS |
+| `P072` | 90s | 220 | PASS |
+| `P073` | 90s | 220 | PASS |
+| `P074` | 90s | 220 | PASS |
+| `P075` | 90s | 220 | PASS |
+| `P076` | 90s | 220 | PASS |
+| `P077` | 90s | 220 | PASS |
+| `P078` | 90s | 220 | PASS |
+| `P079` | 90s | 220 | PASS |
+| `P080` | 90s | 220 | PASS |
+| `P081` | 120s | 260 | PASS |
+| `P082` | 120s | 260 | PASS |
+| `P083` | 120s | 260 | PASS |
+| `P084` | 120s | 260 | PASS |
+| `P085` | 120s | 260 | PASS |
+| `P086` | 120s | 260 | PASS |
+| `P087` | 120s | 260 | PASS |
+| `P088` | 120s | 260 | PASS |
+| `P089` | 120s | 260 | PASS |
+| `P090` | 120s | 260 | PASS |
+| `P091` | 120s | 260 | PASS |
+| `P092` | 120s | 260 | PASS |
+| `P093` | 120s | 260 | PASS |
+| `P094` | 120s | 260 | PASS |
+| `P095` | 120s | 260 | PASS |
+| `P096` | 120s | 260 | PASS |
+| `P097` | 120s | 260 | PASS |
+| `P098` | 120s | 260 | PASS |
+| `P099` | 120s | 260 | PASS |
+| `P100` | 120s | 260 | PASS |
 
 ## Exam cycles
 

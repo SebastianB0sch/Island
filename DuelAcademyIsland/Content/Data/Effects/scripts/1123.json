@@ -7,7 +7,7 @@
   "status": "scripted",
   "source_text": "FLIP: Destroy 1 Defense Position monster on the field.",
   "notes": [
-    "Targets a face-up Defense Position monster."
+    "Face-down monsters are in Defense Position too."
   ],
   "scripts": [
     {
@@ -33,12 +33,12 @@
         "zone": "any_monster",
         "count": 1,
         "filter": {
-          "all": [
+          "any": [
             {
               "position": "defense"
             },
             {
-              "face_up": true
+              "position": "face_down"
             }
           ]
         }

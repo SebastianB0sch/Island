@@ -3202,12 +3202,10 @@ namespace DADuelSystemsSelfTest
 		}
 		{
 			FBoard B(Db, TEXT("CARD_307"));
-			B.Put(EDuelOwner::Player, TEXT("Ground Collapse"), EDuelZone::SpellTrap, true);
 			B.Setup.PlayerHand = { B.Card(TEXT("Ground Collapse")) };
 			B.Start();
 			B.Settle();
 			B.Cast(TEXT("Ground Collapse"));
-			B.Spring(TEXT("Ground Collapse"));
 			Check([&B]() { int32 N = 0; for (int32 I = 0; I < 5; ++I) if (B.Duel.IsZoneLocked(EDuelOwner::Opponent, I)) ++N; return N == 2; }(), TEXT("Ground Collapse closes two zones of the opponent"));
 		}
 		{
@@ -4175,6 +4173,245 @@ namespace DADuelSystemsSelfTest
 		}
 	}
 
+	/** Cards with steep conditions, which random duels almost never meet. */
+	static void TestCardScripts18(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
+	{
+		const auto GiveCounters = [](FBoard& B, const TCHAR* Name, int32 Amount)
+		{
+			B.Duel.GetEffectRuntime()->AddCounter(B.Find(B.Me().Monsters, Name), TEXT("spell"), Amount, 20);
+		};
+		{
+			FBoard B(Db, TEXT("CARD_384"));
+			B.Put(EDuelOwner::Player, TEXT("Blast Magician"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Put(EDuelOwner::Player, TEXT("Miracle Restoring"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Buster Blader")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			const bool bEarly = B.Spring(TEXT("Miracle Restoring"));
+			GiveCounters(B, TEXT("Blast Magician"), 2);
+			B.Spring(TEXT("Miracle Restoring"));
+			Check(!bEarly && B.Has(B.Me().Monsters, TEXT("Buster Blader")) && B.Duel.GetEffectRuntime()->CountSideCounters(EDuelOwner::Player, TEXT("spell")) == 0, TEXT("Miracle Restoring trades two Spell Counters for Buster Blader"));
+			GiveCounters(B, TEXT("Blast Magician"), 4);
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Blast Magician")), Error);
+			for (int32 Guard = 0; Guard < 5 && B.Duel.HasPendingChoice(); ++Guard)
+			{
+				const FDuelChoiceRequest* Request = B.Duel.GetPendingChoice();
+				if (B.Offers(B.Find(B.Foe().Monsters, TEXT("Summoned Skull")))) B.Pick({ B.Find(B.Foe().Monsters, TEXT("Summoned Skull")) });
+				else B.Choose(Request->Options.Last().Id);
+			}
+			Check(!B.Has(B.Foe().Monsters, TEXT("Summoned Skull")), TEXT("Blast Magician spends four counters on a monster with 2500 ATK"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_385"));
+			B.Put(EDuelOwner::Player, TEXT("Blast Magician"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Put(EDuelOwner::Opponent, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Mega Ton Magical Cannon")) };
+			B.Start();
+			B.Settle();
+			GiveCounters(B, TEXT("Blast Magician"), 10);
+			B.Cast(TEXT("Mega Ton Magical Cannon"));
+			Check(FBoard::Count(B.Foe().Monsters) == 0 && FBoard::Count(B.Foe().Spells) == 0 && B.Has(B.Me().Monsters, TEXT("Blast Magician")),
+				TEXT("Mega Ton Magical Cannon clears the opponent's field"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_386"));
+			B.Put(EDuelOwner::Player, TEXT("Destiny Board"), EDuelZone::SpellTrap);
+			for (int32 I = 0; I < 6; ++I) B.Setup.PlayerDeck.Add(B.Card(TEXT("Mystical Elf")));
+			for (const TCHAR* Letter : { TEXT("Spirit Message \"L\""), TEXT("Spirit Message \"A\""), TEXT("Spirit Message \"N\""), TEXT("Spirit Message \"I\"") })
+			{
+				B.Setup.PlayerDeck.Add(B.Card(Letter));
+			}
+			for (int32 I = 0; I < 6; ++I) B.Setup.OpponentDeck.Add(B.Card(TEXT("Mystical Elf")));
+			B.Start();
+			B.Settle();
+			for (int32 Turn = 0; Turn < 6 && !B.Duel.IsOver(); ++Turn)
+			{
+				B.PassTurn();
+				FString Error;
+				while (B.Duel.IsAwaitingDiscard() && B.Duel.DiscardFromHand(B.Find(B.Me().Hand, TEXT("Mystical Elf")), Error)) {}
+				B.PlayOpponentTurn();
+			}
+			Check(B.Duel.IsOver() && B.Duel.GetWinner() == EDuelOwner::Player, TEXT("Destiny Board spells all four letters and wins"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_387"));
+			B.Put(EDuelOwner::Player, TEXT("Heavy Slump"), EDuelZone::SpellTrap, true);
+			B.Setup.OpponentHand.Init(B.Card(TEXT("Gemini Elf")), 8);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Heavy Slump"));
+			Check(B.Foe().Hand.Num() == 2 && B.Foe().Deck.Num() == 12, TEXT("Heavy Slump turns eight cards into two"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_388"));
+			for (int32 I = 0; I < 3; ++I) B.Put(EDuelOwner::Player, TEXT("Des Frog"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("Des Croaking")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Des Croaking"));
+			Check(FBoard::Count(B.Foe().Monsters) == 0 && FBoard::Count(B.Foe().Spells) == 0 && FBoard::Count(B.Me().Monsters) == 3, TEXT("Des Croaking clears the opponent's field"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_389"));
+			B.Put(EDuelOwner::Player, TEXT("Spirit of the Pot of Greed"));
+			B.Setup.OpponentHand = { B.Card(TEXT("Pot of Greed")) };
+			B.Start();
+			B.Settle();
+			B.PassTurn();
+			Check(B.Has(B.Foe().Graveyard, TEXT("Pot of Greed")) && B.Foe().Deck.Num() == 2, TEXT("Spirit of the Pot of Greed gives the opponent one more card"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_390"));
+			for (int32 I = 0; I < 5; ++I) B.Put(EDuelOwner::Player, TEXT("Skull Servant"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerHand = { B.Card(TEXT("The Law of the Normal")), B.Card(TEXT("Gemini Elf")) };
+			B.Setup.OpponentHand = { B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("The Law of the Normal"));
+			Check(FBoard::Count(B.Me().Monsters) == 5 && FBoard::Count(B.Foe().Monsters) == 0 && FBoard::Count(B.Foe().Spells) == 0
+				&& B.Me().Hand.Num() == 0 && B.Foe().Hand.Num() == 0, TEXT("The Law of the Normal leaves only the weak Normal Monsters"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_391"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Setup.PlayerDeck.Add(B.Card(TEXT("Gazelle the King of Mythical Beasts")));
+			B.Setup.PlayerHand = { B.Card(TEXT("Berfomet")) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.NormalSummon(B.Find(B.Me().Hand, TEXT("Berfomet")), { B.Find(B.Me().Monsters, TEXT("Gemini Elf")) }, false, Error);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Gazelle the King of Mythical Beasts")), TEXT("Berfomet calls Gazelle when Tribute Summoned"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_392"));
+			B.Put(EDuelOwner::Player, TEXT("Berfomet"), EDuelZone::Monster, true, true);
+			B.Setup.PlayerDeck.Add(B.Card(TEXT("Gazelle the King of Mythical Beasts")));
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.FlipSummon(B.Find(B.Me().Monsters, TEXT("Berfomet")), Error);
+			B.Settle();
+			Check(B.Has(B.Me().Hand, TEXT("Gazelle the King of Mythical Beasts")), TEXT("Berfomet calls Gazelle when Flip Summoned"));
+		}
+		for (const int32 Cards : { 29, 30 })
+		{
+			FBoard B(Db, TEXT("CARD_393"));
+			B.Put(EDuelOwner::Player, TEXT("Blasting the Ruins"), EDuelZone::SpellTrap, true);
+			B.Setup.PlayerGraveyard.Init(B.Card(TEXT("Gemini Elf")), Cards);
+			B.Start();
+			B.Settle();
+			B.Spring(TEXT("Blasting the Ruins"));
+			Check(B.Foe().LP == (Cards == 30 ? 5000 : 8000), TEXT("Blasting the Ruins needs thirty cards in the Graveyard"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_397"));
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Opponent, TEXT("Summoned Skull"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Soul Release")), B.Card(TEXT("Soul Release")), B.Card(TEXT("Chaos End")) };
+			B.Setup.PlayerGraveyard.Init(B.Card(TEXT("Mystical Elf")), 9);
+			B.Start();
+			B.Settle();
+			FString Error;
+			const bool bEarly = B.Cast(TEXT("Chaos End"));
+			for (int32 Cast = 0; Cast < 2; ++Cast)
+			{
+				B.Duel.ActivateSpell(B.Find(B.Me().Hand, TEXT("Soul Release")), Error);
+				TArray<int32> Souls;
+				for (const FDuelCard& C : B.Me().Graveyard) if (C.Data.Name == TEXT("Mystical Elf") && Souls.Num() < 5 - Cast) Souls.Add(C.Uid);
+				B.Pick(Souls);
+				B.Settle();
+			}
+			const int32 Banished = B.Me().Banished.Num();
+			B.Cast(TEXT("Chaos End"));
+			Check(!bEarly && Banished >= 7 && FBoard::Count(B.Me().Monsters) == 0 && FBoard::Count(B.Foe().Monsters) == 0, TEXT("Chaos End clears the field once seven cards are banished"));
+		}
+		for (const TCHAR* Toon : { TEXT("Toon Mermaid"), TEXT("Manga Ryu-Ran") })
+		{
+			FBoard B(Db, TEXT("CARD_398"));
+			B.Put(EDuelOwner::Player, TEXT("Toon World"), EDuelZone::SpellTrap);
+			B.Put(EDuelOwner::Player, TEXT("Gemini Elf"));
+			B.Put(EDuelOwner::Player, TEXT("Summoned Skull"));
+			B.Put(EDuelOwner::Opponent, TEXT("Mystical Elf"), EDuelZone::Monster, false, true);
+			B.Setup.PlayerHand = { B.Card(Toon) };
+			B.Start();
+			B.Settle();
+			FString Error;
+			const int32 Uid = B.Find(B.Me().Hand, Toon);
+			TArray<int32> Tributes;
+			if (B.Duel.FindCard(Uid)->Data.Level >= 7) Tributes = { B.Find(B.Me().Monsters, TEXT("Gemini Elf")), B.Find(B.Me().Monsters, TEXT("Summoned Skull")) };
+			B.Duel.NormalSummon(Uid, Tributes, false, Error);
+			B.Settle();
+			B.Duel.EnterBattlePhase();
+			B.Settle();
+			const bool bWaits = B.Has(B.Me().Monsters, Toon) && B.Duel.GetAttackTargets(Uid).Num() == 0;
+			B.PassTurn();
+			const int32 Lp = B.Foe().LP, Mine = B.Me().LP;
+			B.Hit(Toon);
+			Check(bWaits && B.Foe().LP == Lp - B.Atk(B.Me(), Toon) && B.Me().LP == Mine - 500, FString(Toon) + TEXT(" waits a turn and then attacks directly for 500 Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_394"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Battery Charger")) };
+			B.Setup.PlayerGraveyard = { B.Card(TEXT("Batteryman AA")), B.Card(TEXT("Gemini Elf")) };
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Battery Charger"));
+			Check(B.Has(B.Me().Monsters, TEXT("Batteryman AA")) && B.Me().LP == 7500, TEXT("Battery Charger revives a Batteryman for 500 Life Points"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_395"));
+			B.Put(EDuelOwner::Player, TEXT("X-Head Cannon"));
+			B.Put(EDuelOwner::Player, TEXT("Y-Dragon Head"));
+			B.Put(EDuelOwner::Player, TEXT("Z-Metal Tank"));
+			B.Start();
+			B.Settle();
+			FString Error;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Z-Metal Tank")), Error);
+			B.Pick({ B.Find(B.Me().Monsters, TEXT("Y-Dragon Head")) });
+			B.Settle();
+			const bool bWorn = B.Atk(B.Me(), TEXT("Y-Dragon Head")) == 2100;
+			B.Duel.ActivateMonsterEffect(B.Find(B.Me().Monsters, TEXT("Y-Dragon Head")), Error);
+			B.Settle();
+			Check(bWorn && B.Has(B.Me().Graveyard, TEXT("Z-Metal Tank")) && B.Has(B.Me().Spells, TEXT("Y-Dragon Head")) && FBoard::Count(B.Me().Spells) == 1,
+				TEXT("a Union monster is destroyed when its bearer becomes a Union itself"));
+		}
+		{
+			FBoard B(Db, TEXT("CARD_396"));
+			B.Put(EDuelOwner::Player, TEXT("X-Head Cannon"));
+			B.Put(EDuelOwner::Player, TEXT("Y-Dragon Head"));
+			for (int32 I = 0; I < 5; ++I) B.Put(EDuelOwner::Player, TEXT("Mirror Force"), EDuelZone::SpellTrap, true);
+			B.Start();
+			B.Settle();
+			FString Error;
+			const int32 Union = B.Find(B.Me().Monsters, TEXT("Y-Dragon Head"));
+			Check(!B.Duel.ActivateMonsterEffect(Union, Error) && B.Duel.FindMonster(Union), TEXT("a Union monster stays when there is no Spell & Trap Zone for it"));
+		}
+		for (const int32 Banished : { 4, 5 })
+		{
+			FBoard B(Db, TEXT("CARD_397"));
+			B.Setup.PlayerHand = { B.Card(TEXT("Miracle Dig")) };
+			for (const TCHAR* Name : { TEXT("Gemini Elf"), TEXT("Kuriboh"), TEXT("Mystical Elf"), TEXT("Battle Ox"), TEXT("Summoned Skull") })
+			{
+				if (B.Setup.PlayerBanished.Num() < Banished) B.Setup.PlayerBanished.Add(B.Card(Name));
+			}
+			B.Start();
+			B.Settle();
+			B.Cast(TEXT("Miracle Dig"));
+			B.Settle();
+			Check(Banished < 5 ? B.Me().Hand.Num() == 1 && B.Me().Banished.Num() == 4 : B.Me().Banished.Num() == 2 && B.Me().Graveyard.Num() == 4,
+				FString::Printf(TEXT("Miracle Dig with %d banished monsters"), Banished));
+		}
+	}
+
 	void TestCardScripts(UCardDatabaseSubsystem* Db, TFunctionRef<void(bool, const FString&)> Check)
 	{
 		TestCardScripts1(Db, Check);
@@ -4194,5 +4431,6 @@ namespace DADuelSystemsSelfTest
 		TestCardScripts15(Db, Check);
 		TestCardScripts16(Db, Check);
 		TestCardScripts17(Db, Check);
+		TestCardScripts18(Db, Check);
 	}
 }

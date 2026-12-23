@@ -23,6 +23,16 @@ struct FDAPuzzleSolutionStep
 	int32 TargetCardId = 0;
 	bool bTargetDirect = false;
 	FString Position;
+	/** Names used instead of ids where a card has none (Tokens). */
+	FString AttackerName;
+	FString TargetName;
+	/**
+	 * Answers to the questions this step raises.  Each names cards (by id, or "foe:<id>" for a card the
+	 * opponent controls) or part of an option's label, and serves the first question that offers all of it.
+	 * A question without an answer here gets its default (Attack Position for a summoned monster); an answer goes unused when the engine has nothing
+	 * to ask because only one choice exists.
+	 */
+	TArray<TArray<FString>> Choose;
 };
 
 /** Parsed P001..P100 record, including the fixed board and the authored line. */
@@ -67,11 +77,16 @@ struct FDAPuzzleReplayResult
 	int32 PlayerTurns = 0;
 	FString Error;
 	TArray<FString> StepLog;
+	/** What the duel itself reported, for whoever has to find out why a line fails. */
+	TArray<FString> DuelLog;
 };
 
 class DUELACADEMYISLAND_API FDAPuzzleRuntime
 {
 public:
+	/** The options with which a step's answers serve this question (used once each); empty when it gets its default. */
+	static TArray<int32> PickAnswer(const class FDuelEngine& Duel, const struct FDuelChoiceRequest& Request, TArray<TArray<FString>>& Answers);
+
 	/** Loads one puzzle file.  Returns false with a detailed OutError on bad JSON. */
 	static bool LoadPuzzleFile(const FString& Path, FDAPuzzleDefinition& OutPuzzle, FString& OutError);
 

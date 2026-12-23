@@ -185,8 +185,9 @@ additive and does not replace those checks.
 
 Quick-Play support added in this pass:
 
-- `SetSpellTrap` now accepts Quick-Play Spells, and `GetHandActions` offers a
-  "Set Quick-Play" action.
+- `SetSpellTrap` accepts Traps and every Spell except Field Spells, and `GetHandActions` offers it. A Set Normal,
+  Continuous, Equip or Ritual Spell can be activated in a Main Phase of its controller's turn, also in the turn it was
+  Set (`ActivateSetSpell`); a Set Quick-Play Spell and a Trap wait until the next turn.
 - `ActivateQuickPlayFromHand(Uid, Error)` activates a Quick-Play Spell from the
   hand during Main 1, Main 2 or Battle (timing check applies).
 - `ActivateSetSpell(Uid, Error)` activates a face-down Quick-Play Spell on the
@@ -288,7 +289,7 @@ Limit meaning: `0` banned, `1` limited, `2` semi-limited, `3` unlimited.
 `StartScenario(FDuelScenario, Error)` resets the engine and builds both sides
 from fixed data:
 
-- LP, hand, deck, graveyard, banished, Extra Deck.
+- LP, hand, deck, graveyard, banished (`PlayerBanished`, `OpponentBanished`), Extra Deck.
 - Field entries via `FDuelScenarioCard` (`Zone`, `ZoneIndex`, `bFaceDown`,
   `bDefense`).
 - Deck order: **index 0 is the top card**; the loader inserts in reverse so the
@@ -304,6 +305,11 @@ from fixed data:
 - Objective counters: battle damage, battle-destroyed monsters, Fusion/Ritual/
   Special Summons, Spells/Traps activated. `CheckWinner` also calls
   `IsScenarioObjectiveComplete`; completing the objective wins the scenario.
+- Objective `win_this_turn` (timed duels) is lost the moment the last allowed player turn ends. Before, the
+  opponent's next draw from an empty Deck ended the duel, and passing the turn "won" every timed duel.
+- `bStartInMainPhase` opens the scenario in Main Phase 1 without a Draw or Standby Phase, so nothing changes the
+  board first. `FDuelScenarioCard` also takes `bStolen` (owned by the other duelist), `bSpecialSummoned` and
+  `AttachedTo` (the monster zone an Equip Spell or Snatch Steal is attached to).
 - `Surrender()` ends the duel with the opponent as the winner (player-facing
   surrender).
 
@@ -406,7 +412,7 @@ destruction replacement, Spirit/Union and inherent Special Summon.
 - Checks: all-script load regression, source-UID trigger isolation, Sangan
   search, Morphing Jar discard/draw, Breaker counters, Exiled Force,
   MST/Bottomless/Sakuretsu timing, Jinzo lock, Fusion Gate, Amazoness damage
-  redirection, the Gate 3 primitives above and one test per hand-written card (193 checks).
+  redirection, the Gate 3 primitives above and one test per hand-written card (194 checks).
 
 ## Compatibility flags
 
@@ -499,9 +505,10 @@ known card ids, Fusion-only Extra entries, and at least one legal win condition
 (attack-capable monster, Exodia/alternate-win card, or a damage Spell/Trap).
 
 Puzzle files are fixed scenarios, so the 40–60 construction rule does not apply.
-Each `Data/Puzzles/P*.json` is checked for known ids, copy/banlist limits, Extra
-size, and a legal player win condition, then actually constructed through
-`StartScenario` and checked with the same state invariants.
+Each `Data/Puzzles/P*.json` is checked for known ids, three copies per duelist and
+Extra size, then actually constructed through `StartScenario` and checked with the
+same state invariants. The banned list does not apply: the original's solutions use
+forbidden cards such as Dark Hole. A failed deck or puzzle fails the self-test.
 
 The report is one `[DeckLegality] PASS|FAIL <id> ...` line per constructed deck
 and one `[PuzzleLegality] PASS|FAIL <file>` line per puzzle. A06/A07 data is
@@ -603,6 +610,16 @@ of action, and thresholds for attacking Set monsters, Tribute Summons, saving
 removal and holding Traps. In free duels `ResolveDeckFor` picks the duelist's
 strongest deck unlocked by the player's wins.
 
+Before its first attack the AI plans the whole Battle Phase (`AiPlanAttacks`, off for difficulty 1): it tries the orders
+in which its monsters can attack and keeps the one that wins or leaves the best board, so it trades a monster when the
+next attack then wins. Set monsters are attacked with an ATK of `attack_into_set_atk` or more.
+
+`duel_runner ... arena [N] [trait=value]` measures such a choice: both sides play the shipped decks with the shipped AI,
+one side with the changed trait, each deal twice with the sides swapped, and it prints the win rate with its error. A
+change that does not beat 50% there is not an improvement. Measured: refusing to attack Set monsters below 1900 ATK
+wins 47.6% (+/- 1.0) against the shipped 1200, difficulty 1 wins 46.6%. Planning alone is worth nothing measurable in
+the average duel (49.8% without it); it is there for the turns in which the win is on the board.
+
 ## Gate 3 effect-runtime follow-up (A04)
 
 Additive runtime primitives now cover generic Equip/Field/team stat scripts,
@@ -650,7 +667,7 @@ UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelRulesS
 UnrealEditor-Cmd.exe <project>.uproject -game -unattended -nullrhi -DADuelSelfTest=1000 -ExecCmds="quit"
 ```
 
-Expected: effect runtime **193/193**, rules **517/517**, duel smoke **1,000
+Expected: effect runtime **194/194**, rules **886/886**, duel smoke **1,000
 iterations / 0 stalls**.
 
 The effect suite also covers five Equip-Spell target regressions: a
@@ -689,6 +706,26 @@ than its button, a duel stops moving, a result is recorded other than once, or a
 DIR it writes frames, and `Tools/tests/duel/render_frame.py` draws them as PNGs. Fonts are a stand-in for the engine's
 Roboto, so spacing is close but not exact.
 
+Exam duels show their goal and clock between the scoreboards (`DrawDuelExamBar`); a practical also lists its objectives
+with the count so far. The clock is the player's: it rests during animations and the opponent's turn. In a timed duel
+END TURN asks once before it gives the duel up. Every result screen says why the duel ended (`EndReason`). `FDuelScenario`
+names the opponent (`OpponentId`, `OpponentName`), so a timed duel shows a face, while it is still recorded under its own id.
+
+The `ui` suite also plays the documented solution of every timed duel with clicks on the board (`ui 40` or more plays all
+100, a smaller run every tenth). A step without a button fails it, so what the rules allow and what the screen offers stay
+the same.
+
+### Last full pass (2026-12-22, headless, without Unreal)
+
+| Suite | Result |
+| --- | --- |
+| `rules` / `effects` / `puzzles` / `exams` / `economy` | 886 / 194 / 105 / 104 / 512 checks, 0 failed |
+| `coverage 1500` | 784 effects of 609 cards, 0 never ran, 0 batches with a broken rule |
+| `stress 5000`, `interactive 1500`, `selftest 2000` | 0 stalls, 0 broken rules, decks 37/37, timed duels 100/100 |
+| `replay` | 100 of 100 timed duels won by their documented solution |
+| `ui 200` | 200 duels and 100 exam duels finished; 100 of 100 timed duels solved with clicks |
+| address and undefined-behaviour sanitizer, shorter runs of the same suites | no report |
+
 ## Costs of negated cards, and what counts as a monster
 
 - A cost is paid for the activation. When a Spell or Trap is negated, `FDuelEngine::PayNegatedCosts` charges it anyway
@@ -706,3 +743,57 @@ Roboto, so spacing is close but not exact.
   thousands of duels: use `stress 6000` or more after a change to how cards move.
 - The card detail follows the selected card only while the player can see it: `FDADuelUI::GetDuelSelectedCard` drops a
   selection that went into a Deck or the opponent's hidden hand. Read the selection through it, never with `FindCard`.
+
+## Does every card effect run?
+
+`duel_runner ... coverage N [card id]` (Tools/tests/duel/duel_coverage.cpp) deals each scripted card together with the
+cards and Types its text names and plays up to N random duels until each of its effects has run. A card that can never
+be activated breaks no rule, so no other test notices it: this one found that no cost could take Spell Counters from the
+whole field (Mega Ton Magical Cannon, Miracle Restoring). `coverage 1500` demands that every effect runs and takes some
+minutes; the test suite uses a small N, which only looks for broken rules. An effect whose condition is too steep to be
+dealt needs a test in `DADuelCardScriptSelfTest.cpp` and a place in the `ByHand` list. Continuous effects are not counted.
+
+- Cost `remove_counter` with `"mode": "side_total"` pays from every face-up card on that side.
+- Conditions `hand_min` / `hand_max` count the hand **without** the card itself, whether it is played from the hand, was
+  Set before or is already resolving.
+- A continuous `attack_lock` covers a whole side only when it names one (`player` or `side_wide`). One with a target
+  reaches nobody when there is no such monster: Swords of Revealing Light used to bind its own side then.
+- The filter subtype `Ritual` matches every Spell with a ritual recipe; the card data files them under "Normal".
+- A Union monster is destroyed when its bearer becomes a Union itself, and it is not offered a move without a free zone.
+
+## Cards the engine knows without a script
+
+`DADuelEngineCardSelfTest.cpp` asks one question per card that is written in the engine itself (rules suite). What it settled:
+
+- `ChooseCardsFor(..., bUpTo = true)` is "you can" / "up to": the player may pick fewer cards or cancel. The AI takes the defaults.
+- A choice from the Deck is listed by name (`SortByName`), never in deck order, and the Deck is shuffled afterwards.
+- `AfterBattleKill` holds what a monster does to the one it beat (Flame Wingman, Inferno, Fenrir) and Yomi Ship; it runs
+  whichever of the two attacked.
+- A Trap that has resolved leaves with `SendResolvedTrap`. `DestroySpellTrap` is for real destruction and triggers effects.
+- `IsFromHiddenHand`: a card the opponent puts from the hand into the Deck is shown face-down.
+
+## The fine print of card texts
+
+All scripts, and the cards that are written in the engine itself, were read against the card text; `DADuelCardRulingSelfTest.cpp` (rules
+suite) holds what that settled:
+
+- A count range in a script is the player's decision ("up to 3", "any number"). The AI takes the maximum. A text that
+  says "as many as possible" uses `count: "all"`.
+- A text that names no battle position uses `position: choose`; several monsters are placed one after the other.
+- A Deck is shuffled as soon as a script took a monster from it.
+- Goblin Attack Force and its kind rest only after they attacked. The lock binds their player, not card effects.
+- Toon Monsters: a face-up Toon on the other side has to be attacked (`must_target`), but only by the five cards whose
+  text says so. Manga Ryu-Ran is a Toon Monster too.
+- `IsSpellTrapReason` tells Spell and Trap effects from monster effects by the name given as the reason of a destruction.
+- `bDiscardIsCost` is set while a card is discarded as a cost or to the hand limit (Magical Thorn does not count those).
+- `bBanishOnLeave` is decided when the card leaves its zone, so a return to the hand or Deck is caught as well.
+- A bonus "during the Battle Phase" is a continuous script with `phase: battle`, not a modifier that outlives its card.
+- An Equip Spell works for its bearer, whoever controls it; only the AI's choice of bearer looks at the side.
+- Every Special Summon whose text names no position goes through `ChooseSummonPosition`. The monster already stands on the
+  field while the question is open; `OnSummon` runs after the answer. Cyber Jar has its own (face-up Attack or face-down Defense).
+- A Summon lock and a Set lock are different things (`CanPlaceFromHand(Side, bSet)`): Scapegoat forbids every Summon of the
+  turn, before and after, but not a Set. `FDuelSide::LastSummonTurn` remembers who summoned.
+- An effect that starts in the Graveyard belongs to the owner of the card. A borrowed Mystic Tomato serves its owner.
+- "Sent to the Graveyard" is not true for a card that was banished instead, nor for a Token.
+- "Send" is not "destroy" (Neo-Daedalus): protections do not help and destruction effects do not answer.
+- A direct attack is replayed when A Hero Emerges puts a monster in its way; the attacker is not forced onto it.
