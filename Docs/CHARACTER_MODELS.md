@@ -46,26 +46,33 @@ is mixed: it counts wind-blown points of cropped action poses against models tha
 material, and they share one atlas, so its zeros mean nothing here; look at `cast_turnaround.py --state Run` / `Sit`.
 
 **Against the leading action games** (Wuthering Waves is the bar we look at): the studio publishes no mesh or texture
-figures, so quality was judged blind. In six rounds fresh reviewers (AI agents, not people) got two unlabelled sheets of
+figures, so quality was judged blind. In seven rounds fresh reviewers (AI agents, not people) got two unlabelled sheets of
 the same eight characters - the cast before the rework and the current one, order swapped between them - next to the drawn
-and the game references, and always the same questions. The sixth round had four reviewers, with the game at 10:
+and the game references, and always the same questions. The seventh round had four reviewers, with the game at 10:
 
 | mean of four reviewers | before | now |
 |---|---|---|
-| Hair modelling | 3.75 | 4.75 |
-| Face | 4.4 | 4.6 |
-| Clothing construction and layering | 3.0 | 5.0 |
-| Material separation | 2.5 | 4.75 |
-| Accessories | 2.5 | 5.0 |
+| Hair modelling | 3.8 | 4.9 |
+| Face | 4.3 | 4.8 |
+| Clothing construction and layering | 3.0 | 5.1 |
+| Material separation | 2.5 | 4.6 |
+| Accessories | 2.5 | 5.1 |
 | Silhouette | 3.0 | 5.0 |
-| **Mean** | **3.2** | **4.8** |
+| **Mean** | **3.2** | **4.9** |
 
-All four called the new cast *much* closer to the drawn style (as every review before them did) and *much* closer to the
-game's quality. On the latter rounds one to four said "slightly" or "tie" and round five "much" twice. The gain is in clothes,
-materials, accessories and silhouette; hair is a step better, and **faces hardly moved** (two of the four call them level). It is
-a clear step and not parity: about half the reference. What they still see: faces that share one template with little lid, lash and lip depth;
-long hair in heavy ropes, and Bastion's as a lumpy cap; plain trouser legs; one kit of plates, belts, pouches and boots
-recoloured from character to character. The faces are where a sculptor's hand would show most (see artist-made models, below).
+| closer to the game's quality? | reviewers | "much" | "slightly" | tie |
+|---|---|---|---|---|
+| rounds 1-4 | 8 | 0 | 7 | 1 |
+| round 5 | 2 | 2 | 0 | 0 |
+| round 6 (shoulder guards, capes, chains) | 4 | 4 | 0 | 0 |
+| round 7 (faces, Bastion's hair) | 4 | 3 | 1 | 0 |
+
+All eighteen reviews called the new cast *much* closer to the drawn style. The biggest gains are in clothes, materials, accessories and
+silhouette; hair gains about one point and faces half a point. It is a clear step and not parity: about half the reference, and
+where a reviewer scored the hero and the heroine separately they were only slightly ahead. What they still see: little lid, lash and
+lip depth; long hair in heavy ropes; plain trouser legs; one kit of plates, belts, pouches and boots recoloured from character
+to character; and the one-piece white yoke with its button tab, as drawn on Jaden, Syrus and Bastion, made as ordinary lapels. The
+faces are where a sculptor's hand would show most (see artist-made models, below).
 
 ### Gear and materials
 
@@ -82,6 +89,7 @@ recoloured from character to character. The faces are where a sculptor's hand wo
 * **Faces** (`looks.FACES`): besides the shape of eyes, jaw and chin every character has their own mouth (`smile`, `smirk`
   move the lips in the mesh and in the paint, `mouth_w`, `lips`, `lip_full`) and brows (`brow_w`, `slant`).
   The lower lid is drawn on the skin along the eye's real edge; irises glow in a second hue inside a heavy rim.
+  `seal_lips` closes the gap the bases leave between the lips, so no teeth show through a shut mouth.
 * **Hair** (`atelier/shards.py`): blades that stand far off the head (`SPIKE`) bend, thin out and split into several points;
   slender locks are combed over the broad blades, and blades that do not start at the crown get
   root locks (`roots=False` opts out, for hair that grows out of a hairline).
