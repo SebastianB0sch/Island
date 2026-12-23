@@ -400,6 +400,23 @@ def paint_brows(tex, color, weight=0.0, female=False):
     return res
 
 
+MOUTH_INSIDE = (0.33, 0.085, 0.105)
+TONGUE = (0.80, 0.36, 0.36)
+
+
+def paint_mouth(tex):
+    """The inside of the mouth as it is drawn: dark, with a clear tongue and white teeth. The bases paint all of it in
+    skin-like pinks, so an open mouth reads as a pale patch. tex: RGBA sheet (uint8); the layout stays the base's."""
+    out = tex.astype(np.float32) / 255.0
+    rgb = out[..., :3]
+    teeth = np.clip((rgb.min(-1) - 0.72) / 0.12, 0.0, 1.0)
+    inside = float(np.median(rgb[..., 1][teeth < 0.01])) if (teeth < 0.01).any() else 0.4       # the cavity fills most of it
+    tongue = np.clip((rgb[..., 1] - inside - 0.02) / 0.16, 0.0, 1.0)
+    new = np.array(MOUTH_INSIDE, np.float32) * (1 - tongue[..., None]) + np.array(TONGUE, np.float32) * tongue[..., None]
+    out[..., :3] = new * (1 - teeth[..., None]) + rgb * teeth[..., None]
+    return (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
 def repaint_for(entry):
     """models.merge_face_parts hook: a cast entry's own eye, lash and brow sheets."""
     female = bool(entry.get("body", {}).get("female", entry.get("female")))
@@ -417,6 +434,8 @@ def repaint_for(entry):
     brow = p.get("brows") or shade(hair, v=0.62 if lum > 0.35 else 0.9, s=1.15)
 
     def repaint(source, tex, sheets):
+        if "facemouth" in source.lower():
+            return paint_mouth(tex)
         s = source.lower()
         if "eyeiris" in s:
             return paint_iris(resize(tex), iris, female, p.get("iris_ring"), p.get("grow", 1.0))
@@ -672,6 +691,28 @@ def lift_brows(face, off=0.0022):
             s = (p + d - hit).dot(n)
             if s < off:
                 at.data[i].vector = d + n * (off - s)
+    me.update()
+
+
+def settle_tongue(face, flat=0.30, back=0.014):
+    """The bases' tongue fills the whole mouth, so an open mouth shows nothing else: lay it flat and further back, and the
+    dark of the mouth is seen above it. The morphs are stored as offsets, they carry it along."""
+    me = face.data
+    names = [s.material.name.lower() if s.material else "" for s in face.material_slots]
+    uv = me.uv_layers.active.data
+    pick = set()
+    for p in me.polygons:
+        if "facemouth" in names[p.material_index]:
+            q = [uv[i].uv for i in p.loop_indices]
+            if min(u.x for u in q) % 1.0 > 0.5 and min(u.y for u in q) % 1.0 > 0.5:           # the sheet's tongue quarter
+                pick.update(p.vertices)
+    if not pick:
+        return
+    low = min(me.vertices[i].co.z for i in pick)
+    for i in pick:
+        v = me.vertices[i]
+        v.co.z = low + (v.co.z - low) * flat + 0.0035
+        v.co.y += back
     me.update()
 
 

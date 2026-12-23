@@ -21,9 +21,11 @@ collars on short jackets or long coats. It is one system, so everybody belongs t
   background cast. Syrus is a wide triangle, Jaden a two-tone cap with flicks, Chazz a bent blade before a fan of
   spikes, Zane folded temples and a long mane, Bastion swept back.
 * **Faces** (`facepaint.py`, `looks.FACES`): taller eyes, a plain slanted lash corner on the boys, brows as solid
-  shapes that stay in front of the skin, a small wedge nose and a narrow chin.
+  shapes that stay in front of the skin, a small wedge nose, a narrow chin, and a dark open mouth with teeth.
 * **Uniforms** (`looks.uniform`, `looks.uniform_f`): one academy uniform in three cuts (open, short, long) and the
   girls' version, in the dorm colours. Shorts are added under every skirt (`looks.UNDER_SHORTS`).
+
+![Before and now](renders/cast_before_after.jpg)
 
 `Tools/cast_turnaround.py` renders a character from every side; `Tools/style_check.py` compares the shots with the
 reference portraits. Result of the six characters that have one, mean distance to the drawing:
@@ -39,6 +41,9 @@ reference portraits. Result of the six characters that have one, mean distance t
 
 The last two did not improve. They compare cropped action poses in three-quarter view with a frontal model, so they say
 little either way: the shapes were judged by eye on the turnarounds.
+
+`Tools/hair_check.py` covers these heads. `Tools/fit_check.py` does not cover these clothes: it tells layers apart by
+material, and they share one atlas, so its zeros mean nothing here; look at `cast_turnaround.py --state Run` / `Sit`.
 
 **Against the leading action games** (Wuthering Waves is the bar we look at): their studios publish no mesh or texture
 figures, so no parity is claimed here. What a viewer of both still sees: faces sculpted per character instead of three

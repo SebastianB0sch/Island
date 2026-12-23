@@ -21,6 +21,10 @@ from . import cast as CAST
 # Content/Data/Portraits' flat panel background (sRGB 38, 53, 65).
 PANEL = (38, 53, 65)
 SIZE = 512
+RENDER = 1024                       # rendered at twice the size: smooth ink lines, and the face crop stays sharp
+BUST = dict(distance=1.22, target_z=-0.045)          # tall hair needs head room
+CLOSE = dict(distance=0.98, target_z=0.030)
+FACE_BOX = (0.05, 0.56)             # top and side of the head crop, shares of the bust's picture
 
 
 def _ensure_scale(entry):
@@ -30,7 +34,7 @@ def _ensure_scale(entry):
     return entry
 
 
-def render_rgba(path, cid, entry, res=SIZE, samples=16, view=0.0, distance=0.95, target_z=-0.10, log=print):
+def render_rgba(path, cid, entry, res=RENDER, samples=16, view=0.0, distance=BUST["distance"], target_z=BUST["target_z"], log=print):
     """Render one transparent bust (RGBA) to `path`."""
     entry = _ensure_scale(entry)
     BUILD.render_lineup(
@@ -57,33 +61,20 @@ def _flatten(image):
     return panel.convert("RGB")
 
 
-def _face_crop(image):
-    """Tight square head crop derived from the bust's opaque silhouette.
-
-    The bust is framed the same way for every character, so a square centred
-    on the head is stable: the top of the hair to just below the chin.
-    """
-    alpha = image.convert("RGBA").getchannel("A")
-    box = alpha.getbbox()
-    if not box:
-        return _flatten(image)
-    left, top, right, bottom = box
-    width = right - left
-    height = bottom - top
-    # Head width is roughly two thirds of the shoulder span; include a little
-    # collar so the crop still reads as a face rather than a floating mask.
-    side = max(8, int(round(width * 0.76)))
-    cx = (left + right) // 2
-    cy = top + int(round(height * 0.20))
-    half = side // 2
-    crop = (cx - half, cy - half, cx - half + side, cy - half + side)
-    out = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    out.alpha_composite(image.convert("RGBA").crop(crop))
-    return _flatten(out).resize((SIZE, SIZE), Image.LANCZOS)
+def _face_crop(image, box=FACE_BOX):
+    """Square head crop. The camera is aimed at the head, so the same square fits every character: from above the
+    hair to just below the collar. Spikes and flicks may leave it at the sides, never at the top."""
+    n = image.width
+    left, top = int((0.5 - box[1] / 2) * n), int(box[0] * n)
+    side = int(box[1] * n)
+    head = image.convert("RGBA").getchannel("A").crop((left, 0, left + side, n)).getbbox()
+    if head:
+        top = min(top, max(0, head[1] - side // 40))
+    return _flatten(image.convert("RGBA").crop((left, top, left + side, top + side))).resize((SIZE, SIZE), Image.LANCZOS)
 
 
-def render_expression(out_dir, cid, entry, expression, weights, samples=16, view=0.0, distance=0.72,
-                      target_z=0.02, log=print):
+def render_expression(out_dir, cid, entry, expression, weights, samples=16, view=0.0, distance=CLOSE["distance"],
+                      target_z=CLOSE["target_z"], log=print):
     """Render one expression frame (head-and-shoulders) for a generated character."""
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, cid + "_" + expression + ".png")
@@ -94,14 +85,15 @@ def render_expression(out_dir, cid, entry, expression, weights, samples=16, view
         render_rgba(rgba_path, cid, expression_entry, samples=samples, view=view, distance=distance,
                     target_z=target_z, log=log)
         with Image.open(rgba_path) as source:
-            _flatten(source.convert("RGBA")).save(path, optimize=True)
+            _flatten(source.convert("RGBA")).resize((SIZE, SIZE), Image.LANCZOS).save(path, optimize=True)
     finally:
         if os.path.exists(rgba_path):
             os.remove(rgba_path)
     return path
 
 
-def render_pair(out_dir, cid, entry, samples=16, view=0.0, distance=0.95, target_z=-0.10, log=print):
+def render_pair(out_dir, cid, entry, samples=16, view=0.0, distance=BUST["distance"], target_z=BUST["target_z"],
+                log=print):
     """Write <out_dir>/<cid>.png (bust) and <cid>_face.png (head crop)."""
     os.makedirs(out_dir, exist_ok=True)
     bust = os.path.join(out_dir, cid + ".png")
@@ -112,7 +104,7 @@ def render_pair(out_dir, cid, entry, samples=16, view=0.0, distance=0.95, target
                     target_z=target_z, log=log)
         with Image.open(rgba_path) as source:
             image = source.convert("RGBA")
-            _flatten(image).save(bust, optimize=True)
+            _flatten(image).resize((SIZE, SIZE), Image.LANCZOS).save(bust, optimize=True)
             _face_crop(image).save(face, optimize=True)
     finally:
         if os.path.exists(rgba_path):
