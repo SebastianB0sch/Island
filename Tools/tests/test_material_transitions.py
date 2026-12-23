@@ -543,6 +543,17 @@ class RoundSurfaceTests(unittest.TestCase):
 
     TILING = 0.5                 # of every material used here
 
+    def test_builder_records_solids_only_when_asked(self):
+        from dai import geo
+        mb = geo.MeshBuilder("t")
+        mb.box((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), "M_Test")
+        self.assertIsNone(mb.solids)
+        mb.solids = []
+        mb.box((0.0, 0.0, 0.0), (2.0, 2.0, 2.0), "M_Test")
+        mb.cylinder((0.0, 0.0, 0.0), 0.5, 1.0, "M_Test")
+        self.assertEqual([tuple(round(v, 6) for v in b) for b in mb.solids],
+                         [(-1.0, -1.0, -1.0, 1.0, 1.0, 1.0), (-0.5, -0.5, 0.0, 0.5, 0.5, 1.0)])
+
     def build(self, draw):
         from dai import geo
         mb = geo.MeshBuilder("t")

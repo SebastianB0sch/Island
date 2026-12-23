@@ -58,6 +58,13 @@ POSES = {
     # reaching for a handle: shaped for it before the hand arrives
     "reach": dict(index=(16, 18, 10, 4), middle=(20, 22, 12, 0), ring=(25, 26, 14, -2), pinky=(28, 28, 14, -5),
                   thumb=(30, -2, 8, 10)),
+    # personal stances (gait.STANCES): resting on the hip, folded over the other hand, lying on the other arm
+    "hip": dict(index=(6, 26, 16, 0), middle=(10, 30, 18, 0), ring=(14, 32, 20, 0), pinky=(18, 34, 20, -1),
+                thumb=(4, -4, 4, 6)),
+    "clasp": dict(index=(20, 36, 20, 0), middle=(24, 40, 22, 0), ring=(26, 42, 24, 0), pinky=(28, 40, 22, 0),
+                  thumb=(26, 10, 10, 12)),
+    "fold": dict(index=(18, 30, 16, 0), middle=(22, 34, 18, 0), ring=(26, 36, 20, 0), pinky=(28, 36, 20, -1),
+                 thumb=(16, 6, 8, 10)),
     "point": dict(index=(8, 6, 4, 0), middle=(52, 66, 32, 0), ring=(58, 72, 34, 0), pinky=(60, 72, 34, 0),
                   thumb=(44, 16, 24, 26)),
 }

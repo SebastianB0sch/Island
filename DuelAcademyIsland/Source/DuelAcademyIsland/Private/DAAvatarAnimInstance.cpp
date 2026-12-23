@@ -27,6 +27,8 @@ namespace
 	constexpr float FootTraceReach = 48.f;
 	/** How far ahead (s) a swinging foot looks. */
 	constexpr float FootTraceAhead = 0.12f;
+	/** How quickly (s) a shoe follows the height of the ground below it. */
+	constexpr float FootGroundTime = 0.05f;
 	/** How far ahead (s, at most cm) the body looks for a stair down: about where the next foot will land. */
 	constexpr float StepDownAhead = 0.3f;
 	constexpr double StepDownReach = 55.0;
@@ -2183,6 +2185,7 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 	{
 		float Target = Floor;
 		FVector Normal = FVector::UpVector;
+		FVector Slope = FVector::UpVector;          // the same in the world
 		if (bTrace)
 		{
 			// the sole was shown last frame; a foot in the air also looks a moment ahead, so it clears the next stair
@@ -2223,8 +2226,17 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 						bFound = true;
 						Target = Height;
 						Normal = ToWorld.InverseTransformVectorNoScale(Hit.ImpactNormal).GetSafeNormal();
+						Slope = Hit.ImpactNormal;
 					}
 				}
+			}
+			if (bContact[Side] && bHaveSole)
+			{
+				// The closing step of a halt on a hill: the take's shoe is down, the shown one still glides uphill. Aim
+				// for the ground it is about to reach, or the easing below lags behind and the hill eats its clearance.
+				const FVector Move = (Sole[Side] - LastSole[Side]) * ((FootGroundTime + Dt) / FMath::Max(Dt, 1e-3f));
+				const double Rise = -(Slope.X * Move.X + Slope.Y * Move.Y) / Slope.Z;
+				Target += static_cast<float>(FMath::Clamp(Rise, 0.0, 4.0 * Scale));
 			}
 		}
 		const float Rate = DALiving::Ease(bContact[Side] ? 16.f : 22.f, Dt);
@@ -2235,7 +2247,7 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 				FootGroundWorld[Side] = Target;       // the feet hit the ground, they do not ease onto it
 				FootGroundSpeed[Side] = 0.f;
 			}
-			DALiving::Damp(FootGroundWorld[Side], FootGroundSpeed[Side], Target, 0.05f, Dt);
+			DALiving::Damp(FootGroundWorld[Side], FootGroundSpeed[Side], Target, FootGroundTime, Dt);
 			FootAbove[Side] = FMath::Max(0.f, FootGroundWorld[Side] - Target) / Scale;
 			FootGround[Side] = FMath::Clamp((FootGroundWorld[Side] - Floor) / Scale, -FootTraceReach, FootTraceReach);
 		}

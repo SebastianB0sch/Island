@@ -128,6 +128,7 @@ class MeshBuilder:
         self.face_smooth = []  # list[bool]
         self.colors = {}       # vertex index -> (r, g, b, a); vertices not listed are white
         self.uvs = {}          # frozenset(face) -> {vertex index: (u, v)} in metres; others are box-projected
+        self.solids = None     # set to [] to record the world bounds of every box / cylinder (x0 .. z1)
         self._stack = [Matrix.Identity(4)]
 
     # ------------------------------------------------------------------ transforms

@@ -146,7 +146,7 @@ The template removes the generic look; it does not make a sculpted character. Kn
 - Faces are the VRoid bases' topology, reshaped, smoothed and repainted. There is no per-character sculpt.
 - Garments are generated shells with modelled and painted folds, not hand-modelled pieces, and so are the shoes.
 - Walk, run, gestures and expressions come from shared takes; the idle stance is personal (`gait.STANCES`, with
-  its finger poses in `hands.HANDS`; a design names one with `stance`).
+  its finger poses in `hands.POSES`; a design names one with `stance`).
 - The cel ramps are tuned in the Cycles preview. `PP_DA_Cel` uses the same cool and warm shadow
   hues (`materials.SHADOW_COLORS`), but not the second, deeper core tone or the warm terminator line.
 

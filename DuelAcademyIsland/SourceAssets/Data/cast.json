@@ -15,15 +15,15 @@
      "name": "A_Anime_VroidC_Walk",
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Walk.fbx",
      "loop": true,
-     "seconds": 1.0,
+     "seconds": 1.05,
      "speed": 150.0
     },
     "Run": {
      "name": "A_Anime_VroidC_Run",
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Run.fbx",
      "loop": true,
-     "seconds": 0.7,
-     "speed": 420.3
+     "seconds": 0.733,
+     "speed": 420.2
     },
     "Jump": {
      "name": "A_Anime_VroidC_Jump",
@@ -120,6 +120,60 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Ride.fbx",
      "loop": true,
      "seconds": 4.0
+    },
+    "Idle_Bastion": {
+     "name": "A_Anime_Bastion_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Bastion_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Chazz": {
+     "name": "A_Anime_Chazz_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Chazz_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Chumley": {
+     "name": "A_Anime_Chumley_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Chumley_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Crowler": {
+     "name": "A_Anime_Crowler_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Crowler_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Hero": {
+     "name": "A_Anime_Hero_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Hero_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Jaden": {
+     "name": "A_Anime_Jaden_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Jaden_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentM1": {
+     "name": "A_Anime_StudentM1_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentM1_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Syrus": {
+     "name": "A_Anime_Syrus_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Syrus_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Zane": {
+     "name": "A_Anime_Zane_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Zane_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {
@@ -146,15 +200,15 @@
      "name": "A_Anime_VroidA_Walk",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Walk.fbx",
      "loop": true,
-     "seconds": 0.933,
+     "seconds": 1.0,
      "speed": 150.0
     },
     "Run": {
      "name": "A_Anime_VroidA_Run",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Run.fbx",
      "loop": true,
-     "seconds": 0.667,
-     "speed": 420.2
+     "seconds": 0.7,
+     "speed": 420.3
     },
     "Jump": {
      "name": "A_Anime_VroidA_Jump",
@@ -251,6 +305,30 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Ride.fbx",
      "loop": true,
      "seconds": 4.0
+    },
+    "Idle_Alexis": {
+     "name": "A_Anime_Alexis_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Alexis_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Heroine": {
+     "name": "A_Anime_Heroine_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Heroine_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_Jasmine": {
+     "name": "A_Anime_Jasmine_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Jasmine_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentF1": {
+     "name": "A_Anime_StudentF1_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentF1_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {
@@ -277,14 +355,14 @@
      "name": "A_Anime_VroidB_Walk",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Walk.fbx",
      "loop": true,
-     "seconds": 0.9,
+     "seconds": 0.95,
      "speed": 150.0
     },
     "Run": {
      "name": "A_Anime_VroidB_Run",
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Run.fbx",
      "loop": true,
-     "seconds": 0.65,
+     "seconds": 0.683,
      "speed": 420.2
     },
     "Jump": {
@@ -382,6 +460,18 @@
      "file": "Meshes/Characters/Anime/A_Anime_VroidB_Ride.fbx",
      "loop": true,
      "seconds": 4.0
+    },
+    "Idle_Mindy": {
+     "name": "A_Anime_Mindy_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_Mindy_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
+    },
+    "Idle_StudentF2": {
+     "name": "A_Anime_StudentF2_Idle",
+     "file": "Meshes/Characters/Anime/A_Anime_StudentF2_Idle.fbx",
+     "loop": true,
+     "seconds": 12.0
     }
    },
    "duel_disk": {

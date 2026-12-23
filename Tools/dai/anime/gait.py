@@ -730,13 +730,68 @@ def stand(rig, weight=1.0, breath=0.0, sigh=0.0, lean=1.2, twist=0.0, bow=0.0, s
     return _assemble(rig, IDLE, (x, y_off, height), upper, feet, arms or {})
 
 
-def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, arms=None):
+# Personal stances: how a character stands, on top of the shared idle performance (breath, weight shift, glances).
+#   feet: metres each foot (left, right) moves (outward, back) from the normal stance; lean / yaw: trunk; head: (yaw,
+#   pitch, roll) added; shift: how much of the weight shift is left; arms: per side, a side without one hangs:
+#     wrist: from the shoulder, (outward, back, up) in metres on the reference arm; elbow: where it points;
+#     hand: (finger direction, palm normal), outward / back / up like the wrist; fingers: hands.POSES
+#   meet: the wrists' outward distance counts from the body's centre line, so that the hands meet on narrow and wide
+#   shoulders alike.
+REFERENCE_ARM = 0.4556
+
+
+def _arm(wrist, elbow, fingers_to, palm, fingers):
+    return dict(wrist=wrist, elbow=elbow, hand=(fingers_to, palm), fingers=fingers)
+
+
+_ON_HIP = _arm((0.045, -0.030, -0.335), (1.0, 0.50, -0.20), (-0.45, -0.75, -0.50), (-0.80, 0.45, 0.0), "hip")
+_ON_SKIRT = _arm((0.085, -0.020, -0.285), (1.0, 0.55, -0.10), (-0.55, -0.70, -0.45), (-0.80, 0.45, 0.0), "hip")  # above the flare
+STANCES = {
+    "bold": dict(feet=((0.045, -0.015), (0.045, 0.02)), lean=-1.0, head=(0.0, -1.5, 2.0), shift=0.6, arms=dict(l=_ON_HIP)),
+    "hip": dict(feet=((0.010, 0.0), (0.030, -0.035)), head=(3.0, 0.0, -2.5), shift=0.35, arms=dict(r=_ON_SKIRT)),
+    "akimbo": dict(feet=((0.035, 0.0), (0.035, 0.0)), lean=-3.0, head=(0.0, -3.0, 0.0), shift=0.4,
+                   arms=dict(l=_ON_HIP, r=_ON_HIP)),
+    "behind": dict(feet=((0.012, 0.0), (0.012, 0.0)), lean=-2.0, head=(0.0, 0.0, 1.5), shift=0.4, meet=True, arms=dict(
+        l=_arm((0.040, 0.135, -0.405), (0.80, 0.75, -0.30), (-0.80, 0.05, -0.55), (0.0, 1.0, 0.0), "clasp"),
+        r=_arm((0.040, 0.160, -0.415), (0.80, 0.75, -0.30), (-0.80, 0.05, -0.55), (0.0, -1.0, 0.0), "clasp"))),
+    "clasp": dict(feet=((-0.006, 0.0), (-0.006, 0.015)), head=(0.0, 1.0, 3.0), shift=0.4, meet=True, arms=dict(
+        l=_arm((0.040, -0.175, -0.375), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85), (-0.25, 0.95, 0.0), "clasp"),
+        r=_arm((0.036, -0.200, -0.385), (0.90, 0.35, -0.40), (-0.42, -0.25, -0.85), (-0.25, 0.95, 0.0), "clasp"))),
+    "shy": dict(feet=((-0.008, 0.0), (-0.008, 0.02)), lean=3.5, head=(0.0, 5.0, -3.0), shift=0.3, meet=True, arms=dict(
+        l=_arm((0.060, -0.205, -0.290), (0.85, 0.30, -0.55), (-0.85, -0.30, -0.25), (-0.20, 0.95, 0.10), "clasp"),
+        r=_arm((0.052, -0.230, -0.300), (0.85, 0.30, -0.55), (-0.85, -0.20, -0.25), (-0.20, 0.95, 0.10), "clasp"))),
+    "crossed": dict(feet=((0.018, 0.0), (0.018, -0.02)), lean=-1.5, yaw=4.0, head=(-5.0, -2.0, 0.0), shift=0.35, arms=dict(
+        l=_arm((-0.205, -0.205, -0.190), (0.75, -0.35, -0.75), (-0.95, 0.10, 0.05), (0.0, 0.75, -0.65), "fold"),
+        r=_arm((-0.195, -0.150, -0.225), (0.75, -0.35, -0.75), (-0.95, 0.20, 0.05), (0.0, 0.95, 0.25), "fold"))),
+    "pocket": dict(feet=((0.020, -0.02), (0.020, 0.015)), lean=-0.5, head=(-4.0, -1.0, 1.0), shift=0.5, arms=dict(
+        r=_arm((0.045, -0.045, -0.400), (0.60, 0.85, -0.20), (-0.02, -0.12, -1.0), (-1.0, 0.15, 0.0), "clasp"))),
+    "ready": dict(feet=((0.040, -0.030), (0.040, 0.030)), lean=1.0, yaw=7.0, head=(-7.0, -1.0, 1.0), shift=0.25, arms=dict(
+        l=_arm((0.105, -0.030, -0.420), (0.80, 0.60, -0.50), (0.00, -0.45, -0.90), (-1.0, 0.15, 0.0), "loose_fist"),
+        r=_arm((0.120, -0.090, -0.385), (0.80, 0.60, -0.50), (-0.05, -0.65, -0.75), (-1.0, 0.10, 0.0), "loose_fist"))),
+    "poised": dict(feet=((0.004, 0.0), (0.026, -0.040)), yaw=-5.0, head=(6.0, -1.0, 2.5), shift=0.3, arms=dict(
+        r=_arm((0.100, -0.045, -0.270), (1.0, 0.55, -0.10), (-0.60, -0.70, -0.40), (-0.80, 0.50, 0.0), "hip"))),
+    "easy": dict(feet=((0.040, 0.0), (0.040, 0.0)), lean=-2.5, head=(0.0, 1.0, -2.0), shift=0.6, arms=dict(
+        r=_arm((-0.080, -0.205, -0.330), (0.90, 0.30, -0.50), (-0.95, -0.05, -0.05), (0.0, 1.0, 0.0), "relaxed"))),
+}
+
+
+def _stance_arm(rig, side, spec, lift=0.0, meet=False):
+    """A STANCES arm as an _assemble spec for this body; lift: metres the wrist rides on the breath."""
+    s = 1.0 if side == "l" else -1.0
+    k = min(rig.height_scale, rig.arm_len / REFERENCE_ARM)
+    x, y, z = spec["wrist"]
+    x = x * k - (abs(rig.joint[f"upperarm_{side}"].x) if meet else 0.0)
+    return dict(wrist=(s * x, y * k, z * k + lift), bend=(s * spec["elbow"][0],) + spec["elbow"][1:],
+                hand=tuple((s * v[0], v[1], v[2]) for v in spec["hand"]), fingers=spec["fingers"])
+
+
+def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, arms=None, stance=None):
     """Relaxed standing at loop phase 0..1: both feet planted, the body alive above them.
 
     A contrapposto stance (hip over the standing leg, pelvis dropped on the free side, shoulders tilted
     the other way) that slowly changes legs once, breathing in the chest and shoulders with the arms
     riding on it, the small wander of a balancing body, and the head looking around. performance=0 keeps
-    only the stance, the breathing and the balance. Every track is periodic in `phase`."""
+    only the stance, the breathing and the balance. stance: one of STANCES. Every track is periodic in `phase`."""
     a = 2.0 * math.pi * phase
     hs = rig.height_scale
     perf = performance
@@ -755,6 +810,7 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, arms=None):
     head = (15.0 * look + 1.2 * math.sin(a * 2 + 2.0) * perf + 0.5 * sway_x,
             2.4 * nod - 1.6 * sigh + 1.4 * abs(look) + 0.5 * math.sin(a * 3 + 1.1) * perf - 0.3 * breath,
             2.0 * look - 0.45 * w + 0.4 * math.sin(a * 2 + 4.0) * perf)
+    head = tuple(u + v for u, v in zip(head, st.get("head", (0.0, 0.0, 0.0))))
     if arms is None:
         arms = {}
         for side, s, ph in (("l", 1.0, 0.6), ("r", -1.0, 1.9)):
@@ -766,8 +822,11 @@ def _idle_frame(rig, phase, performance=1.0, breaths=IDLE_BREATHS, arms=None):
                               elbow=15.0 + 1.5 * breath + 1.2 * sw + (2.5 if s < 0 else 0.0),
                               pron=34.0 + 3.0 * sw + (6.0 if s < 0 else 0.0), flex=7.0 + 2.0 * idle,
                               fingers=H.mix("relaxed", "loose_fist", 0.10 + 0.14 * idle))
-    return stand(rig, weight=w, breath=breath, sigh=sigh, lean=1.2 - 0.25 * breath + 0.12 * sway_y,
-                 yaw=0.9 * drift, twist=2.6 * look + 0.5 * sway_x, look=head, sink=0.0030 * transfer * hs,
+        for side, spec in st.get("arms", {}).items():
+            arms[side] = _stance_arm(rig, side, spec, 0.0015 * breath * hs, st.get("meet", False))
+    return stand(rig, weight=w, breath=breath, sigh=sigh, lean=1.2 - 0.25 * breath + 0.12 * sway_y + st.get("lean", 0.0),
+                 yaw=0.9 * drift + st.get("yaw", 0.0), feet=stand_feet(rig, *st["feet"]) if "feet" in st else None,
+                 twist=2.6 * look + 0.5 * sway_x, look=head, sink=0.0030 * transfer * hs,
                  shift=(0.0013 * sway_x * hs, 0.0016 * sway_y * hs), roll=-2.6 * w - 0.25 * sway_x, arms=arms)
 
 

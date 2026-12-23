@@ -24,7 +24,6 @@ from . import body as B
 from . import cast as CAST
 from . import cel as CEL
 from . import gait as GAIT
-from . import hands as HANDS
 from . import manifest as MANIFEST
 from . import models as M
 from . import performance as ACT
@@ -318,8 +317,6 @@ def bake_takes(arm, log=print):
         elif state in STANDING:
             GAIT.validate_standing(arm, act, state, log, loop=loop)
         out[state] = (act, loop, speed)
-    for state, (act, _, _) in out.items():
-        HANDS.key_hands(arm, act, HANDS.TAKE_HANDS.get(state, ("relaxed", "relaxed")), alive=state == "Idle")
     RT._assign(arm, None)
     return out
 
@@ -333,14 +330,20 @@ PROCEDURAL = "Cast"      # skeleton group of the atelier characters (the whole d
 KEY_SIMPLIFY = 0.02
 
 
-def _export_takes(arm, group, out_dir, log):
+def stance_state(cid):
+    """Name of a character's own idle in its group's "anims" (cast.json); the clip is A_Anime_<Name>_Idle, which
+    UDAAvatarComponent plays in place of the group's A_Anime_<Group>_Idle."""
+    return f"Idle_{key_name(cid)}"
+
+
+def _export_takes(arm, group, out_dir, log, stances=None):
+    """stances: {cid: gait.STANCES name} of the group's members that stand their own way."""
     scene = bpy.context.scene
     takes = bake_takes(arm, log)
     names = {}
     for cid, stance in sorted((stances or {}).items()):
         act = RT.pose_action(arm, f"A_Anime_{stance_state(cid)}", GAIT.idle_keys(arm, stance))
         GAIT.validate_standing(arm, act, "Idle", log)
-        HANDS.key_hands(arm, act, GAIT.STANCES[stance]["hands"], alive=True)
         takes[stance_state(cid)] = (act, True, None)
         names[stance_state(cid)] = f"A_Anime_{key_name(cid)}_Idle"
     anims = {}
@@ -349,7 +352,7 @@ def _export_takes(arm, group, out_dir, log):
         scene.render.fps = frame_rate(state)
         f0, f1 = (int(round(v)) for v in act.frame_range)
         scene.frame_start, scene.frame_end = f0, max(f1, f0 + 1)
-        name = f"A_Anime_{group}_{state}"
+        name = names.get(state, f"A_Anime_{group}_{state}")
         export_skeletal([arm], arm, os.path.join(out_dir, f"{name}.fbx"), {"ARMATURE"}, anim=act, simplify=KEY_SIMPLIFY,
                         deform_only=False)
         entry = dict(name=name, file=f"{OUT_REL}/{name}.fbx", loop=loop,
@@ -685,7 +688,8 @@ def render_lineup(path, ids=None, state="Idle", frame=12, res=(1800, 720), sampl
             obj = build_character(cid, e, a)
         act = None
         if state in AUTHORED:
-            act = RT.pose_action(a, f"pose_{cid}", AUTHORED[state][0](a))
+            keys = GAIT.idle_keys(a, e.get("stance")) if state == "Idle" and model else AUTHORED[state][0](a)
+            act = RT.pose_action(a, f"pose_{cid}", keys)
         RT._assign(a, act)
         sc = e.get("scale", 1.0)
         a.location = ((i - (len(ids) - 1) / 2) * spacing, 0.0, 0.0)

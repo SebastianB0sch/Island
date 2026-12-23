@@ -22,20 +22,27 @@ class CastIdentity(unittest.TestCase):
     def test_stances_exist_and_are_complete(self):
         for cid, name in looks.STANCE.items():
             self.assertIn(cid, looks.LOOKS)
-            for wrist, bend, hand in gait.STANCES[name]["arms"].values():
-                self.assertTrue(len(wrist) == len(bend) == len(hand) == 3, name)
-            for hand in gait.STANCES[name]["hands"]:
-                self.assertIn(hand, hands.HANDS)
+            for arm in gait.STANCES[name]["arms"].values():
+                self.assertTrue(len(arm["wrist"]) == len(arm["elbow"]) == 3 and [len(v) for v in arm["hand"]] == [3, 3], name)
+                self.assertIn(arm["fingers"], hands.POSES)
         for cid in ("hero", "heroine"):
             self.assertIn(looks.LOOKS[cid]["stance"], gait.STANCES)
 
     def test_hand_poses_bend_like_hands(self):
-        for name, pose in hands.HANDS.items():
-            for joints in pose["curl"].values():
-                self.assertTrue(all(0 <= a <= 95 for a in joints), name)
-            self.assertLessEqual(pose["curl"]["index"][0], pose["curl"]["pinky"][0], name)
-        for pair in hands.TAKE_HANDS.values():
-            self.assertTrue(set(pair) <= set(hands.HANDS))
+        for name, pose in hands.POSES.items():
+            self.assertEqual(set(pose), {*hands.FINGERS, "thumb"}, name)
+            for finger in hands.FINGERS:
+                self.assertTrue(all(0 <= a <= 95 for a in pose[finger][:3]), name)
+
+    def test_published_idles_match_the_stances(self):
+        """cast.json lists one A_Anime_<Name>_Idle per character with a stance: the importer only takes what it lists."""
+        import json
+        path = ROOT / "DuelAcademyIsland/SourceAssets/Data/cast.json"
+        cast = json.loads(path.read_text())
+        listed = {a["name"] for g in cast["groups"].values() for a in g["anims"].values()}
+        for cid, mesh in cast["meshes"].items():
+            if looks.LOOKS.get(cid, {}).get("stance"):
+                self.assertIn(mesh["name"].replace("SK_", "A_", 1) + "_Idle", listed)
 
     def test_shoes_follow_the_outfit(self):
         kinds = {cid: footwear.of_entry(e, e["female"])["kind"] for cid, e in looks.LOOKS.items() if e.get("wear")}
