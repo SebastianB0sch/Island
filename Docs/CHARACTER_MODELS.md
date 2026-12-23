@@ -11,17 +11,51 @@ The cast is built in layers:
 3. **Artist-made models**: any slot can be replaced by a model you made, commissioned or licensed
    (`cast_models` in the registry, below).
 
-A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c` for boys), a clump-hair recipe
-(`atelier/styles.HAIR`), hair and iris colours, `face_shape`, `expression` and the garments it wears
+## The house style
+
+The drawn look the cast follows is that of the *Yu-Gi-Oh! GX* era: heads you can tell apart by their outline, hair as a
+few big folded blades with flat tones and a jagged highlight, long wedge faces with heavy angular brows, and stiff winged
+collars on short jackets or long coats. It is one system, so everybody belongs to the same drawing:
+
+* **Hair** (`atelier/shards.py`, `atelier/sculpts.py`): thirteen named heads plus a parametric `cut` for the
+  background cast. Syrus is a wide triangle, Jaden a two-tone cap with flicks, Chazz a bent blade before a fan of
+  spikes, Zane folded temples and a long mane, Bastion swept back.
+* **Faces** (`facepaint.py`, `looks.FACES`): taller eyes, a plain slanted lash corner on the boys, brows as solid
+  shapes that stay in front of the skin, a small wedge nose and a narrow chin.
+* **Uniforms** (`looks.uniform`, `looks.uniform_f`): one academy uniform in three cuts (open, short, long) and the
+  girls' version, in the dorm colours. Shorts are added under every skirt (`looks.UNDER_SHORTS`).
+
+`Tools/cast_turnaround.py` renders a character from every side; `Tools/style_check.py` compares the shots with the
+reference portraits. Result of the six characters that have one, mean distance to the drawing:
+
+| | before | now |
+|---|---|---|
+| Hair colour (CIE76 dE) | 18.9 | 6.9 |
+| Skin colour (dE) | 11.0 | 7.9 |
+| Flatness of the hair's tones (Lab) | 1.31 | 0.90 |
+| Syrus: hair width at the jaw / near the crown (drawing 1.58) | 1.17 | 1.80 |
+| Corner count of the outline | 3.8 | 4.2 |
+| Solidity of the outline | 0.106 | 0.118 |
+
+The last two did not improve. They compare cropped action poses in three-quarter view with a frontal model, so they say
+little either way: the shapes were judged by eye on the turnarounds.
+
+**Against the leading action games** (Wuthering Waves is the bar we look at): their studios publish no mesh or texture
+figures, so no parity is claimed here. What a viewer of both still sees: faces sculpted per character instead of three
+shared topologies, hand-modelled layered clothes with accessories, hand-painted textures, face shadows from an authored
+map, and animation made for each character.
+
+A look (`looks.look`) names its base (`vroid_a` / `vroid_b` for girls, `vroid_c` for boys), a hair sculpt
+(`atelier/sculpts.py`), hair and iris colours, `face_shape`, `expression` and the garments it wears
 (`looks.WEAR`). What the build then does to the base, in order:
 
 | Step | Module | What it does |
 |---|---|---|
-| Proportions | `physique.py` | longer slimmer legs and arms, narrower feet, broader boys' shoulders, thinner soles - warps mesh and rest pose together (the head keeps its size), so the takes and spring chains still fit |
+| Proportions | `physique.py` | longer slimmer legs and arms, narrower feet, broader boys' shoulders, thinner soles - warps mesh and rest pose together (the head grows by about a tenth), so the takes and spring chains still fit |
 | Face | `facepaint.py` | larger eyes and a small chin as one warp of mesh and morphs, one subdivision step, then painted irises, lashes, lids, nose, lips, blush and the fringe's own shadow on the forehead. `looks.FACES` gives every slot its own eye size and slope, brows, nose, jaw and chin |
 | Clothes | `wardrobe.py`, `atelier/outfit.py`, `atelier/folds.py` | dense shells with modelled and painted folds, tailoring, metal and leather finishes |
 | Shoes | `footwear.py` | loafers, derbies, high-top sneakers or boots built on the measured foot, with soles, heels, straps and laces; the base model's shoes are removed. `footwear` in a look overrides kind and colours |
-| Hair | `clumphair.py`, `atelier/hair.py` | locks that split into strands, painted strand lines and highlight ring, tips kept off the irises |
+| Hair | `clumphair.py`, `atelier/hair.py` | large folded blades, a flat painted sheet with a jagged highlight, spring chains on what hangs or stands clear of the head |
 
 `looks.STANCE` picks how a slot stands from `gait.STANCES` (hand on the hip, arms crossed, hands behind the back ...):
 the build exports it as `A_Anime_<Name>_Idle`, which `UDAAvatarComponent` plays instead of the group's idle.
@@ -50,7 +84,7 @@ generic students keep `student_m1` / `f1` / `f2`, so the background students nev
 
 | Part | What is bespoke |
 |---|---|
-| Hair | every lock placed by hand (`bespoke.comb()`): the hero's side-parted fringe with one long lock between the eyes, a lifted piecey crown, flicked sides and a nape tail; the heroine's long layered cut parted the other way, half up at the crown with long face-framing locks. Blue-black with a copper under-layer, double geometric resolution (`res=2`), a cool highlight ring, spring chains on the short locks |
+| Hair | sculpted blade by blade (`sculpts.comet`, `sculpts.nova`): the hero's one-sided sweep, the heroine's long layered cut with copper locks at the ears; blue-black, double geometric resolution (`res=2`), spring chains |
 | Face | `bespoke.repaint_for()` replaces the base face's sheets while they are packed into the face-parts atlas: a layered amber iris (copper-ringed with an extra sparkle on the heroine), catch-lights, an inked lash line, brows in the hair colour; jaw / chin, resting expression, gold hoop earrings |
 | Outfit | a dorm-tinted academy coat with one sleeve (mirrored between the two), a cut-away hem with long tails, a gold card-suit border, a copper lining edge, an ink-rimmed crest and a tailcoat vent at the back - draped
 plumb from the shoulder blades and fitted over everything worn under it (`drape`, `clear`) - over a fitted black high-collar top; a leather strap over the shoulder with a buckle and a card pouch, a belt stack, a thigh strap, fingerless gloves, knee boots with buckles and an armoured duel-disk bracer on the bare forearm. The hero wears tapered trousers, the heroine a pleated skirt and thigh-highs |
@@ -88,7 +122,7 @@ python Tools/preview_anime.py alexis --portrait      # close-up
 
 What a build produces per character: `SK_Anime_<Design>.fbx` on the shared `Cast` skeleton, a face sheet,
 a hair sheet and a cloth atlas under `SourceAssets/Textures/Characters/<Design>/`, and its entry in
-`SourceAssets/Data/cast.json`. A character is about 65-80k triangles and 5 materials.
+`SourceAssets/Data/cast.json`. A character is about 140-235k triangles (LOD 0, ink outline included) and 8-10 materials.
 
 ## Proportions
 

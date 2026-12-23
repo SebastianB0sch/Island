@@ -22,6 +22,9 @@ import numpy as np
 # budget: what a coherent anime head of hair stays within
 BUDGET = dict(width=1.75, holes=4, hole_frac=0.015, rough=1.6, scalp_exposed=0.02, min_chains=1)
 RES = 320
+# the cast's sculpted heads (atelier/sculpts.py) are wide and spiky by design: these lines are where the design ends and
+# a stray lock begins
+SCULPTED = dict(width=2.9, rough=1.9)
 
 
 def _tris(mesh, pred):
@@ -124,14 +127,15 @@ def report(ids=None, log=print):
     rep = {}
     for cid in ids or list(entries):
         e = entries[cid]
-        if not (e.get("hairdo") or {}).get("shape"):
+        shape = (e.get("hairdo") or {}).get("shape") or (e.get("hair_style") and {"keep": (), "audit": SCULPTED})
+        if not shape:
             continue
         path = _fbx_path(build.key_name(cid))
         if not os.path.exists(path):
             log(f"  !! hair: {cid}: {path} missing (run Tools/build_island.py cast)")
             continue
-        m = measure(path, keep=e["hairdo"]["shape"].get("keep", ()))
-        m["allow"] = dict(e["hairdo"]["shape"].get("audit", {}))
+        m = measure(path, keep=shape.get("keep", ()))
+        m["allow"] = dict(shape.get("audit", {}))
         rep[cid] = m
         bad = over_budget(m)
         log(f"  hair {'OK  ' if not bad else 'OVER'} {cid:11s} width {m['width']:.2f}  holes {m['front']['holes']}/{m['side']['holes']}"

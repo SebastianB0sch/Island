@@ -38,7 +38,7 @@ YELLOW = (0.95, 0.79, 0.32)
 BLUE = (0.14, 0.28, 0.68)
 PLUM = (0.42, 0.20, 0.44)
 TINT_BASE = (0.92, 0.92, 0.92)
-BASE_HEIGHT = {"vroid_a": 1.617, "vroid_b": 1.555, "vroid_c": 1.778}     # crown height of each base after physique.py (m)
+BASE_HEIGHT = {"vroid_a": 1.635, "vroid_b": 1.572, "vroid_c": 1.801}     # crown height of each base after physique.py (m)
 
 _EYES_BOY = dict(w=0.31, h=0.38, spacing=0.40, z=-0.16, shape="round", lash=0.15)
 _EYES_GIRL = dict(w=0.33, h=0.44, spacing=0.40, z=-0.16, shape="round", lash=0.17, female=True, iris_h=1.0)
@@ -100,6 +100,10 @@ def girl(color, trim, skirt, boots=None, shirt=BLACK, **kw):
 TINT = D.TINT
 
 
+# opaque gym shorts under every skirt: a stride or a chair opens the pleats
+UNDER_SHORTS = dict(color=(0.13, 0.13, 0.17), hem=0.70, waist=1.00, ease=0.012, crease=False, detail=False, folds=0.0)
+
+
 def _fit(wear):
     """Layer a garment list for the VRoid bodies: straight trousers instead of leg-hugging ones, the belt
     under the jacket, every outer top clear of the layer below it."""
@@ -109,9 +113,9 @@ def _fit(wear):
         p = dict(p)
         if kind == "pants":
             if p.get("hem", 0.10) < 0.5:
-                p["ease"] = max(p.get("ease", 0.012), 0.018)
-                p.setdefault("flare", 0.008)
-                p.setdefault("taper", 0.30)
+                p["ease"] = max(p.get("ease", 0.012), 0.016)
+                p.setdefault("flare", 0.004)
+                p.setdefault("taper", 0.55)
         elif kind == "belt":
             if tops < 2:                             # worn under the jacket
                 p["ease"] = min(p.get("ease", 0.016), 0.013)
@@ -126,7 +130,61 @@ def _fit(wear):
             if skirted and tops > 1 and not p.get("tail"):
                 p["hem"] = max(p.get("hem", 0.98), 1.02)       # cropped at the waistband: clear of the pleats
         out.append((kind, p))
+        if kind == "skirt":
+            out.append(("pants", dict(UNDER_SHORTS)))
     return out
+
+
+def uniform(accent, jacket=None, plate=WHITE, trim=None, shirt=(0.20, 0.20, 0.25), pants=CHARCOAL, cut="open", mark="diamond", slot="cloth", collar=None,
+            lining=None, stud=GOLD, pouch=None, cuff=None, buttons=0):
+    """The academy uniform: a jacket with a winged stand collar, stiff studded plates down its opening and broad turned-back
+    cuffs over a dark high-necked shirt. cut: "open" (worn open, long, flaring over the hips) | "short" (closed, banded at
+    the waist) | "long" (an open coat to the knee)."""
+    jacket = jacket or accent
+    trim = trim or shade(jacket, v=0.62)
+    op, v, hem = dict(open=(15.0, 0.13, 0.80), short=(0.0, 0.115, 0.955), long=(14.0, 0.15, 0.52))[cut]
+    top = dict(color=jacket, hem=hem, ease=0.024, open=op, v=v, slot=slot, cuff=0.0, sleeve_to=0.640,
+               style=dict(edge=[(0.012, trim)], hem=[(0.035 if cut == "long" else 0.045, trim)]),
+               detail=dict(yoke=True, back_seam=cut != "short", pockets=() if cut == "short" else ("welt",), pocket_z=0.94))
+    if cut == "short":
+        top.update(flare=-0.006, style=dict(hem=[(0.115, shade(jacket, v=0.82, h=-0.02, s=1.1)), (0.012, trim)]), detail=dict(yoke=True, zip=False))
+    else:
+        top.update(flare=0.034 if cut == "open" else 0.040, tail="coattail")
+    out = [("top", dict(color=shirt, hem=0.97, ease=0.005, sleeves="none", cells=(1, 1), folds=0.6, bib=0.085)),
+           ("collar", dict(color=shirt, kind="stand", size=0.85)),
+           ("pants", dict(color=pants)),
+           ("belt", dict(color=BLACK, pouch=pouch or shade(accent, v=0.7))) if cut != "short" else
+           ("legstrap", dict(color=BLACK, side="r", z=0.70, pouch=pouch or shade(jacket, v=0.6))),
+           ("top", top),
+           ("wing_collar", dict(color=collar or jacket, inner=lining or shade(jacket, v=0.55), trim=trim, slot=slot if collar is None else "cloth")),
+           ("panels", dict(color=plate, trim=trim, open=op, v=v, stud=stud, width=0.050 if cut != "short" else 0.060, bottom=1.19 if cut != "short" else 1.215)),
+           ("cuffs", dict(color=cuff or jacket, trim=trim if cuff is None else jacket, slot=slot if cuff is None else "cloth"))]
+    if buttons or cut == "short":
+        out.append(("buttons", dict(color=GOLD, z0=1.02, z1=1.18, n=buttons or 3, x=0.0, r=0.0075)))
+    return _fit(out) + D._pin(accent if jacket != accent else GOLD, z=1.215, x=0.082, kind=mark)
+
+
+def uniform_f(accent, body=WHITE, sleeves="none", skirt=None, legs=WHITE, thigh=0.36, guards=None, mark="star", slot="cloth", length=0.35, plate=None, stud=GOLD,
+              trim=None):
+    """The girls' uniform: a fitted top with the winged collar and plates in the dorm colour, a pointed hem over the pleated
+    skirt; guards: long arm guards in this colour."""
+    skirt = skirt or accent
+    plate = plate or accent
+    trim = trim or shade(accent, v=0.72)
+    out = [("top", dict(color=shade(accent, v=0.45), hem=0.985, ease=0.004, sleeves="none", cells=(1, 1), folds=0.4)),
+           ("collar", dict(color=shade(accent, v=0.45), kind="stand", size=0.70)),
+           ("skirt", dict(color=skirt, length=length, pleats=12, style=dict(hem=[(0.05, shade(skirt, v=0.70))]))),
+           ("top", dict(color=body, hem=0.955, ease=0.013, v=0.115, waist=0.007, flare=0.016, slot=slot, sleeves=sleeves, folds=0.8,
+                        style=dict(hem=[(0.055, accent), (0.014, trim)]), sleeve_style=dict(hem=[(0.10, accent)]), detail=dict(panels=True))),
+           ("wing_collar", dict(color=accent, inner=shade(accent, v=0.6), trim=body, height=0.044, flare=0.028)),
+           ("panels", dict(color=plate, trim=body if plate == accent else accent, v=0.115, width=0.046, bottom=1.225, cut=1.275, stud=stud, ease=0.022)),
+           ("buttons", dict(color=GOLD, z0=1.06, z1=1.19, n=3, x=0.0, r=0.0065)),
+           ("legwear", dict(color=legs, top=thigh, style=dict(top=[(0.06, accent)])))]
+    if sleeves == "long":
+        out.append(("cuffs", dict(color=accent, trim=trim, x0=0.580, ease=0.016)))
+    if guards is not None:
+        out.append(("cuffs", dict(color=guards, trim=shade(guards, v=0.7), x0=0.435, x1=0.655, ease=0.006, flare=0.012)))
+    return _fit(out) + D._pin(accent, x=0.070, z=1.215, kind=mark)
 
 
 def bomber(accent, **kw):
@@ -243,12 +301,17 @@ def look(model, hair, iris, outfit=None, colors=None, hairdo=None, female=None, 
 # (start, length in metres from the crown of the fade into the second hair colour), accent / accent2 (colour
 # of the locks a section marks accent=...), tie (hair-tie colour), highlight, seed, cap, outline.
 _OPTIONS = ("ombre", "accent", "accent2", "tie", "highlight", "seed", "cap", "outline", "sheen", "res", "min_chain",
-            "author")
+            "author", "band", "jag")
 
 
 def _hair(recipe, **kw):
     opt = {k: kw.pop(k) for k in _OPTIONS if k in kw}
     return dict(style=styled(recipe, **kw), **opt)
+
+
+def _sculpt(name, args=None, **opt):
+    """Sculpted shard hair (atelier/sculpts.py): the big angular masses, for everybody with a silhouette of their own."""
+    return dict(style=dict(sculpt=name, sculpt_args=dict(args or {})), **opt)
 
 
 def _glasses(color=(0.30, 0.30, 0.32)):
@@ -263,82 +326,81 @@ def _dorm(jacket, pants=CHARCOAL, shoes=BROWN, skirt=None):
 
 # --------------------------------------------------------------------------- the looks, by cast slot
 LOOKS = {
-    "jaden": look("vroid_c", ((0.74, 0.30, 0.16), (0.96, 0.62, 0.22)), (0.80, 0.50, 0.16),
-                  hair_style=_hair("spiky_up", ombre=(0.115, 0.07), ahoge=0.055),
+    "jaden": look("vroid_c", ((0.90, 0.50, 0.19), (0.40, 0.26, 0.20)), (0.46, 0.25, 0.15),
+                  hair_style=_sculpt("kuri", ombre=(0.150, 0.02), jag=0.060),
                   colors=_dorm(RED, CHARCOAL, WHITE), footwear=dict(accent=RED), expression=dict(Fun=0.5)),
-    "syrus": look("vroid_c", ((0.45, 0.72, 0.78), (0.30, 0.50, 0.66)), (0.35, 0.60, 0.62),
-                  hair_style=_hair("mop", ombre=(0.13, 0.10)), accessories=_glasses(),
-                  colors=_dorm(RED, CREAM, (0.20, 0.30, 0.55)), expression=dict(BrowSorrow=0.45)),
-    "chumley": look("vroid_c", ((0.24, 0.17, 0.14), None), (0.40, 0.28, 0.16), hair_style=_hair("curly"),
+    "syrus": look("vroid_c", ((0.60, 0.87, 0.91), None), (0.35, 0.60, 0.62),
+                  hair_style=_sculpt("jelly"), accessories=_glasses(),
+                  colors=_dorm(RED, CREAM, shade(RED, v=0.45)), expression=dict(BrowSorrow=0.45)),
+    "chumley": look("vroid_c", ((0.24, 0.17, 0.14), None), (0.40, 0.28, 0.16), hair_style=_sculpt("koala"),
                     colors=_dorm(CREAM, (0.30, 0.30, 0.34), BROWN), expression=dict(Fun=0.3)),
-    "bastion": look("vroid_c", ((0.16, 0.18, 0.24), None), (0.30, 0.42, 0.50), hair_style=_hair("neat"),
+    "bastion": look("vroid_c", ((0.30, 0.32, 0.35), None), (0.34, 0.42, 0.46), hair_style=_sculpt("raptor"),
                     colors=_dorm(YELLOW, (0.22, 0.24, 0.30), BROWN)),
-    "chazz": look("vroid_c", ((0.10, 0.10, 0.13), None), (0.42, 0.42, 0.50), hair_style=_hair("crest"),
+    "chazz": look("vroid_c", ((0.23, 0.215, 0.265), None), (0.42, 0.42, 0.50), hair_style=_sculpt("crow", highlight=(0.36, 0.35, 0.48)),
                   colors=_dorm(BLACK, BLACK, BLACK),
                   expression=dict(BrowAngry=0.5)),
-    "zane": look("vroid_c", ((0.20, 0.33, 0.42), (0.12, 0.20, 0.30)), (0.32, 0.50, 0.58),
-                 hair_style=_hair("shag", ombre=(0.16, 0.12)),
+    "zane": look("vroid_c", ((0.17, 0.42, 0.49), None), (0.32, 0.50, 0.58),
+                 hair_style=_sculpt("kaiser"),
                  colors=_dorm(WHITE, NAVY, NAVY)),
-    "alexis": look("vroid_a", ((0.92, 0.80, 0.50), (0.98, 0.90, 0.68)), (0.62, 0.48, 0.26),
-                   hair_style=_hair("long", ahoge=0.06, ombre=(0.40, 0.30)),
+    "alexis": look("vroid_a", ((0.80, 0.70, 0.42), None), (0.52, 0.42, 0.26),
+                   hair_style=_sculpt("queen"),
                    colors=_dorm(WHITE, BLUE, BROWN, BLUE), expression=dict(Fun=0.2)),
-    "jasmine": look("vroid_a", ((0.60, 0.26, 0.16), None), (0.45, 0.30, 0.20), hair_style=_hair("ponytail", tie=BLUE),
+    "jasmine": look("vroid_a", ((0.60, 0.26, 0.16), None), (0.45, 0.30, 0.20), hair_style=_sculpt("starlet", tie=BLUE),
                     colors=_dorm(CREAM, BLUE, BROWN, BLUE), expression=dict(Fun=0.45)),
-    "mindy": look("vroid_b", ((0.11, 0.10, 0.14), None), (0.36, 0.30, 0.52), hair_style=_hair("hime"),
+    "mindy": look("vroid_b", ((0.11, 0.10, 0.14), None), (0.36, 0.30, 0.52), hair_style=_sculpt("lotus", highlight=(0.40, 0.38, 0.55)),
                   colors=_dorm(WHITE, BLUE, BLACK, BLUE)),
-    "crowler": look("vroid_c", ((0.92, 0.85, 0.52), None), (0.48, 0.36, 0.60), hair_style=_hair("lowtail", tie=PLUM),
+    "crowler": look("vroid_c", ((0.92, 0.85, 0.52), None), (0.48, 0.36, 0.60), hair_style=_sculpt("professor", tie=PLUM),
                     female=False,
                     colors=_dorm(BLUE, BLUE, BLACK, None),
                     expression=dict(Fun=0.35, BrowAngry=0.3)),
-    "student_m1": look("vroid_c", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_hair("messy"),
+    "student_m1": look("vroid_c", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_sculpt("tousled"),
                        tint=("jacket", "hair"), colors=_dorm(WHITE, CHARCOAL, BROWN), expression=dict(Fun=0.3)),
-    "student_f1": look("vroid_a", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_hair("bob"), tint=("hair",),
+    "student_f1": look("vroid_a", (TINT_BASE, None), (0.35, 0.25, 0.18), hair_style=_sculpt("bob"), tint=("hair",),
                        colors=_dorm(WHITE, BLUE, BROWN, BLUE)),
     "student_f2": look("vroid_b", (TINT_BASE, None), (0.30, 0.34, 0.22),
-                       hair_style=_hair("twinbraids", tie=(0.75, 0.20, 0.25)), tint=("hair",),
+                       hair_style=_sculpt("twin", tie=(0.75, 0.20, 0.25)), tint=("hair",),
                        colors=_dorm(WHITE, BLUE, BROWN, BLUE), expression=dict(Fun=0.3)),
     # portrait-only speakers
-    "banner": look("vroid_c", ((0.16, 0.14, 0.15), None), (0.40, 0.34, 0.24), hair_style=_hair("tied", tie=WHITE),
+    "banner": look("vroid_c", ((0.16, 0.14, 0.15), None), (0.40, 0.34, 0.24), hair_style=_sculpt("bound", tie=WHITE),
                    accessories=_glasses((0.80, 0.82, 0.86)),
                    colors=_dorm(WHITE, (0.30, 0.30, 0.34)), expression=dict(Fun=0.4, EyeJoy=0.5)),
-    "sheppard": look("vroid_c", ((0.55, 0.52, 0.50), None), (0.36, 0.28, 0.20), hair_style=_hair("crop"),
+    "sheppard": look("vroid_c", ((0.55, 0.52, 0.50), None), (0.36, 0.28, 0.20), hair_style=_sculpt("crop"),
                      colors=_dorm((0.52, 0.16, 0.20), (0.30, 0.20, 0.20)), expression=dict(Fun=0.4)),
-    "mimicry": look("vroid_c", ((0.90, 0.88, 0.84), None), (0.30, 0.60, 0.56), hair_style=_hair("swept"),
+    "mimicry": look("vroid_c", ((0.90, 0.88, 0.84), None), (0.30, 0.60, 0.56), hair_style=_sculpt("sharp"),
                     colors=_dorm(YELLOW, CHARCOAL, BROWN)),
-    "dorothy": look("vroid_a", ((0.50, 0.34, 0.24), None), (0.34, 0.26, 0.18), hair_style=_hair("bun", tie=CREAM),
+    "dorothy": look("vroid_a", ((0.50, 0.34, 0.24), None), (0.34, 0.26, 0.18), hair_style=_sculpt("matron", tie=CREAM),
                     colors=_dorm((0.80, 0.42, 0.40), CREAM, BROWN, CREAM), expression=dict(Fun=0.5)),
-    "fontaine": look("vroid_a", ((0.55, 0.20, 0.24), None), (0.40, 0.28, 0.24), hair_style=_hair("sidelong"),
+    "fontaine": look("vroid_a", ((0.55, 0.20, 0.24), None), (0.40, 0.28, 0.24), hair_style=_sculpt("river"),
                      colors=_dorm(WHITE, (0.22, 0.20, 0.24), BLACK)),
-    "sartyr": look("vroid_c", ((0.14, 0.12, 0.12), None), (0.42, 0.30, 0.18), hair_style=_hair("undercut"),
+    "sartyr": look("vroid_c", ((0.14, 0.12, 0.12), None), (0.42, 0.30, 0.18), hair_style=_sculpt("slick"),
                    colors=_dorm((0.50, 0.42, 0.18), CHARCOAL)),
     "beauregard": look("vroid_c", ((0.30, 0.22, 0.16), None), (0.34, 0.24, 0.14),
-                       hair_style=_hair("mop", fringe=dict(kind="m", to=0.37)),
+                       hair_style=_sculpt("tousled", dict(side=-1.0)),
                        colors=_dorm(YELLOW), expression=dict(Fun=0.4)),
-    "brier": look("vroid_c", ((0.20, 0.26, 0.18), None), (0.36, 0.46, 0.26), hair_style=_hair("spiky", spikes=dict(start=64.0)),
+    "brier": look("vroid_c", ((0.20, 0.26, 0.18), None), (0.36, 0.46, 0.26), hair_style=_sculpt("spiker"),
                   colors=_dorm(YELLOW), expression=dict(BrowAngry=0.3, Fun=0.2)),
     "dimitri": look("vroid_c", ((0.11, 0.11, 0.13), None), (0.30, 0.24, 0.18),
-                    hair_style=_hair("neat", fringe=dict(kind="curtain", sweep=0.45)), colors=_dorm(YELLOW),
+                    hair_style=_sculpt("swept"), colors=_dorm(YELLOW),
                     expression=dict(BrowAngry=0.2)),
-    "gerard": look("vroid_c", ((0.40, 0.28, 0.18), None), (0.38, 0.28, 0.18), hair_style=_hair("messy", ahoge=0.05),
+    "gerard": look("vroid_c", ((0.40, 0.28, 0.18), None), (0.38, 0.28, 0.18), hair_style=_sculpt("tousled"),
                    colors=_dorm(RED), expression=dict(Fun=0.3)),
-    "topher": look("vroid_c", ((0.82, 0.66, 0.36), None), (0.42, 0.34, 0.22), hair_style=_hair("pushed"),
+    "topher": look("vroid_c", ((0.82, 0.66, 0.36), None), (0.42, 0.34, 0.22), hair_style=_sculpt("slick"),
                    colors=_dorm(BLUE), expression=dict(BrowAngry=0.2, Fun=0.25)),
-    "torrey": look("vroid_c", ((0.15, 0.13, 0.18), None), (0.34, 0.28, 0.44), hair_style=_hair("long_m"),
+    "torrey": look("vroid_c", ((0.15, 0.13, 0.18), None), (0.34, 0.28, 0.44), hair_style=_sculpt("cascade"),
                    colors=_dorm(BLUE), expression=dict(BrowAngry=0.25)),
     "conklin": look("vroid_c", ((0.36, 0.22, 0.14), None), (0.36, 0.26, 0.18),
-                    hair_style=_hair("crop", fringe=dict(kind="swept", sweep=0.3)), colors=_dorm(BLUE),
+                    hair_style=_sculpt("crop"), colors=_dorm(BLUE),
                     expression=dict(BrowAngry=0.2)),
-    "damon": look("vroid_c", ((0.18, 0.18, 0.22), None), (0.30, 0.28, 0.26), hair_style=_hair("undercut", fringe=dict(part=20.0, sweep=-0.6)),
+    "damon": look("vroid_c", ((0.18, 0.18, 0.22), None), (0.30, 0.28, 0.26), hair_style=_sculpt("sharp", dict(side=1.0)),
                   colors=_dorm(BLUE), expression=dict(BrowAngry=0.35)),
-    "blair": look("vroid_b", ((0.20, 0.22, 0.42), None), (0.55, 0.40, 0.22), hair_style=_hair("odango", tie=YELLOW),
+    "blair": look("vroid_b", ((0.20, 0.22, 0.42), None), (0.55, 0.40, 0.22), hair_style=_sculpt("imp", tie=YELLOW),
                   colors=_dorm(RED, CHARCOAL, BLACK, CHARCOAL), expression=dict(Fun=0.5)),
     "shadow_duelist": look("vroid_c", ((0.10, 0.09, 0.13), (0.30, 0.12, 0.34)), (0.70, 0.22, 0.30),
-                           hair_style=_hair("long_m", fringe=dict(accent=[1, 4]), sides=dict(accent=[1]),
-                                            accent=(0.52, 0.20, 0.56), ombre=(0.30, 0.20)),
+                           hair_style=_sculpt("cascade", accent=(0.52, 0.20, 0.56), ombre=(0.26, 0.03)),
                            colors=_dorm(BLACK, BLACK, BLACK),
                            expression=dict(BrowAngry=0.6), outline=0.0030),
     "unknown_student": look("vroid_c", ((0.20, 0.20, 0.24), None), (0.35, 0.25, 0.18),
-                            hair_style=_hair("mop", fringe=dict(to=0.44)), colors=_dorm(RED)),
+                            hair_style=_sculpt("swept", dict(side=-1.0)), colors=_dorm(RED)),
 }
 
 # --------------------------------------------------------------------------- who wears what
@@ -346,37 +408,38 @@ LOOKS = {
 _PINK = (0.95, 0.62, 0.74)
 _LILAC = (0.86, 0.84, 0.94)
 WEAR = {
-    "jaden": bomber(RED, sleeves=WHITE, pants=CHARCOAL),
-    "syrus": sweater(RED, knit=(0.62, 0.17, 0.19), pants=CREAM),
-    "chumley": vest(RED, vest=CREAM, pants=shade(BROWN, v=0.8)),
-    "bastion": blazer_m(YELLOW, jacket=shade(YELLOW, v=0.97), trim=WHITE, pants=(0.22, 0.24, 0.30), mark="disc"),
-    "chazz": long_coat(shade(PLUM, v=0.9, s=0.7), coat=BLACK, pants=shade(NAVY, v=0.8), mark="star"),
-    "zane": tunic(BLUE, cloth=WHITE, pants=NAVY, mark="star"),
-    "alexis": blazer_f(BLUE, jacket=WHITE, skirt=BLUE, thigh=0.34),
-    "jasmine": sailor(BLUE, top=CREAM, legs=WHITE, thigh=0.36),
-    "mindy": cardigan(BLUE, knit=_LILAC, legs=BLACK),
+    "jaden": uniform(RED, trim=shade(RED, v=0.55)),
+    "syrus": uniform(RED, cut="short", trim=shade(RED, v=0.55), cuff=WHITE),
+    "chumley": uniform(RED, trim=CREAM, shirt=CREAM, pants=shade(BROWN, v=0.8)),
+    "bastion": uniform(YELLOW, cut="short", trim=shade(YELLOW, v=0.60), shirt=(0.16, 0.34, 0.26), mark="disc"),
+    "chazz": uniform(PLUM, jacket=(0.115, 0.115, 0.135), plate=(0.20, 0.20, 0.24), trim=(0.52, 0.54, 0.62), cut="long", shirt=(0.30, 0.17, 0.33), pants=(0.13, 0.13, 0.17), mark="star", stud=D.SILVER,
+                     lining=(0.30, 0.17, 0.33), pouch=(0.30, 0.17, 0.33)),
+    "zane": uniform(BLUE, jacket=WHITE, plate=BLUE, trim=BLUE, collar=BLUE, cut="long", shirt=(0.10, 0.11, 0.16), pants=NAVY, mark="star", stud=D.SILVER),
+    "alexis": uniform_f(BLUE, guards=BLUE, legs=BLUE, thigh=0.42),
+    "jasmine": uniform_f(BLUE, sleeves="short", thigh=0.40),
+    "mindy": uniform_f(BLUE, sleeves="long", legs=BLACK, thigh=0.57),
     "crowler": long_coat(GOLD, coat=BLUE, pants=shade(BLUE, v=0.62, s=0.9), shirt=_PINK, mark="star", hem=0.50),
-    "student_m1": tunic(TINT, cloth=TINT, piping=shade(TINT, v=0.80), pants=CHARCOAL, slot="tint"),
-    "student_f1": pinafore(BLUE),
-    "student_f2": sailor(BLUE, skirt=NAVY, legs=BLACK, thigh=0.57, bow=YELLOW),
+    "student_m1": uniform(TINT, slot="tint", cut="short", trim=shade(TINT, v=0.62)),
+    "student_f1": uniform_f(BLUE, sleeves="short", thigh=0.34),
+    "student_f2": uniform_f(BLUE, sleeves="long", skirt=NAVY, legs=BLACK, thigh=0.57),
     # portrait-only speakers
     "banner": suit(RED, suit=(0.30, 0.30, 0.34), coat=WHITE),
     "sheppard": suit(GOLD, suit=(0.52, 0.16, 0.20)),
-    "mimicry": blazer_m(YELLOW, jacket=CHARCOAL, mark="disc"),
+    "mimicry": uniform(YELLOW, jacket=CHARCOAL, plate=YELLOW, trim=YELLOW, mark="disc"),
     "dorothy": dress(RED, dress=(0.80, 0.42, 0.40)),
     "fontaine": dress(BLUE, dress=WHITE, legs=(0.22, 0.20, 0.24)),
     "sartyr": suit(YELLOW, suit=shade(YELLOW, v=0.55, s=0.8)),
-    "beauregard": vest(YELLOW, vest=shade(YELLOW, v=0.95), mark="disc"),
-    "brier": bomber(YELLOW, mark="disc"),
-    "dimitri": sweater(YELLOW, knit=(0.24, 0.24, 0.28), mark="disc"),
-    "gerard": blazer_m(RED, jacket=shade(RED, v=0.9), trim=WHITE, tie=False),
-    "topher": tunic(BLUE, cloth=shade(BLUE, v=0.9), piping=WHITE, pants=WHITE, mark="star"),
-    "torrey": long_coat(BLUE, coat=NAVY, pants=CHARCOAL, mark="star", hem=0.62),
-    "conklin": blazer_m(BLUE, jacket=NAVY, mark="star"),
-    "damon": vest(BLUE, vest=NAVY, pants=CHARCOAL, mark="star"),
-    "blair": blazer_f(RED, jacket=shade(RED, v=0.9), skirt=CHARCOAL, legs=BLACK, thigh=0.57, mark="diamond"),
-    "shadow_duelist": long_coat(PLUM, coat=(0.07, 0.07, 0.10), pants=BLACK, mark="diamond"),
-    "unknown_student": bomber(RED, body=CHARCOAL, sleeves=RED),
+    "beauregard": uniform(YELLOW, trim=shade(YELLOW, v=0.55), shirt=WHITE, mark="disc"),
+    "brier": uniform(YELLOW, trim=shade(YELLOW, v=0.55), pants=(0.26, 0.27, 0.22), mark="disc"),
+    "dimitri": uniform(YELLOW, cut="short", trim=shade(YELLOW, v=0.55), cuff=WHITE, mark="disc"),
+    "gerard": uniform(RED, cut="short", trim=shade(RED, v=0.55), shirt=CREAM),
+    "topher": uniform(BLUE, trim=WHITE, pants=WHITE, mark="star"),
+    "torrey": uniform(BLUE, cut="long", trim=D.SILVER, mark="star", stud=D.SILVER),
+    "conklin": uniform(BLUE, cut="short", trim=shade(BLUE, v=0.55), mark="star"),
+    "damon": uniform(BLUE, jacket=NAVY, plate=BLUE, trim=BLUE, mark="star"),
+    "blair": uniform_f(RED, body=RED, plate=WHITE, trim=shade(RED, v=0.55), sleeves="long", skirt=CHARCOAL, legs=BLACK, thigh=0.57, mark="diamond"),
+    "shadow_duelist": uniform(PLUM, jacket=(0.07, 0.07, 0.10), plate=PLUM, trim=PLUM, cut="long", shirt=(0.16, 0.10, 0.18), pants=BLACK, mark="diamond", stud=D.SILVER),
+    "unknown_student": uniform(RED, trim=shade(RED, v=0.55)),
 }
 for _cid, _wear in WEAR.items():
     LOOKS[_cid]["wear"] = _wear
@@ -391,10 +454,10 @@ def _f(eye=(1.0, 1.0), brow_w=None, lash=None, iris=None, **shape):
 
 
 FACES = {
-    "jaden": _f((1.04, 1.06), tilt=-0.04, brow=0.0025, cheeks=0.03, brow_w=4.5),
-    "syrus": _f((1.08, 1.12), tilt=-0.15, spread=0.0010, cheeks=0.08, chin=-0.004, nose=-0.0025, brow_w=1.0, iris=1.06),
-    "chumley": _f((0.94, 0.84), tilt=-0.12, width=0.05, cheeks=0.12, jaw=0.08, nose=-0.001, brow_w=5.0),
-    "bastion": _f((1.00, 0.86), tilt=0.06, chin=0.004, jaw=-0.02, nose=0.002, brow_w=5.0),
+    "jaden": _f((1.06, 1.10), tilt=0.04, brow=0.0025, cheeks=0.02, brow_w=4.0),
+    "syrus": _f((1.08, 1.12), tilt=-0.15, spread=0.0010, cheeks=0.08, chin=-0.004, nose=-0.0025, brow_w=1.5, iris=1.06),
+    "chumley": _f((0.94, 0.84), tilt=-0.12, width=0.05, cheeks=0.12, jaw=0.10, wedge=0.0, nose=-0.001, brow_w=5.0),
+    "bastion": _f((1.00, 0.80), tilt=0.10, chin=0.004, jaw=0.05, wedge=0.0, nose=0.002, brow_w=5.0),
     "chazz": _f((1.04, 0.84), tilt=0.20, chin=0.006, jaw=-0.05, nose=0.002, brow=-0.0015, brow_w=3.0),
     "zane": _f((1.02, 0.74), tilt=0.15, chin=0.008, jaw=-0.07, width=-0.02, nose=0.003, brow=-0.001, brow_w=2.0),
     "alexis": _f((1.02, 0.97), tilt=0.10, chin=0.004, lash=1.15),
@@ -405,7 +468,7 @@ FACES = {
     "student_f1": _f((1.02, 1.03), tilt=-0.05),
     "student_f2": _f((1.05, 1.07), tilt=-0.12, cheeks=0.04),
     "banner": _f((0.98, 1.02), tilt=-0.10, nose=0.002, brow_w=2.0),
-    "sheppard": _f((0.90, 0.74), tilt=-0.14, width=0.04, cheeks=0.12, jaw=0.08, nose=0.002, brow_w=5.0),
+    "sheppard": _f((0.90, 0.74), tilt=-0.14, width=0.04, cheeks=0.12, jaw=0.08, wedge=0.0, nose=0.002, brow_w=5.0),
     "mimicry": _f((1.00, 0.88), tilt=0.10, jaw=-0.03, brow_w=1.0),
     "dorothy": _f((0.95, 0.88), tilt=-0.14, width=0.03, cheeks=0.10),
     "fontaine": _f((1.00, 0.85), tilt=0.07, chin=0.005, lash=1.2),
@@ -424,7 +487,7 @@ FACES = {
 # How they stand (gait.STANCES); everybody else keeps the shared idle.
 STANCE = dict(chumley="easy", student_m1="pocket", jaden="bold", syrus="shy", bastion="behind", chazz="crossed", zane="pocket", crowler="akimbo", alexis="hip",
               jasmine="clasp", mindy="hip", student_f1="clasp", student_f2="behind", blair="akimbo",
-              shadow_duelist="crossed", torrey="pocket", damon="crossed", fontaine="clasp", sheppard="behind")
+              shadow_duelist="crossed", torrey="pocket", damon="crossed", fontaine="clasp")
 for _cid, _stance in STANCE.items():
     LOOKS[_cid]["stance"] = _stance
 for _cid, (_shape_of, _paint) in FACES.items():

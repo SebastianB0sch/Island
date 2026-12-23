@@ -466,6 +466,9 @@ class Hair:
 
     def _lock_parts(self, lk, mat):
         """A lock as geometry: its main blade and the strands that peel off it towards the tip."""
+        if getattr(lk, "shard", None):
+            from . import shards
+            return shards.parts(self, lk, mat)
         if lk.braid:
             return [self._braid_part(lk, mat)]
         rng = np.random.default_rng(int(abs(lk.sector) * 1e4) + int(lk.arc[-1] * 1e5) % 9973)
@@ -621,14 +624,15 @@ class Hair:
         """Group the free locks into azimuth sectors; one bone chain per sector along the mean path."""
         groups = {}
         for lk in self.locks:
-            if lk.free_len < min_chain * self.k or lk.kind == "fringe":
+            if lk.free_len < (0.045 if lk.kind == "blade" else min_chain) * self.k or lk.kind == "fringe":
                 continue
-            long_ = lk.free_len >= LONG * self.k
-            width = 0.55 if long_ else 0.70
+            blade = lk.kind == "blade"          # points up, out or down (tier): never one chain for a spike and a flick
+            long_ = lk.free_len >= LONG * self.k and not blade
+            width = 0.55 if long_ else 1.05 if blade else 0.70
             sec = int(np.floor(((lk.sector % (2 * np.pi)) + width / 2) / width))
-            groups.setdefault((long_, sec), []).append(lk)
+            groups.setdefault((long_, sec, getattr(lk, "tier", 0) + (10 if blade else 0)), []).append(lk)
         chains = []
-        for idx, ((long_, sec), locks) in enumerate(sorted(groups.items(), key=lambda kv: (not kv[0][0], kv[0][1]))):
+        for (long_, _, _), locks in sorted(groups.items(), key=lambda kv: (not kv[0][0],) + kv[0][1:]):
             joints = 5 if long_ else 3
             ln = float(np.mean([lk.free_len for lk in locks]))
             samples = []
@@ -659,6 +663,9 @@ class Hair:
 def style(hair, spec, mat=None):
     """Comb a style spec (dict of sections, see the module docstring) into `hair`. mat: the hair material
     (needed for buns, which are built as parts straight away)."""
+    if spec.get("sculpt"):
+        from . import sculpts
+        sculpts.comb(hair, spec["sculpt"], **(spec.get("sculpt_args") or {}))
     if spec.get("fringe"):
         hair.fringe(**spec["fringe"])
     if spec.get("sides"):

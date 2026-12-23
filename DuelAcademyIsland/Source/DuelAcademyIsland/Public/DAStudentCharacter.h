@@ -179,7 +179,7 @@ public:
 	FString HeroAnimGroup = TEXT("VroidC");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Avatar")
-	float HeroScale = 0.967f;
+	float HeroScale = 0.955f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Avatar")
 	FString HeroineCastMesh = TEXT("SK_Anime_Heroine");
@@ -188,7 +188,7 @@ public:
 	FString HeroineAnimGroup = TEXT("VroidA");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Avatar")
-	float HeroineScale = 1.008f;
+	float HeroineScale = 0.997f;
 
 	/** True for the profile genders that select the heroine ("female", "f", "woman", "girl"; any case). */
 	static bool IsHeroineGender(const FString& Gender);

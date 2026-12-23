@@ -1,7 +1,7 @@
 # Bespoke characters: the template
 
-The protagonists (`hero`, `heroine`) are the first two *bespoke* characters: they are written by hand, lock by
-lock and garment by garment, as plain data in `Tools/dai/anime/hero.py`, and built by the template engine
+The protagonists (`hero`, `heroine`) are the first two *bespoke* characters: they are written by hand, garment by
+garment, as plain data in `Tools/dai/anime/hero.py`, and built by the template engine
 `Tools/dai/anime/bespoke.py`. Every future character that should reach the same level starts from this
 template rather than from a preset look.
 
@@ -55,29 +55,17 @@ Garments added for the protagonists, available to every design:
 
 ## Sculpted hair
 
-The highest tier, used by the heroine: `hair=dict(..., sculpt=dict(...))` replaces the combed recipes with hair
-modelled clump by clump (`Tools/dai/anime/sculpthair.py`; the style is `HEROINE_SCULPT` in `hero.py`).
+Every head in the cast, the protagonists included, is a *sculpt*: a function in `Tools/dai/anime/atelier/sculpts.py`
+that places large folded blades (`atelier/shards.py`) one by one. `hair=dict(..., sculpt="comet")` names it; the hero
+wears `comet`, the heroine `nova`. See "The house style" in [CHARACTER_MODELS.md](CHARACTER_MODELS.md).
 
 ![The heroine's sculpted hair](renders/heroine_hair.jpg)
 
-| Key | What it holds |
-|---|---|
-| `clumps` | one dict each: `az` (root), `s` (ring the scalp part ends on), `pts` [(az deg, metres from the head's axis, height m)], `w`, `t`, `tips` [(start, sideways, drop, width share)], `twist`, `taper`, `inner`, `mirror` |
-| `paint` | `root` / `mid` / `tip` / `glow` / `inner` colours, `shadow`, `strand_light`, `ring`, `ring_core`, and the heights `ring_z`, `z_mid`, `z_tip`, `z_inner` |
-| `ties`, `bow`, `clips`, `gold`, `tie` | the hair tie, a ribbon bow and faceted clips |
-
-What the build does with it:
-
-- **Geometry.** A ridged cross-section, a swell below the root, a pointed taper and secondary tips. The clumps are
-  ordinary hair locks, so they get spring-bone chains and body collision.
-- **One atlas, painted in head space.** Every clump has its own tile, painted from each texel's 3D position, so
-  the angel ring and the colour grade run unbroken across clumps. Overlap shade is ray cast and painted in.
-- **Fringe shadow.** Ray cast onto the forehead, into a face texture of the character's own.
-- **A highlight that follows the camera.** The atlas alpha holds the angel ring as a band coordinate, not paint.
-  The shader (`build._view_ring` in the previews, `materials._view_ring` in `M_DA_Cel`) slides the lit band up as
-  the camera rises and fades it where the surface turns away. The Unreal half has not been run in an editor yet.
-
-Heights are absolute, on the base the style was made for (`vroid_a`), so another base needs its own points.
+A new head is a new function there: a cap of overlapping blades from the crown, a fringe, sides, back, and one shape
+nobody else has. A blade's path is a list of `(azimuth deg, elevation deg, distance in skull radii, width m)` points
+(0 deg elevation is just above the brows, -17 the eyes, -55 the chin); `("drop", dx, dy, dz, width)` continues it as
+hanging hair. Hanging locks get long spring chains, blades that stand clear of the head short stiff ones. The older
+`hair.sections` / `hair.locks` recipes still work and are what the learnings below on locks are about.
 
 ## Learnings
 
@@ -135,8 +123,8 @@ What made the difference on the protagonists - `bespoke.check()` enforces the ha
   small dark marks on the cheeks (`models.add_face_outline` sinks it).
 - **Light cloth gets a light line** (`M_Anime_OutlineCloth`), light hair a warm shadow (`cel.hair_shadow`):
   near-black ink and a blue-grey shadow make white coats and blonde hair look dirty.
-- **Budget.** A bespoke character is ~265-290k triangles including its ink outlines, with 13-14 materials (the
-  regular cast ~105-150k, 9-11). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
+- **Budget.** A bespoke character is ~290-370k triangles including its ink outlines, with 13 materials (the
+  regular cast ~140-235k, 8-10). Hair and cloth shells are most of it. The FBX holds LOD 0 only; the importer
   generates LOD 1-3 at 45 / 18 / 7 % of the triangles (`importer.CAST_LODS`).
 
 ## Still to do for real parity

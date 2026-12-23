@@ -141,7 +141,7 @@ class FittedHead:
             p = self._affine(a.point(th[None], s[:, None], sculpt=False))
             d = np.linalg.norm(p - self.origin, axis=-1) - self.radius((p - self.origin).reshape(-1, 3)).reshape(p.shape[:-1])
             log(f"  clump hair: skull fit scale ({self.kx:.3f}, {self.ky:.3f}, {self.kz:.3f}), "
-                f"residual {1000 * np.abs(d).mean():.1f} mm mean / {1000 * np.abs(d).max():.1f} mm max")
+                f"crown {m['crown']:.3f} m, residual {1000 * np.abs(d).mean():.1f} mm mean / {1000 * np.abs(d).max():.1f} mm max")
 
     # ------------------------------------------------------------------ surface
     def _affine(self, p):
@@ -298,10 +298,15 @@ def build(arm, meshes, entry, key, log=print):
     mat = material_name(key, entry)
     accent = None if tinted else opt.get("accent")
     rel = f"{TEX_REL}/{key}/T_{mat[2:]}"
-    P.hair(os.path.join(C.OUT_TEXTURES, rel + ".png"), TINT_PAINT if tinted else hair["color"],
+    sculpted = bool(sections.get("sculpt"))
+    paint = P.shard_hair if sculpted else P.hair
+    more = dict(band=opt["band"]) if opt.get("band") else {}
+    if sculpted:
+        more["jag"] = opt.get("jag", 0.030)
+    paint(os.path.join(C.OUT_TEXTURES, rel + ".png"), TINT_PAINT if tinted else hair["color"],
            None if tinted else hair.get("color2"), highlight=opt.get("highlight"),
            ombre=opt.get("ombre", (0.45, 0.30)), seed=opt.get("seed", 3), accent=accent,
-           accent2=opt.get("accent2"), contrast=1.1 if tinted else 1.0, sheen=opt.get("sheen", 0.44))
+           accent2=opt.get("accent2"), contrast=1.1 if tinted else 1.0, sheen=opt.get("sheen", 0.8 if sculpted else 0.44), **more)
     specs = {mat: dict(kind="toon", color=(1.0, 1.0, 1.0), rough=0.85, fill=0.45, ring=0.0, base=rel)}
     if not tinted:
         from . import cel
@@ -327,8 +332,10 @@ def build(arm, meshes, entry, key, log=print):
     parts, bones = hr.build(mat, key, cap_line=opt.get("cap", (0.27, 0.50, 0.74)), tie_mat=tie_mat,
                             min_chain=opt.get("min_chain", 0.085))
     AB.ensure_bones(arm, bones)
-    line = opt.get("outline", 0.0019 * entry.get("outline", 0.0022) / 0.0022)
+    line = opt.get("outline", (0.0027 if sculpted else 0.0019) * entry.get("outline", 0.0022) / 0.0022)
     obj = AM.assemble(OBJECT_NAME, parts, arm, preview_material, outline=line, log=None, outline_mat=line_mat)
+    if sculpted:
+        entry["hair_blend"] = 0.30                    # shading.hair_normals: the facets keep most of their own light
     meshes.append(obj)
     log(f"  clump hair: {key}: {len(hr.locks)} locks, {len(bones)} spring bones, "
         f"{sum(p.tris() for p in parts)} tris")

@@ -5,7 +5,7 @@ hands and feet - the build of a current action-RPG cast instead of the sample av
 Every skeleton bone gets a scale along its own axis and one across it that may change along the bone; the mesh
 follows through its own skin weights (so joints stay smooth) and the bones move with it. It runs right after
 the import (models.build_model), before anything is measured: garments, retargeting and hem chains all read the
-finished body. The head keeps its shape and size, so faces, hair and morph targets are not affected.
+finished body. The head only changes size (HEAD), its morph targets with it.
 
 PHYSIQUE[base] = {bone (without _l / _r): (along, across at the head, across at the tail)}; torso bones take
 (height, width, depth).
@@ -24,12 +24,14 @@ _GIRL = {
     "upperarm": (1.0, 0.95, 0.92), "lowerarm": (1.02, 0.92, 0.88), "hand": (0.93, 0.90, 0.90),
 }
 _BOY = {
-    "pelvis": (1.0, 0.95, 0.96), "spine_01": (1.0, 0.92, 0.93), "spine_02": (1.0, 0.95, 0.96),
-    "spine_03": (1.0, 1.03, 0.98), "neck_01": (1.02, 0.98, 0.98),
-    "clavicle": (1.09, 1.0, 1.0),
+    "pelvis": (1.0, 0.95, 0.96), "spine_01": (1.0, 0.89, 0.92), "spine_02": (1.0, 0.95, 0.96),
+    "spine_03": (1.0, 1.06, 1.00), "neck_01": (1.02, 0.98, 0.98),
+    "clavicle": (1.13, 1.0, 1.0),
     "thigh": (1.07, 0.95, 0.89), "calf": (1.08, 0.88, 0.82), "foot": (0.95, 0.86, 0.88), "ball": (0.94, 0.88, 0.88),
     "upperarm": (1.0, 0.95, 0.92), "lowerarm": (1.02, 0.92, 0.88), "hand": (0.92, 0.90, 0.90),
 }
+# Size of the head about the jaw joint: duelists are drawn some 6.5 heads tall, the sample avatars stand 7.5.
+HEAD = {"vroid_a": 1.09, "vroid_b": 1.09, "vroid_c": 1.12}
 PHYSIQUE = {"vroid_a": _GIRL, "vroid_b": _GIRL, "vroid_c": _BOY}
 
 
@@ -88,7 +90,9 @@ def reshape(arm, meshes, base, log=print):
         par = b.parent.name if b.parent else None
         if name in table:
             spec = (table[name], name in TORSO)
-        elif name == "head" or par is None:
+        elif name == "head":
+            spec = ((HEAD.get(base, 1.0),) * 3, True)          # (True: eye and hair bones scale with it)
+        elif par is None:
             spec = (None, False)
         elif name.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky"):
             k = table["hand"]
@@ -102,6 +106,12 @@ def reshape(arm, meshes, base, log=print):
         if par is not None:
             m.h2 = maps[par](m.h)[0]
         maps[b.name], spec_of[b.name] = m, spec
+    from .models import MORPH_ATTR
+    for o in meshes:                                            # the facial rig grows with the face
+        for at in [x for x in o.data.attributes if x.name.startswith(MORPH_ATTR)]:
+            dv = np.empty(len(o.data.vertices) * 3, np.float32)
+            at.data.foreach_get("vector", dv)
+            at.data.foreach_set("vector", dv * HEAD.get(base, 1.0))
     old_floor = min(float(np.min(_coords(o)[:, 2])) for o in meshes)
     moved, floor = {}, np.inf
     for o in meshes:

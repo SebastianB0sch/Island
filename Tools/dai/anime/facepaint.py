@@ -29,8 +29,8 @@ from .atelier.paint import shade
 
 FACE_SCALE = 2
 SKIN_SIZE = 2048
-SKIN = (0.992, 0.898, 0.852)                 # the cast's skin tone (sRGB); body sheets are matched to it
-SKIN_SHADE = (0.918, 0.690, 0.655)           # fringe / nose shadow on it
+SKIN = (0.988, 0.868, 0.776)                 # the cast's skin tone (sRGB); body sheets are matched to it
+SKIN_SHADE = (0.872, 0.640, 0.545)           # fringe / nose shadow on it
 SKIN_BASE = {"vroid_b": (0.800, 0.595, 0.495)}   # bases with a skin tone of their own: its characters keep it
 
 
@@ -62,13 +62,14 @@ def resize(tex, k=FACE_SCALE):
 FACE_DEFAULTS = {
     # eye: (width, height) scale round each iris; round: how far the straight jaw is filled out into a curve;
     # tip: how blunt the chin is
-    True: dict(eye=(1.05, 1.07), round=0.035, chin=-0.002, tip=0.16),
-    False: dict(eye=(1.08, 1.20), round=0.105, chin=-0.007, tip=0.42),
+    # wedge: how much the cheeks run straight down to it (a duelist's face is a wedge, not an egg)
+    True: dict(eye=(1.14, 1.32), round=0.0, chin=0.0015, tip=0.0, wedge=0.075),
+    False: dict(eye=(1.16, 1.70), round=0.0, chin=-0.001, tip=0.13, wedge=0.070),
 }
 
 
 def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt=0.0, spread=0.0, width=0.0, nose=0.0, brow=0.0,
-         mouth=0.0, log=None):
+         mouth=0.0, wedge=None, log=None):
     """Reshape the face mesh and its stored morph offsets (models.MORPH_ATTR attributes) with one smooth map.
     eye: (width, height) factors of the eyes on top of the base's own; tilt: slope of the eyes (+ outer corners up,
     sharp; - down, gentle); spread: metres the eyes move apart; width: face width; nose: metres the nose tip comes
@@ -79,6 +80,7 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt
     base = FACE_DEFAULTS[bool(female)]
     eye = tuple(a * b for a, b in zip(base["eye"], eye or (1.0, 1.0)))
     fill = base["round"] if round is None else round
+    wedge = base["wedge"] if wedge is None else wedge
     chin = chin + base["chin"]
     me = face.data
     n = len(me.vertices)
@@ -122,11 +124,34 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt
         # a small rounded chin instead of a point: the lowest part widens, and its very tip comes up
         blunt = base["tip"] * _sm((t - 0.62) / 0.34)
         q[:, 0] *= 1 + blunt * seal
+        q[:, 0] *= 1 - wedge * _sm((t - 0.12) / 0.55) * seal
         q[:, 2] += 0.10 * base["tip"] * 0.09 * _sm((t - 0.86) / 0.14) * np.exp(-(p[:, 0] / 0.012) ** 2) * seal
         q[:, 0] *= 1 + (width * _sm((0.16 - np.abs(p[:, 2] - ez)) / 0.10) + jaw * np.sin(np.pi * np.clip(t * 0.72, 0, 1)) ** 1.5 + cheeks * np.sin(np.pi * np.clip(t * 1.3, 0, 1))
                         + fill * np.sin(np.pi * np.clip((t - 0.30) / 0.70, 0, 1)) ** 1.2) * seal
         if cheeks:
             q[:, 1] -= cheeks * 0.25 * np.sin(np.pi * np.clip(t * 1.3, 0, 1)) * seal * np.abs(p[:, 0]) / 0.09
+        return q
+
+    # The brows ride on the enlarged eyes as they are: taken through the map point by point they would be squeezed into a
+    # thread, since the room above the eye is what gives way. Each column of the strip moves with its own middle.
+    names = [s.material.name.lower() if s.material else "" for s in face.material_slots]
+    strip = np.zeros(n, bool)
+    strip[[v for p in me.polygons if "facebrow" in names[p.material_index] for v in p.vertices]] = True
+    if strip.any():
+        ax, bz = np.abs(co[strip, 0]), co[strip, 2]
+        top, low = (np.polyfit(ax, bz, 2) for _ in range(2))
+        for _ in range(12):                                  # the strip's upper and lower edge as curves over |x|
+            mid = np.polyval(0.5 * (top + low), ax)
+            top, low = np.polyfit(ax[bz >= mid], bz[bz >= mid], 2), np.polyfit(ax[bz <= mid], bz[bz <= mid], 2)
+        middle = np.polyval(0.5 * (top + low), np.abs(co[:, 0]))
+    whole = fn
+
+    def fn(p, seal, rest=co):
+        q = whole(p, seal)
+        if strip.any():
+            c = p.copy()
+            c[:, 2] = middle + (p[:, 2] - rest[:, 2])
+            q[strip] = (p + whole(c, seal) - c)[strip]
         return q
 
     d = tree.query(co)[0] if tree is not None else np.full(n, 1.0)
@@ -145,7 +170,7 @@ def warp(face, female, chin=0.0, jaw=0.0, cheeks=0.0, eye=None, round=None, tilt
 # The bases' shared sheet layout (fractions of the sheet): iris discs at x 0.249 / 0.751, y 0.4935, drawn on a
 # mesh disc of radius (0.152, 0.320); lash strips with the outer corner at u = 0.107 and the inner at u = 0.495.
 IRIS_C = ((0.249, 0.4925), (0.751, 0.4925))
-IRIS_R = {True: (0.118, 0.272), False: (0.108, 0.232)}
+IRIS_R = {True: (0.116, 0.285), False: (0.106, 0.262)}
 
 
 def paint_iris(tex, color, female, color2=None, grow=1.0):
@@ -185,7 +210,7 @@ def paint_iris(tex, color, female, color2=None, grow=1.0):
         cres = _sm((inner - 0.70) / 0.10) * _sm((0.90 - r) / 0.05) * _sm((dy - 0.16) / 0.20)
         _mix(col, glow, cres * (0.62 + 0.25 * fib))
         # pupil: a tall soft oval with a lit rim below it
-        pr = np.sqrt((dx / 0.285) ** 2 + ((dy + 0.03) / 0.365) ** 2)
+        pr = np.sqrt((dx / 0.40) ** 2 + ((dy + 0.03) / 0.50) ** 2)
         _mix(col, glow, np.exp(-((pr - 1.17) / 0.09) ** 2) * _sm((dy + 0.02) / 0.25) * 0.55)
         _mix(col, ink, _sm((1.05 - pr) / 0.16) * 0.96)
         _mix(col, np.minimum(c * 0.55 + 0.05, 1), _sm((0.60 - np.sqrt((dx / 0.2) ** 2 + ((dy - 0.12) / 0.17) ** 2)) / 0.5) * 0.45)
@@ -195,7 +220,7 @@ def paint_iris(tex, color, female, color2=None, grow=1.0):
         sky = _sm((-0.42 - dy) / 0.12) * _sm((0.80 - r) / 0.10)
         _mix(col, np.array([0.62, 0.70, 0.92], np.float32) * 0.55 + c * 0.35, sky * 0.42)
         # limbal ring, heavier at the top
-        _mix(col, ink, _sm((r - (0.885 + 0.045 * np.clip(dy, -1, 1))) / 0.055) * 0.95)
+        _mix(col, ink * 0.8, _sm((r - (0.855 + 0.040 * np.clip(dy, -1, 1))) / 0.045) * 0.98)
         rgb = np.where(sel[..., None], col, rgb)
         alpha = np.maximum(alpha, _sm((1.0 - r) * rx / 2.0 + 0.5))
     out = np.empty((h, w, 4), np.uint8)
@@ -213,7 +238,7 @@ def paint_highlight(tex, female, sparkle=False):
     a = np.zeros((h, w), np.float32)
     for cx, cy in IRIS_C:
         dx, dy = (X + 0.5 - cx * w) / rx, (Y + 0.5 - cy * h) / ry
-        lights = [(-0.36, -0.34, 0.225, 0.20, 0.35), (0.34, 0.40, 0.105, 0.085, 0.0)]
+        lights = [(-0.30, -0.36, 0.330, 0.265, 0.30), (0.36, 0.42, 0.135, 0.110, 0.0)]
         if sparkle:
             lights += [(-0.10, -0.60, 0.075, 0.06, 0.0), (0.50, 0.13, 0.055, 0.05, 0.0)]
         for ox, oy, sx, sy, tilt in lights:
@@ -276,11 +301,12 @@ def paint_eyeline(tex, ink, female, weight=1.0, crease=(0.62, 0.36, 0.33)):
     rgb[:] = ink
     lid = 109.0
     # upper line: its top edge
-    th = (2.5 + 20.0 * _sm(x / 0.55) + 6.0 * _sm((x - 0.60) / 0.40)) * (0.80 + 0.22 * weight)
-    if not female:
-        th = th * 0.86
+    th = (2.5 + 20.0 * _sm(x / 0.55) + 6.0 * _sm((x - 0.60) / 0.40) * (1.0 if female else 0.6)) * (0.80 + 0.22 * weight)
+    th = th * (1.16 if female else 1.12)
     d = np.minimum(y - (lid - th), lid - y + 3.0)
     d = np.minimum(d, np.minimum((x + 0.02) * 194.0, (1.02 - x) * 194.0 + 4.0))
+    if not female:                                          # cut on the slant towards the corner, not square
+        d = np.minimum(d, (1.0 - x) * 150.0 + (lid - y) * 0.9)
     # wing past the outer corner
     if female:
         d = np.maximum(d, _tuft(x, y, 0.93, lid - 9.0, 1.235, lid - 41.0, 20.0, -5.0))
@@ -288,23 +314,23 @@ def paint_eyeline(tex, ink, female, weight=1.0, crease=(0.62, 0.36, 0.33)):
         for x0, x1, up, b in ((0.80, 0.93, 38.0, 10.0), (0.62, 0.71, 33.0, 8.0)):
             d = np.maximum(d, _tuft(x, y, x0, lid - 13.0, x1, lid - up, b, -3.0))
     else:
-        d = np.maximum(d, _tuft(x, y, 0.92, lid - 7.0, 1.20, lid - 26.0, 18.0, -4.0))
-        d = np.maximum(d, _tuft(x, y, 0.98, lid - 1.0, 1.10, lid + 9.0, 9.0, -2.0))
+        # a boy's line ends in a plain heavy corner, no lashes
+        d = np.maximum(d, _tuft(x, y, 0.88, lid - 11.0, 1.12, lid - 24.0, 23.0, -2.0))
     a = d / px + 0.5
     # the line's lower edge and its ends glow a warm brown, as if light came through the lashes
     warm = np.asarray((0.50, 0.24, 0.20), np.float32)
     _mix(rgb, warm, (_sm((0.22 - x) / 0.26) * 0.75 + _sm((x - 1.02) / 0.20) * 0.45) * (y < 116))
     # eyelid crease
     cy = lid - (47.0 if female else 35.0) + 15.0 * (x - 0.52) ** 2 * 2.2
-    cw = 1.7 * np.sin(np.pi * np.clip((x - 0.10) / 0.86, 0, 1)) ** 0.6
+    cw = 1.7 * np.clip(np.sin(np.pi * np.clip((x - 0.10) / 0.86, 0, 1)), 0, 1) ** 0.6
     dc = cw - np.abs(y - cy)
     dc = np.where((x > 0.10) & (x < 0.96), dc, -9.0)
     rgb = np.where((dc > d)[..., None] & (y < 116)[..., None], np.asarray(crease, np.float32), rgb)
     a = np.maximum(a, dc / px + 0.5)
     # lower line (its own strip below y = 120): thin, only over the outer two thirds
     lo_y = 124.0
-    lw = (1.1 + 1.9 * _sm((x - 0.45) / 0.5)) * _sm((x - 0.30) / 0.18)
-    dl = np.where(x > 0.28, np.minimum(lw - np.abs(y - lo_y), (0.955 - x) * 194.0), -9.0)
+    lw = (1.7 + 2.5 * _sm((x - 0.40) / 0.5)) * _sm((x - 0.14) / 0.18)
+    dl = np.where(x > 0.12, np.minimum(lw - np.abs(y - lo_y), (0.955 - x) * 194.0), -9.0)
     if female:
         for x0, x1 in ((0.86, 0.91), (0.72, 0.755)):
             dl = np.maximum(dl, _tuft(x, y, x0, lo_y, x1, lo_y + 13.0, 4.5, 1.0))
@@ -336,18 +362,42 @@ def paint_lashes(tex, ink, female, weight=1.0):
     return out
 
 
-def paint_brows(tex, color, weight=0.0):
-    """The base's brow shapes in the hair's tone, with a crisp edge; weight thickens them (texels at 1024)."""
-    from scipy import ndimage
-    a = tex[..., 3].astype(np.float32)
-    if weight > 0:
-        k = int(round(weight * tex.shape[1] / 1024.0)) * 2 + 1
-        a = ndimage.grey_dilation(a, size=(k, 1))
-    a = ndimage.gaussian_filter(a, 1.2)
-    out = tex.copy()
-    out[..., :3] = (np.clip(np.asarray(color, np.float32), 0, 1) * 255).astype(np.uint8)
-    out[..., 3] = np.clip((a - 96) * 4 + 128, 0, 255).astype(np.uint8)
-    return out
+def paint_brows(tex, color, weight=0.0, female=False):
+    """Drawn brows along the base's own (so the brow morphs still fit): a solid wedge, blunt and heavy at the inner end,
+    with a bend two thirds out and a long sharp tail. weight: 0 a fine line .. 5 a heavy bar."""
+    h, w = tex.shape[:2]
+    a0 = tex[..., 3].astype(np.float32) / 255.0
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
+    out = np.zeros((h, w), np.float32)
+    u = h / 512.0                                            # sheet pixels per pixel of a 512 high sheet
+    half = w // 2
+    cols = np.arange(w)
+    mass = a0.sum(0)
+    on = mass > 0.8
+    split = None
+    xs = cols[on]
+    if len(xs) < 8:
+        return tex
+    gaps = np.where(np.diff(xs) > 6)[0]
+    split = 0.5 * (xs[gaps[0]] + xs[gaps[0] + 1]) if len(gaps) else half
+    for left in (True, False):
+        c = xs[(xs < split) == left]
+        if len(c) < 8:
+            continue
+        mid = (a0[:, c] * np.arange(h)[:, None]).sum(0) / mass[c]
+        inner, outer = (c.max(), c.min()) if left else (c.min(), c.max())
+        fit = np.polyfit(c, mid, 2)
+        t = (X - inner) / (outer - inner)                    # 0 at the nose .. 1 at the tail
+        line = np.polyval(fit, X) - u * 16.0 * np.clip(1.0 - np.abs(t - 0.64) / 0.36, 0, 1) + u * 5.0 * np.clip((0.12 - t) / 0.12, 0, 1)
+        thick = u * (24.0 + 6.0 * weight) * (0.80 if female else 1.0)
+        prof = np.where(t < 0.64, 1.0 - 0.18 * t / 0.64, 0.82 * np.clip((1.04 - t) / 0.40, 0, 1) ** 0.9)
+        d = thick * prof - np.abs(Y - line)
+        ends = np.minimum((t + 0.045 + 0.05 * (Y - line) / max(thick, 1e-3)) * abs(outer - inner), (1.04 - t) * abs(outer - inner))
+        out = np.maximum(out, np.clip(np.minimum(d, ends) / 1.4 + 0.5, 0, 1))
+    res = tex.copy()
+    res[..., :3] = (np.clip(np.asarray(color, np.float32), 0, 1) * 255).astype(np.uint8)
+    res[..., 3] = (out * 255).astype(np.uint8)
+    return res
 
 
 def repaint_for(entry):
@@ -360,6 +410,10 @@ def repaint_for(entry):
     iris = p.get("iris") or entry.get("face", {}).get("eyes", {}).get("iris", (0.4, 0.3, 0.2))
     lum = 0.3 * hair[0] + 0.59 * hair[1] + 0.11 * hair[2]
     lash = p.get("lash_ink") or shade(hair, v=min(0.9, 0.13 / max(lum, 0.03)), s=0.9)
+    low = entry.get("hair", {}).get("color2")               # two-coloured hair: brows and lashes match the darker one
+    if low and sum(low) < sum(hair) and "hair" not in entry.get("tint", ()):
+        hair = low
+        lum = 0.3 * hair[0] + 0.59 * hair[1] + 0.11 * hair[2]
     brow = p.get("brows") or shade(hair, v=0.62 if lum > 0.35 else 0.9, s=1.15)
 
     def repaint(source, tex, sheets):
@@ -375,7 +429,7 @@ def repaint_for(entry):
         if "faceeyelash" in s:
             return paint_lashes(resize(tex), lash, female, p.get("lash", 1.0))
         if "facebrow" in s:
-            return paint_brows(resize(tex), brow, p.get("brow_weight", 3.0 if not female else 1.0))
+            return paint_brows(resize(tex), brow, p.get("brow_weight", 3.0 if not female else 1.0), female)
         return tex
     return repaint
 
@@ -508,7 +562,7 @@ def paint_skin(key, face, hair_obj, entry, log=print):
     ref = np.percentile(lum[ear], 85) if ear.any() else 1.0
     _mix(img, sh * 0.96, np.clip((ref - lum) / max(ref, 0.1) * 3.2, 0, 1) * er * 0.85)
     # blush, with the faint warmth over the nose bridge; lid tint and the shade in the sockets
-    blush = p.get("blush", 0.20 if female else 0.09)
+    blush = p.get("blush", 0.10 if female else 0.02)
     bc = skin * np.array([1.0, 0.72, 0.70], np.float32)
     for sx in (-1.0, 1.0):
         d = np.hypot((X - sx * ex * 1.12) / (0.62 * ex), (Z - (ez - 0.40 * fh)) / (0.18 * fh))
@@ -517,32 +571,34 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         _mix(img, skin * np.array([0.97, 0.76, 0.71], np.float32), (1.0 - _sm(lid / 1.15)) * front * (0.50 if female else 0.34))
         corner = np.hypot((X - sx * ex * 1.62) / (0.30 * ex), (Z - (ez + 0.01 * fh)) / (0.13 * fh))
         _mix(img, skin * np.array([0.98, 0.68, 0.62], np.float32), (1.0 - _sm(corner)) * front * (0.42 if female else 0.18))
-    # nose: a small warm shade under the tip with a crisp upper edge, and a light on the tip
+    # nose: drawn, not modelled - a plane of shade down the side away from the light and an inked wedge at the nostril
     k = fh / 0.075
-    d = np.hypot(X / (0.0052 * k), (Z - (nose[2] - 0.0046 * k)) / (0.0026 * k))
-    _mix(img, sh * np.array([0.98, 0.90, 0.88], np.float32), _sm((1.0 - d) / 0.6) * front * 0.55)
-    d = np.hypot((X + 0.0010) / (0.0020 * k), (Z - (nose[2] + 0.0016 * k)) / (0.0024 * k))
-    _mix(img, np.array((1.0, 0.975, 0.955), np.float32) * tone ** 0.6, _sm((1.0 - d) / 0.9) * front * 0.55)
+    texel = 0.20 / SKIN_SIZE
+    nx, nz = X / k, (Z - nose[2]) / k
+    size = p.get("nose", 1.0) * (0.80 if female else 1.0)
+    plane = _poly(nx, nz, [(0.0002, 0.0150 * size), (0.0066 * size, -0.0030), (0.0010, -0.0056)], texel)
+    _mix(img, sh * np.array([1.0, 0.97, 0.96], np.float32), plane * front * (0.42 if female else 0.62))
+    wedge = _poly(nx, nz, [(0.0006, 0.0052 * size), (0.0034 * size, -0.0040), (0.0002, -0.0054 * size)], texel)
+    _mix(img, (0.36, 0.15, 0.14), wedge * front * (0.62 if female else 0.90))
     # mouth: a tapered line that lifts at the corners, a tinted lower lip and its small light
-    mw = mw * p.get("mouth_w", 0.92)
+    mw = mw * p.get("mouth_w", 1.0 if female else 1.22)
     t = np.clip(np.abs(X) / mw, 0, 1.4)
     line = mz + 0.0009 * k * (t ** 2.2) - 0.0004 * k * np.exp(-(X / (0.22 * mw)) ** 2)
-    lw = (0.00062 * k) * (1.0 - 0.55 * _sm(t)) * (t < 1.0)
-    mouth = zone | (mask & (np.abs(X) < 1.3 * mw) & (np.abs(Z - mz) < 0.012))
+    lw = (0.00074 * k) * (1.0 - 0.35 * _sm(t)) * (t < 1.0)
+    mouth = zone | (mask & (np.abs(X) < 1.35 * mw) & (np.abs(Z - mz) < 0.012))
     lip = np.asarray(p.get("lips", (0.90, 0.56, 0.54) if female else (0.90, 0.66, 0.62)), np.float32)
     if "lips" not in p:
         lip = lip * tone
     dl = np.hypot(X / (0.62 * mw), (Z - (mz - 0.0027 * k)) / (0.0030 * k))
-    _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * (0.60 if female else 0.34))
+    _mix(img, lip, _sm((1.0 - dl) / 0.75) * mouth * (0.42 if female else 0.0))
     du = np.hypot(X / (0.70 * mw), (Z - (mz + 0.0012 * k)) / (0.0014 * k))
-    _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * (0.45 if female else 0.22))
+    _mix(img, lip * 0.96, _sm((1.0 - du) / 0.8) * mouth * (0.30 if female else 0.0))
     if female:
         dg = np.hypot((X + 0.0008) / (0.22 * mw), (Z - (mz - 0.0024 * k)) / (0.0007 * k))
         _mix(img, np.array((1.0, 0.94, 0.92), np.float32) * tone ** 0.6, _sm((1.0 - dg) / 0.8) * mouth * 0.75)
-    texel = 0.20 / SKIN_SIZE
     _mix(img, (0.42, 0.15, 0.15), np.clip((lw - np.abs(Z - line)) / texel * 0.6 + 0.5, 0, 1) * mouth * (t < 1.0) * 0.92)
-    chin = np.hypot(X / (0.45 * mw), (Z - (mz - 0.0085 * k)) / (0.0016 * k))
-    _mix(img, sh, (1.0 - _sm(chin)) * front * 0.30)
+    under = _poly(X / k, (Z - mz) / k, [(-0.0042, -0.0062), (0.0042, -0.0062), (0.0004, -0.0092)], texel)
+    _mix(img, sh, under * front * (0.40 if female else 0.75))
     # the fringe's own shadow
     if hair_obj is not None:
         s = fringe_shadow(pos, nrm, mask, hair_obj) * mask
@@ -568,6 +624,55 @@ def paint_skin(key, face, hair_obj, entry, log=print):
         face.material_slots[i].material = new
     log(f"  anime: {key}: face skin painted (mouth z {mz:.3f}, half width {1000 * mw:.1f} mm, nose z {nose[2]:.3f})")
     return name
+
+
+def _poly(x, y, pts, soft):
+    """0..1 coverage of a convex polygon, its edges `soft` units wide."""
+    pts = np.asarray(pts, np.float64)
+    c = pts.mean(0)
+    d = np.full(x.shape, 1e9, np.float32)
+    for a, b in zip(pts, np.roll(pts, -1, axis=0)):
+        n = np.array([b[1] - a[1], a[0] - b[0]])
+        n /= max(np.linalg.norm(n), 1e-12)
+        if (c - a) @ n < 0:
+            n = -n
+        d = np.minimum(d, (x - a[0]) * n[0] + (y - a[1]) * n[1])
+    return np.clip(d / soft * 0.6 + 0.5, 0.0, 1.0)
+
+
+def lift_brows(face, off=0.0022):
+    """The brow cards hug the skin so closely that a broad drawn brow sinks into it: lay them just in front of it."""
+    from mathutils.bvhtree import BVHTree
+    from .models import MORPH_ATTR
+    me = face.data
+    names = [s.material.name.lower() if s.material else "" for s in face.material_slots]
+    skin = [tuple(p.vertices) for p in me.polygons if "face_00_skin" in names[p.material_index]]
+    brow = {v for p in me.polygons if "facebrow" in names[p.material_index] for v in p.vertices}
+    if not skin or not brow:
+        return
+    tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], skin)
+    for i in brow:
+        v = me.vertices[i]
+        hit, n, _, _ = tree.find_nearest(v.co)
+        if hit is None:
+            continue
+        if n.y > 0:
+            n = -n
+        s = (v.co - hit).dot(n)
+        if s < off:
+            v.co += n * (off - s)
+    for at in [a for a in me.attributes if a.name.startswith(MORPH_ATTR)]:        # raised or knitted they stay in front as well
+        for i in brow:
+            p = me.vertices[i].co
+            d = at.data[i].vector.copy()
+            if d.length < 1e-5:
+                continue
+            hit, n, _, _ = tree.find_nearest(p + d)
+            n = -n if n.y > 0 else n
+            s = (p + d - hit).dot(n)
+            if s < off:
+                at.data[i].vector = d + n * (off - s)
+    me.update()
 
 
 def smooth_mesh(face):

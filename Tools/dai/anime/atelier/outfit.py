@@ -220,7 +220,7 @@ def _top_folds(kit, hem, neck, ease, opened, g0, dims, amount=1.0):
         f.ridge(bk(0.10), vz(1.250), bk(0.80), vz(1.310), a * 0.9, 0.014, bow=0.012 * -sgn)
         if hem < 1.02:
             # the waist: cloth stacks up at the sides and runs out towards the front and the small of the back
-            f.rings(uu(th0), vz(1.075), span=0.20, n=4, gap=0.026, amp=a * 1.05, width=0.013, tilt=0.30 * sgn)
+            f.rings(uu(th0), vz(1.075), span=0.20, n=2, gap=0.040, amp=a * 1.05, width=0.017, tilt=0.42 * sgn)
             f.ridge(fr(0.25), vz(1.120), fr(0.95), vz(1.052), a * 0.75, 0.012, bow=0.010)
             if hem >= 0.80:
                 f.ridge(bk(0.25), vz(1.115), bk(0.95), vz(1.060), a * 0.75, 0.013, bow=0.010)
@@ -245,11 +245,11 @@ def _sleeve_folds(kit, x0, x1, ease, dims, amount=1.0):
         f.ridge(0.86, vx(0.235), 1.26, vx(0.325), a * 0.9, 0.013, bow=0.012)
         f.ridge(0.64, vx(0.250), 0.30, vx(0.330), a * 0.8, 0.013, bow=0.012)
     if x1 > S.ELBOW_X + 0.04:
-        f.rings(0.0, vx(S.ELBOW_X), span=0.52, n=5, gap=0.022, amp=a * 1.25, width=0.013, tilt=0.20)
-        f.rings(0.5, vx(S.ELBOW_X + 0.012), span=0.34, n=3, gap=0.027, amp=a * 0.8, width=0.012, tilt=0.16)
+        f.rings(0.0, vx(S.ELBOW_X), span=0.52, n=3, gap=0.034, amp=a * 1.3, width=0.017, tilt=0.28)
+        f.rings(0.5, vx(S.ELBOW_X + 0.012), span=0.34, n=2, gap=0.036, amp=a * 0.8, width=0.016, tilt=0.24)
     if x1 > S.WRIST_X - 0.06:
-        f.rings(0.10, vx(x1 - 0.085), span=0.50, n=3, gap=0.024, amp=a * 1.1, width=0.013, tilt=0.24)
-        f.rings(0.62, vx(x1 - 0.070), span=0.44, n=3, gap=0.026, amp=a, width=0.012, tilt=0.20)
+        f.rings(0.10, vx(x1 - 0.085), span=0.50, n=2, gap=0.032, amp=a * 1.1, width=0.016, tilt=0.30)
+        f.rings(0.62, vx(x1 - 0.070), span=0.44, n=1, gap=0.026, amp=a, width=0.016, tilt=0.26)
     return f
 
 
@@ -259,16 +259,16 @@ def _leg_folds(kit, hem, top_z, ease, dims, amount=1.0):
     vz = lambda z: (z - hem) / H
     f = F.Folds(dims, wrap=True, seed=_seed(kit, "leg"), keep=0.012)
     a = 0.0052 * amount * min(1.15, 0.45 + ease / 0.016)
-    f.ridge(0.46, vz(0.808), 0.17, vz(0.748), a, 0.014, bow=-0.012)              # pulls out of the crotch
-    f.ridge(0.46, vz(0.770), 0.24, vz(0.705), a * 0.7, 0.014, bow=-0.012)
+    f.ridge(0.47, vz(0.800), 0.16, vz(0.700), a * 0.9, 0.016, bow=-0.004)              # pulls out of the crotch
     f.ridge(0.55, vz(0.800), 0.86, vz(0.770), a * 0.9, 0.014, bow=0.012)         # under the seat
     if hem < S.KNEE - 0.08:
-        f.rings(0.75, vz(S.KNEE + 0.005), span=0.46, n=4, gap=0.026, amp=a * 1.2, width=0.014, tilt=0.18)
-        f.rings(0.27, vz(S.KNEE + 0.060), span=0.36, n=2, gap=0.030, amp=a * 0.8, width=0.014, tilt=0.20)
-        f.rings(0.23, vz(S.KNEE - 0.070), span=0.40, n=2, gap=0.032, amp=a * 0.9, width=0.014, tilt=0.24)
+        f.rings(0.75, vz(S.KNEE + 0.005), span=0.46, n=3, gap=0.032, amp=a * 1.2, width=0.016, tilt=0.24)
+        # the knee: one long pull from the inside down to the shin, a short one answering it
+        f.ridge(0.44, vz(S.KNEE + 0.075), 0.12, vz(S.KNEE - 0.005), a * 1.1, 0.018, bow=0.004)
+        f.ridge(0.08, vz(S.KNEE - 0.030), 0.36, vz(S.KNEE - 0.110), a * 0.8, 0.018, bow=-0.004)
     if hem < 0.20:
-        f.rings(0.22, vz(hem + 0.075), span=0.56, n=4, gap=0.025, amp=a * 1.25, width=0.014, tilt=0.16)
-        f.rings(0.72, vz(hem + 0.085), span=0.52, n=4, gap=0.026, amp=a * 1.15, width=0.014, tilt=0.16)
+        f.rings(0.22, vz(hem + 0.060), span=0.52, n=2, gap=0.036, amp=a * 1.2, width=0.018, tilt=0.26)
+        f.rings(0.72, vz(hem + 0.070), span=0.48, n=2, gap=0.036, amp=a * 1.1, width=0.018, tilt=0.26)
     return f
 
 
@@ -747,7 +747,7 @@ def _over_shoulder(kit, P, reach, tall=1.30):
 def top(kit, color, hem=0.98, neck=1.392, ease=0.010, sleeves="long", open=0.0, v=0.0, flare=0.0, waist=0.0,
         slot="cloth", cuff=0.0, puff=0.0, bell=0.0, sleeve_to=None, sleeve_color=None, style=None,
         sleeve_style=None, thick=0.004, tail=None, front=0.0, cells=(2, 2), detail=None, hem_front=None,
-        sleeve_sides=("l", "r"), drape=0.0, vent=None, clear=0.0, folds=1.0):
+        sleeve_sides=("l", "r"), drape=0.0, vent=None, clear=0.0, folds=1.0, bib=None):
     """Shirt / blouse / jacket / coat body with optional sleeves.
     open: front opening half angle in degrees (0 = closed); v: depth (m) of a V neckline below `neck`;
     tail: hem chains to hang the part below the hips from ("skirt" | "coattail"); hem_front: cut-away front
@@ -756,6 +756,7 @@ def top(kit, color, hem=0.98, neck=1.392, ease=0.010, sleeves="long", open=0.0, 
     blades and hips (taper per metre, ~0.02 for a coat) rather than follow the body's hollows; vent: (z, spread)
     a centre back vent up to z whose tails part by `spread` rad each at the hem (open coats); clear: stand at
     least this far (m) outside every garment already worn on the torso (an outer layer: ~0.006);
+    bib: only the front of it, this far (m) to either side - all that shows under a jacket;
     detail: painted tailoring on top of the automatic seams / fold hints / ambient shade (_top_tailoring):
     dict(placket=dict(w, buttons, color, button), zip=True, buttons=dict(n, z0, z1, x, color),
     pockets=("chest" | "chest_r" | "hip" | "flap" | "welt", ...), yoke=True, panels=True, back_seam=True,
@@ -777,9 +778,11 @@ def top(kit, color, hem=0.98, neck=1.392, ease=0.010, sleeves="long", open=0.0, 
         style = _tailored(style, _top_tailoring(kit, hem, neck, ease, opened, g0 + 1e-4, detail))
         if folds:
             p, style = _with_folds(p, style, _top_folds(kit, hem, neck, ease, opened, g0 + 1e-4, style["dims"], folds))
+    if bib:
+        p.f = [f for f in p.f if min(abs(p.v[i][0]) for i in f) < bib and p.v[f[0]][1] < kit.body.centre_y(p.v[f[0]][2])]
     p = M.solidify(p, thick)
     kit.add(p, color, slot, cells=cells, **(style or {}))
-    if open <= 0:                                        # closed fronts hide the chest up to their neckline
+    if open <= 0 and not bib:                                        # closed fronts hide the chest up to their neckline
         kit.skin["torso"] = max(kit.skin["torso"], (neck - v - 0.03) if v > 0 else neck - 0.012)
     if sleeves != "none":
         x1 = sleeve_to or {"long": S.WRIST_X - 0.012, "short": 0.300, "cap": 0.235, "elbow": 0.420}[sleeves]
@@ -1047,6 +1050,105 @@ def collar(kit, color, kind="shirt", style=None, size=1.0, slot="cloth", z=1.398
         p = M.loft("sailor", None, np.array(rows), closed=False, vs=np.linspace(1.0, 0.0, len(ks)))
         p = M.solidify(p.weights(M.w_torso), 0.003)
         kit.add(p, color, slot, cells=(2, 1), **(style or {}))
+
+
+def _front_gap(open, v, neck=1.392):
+    """The front opening's half angle by height, as top() cuts it."""
+    return lambda z: math.radians(open) + (0.42 * float(M.smooth((z - (neck - v)) / max(v, 1e-3))) if v > 0 else 0.0)
+
+
+def wing_collar(kit, color, inner=None, trim=None, height=0.052, flare=0.034, open=30.0, tip=0.026, slot="cloth", z=1.392):
+    """The academy's collar: a stiff stand that leaves the neck, opens at the front and runs up into two points turned
+    outwards. inner: colour of its lining; trim: the piping along the edge."""
+    b = kit.body
+    g = math.radians(open)
+    th = np.linspace(g, 2 * np.pi - g, 56)
+    c, s = np.cos(th), np.sin(th)
+    d = np.minimum(th, 2 * np.pi - th) - g                       # rad from the front edge
+    point = np.exp(-(d / 0.30) ** 2)
+    r0 = b.neck_r + 0.012
+    rows = []
+    for zf, ez, up in ((1.372, 0.010, -0.024), (1.388, 0.016, -0.010)):       # the foot, under the garment's neckline
+        foot = b.torso_ring(zf, ez, theta=th)
+        rows.append(np.column_stack([foot[:, :2], np.full(len(th), z + up)]))
+    for t in (0.0, 0.25, 0.5, 0.75, 1.0):
+        h = height * (0.92 + 0.10 * M.smooth((-c) / 0.8)) + tip * point
+        rr = r0 + 0.010 + (flare * (0.55 + 0.45 * M.smooth((c + 0.2) / 0.9)) + 0.022 * point) * t ** 1.35
+        rows.append(np.column_stack([s * rr * (1.0 + 0.10 * point * t), -c * rr * 1.06 + b.neck_c(z) + 0.004, z - 0.002 + h * t]))
+    grid = np.array(rows)
+    p = M.solidify(M.loft("collar", None, grid, closed=False).weights(M.w_spine), 0.0045)
+    st = dict(dims=(0.46, 0.09), shade=dict(bottom=(0.016, 0.35)))
+    if trim is not None:
+        st.update(top=[(0.12, trim)], edge=[(0.022, trim)])
+    kit.add(p, color, slot, cells=(2, 1), **st)
+    if inner is not None:
+        # the lining: the same leaf a little further in, facing the neck
+        n = grid[2:].copy()
+        cen = np.array([0.0, b.neck_c(z) + 0.004])
+        q = n[..., :2] - cen
+        n[..., :2] = cen + q * (1.0 - 0.0052 / np.maximum(np.linalg.norm(q, axis=-1), 1e-6))[..., None]
+        n[-1, :, 2] -= 0.003
+        lin = M.loft("collar_lining", None, n[:, ::-1], closed=False, outline=0.0).weights(M.w_spine)
+        kit.add(lin, inner, "cloth", cells=(1, 1), dims=(0.46, 0.06), shade=dict(bottom=(0.030, 0.6)))
+
+
+def panels(kit, color, trim=None, open=0.0, v=0.10, bottom=1.205, width=0.058, cut=1.262, stud=None, ring=(0.90, 0.72, 0.30), ease=0.030, slot="cloth",
+           stud_z=1.345):
+    """The stiff plates down both sides of the academy jacket's opening: broad on the collar bones, cut to a point over
+    the breastbone, a stud on each. open / v: as the jacket's own top()."""
+    b = kit.body
+    gap = _front_gap(open, v)
+    zs = np.linspace(1.386, bottom, 22)
+    us = np.linspace(0.0, 1.0, 9)
+    for sd, sg in (("l", 1.0), ("r", -1.0)):
+        rows = []
+        for z in zs:
+            w = width * (1.0 + 0.22 * M.smooth((z - 1.31) / 0.06)) * (1.0 if z > cut else max(0.0, (z - bottom) / (cut - bottom)))
+            r = float(np.hypot(*(b.torso_ring(z, ease, theta=np.array([gap(z)]))[0, :2] - (0.0, b.centre_y(z)))))
+            th = gap(z) + 0.004 / r + us * (w + 0.0015) / r
+            row = b.torso_ring(z, ease, theta=sg * th)
+            row[:, 2] = z
+            rows.append(row)
+        P0 = np.array(rows)
+        # seated on the jacket as one stiff plate: how far it has to stand off is evened out over the whole of it
+        from scipy import ndimage
+        off = np.linalg.norm(_over_layers(kit, P0.reshape(-1, 3), 0.0035).reshape(P0.shape) - P0, axis=-1)
+        off = ndimage.gaussian_filter(ndimage.maximum_filter(off, (7, 5), mode="nearest"), (2.5, 2.0), mode="nearest")
+        for i, z in enumerate(zs):
+            q = P0[i, :, :2] - (0.0, b.centre_y(z))
+            P0[i, :, :2] += q / np.linalg.norm(q, axis=1, keepdims=True) * off[i][:, None]
+        k = int(np.argmin(np.abs(zs - cut)))                     # straight edges above and below the corner
+        for part in (slice(0, k + 1), slice(k, None)):
+            P0[part, :, :2] = 0.25 * P0[part, :, :2] + 0.75 * ndimage.gaussian_filter1d(P0[part, :, :2], 3.0, axis=0, mode="nearest")
+        if sg < 0:
+            P0 = P0[:, ::-1]
+        p = M.loft(f"panel_{'left' if sg > 0 else 'right'}", None, P0, closed=False, vs=np.linspace(1.0, 0.0, len(zs)))
+        p = M.solidify(p.weights(M.w_torso), 0.005)
+        st = dict(dims=(width, 1.386 - bottom))
+        if trim is not None:
+            st["edge"] = [(0.10, trim)]
+        kit.add(p, color, slot, cells=(1, 2), **st)
+        if stud is not None:
+            i = int(np.argmin(np.abs(zs - stud_z)))
+            mid = P0[i, 4]
+            du, dv = P0[i, 5] - P0[i, 3], P0[i - 1, 4] - P0[i + 1, 4]
+            du, dv = du / np.linalg.norm(du), dv / np.linalg.norm(dv)
+            n = np.cross(du, dv)
+            n *= np.sign(n[1]) * -1.0 / np.linalg.norm(n)
+            for col, k0, k1, r in ((ring, 0.003, 0.008, 0.0135), (stud, 0.007, 0.012, 0.0090)):
+                rg = [M.ring(mid + n * d, du, np.cross(n, du), r * q, r * q, 16) for d, q in ((k0, 1.0), (0.6 * k0 + 0.4 * k1, 1.0), (k1, 0.72))]
+                kit.add(M.loft("button", None, np.array(rg), closed=True, cap1=True, outline=0.5).weights(M.w_torso), col, "cloth", finish="metal")
+
+
+def cuffs(kit, color, trim=None, x0=0.565, x1=0.655, ease=0.020, flare=0.012, stud=None, slot="cloth", sides=("l", "r")):
+    """Broad turned-back cuffs, wider towards the elbow."""
+    for sd in sides:
+        p = _sleeve(kit, f"sleeve_{sd}", sd, x0, x1, lambda x: ease + flare * (x1 - x) / (x1 - x0), n=20)
+        p = M.solidify(p, 0.005)
+        st = dict(dims=(0.26, x1 - x0), wrap=True, seams=[("u", 0.75, 0.0, 1.0)])
+        if trim is not None:
+            st.update(hem=[(0.14, trim)], top=[(0.14, trim)])
+        kit.add(p, color, slot, cells=(1, 1), **st)
 
 
 def bow(kit, color, z=1.335, size=1.0, tails=0.06, y=None, x=0.0, bone=None, style=None, knot=None):
@@ -1394,4 +1496,5 @@ def bracer(kit, color, side="r", x0=0.43, x1=0.57, trim=(0.90, 0.72, 0.30), disk
 
 GARMENTS = dict(top=top, skirt=skirt, pants=pants, legwear=legwear, shoes=shoes, collar=collar, bow=bow, tie=tie,
                 belt=belt, band=band, gloves=gloves, cape=cape, scarf=scarf, emblem=emblem, buttons=buttons,
-                strap=strap, legstrap=legstrap, bracer=bracer, boots=boots)
+                strap=strap, legstrap=legstrap, bracer=bracer, boots=boots, wing_collar=wing_collar,
+                panels=panels, cuffs=cuffs)

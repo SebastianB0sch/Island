@@ -16,6 +16,8 @@ A design is a dict:
   key, base, female, height, tint            mesh name (SK_Anime_<key>), VRoid base, body table, cm, runtime tints
   hair = dict(
       color, tip, accent, accent_tip, tie, sheen_color, sheen, ombre, seed, res, min_chain, cap,
+      sculpt     a sculpted head of hair (atelier/sculpts.py: the angular shards the cast wears), sculpt_args; instead of
+                 sections and locks; jag: height of the drawn zigzag between color and tip
       sections   recipe sections combed first (fringe / sides / back / spikes / tails / braids / buns / ahoge -
                  atelier/hair.py), in the clump-hair vocabulary
       locks      [dict(az, s0, s1, free, sweep, width, ..., mirror, accent, over_eye)] placed one by one
@@ -85,6 +87,10 @@ def comb(hr, design):
 def hair_style(design, cid):
     """The clump-hair options (clumphair.build reads them) of a design."""
     h = design["hair"]
+    if h.get("sculpt"):
+        return dict(style=dict(sculpt=h["sculpt"], sculpt_args=dict(h.get("sculpt_args", {}))), accent=h.get("accent"), accent2=h.get("accent_tip"), tie=h.get("tie"),
+                    ombre=h.get("ombre", (0.27, 0.02)), jag=h.get("jag", 0.045), highlight=h.get("sheen_color"), sheen=h.get("sheen", 0.8), seed=h.get("seed", 11),
+                    res=h.get("res", 2))
     return dict(style=dict(h.get("sections", {})), author=cid, accent=h.get("accent"), accent2=h.get("accent_tip"),
                 tie=h.get("tie"), ombre=h.get("ombre", (0.17, 0.12)), highlight=h.get("sheen_color"),
                 sheen=h.get("sheen", 0.55), seed=h.get("seed", 11), res=h.get("res", 2),

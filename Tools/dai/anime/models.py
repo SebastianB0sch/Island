@@ -774,6 +774,7 @@ def build_model(cid, entry, key_name, log=print):
         face = next(m for m in meshes if m.name.startswith("Face"))
         facepaint.warp(face, entry.get("body", {}).get("female"), **(entry.get("face_shape") or {}))
         facepaint.smooth_mesh(face)
+        facepaint.lift_brows(face)
         clump, hair_mats = clumphair.build(arm, meshes, entry, key, log)
         tailored |= hair_mats
         if rig is not None and entry.get("accessories"):
@@ -815,7 +816,7 @@ def build_model(cid, entry, key_name, log=print):
     mesh.name = mesh.data.name = f"SK_Anime_{key}"
     from . import shading
     shading.face_normals(mesh, arm, log)
-    shading.hair_normals(mesh, arm, log)
+    shading.hair_normals(mesh, arm, log, blend=entry.get("hair_blend", shading.HAIR_BLEND))
     shading.neck_shadow(mesh, arm, log)
     restore_morphs(mesh, log)
     if tailor_fit:

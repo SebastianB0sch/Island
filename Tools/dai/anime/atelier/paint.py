@@ -313,6 +313,100 @@ def _hair_sheet(color, color2, highlight, band, ombre, size, length, rng, contra
     return img
 
 
+# --------------------------------------------------------------------------- shard hair (shards.py)
+def shard_hair(path, color, color2=None, highlight=None, band=(0.105, 0.150), ombre=(0.12, 0.02), size=(1024, 2048), length=1.0,
+               seed=3, accent=None, accent2=None, contrast=1.0, sheen=0.8, jag=0.030):
+    """Sheet of the sculpted locks, in hair()'s layout: flat drawn tones instead of combed strands. Each lane has a lit rim
+    along one edge and a shade tone along the other, a few tapered ink strokes that start at the root or run out before
+    the tip, and a glossy wedge with a toothed lower border; the last lane is the same lock in the shade tone, for the
+    inner layers. color2: the lower colour, beyond a drawn zigzag border (jag: height of its teeth in metres)."""
+    from PIL import Image
+    rng = np.random.default_rng(seed)
+    img = _shard_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast, sheen, jag)
+    if accent is not None:
+        img = np.concatenate([img, _shard_sheet(accent, accent2, None, band, ombre, size, length, rng, contrast, sheen, jag)], axis=1)
+    _save(Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB"), path)
+
+
+def _shard_sheet(color, color2, highlight, band, ombre, size, length, rng, contrast, sheen, jag):
+    w, h = size
+    d = (np.arange(h, dtype=np.float32) + 0.5) / h * length
+    lw = int(round(w * HAIR_TOP_U / HAIR_LANES))
+    lum = float(np.dot(color, (0.299, 0.587, 0.114)))
+
+    def tones(c):
+        """(base, shade, rim, ink, gloss) of a hair colour. Shades turn towards blue-violet, never to grey."""
+        l = float(np.dot(c, (0.299, 0.587, 0.114)))
+        lift = 1.0 if l > 0.25 else 1.7
+        gloss = np.asarray(highlight, np.float32) if highlight is not None else np.minimum(
+            np.asarray(shade(c, v=1.45 * lift, s=0.55), np.float32) + (0.10 if l > 0.25 else 0.13), 1.0)
+        return (np.asarray(c, np.float32), np.asarray(shade(c, v=0.76, s=1.16, h=0.012 if c[2] > c[0] else -0.018), np.float32),
+                np.minimum(np.asarray(shade(c, v=1.20 * lift, s=0.74), np.float32) + 0.03, 1.0),
+                np.asarray(shade(c, v=0.46 if l > 0.25 else 0.40, s=1.2, h=-0.01), np.float32), gloss)
+    A = tones(color)
+    B = tones(color2) if color2 is not None else None
+    img = np.empty((h, w, 3), np.float32)
+    px = 1.0 / lw
+    for lane in range(HAIR_LANES):
+        T, D = np.meshgrid((np.arange(lw, dtype=np.float32) + 0.5) / lw, d)
+        k = None
+        if B is not None:
+            teeth = 3.0
+            x = T * teeth + 0.35 * lane
+            c = np.floor(x).astype(np.int32)
+            tall = rng.uniform(0.35, 1.0, int(teeth) + 4).astype(np.float32)
+            f = x - np.floor(x)
+            saw = 1.0 - np.abs(f - 0.45) / np.where(f < 0.45, 0.45, 0.55)
+            k = _smooth((D - ombre[0] - (saw * tall[c] - 0.3) * jag) / max(ombre[1] * 0.08, 0.0012) + 0.5)
+        ton = [a[None, None] + (0.0 if k is None else (b - a)[None, None] * k[..., None]) for a, b in zip(A, B or A)]
+        tone = (1.0, 0.925, 1.045, 1.0)[lane % 4]                    # neighbours differ a little: the locks separate
+        ton[0], ton[1] = np.minimum(ton[0] * tone, 1.0), ton[1] * tone
+        base, dark, rim, ink, gloss = [np.broadcast_to(t, T.shape + (3,)) for t in ton]
+        broad, fine = _strands(T, D, rng, 5, 0.012), _strands(T, D, rng, 52, 0.003)
+        col = base.copy()
+        # the body of the lock: a slow gradient and the faintest hair, so big flats do not look like plastic
+        col += (rim - col) * (0.10 * contrast * _smooth((broad - 0.1) / 0.6))[..., None]
+        col += (dark - col) * (contrast * (0.16 * _smooth((-broad - 0.1) / 0.6) + 0.17 * _smooth((-fine - 0.35) / 0.4)))[..., None]
+        # shade along one edge, with a hard border that wanders
+        edge = 0.74 + 0.040 * np.sin(D * 31.0 + 2.0 * lane) + 0.02 * broad
+        col += (dark - col) * (_smooth((T - edge) / (1.6 * px)) * 0.85 * contrast)[..., None]
+        # lit bevel along the other one
+        bev = _smooth((T - 0.035) / (1.5 * px)) * _smooth((0.105 + 0.012 * np.sin(D * 40.0 + lane) - T) / (1.5 * px))
+        col += (rim - col) * (bev * 0.85)[..., None]
+        # ink strokes, thin at both ends
+        for j in range(5):
+            x0 = 0.18 + 0.60 * (j + rng.uniform(0.15, 0.85)) / 5.0
+            a = rng.choice([0.0, 0.05, 0.11, 0.17, 0.25])
+            b = a + rng.uniform(0.05, 0.13)
+            s = np.clip((D - a) / (b - a), 0.0, 1.0)
+            wd = (2.4 * px + 0.004) * np.sin(np.pi * np.clip(s, 0, 1)) ** 0.7
+            xx = x0 + 0.03 * np.sin(D * 14.0 + j * 1.7)
+            on = _smooth((wd - np.abs(T - xx)) / (1.2 * px) + 0.5) * (s > 0) * (s < 1)
+            col += (ink - col) * (on * 0.62)[..., None]
+        # gloss: a crisp wedge, smooth on top, toothed below; none on the under layer
+        if lane < HAIR_LANES - 1:
+            lo, hi = band
+            x = T * 4.0 + 0.5 * lane
+            c = np.floor(x).astype(np.int32)
+            f = x - np.floor(x)
+            tall = rng.uniform(0.0, 1.0, 9).astype(np.float32) ** 1.4
+            saw = 1.0 - np.abs(f - 0.5) * 2.0
+            up = lo + 0.010 * (2.0 * T - 1.0) ** 2
+            dn = lo + (hi - lo) * (0.30 + saw * (0.35 + 0.95 * tall[c]))
+            on = _smooth((D - up) / 0.0016) * _smooth((dn - D) / 0.0016) * _smooth((T - 0.13) / 0.02) * _smooth((edge - 0.01 - T) / 0.02)
+            col += (gloss - col) * (on * sheen)[..., None]
+        else:
+            col = col * 0.30 + dark * 0.70 * np.array([0.90, 0.90, 0.96], np.float32)
+        root = 1.0 - _smooth((D - 0.004) / 0.030)
+        col += (dark - col) * (root * 0.45)[..., None]
+        img[:, lane * lw:(lane + 1) * lw] = col
+    und = np.broadcast_to(A[1][None, None], (h, w - HAIR_LANES * lw, 3)).copy()
+    if B is not None:
+        und += (B[1] - A[1]) * _smooth((d[:, None, None] - ombre[0]) / 0.004)
+    img[:, HAIR_LANES * lw:] = und * np.array([0.80, 0.80, 0.90], np.float32)
+    return img
+
+
 # --------------------------------------------------------------------------- cloth detail
 # Tailoring painted over a garment rectangle (Atlas.paint): what a texture artist adds on top of the flat
 # colours - seams, pockets, plackets, lapels, pleat and fold shading, soft ambient darkening. Positions are

@@ -522,9 +522,9 @@ class AtelierCastTests(unittest.TestCase):
         morphs = {"Blink", "Joy", "Angry", "Sorrow", "Surprised", "Fun", "EyeJoy", "BrowAngry", "BrowSorrow"}
         for cid, spec in looks.LOOKS.items():
             self.assertIn(spec["model"], reg["anime_models"], cid)
-            # looks are built on the reshaped base (physique.py): its height, a little off the file's own
+            # looks are built on the reshaped base (physique.py): its height, longer legs and a larger head
             self.assertEqual(spec["base_height"], looks.BASE_HEIGHT[spec["model"]], cid)
-            self.assertAlmostEqual(spec["base_height"], reg["anime_models"][spec["model"]]["height"], delta=0.08, msg=cid)
+            self.assertAlmostEqual(spec["base_height"], reg["anime_models"][spec["model"]]["height"], delta=0.10, msg=cid)
             self.assertLessEqual(set(spec.get("expression", {})), morphs, cid)
             self.assertLessEqual(set(spec.get("tint", ())), {"jacket", "hair"}, cid)
 
@@ -539,7 +539,7 @@ class AtelierCastTests(unittest.TestCase):
 
     def test_looks_wear_clump_hair_recipes(self) -> None:
         from dai.anime import looks
-        from dai.anime.atelier import styles
+        from dai.anime.atelier import sculpts, styles
         sections = {"fringe", "sides", "back", "spikes", "tails", "braids", "buns", "ahoge"}
         options = set(looks._OPTIONS) | {"style"}
         for name, recipe in styles.HAIR.items():
@@ -553,7 +553,8 @@ class AtelierCastTests(unittest.TestCase):
             self.assertIsInstance(hs, dict, cid)
             self.assertLessEqual(set(hs), options, cid)
             self.assertTrue(hs["style"] or hs.get("author"), cid)         # the hero's cut is placed by hero.comb
-            self.assertLessEqual(set(hs["style"]), sections, cid)
+            self.assertLessEqual(set(hs["style"]), sections | {"sculpt", "sculpt_args"}, cid)
+            self.assertIn(hs["style"].get("sculpt"), {**sculpts.SCULPTS, **sculpts.CUTS}, cid)      # one hair system for the whole cast
             self.assertNotIn("hairdo", spec, cid)
             self.assertLessEqual(set(spec.get("accessories", {})), {"glasses", "earrings", "nose", "ruff"}, cid)
             if "hair" in spec.get("tint", ()):
@@ -578,7 +579,7 @@ class AtelierCastTests(unittest.TestCase):
                 self.assertTrue(spec["female"], cid)
 
         def cut(cid):
-            return repr([(kind, sorted(p)) for kind, p in looks.LOOKS[cid]["wear"]])
+            return repr([(kind, sorted(p), p.get("length"), p.get("open")) for kind, p in looks.LOOKS[cid]["wear"]])
         boys = ["jaden", "syrus", "chumley", "bastion", "chazz", "zane", "crowler", "student_m1"]
         girls = ["alexis", "jasmine", "mindy", "student_f1", "student_f2"]
         self.assertGreaterEqual(len({cut(c) for c in boys}), 4)
@@ -599,13 +600,14 @@ class AtelierCastTests(unittest.TestCase):
 
     def test_bespoke_designs_follow_the_template(self) -> None:
         from dai.anime import bespoke, cast, hero, looks
+        from dai.anime.atelier import sculpts
         self.assertEqual(set(hero.DESIGNS), {cast.PLAYER, cast.PLAYER_FEMALE})
         entries = cast.all_entries()
         for cid, design in hero.DESIGNS.items():
             self.assertEqual(bespoke.check(design), [], cid)
             spec = looks.LOOKS[cid]
             self.assertEqual(spec["bespoke"], cid)
-            self.assertEqual(spec["hair_style"]["author"], cid)
+            self.assertIn(spec["hair_style"]["style"]["sculpt"], sculpts.SCULPTS)
             self.assertEqual(spec["model"], design["base"])
             self.assertEqual(bool(spec["female"]), bool(design["female"]))
             self.assertEqual(entries[cid]["height"], design["height"])
@@ -630,8 +632,7 @@ class AtelierCastTests(unittest.TestCase):
         self.assertEqual(len(bespoke.check(dict(hero.HERO, hair=dict(hair, locks=[tip])))), 1)
         self.assertEqual(bespoke.check(dict(hero.HERO, hair=dict(hair, locks=[dict(tip, free=0.005)]))), [])
         # recipe spikes whose rows turn round to one side
-        spikes = dict(hair["sections"]["spikes"], symmetric=False)
-        bad = dict(hero.HERO, hair=dict(hair, sections=dict(hair["sections"], spikes=spikes)))
+        bad = dict(hero.HERO, hair=dict(hair, sections=dict(spikes=dict(n=12, lift=0.26, symmetric=False))))
         self.assertEqual(len(bespoke.check(bad)), 1)
         # eye clearance thresholds: front for both eyes, +-20 deg for the near one
         good = {-20: (90.0, 30.0), 0: (60.0, 60.0), 20: (30.0, 90.0)}
@@ -709,7 +710,7 @@ class AtelierCastTests(unittest.TestCase):
         spec = looks.LOOKS["hero"]
         self.assertEqual(spec["bespoke"], "hero")
         self.assertEqual(spec["tint"], ["jacket"])                     # dorm-tinted jacket, the hair is its own
-        self.assertEqual(spec["hair_style"]["author"], "hero")
+        self.assertEqual(spec["hair_style"]["style"]["sculpt"], "comet")
         tinted = [p for kind, p in spec["wear"] if p.get("slot") == "tint"]
         self.assertTrue(tinted)
         self.assertTrue(any(p.get("hem_front") for kind, p in spec["wear"] if kind == "top"))
