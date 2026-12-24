@@ -8,6 +8,7 @@ import sys
 import unreal
 
 from . import asset_paths as AP
+from . import mesh_rules as MR
 from . import common as C
 
 # texture categories -> (compression, sRGB, sampler)
@@ -267,16 +268,27 @@ def import_meshes(manifest, slow=None, only=None):
 def configure_mesh(mesh, entry, materials):
     """Collision, nanite and material slots after import."""
     name = entry["name"]
-    # ---- material slots: slot names are the palette names exported from Blender
+    # ---- material slots: by the names in the FBX (palette names), see mesh_rules.slot_key
     try:
         static_mats = mesh.get_editor_property("static_materials")
+        opaque = None
+        translucent = []
         for i, sm in enumerate(static_mats):
             slot = str(sm.get_editor_property("material_slot_name"))
-            key = _palette_key(slot, materials)
-            if key:
-                mesh.set_material(i, materials[key])
-            else:
+            key = MR.slot_key(slot, sm.get_editor_property("imported_material_slot_name"), materials)
+            if not key:
                 C.warn(f"{name}: no material for slot '{slot}'")
+                continue
+            mesh.set_material(i, materials[key])
+            if _is_translucent(materials[key]):
+                translucent.append(i)
+            else:
+                opaque = opaque or materials[key]
+        if entry.get("nanite") and opaque:
+            # the exporter keeps translucent faces out of Nanite meshes (dai/layout.py split_translucent), so
+            # such a slot is an empty leftover of an older import - but it still makes Unreal refuse Nanite
+            for i in translucent:
+                mesh.set_material(i, opaque)
     except Exception as e:  # noqa: BLE001
         C.warn(f"{name}: material assignment failed: {e}")
 
@@ -304,6 +316,13 @@ def configure_mesh(mesh, entry, materials):
         try:
             settings = mesh.get_editor_property("nanite_settings")
             settings.set_editor_property("enabled", True)
+            fallback = MR.nanite_fallback(entry, _size_m(mesh))
+            if fallback and fallback[0] == "percent":
+                C.set_props(settings, strict=True, fallback_percent_triangles=fallback[1],
+                            fallback_target=unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+            elif fallback:
+                C.set_props(settings, strict=True, fallback_relative_error=fallback[1],
+                            fallback_target=unreal.NaniteFallbackTarget.RELATIVE_ERROR)
             try:
                 unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, settings, True)
             except Exception:  # noqa: BLE001
@@ -312,21 +331,40 @@ def configure_mesh(mesh, entry, materials):
             C.warn(f"{name}: nanite not enabled: {e}")
 
 
-def _palette_key(slot, materials):
-    if slot in materials:
-        return slot
-    # strip importer suffixes like "M_Wood_001", "M_Wood.001", "M_Wood_Mat"
-    base = slot.split(".")[0]
-    for cut in range(3):
-        if base in materials:
-            return base
-        if "_" in base:
-            head, tail = base.rsplit("_", 1)
-            if tail.isdigit() or tail.lower() in ("mat", "material", "skinned"):
-                base = head
+def _is_translucent(material):
+    return material.get_blend_mode() not in (unreal.BlendMode.BLEND_OPAQUE, unreal.BlendMode.BLEND_MASKED)
+
+
+def _size_m(mesh):
+    box = mesh.get_bounding_box()
+    return (box.max - box.min).length() / 100.0
+
+
+def audit_meshes(manifest, meshes, materials):
+    """Check the configured meshes as Unreal will use them (mesh_rules.mesh_problems). Logs an error per
+    fault, which fails a packaging run, and returns the faults."""
+    problems = []
+    for entry in manifest:
+        mesh = meshes.get(entry["name"])
+        if mesh is None:
+            continue
+        slots = []
+        nanite = bool(entry.get("nanite"))
+        for sm in mesh.get_editor_property("static_materials"):
+            material = sm.get_editor_property("material_interface")
+            key = MR.slot_key(sm.get_editor_property("material_slot_name"),
+                              sm.get_editor_property("imported_material_slot_name"), materials)
+            if material is None or key is None:
                 continue
-        break
-    return None
+            if nanite and _is_translucent(materials[key]):
+                key = None          # an empty leftover slot (configure_mesh): any opaque material will do
+            slots.append((key, material.get_name(), _is_translucent(material)))
+        exact = mesh.get_num_nanite_triangles() if nanite and entry.get("collision", "complex") == "complex" else None
+        problems += MR.mesh_problems(entry["name"], nanite, slots, mesh.get_num_triangles(0), exact)
+    for problem in problems:
+        C.error(f"mesh audit: {problem}")
+    C.log(f"mesh audit: {len(meshes)} meshes, {len(problems)} problems")
+    return problems
 
 
 def cleanup_imported_materials():
@@ -506,7 +544,7 @@ def import_character(materials):
         mats = list(mesh.get_editor_property("materials"))
         for sm in mats:
             slot = str(sm.get_editor_property("material_slot_name"))
-            key = _palette_key(slot, materials) or _palette_key(slot.replace("MT_", "MT_Student_", 1), materials)
+            key = MR.palette_key(slot, materials) or MR.palette_key(slot.replace("MT_", "MT_Student_", 1), materials)
             if key:
                 sm.set_editor_property("material_interface", materials[key])
             else:
@@ -542,7 +580,7 @@ def _assign_slots(mesh, lookup, instances, label):
         mats = list(mesh.get_editor_property("materials"))
         for sm in mats:
             slot = str(sm.get_editor_property("material_slot_name"))
-            key = lookup(slot) or lookup(_palette_key(slot, instances) or "")
+            key = lookup(slot) or lookup(MR.palette_key(slot, instances) or "")
             mi = instances.get(key) if key else None
             if mi is not None:
                 sm.set_editor_property("material_interface", mi)

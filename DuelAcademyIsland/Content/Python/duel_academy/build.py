@@ -82,6 +82,7 @@ def build_island(import_assets=True, interactive=True, prune_cast=True):
                 m = meshes.get(e["name"])
                 if m is not None:
                     importer.configure_mesh(m, e, instances)
+            importer.audit_meshes(manifest, meshes, instances)
             importer.cleanup_imported_materials()
             slow.enter_progress_frame(1, "Importing the student character")
             importer.import_character(instances)
@@ -138,6 +139,26 @@ def build_island(import_assets=True, interactive=True, prune_cast=True):
     if interactive:
         unreal.EditorDialog.show_message("Duel Academy Island", msg + "\n\nPress Play (Alt+P) to explore!", unreal.AppMsgType.OK)
     return True
+
+
+def reconfigure_meshes():
+    """Apply materials, collision and Nanite settings to the meshes that are already imported, without
+    importing anything or touching the level. True when the audit finds no faults."""
+    from . import importer
+    palette = C.load_json("materials.json")
+    manifest = C.load_json("assets.json")
+    materials = {k: m for k in palette if (m := C.load(f"{C.MAT_DIR}/MI_{k}"))}
+    meshes = {e["name"]: m for e in manifest if (m := C.load(f"{C.MESH_DIR}/{e['folder']}/{e['name']}"))}
+    for e in manifest:
+        if e["name"] in meshes:
+            importer.configure_mesh(meshes[e["name"]], e, materials)
+    missing = [e["name"] for e in manifest if e["name"] not in meshes]
+    if missing:
+        C.error(f"{len(missing)} meshes are not imported yet, e.g. {missing[0]} - run Build Island")
+    problems = importer.audit_meshes(manifest, meshes, materials)
+    if not unreal.EditorAssetLibrary.save_directory(C.MESH_DIR, only_if_is_dirty=True, recursive=True):
+        raise RuntimeError(f"saving {C.MESH_DIR} failed")
+    return not missing and not problems
 
 
 def rebuild_level(interactive=True):

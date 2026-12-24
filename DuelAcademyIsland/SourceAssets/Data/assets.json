@@ -9,15 +9,6 @@
   "sig": "ae70735042b19f6f"
  },
  {
-  "file": "Meshes/Locations/academy/SM_Academy_Main_Glass.fbx",
-  "name": "SM_Academy_Main_Glass",
-  "folder": "Locations/academy",
-  "collision": "complex",
-  "nanite": false,
-  "category": "location",
-  "sig": "14f383b26fe4d7e9"
- },
- {
   "file": "Meshes/Locations/academy/SM_Academy_Interior.fbx",
   "name": "SM_Academy_Interior",
   "folder": "Locations/academy",
@@ -34,24 +25,6 @@
   "nanite": false,
   "category": "location",
   "sig": "689b0a1de34a6603"
- },
- {
-  "file": "Meshes/Locations/academy/SM_Academy_Interior_NoCol.fbx",
-  "name": "SM_Academy_Interior_NoCol",
-  "folder": "Locations/academy",
-  "collision": "none",
-  "nanite": true,
-  "category": "location",
-  "sig": "3b30a2157d0e455f"
- },
- {
-  "file": "Meshes/Locations/academy/SM_Academy_Main.fbx",
-  "name": "SM_Academy_Main",
-  "folder": "Locations/academy",
-  "collision": "complex",
-  "nanite": true,
-  "category": "location",
-  "sig": "315db8b088628995"
  },
  {
   "file": "Meshes/Locations/academy/SM_Academy_Main_Glass.fbx",

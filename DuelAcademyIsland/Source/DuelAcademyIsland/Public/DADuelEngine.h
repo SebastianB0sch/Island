@@ -818,7 +818,7 @@ private:
 	void SpecialSummonAttributeFromDeck(const FDuelCard& Source, const FString& Attribute, int32 MaxAtk);
 	/** Special Summons a card from the hand or the Deck in Attack Position; a searched Deck is shuffled. */
 	/** bAnyPosition: the card text leaves the battle position to the summoning duelist. */
-	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType, bool bAnyPosition = true);
+	bool SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* InLogType, bool bAnyPosition = true);
 	/** Hero Signal answers a monster of this side that fell in battle. */
 	void OfferHeroSignal(EDuelOwner Side);
 	void ActivateHeroSignal(EDuelOwner Side, int32 SignalUid, int32 HeroUid);

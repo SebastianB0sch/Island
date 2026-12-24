@@ -432,7 +432,7 @@ namespace DADuelSystemsSelfTest
 				FCase B(Db);
 				B.Mine({ TEXT("The Thing in the Crater") }).Hand({ TEXT("Dark Hole"), TEXT("Flame Cerebrus") }).Go();
 				B.Cast(TEXT("Dark Hole"));
-				Check(B.My(TEXT("Flame Cerebrus")), TEXT("The Thing in the Crater makes way for a Pyro monster"));
+				Check(B.My(TEXT("Flame Cerebrus")) != 0, TEXT("The Thing in the Crater makes way for a Pyro monster"));
 			}
 			{
 				FCase B(Db);
@@ -548,7 +548,7 @@ namespace DADuelSystemsSelfTest
 				FCase B(Db);
 				B.MineSet({ TEXT("Hero Signal") }).Mine({ TEXT("Skull Servant") }).Theirs({ TEXT("Ancient Gear Beast") }).Deck({ TEXT("Elemental Hero Clayman") }).Go();
 				B.Hit(TEXT("Skull Servant"), TEXT("Ancient Gear Beast"));
-				Check(B.My(TEXT("Elemental Hero Clayman")), TEXT("Ancient Gear Beast negates its victim, not Hero Signal"));
+				Check(B.My(TEXT("Elemental Hero Clayman")) != 0, TEXT("Ancient Gear Beast negates its victim, not Hero Signal"));
 			}
 			{
 				FCase B(Db);

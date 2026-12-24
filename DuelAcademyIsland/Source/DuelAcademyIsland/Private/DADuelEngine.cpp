@@ -5687,7 +5687,7 @@ void FDuelEngine::SortByName(TArray<int32>& Uids) const
 	});
 }
 
-bool FDuelEngine::SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* LogType, bool bAnyPosition)
+bool FDuelEngine::SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* InLogType, bool bAnyPosition)
 {
 	FDuelSide& State = SideRef(Side);
 	const bool bFromDeck = State.Deck.ContainsByPredicate([Uid](const FDuelCard& C) { return C.Uid == Uid; });
@@ -5700,7 +5700,7 @@ bool FDuelEngine::SummonFromHandOrDeck(EDuelOwner Side, int32 Uid, const TCHAR* 
 	if (!Placed) return false;
 	Placed->bSpecialSummoned = true;
 	Log(FString::Printf(TEXT("%s %s from the %s."), *SideDoes(Side, TEXT("Special Summon")), *CardName(*Placed),
-		bFromDeck ? TEXT("Deck") : TEXT("hand")), LogType);
+		bFromDeck ? TEXT("Deck") : TEXT("hand")), InLogType);
 	if (bAnyPosition) ChooseSummonPosition(Side, Uid, [this](FDuelCard& Summoned) { OnSummon(Summoned, true); });
 	else OnSummon(*Placed, true);
 	return true;

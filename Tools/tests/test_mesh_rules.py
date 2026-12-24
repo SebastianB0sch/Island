@@ -1,0 +1,62 @@
+"""Material-slot and Nanite-fallback rules of the mesh importer (no Unreal needed)."""
+
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "DuelAcademyIsland" / "Content" / "Python"))
+
+from duel_academy import mesh_rules as MR  # noqa: E402
+
+PALETTE = {
+    "M_GlassClear": {"kind": "glass"},
+    "M_IntPlasterCream": {"kind": "toon"},
+    "M_AcademyWall": {"kind": "opaque"},
+}
+
+
+class SlotTests(unittest.TestCase):
+    def test_the_imported_name_wins_over_a_stale_slot_name(self):
+        # a re-import over an older asset keeps the old slot name: the academy's plaster walls became glass
+        self.assertEqual(MR.slot_key("M_GlassClear", "M_IntPlasterCream", PALETTE), "M_IntPlasterCream")
+
+    def test_the_slot_name_is_used_when_there_is_no_imported_name(self):
+        for imported in ("", "None", None, "NoSuchMaterial"):
+            self.assertEqual(MR.slot_key("M_AcademyWall", imported, PALETTE), "M_AcademyWall")
+
+    def test_importer_suffixes_are_stripped(self):
+        self.assertEqual(MR.slot_key("x", "M_AcademyWall.001", PALETTE), "M_AcademyWall")
+        self.assertEqual(MR.slot_key("x", "M_AcademyWall_001", PALETTE), "M_AcademyWall")
+        self.assertIsNone(MR.slot_key("x", "y", PALETTE))
+
+
+class FallbackTests(unittest.TestCase):
+    def test_a_mesh_that_collides_keeps_every_triangle(self):
+        self.assertEqual(MR.nanite_fallback({"collision": "complex", "folder": "Locations/academy"}, 269.0),
+                         ("percent", 1.0))
+
+    def test_a_large_mesh_without_collision_stays_within_a_centimetre(self):
+        kind, percent = MR.nanite_fallback({"collision": "none", "folder": "Locations/academy"}, 269.0)
+        self.assertEqual(kind, "error")
+        self.assertLessEqual(percent / 100.0 * 269.0, 0.0101)
+
+    def test_props_keep_the_engine_default(self):
+        self.assertIsNone(MR.nanite_fallback({"collision": "simple", "folder": "Props"}, 2.0))
+
+
+class AuditTests(unittest.TestCase):
+    def test_translucent_material_on_a_nanite_mesh_is_reported(self):
+        got = MR.mesh_problems("SM_A", True, [("M_IntPlasterCream", "MI_M_GlassClear", True)], 10, 10)
+        self.assertEqual(len(got), 2)       # wrong material, and Nanite is refused
+
+    def test_simplified_collision_is_reported(self):
+        self.assertTrue(MR.mesh_problems("SM_A", True, [("M_AcademyWall", "MI_M_AcademyWall", False)], 21061, 201740))
+
+    def test_a_correct_mesh_is_clean(self):
+        self.assertEqual(MR.mesh_problems("SM_A", True, [("M_AcademyWall", "MI_M_AcademyWall", False)], 10, 10), [])
+        self.assertEqual(MR.mesh_problems("SM_G", False, [("M_GlassClear", "MI_M_GlassClear", True)], 10, None), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
