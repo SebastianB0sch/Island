@@ -246,6 +246,36 @@ class ScatterTests(unittest.TestCase):
         dresser.dress.assert_called_once_with(actor.get_component_by_class.return_value, self.PATH, "volcanic")
         dresser.prune.assert_called_once_with()
 
+    def test_a_stone_is_wet_where_the_mesh_that_was_drawn_sticks_out(self) -> None:
+        """The layout knows its own rocks only; a pack's is twice as tall."""
+        level = self.level
+        box = SimpleNamespace(origin=SimpleNamespace(x=0.0, y=0.0, z=50.0), box_extent=SimpleNamespace(x=40.0, y=60.0, z=50.0))
+        rock = SimpleNamespace(get_bounds=lambda: box)
+        placer = level.Placer(dict(instances={"SM_R_Rock_01": dict(items=[[10.2, 20.4, 0.0, 0.0, 2.0], [500.0, 0.0, 0.0, 0.0, 1.0]],
+                                                                   cull=[0, 0], collision=True, shadow=True)}), {}, {})
+        made = []
+
+        def spawn(cls, where, yaw=0.0, label=None, folder=None, pitch=0.0):
+            made.append((where, label))
+            return mock.Mock()
+        with mock.patch.object(level.unreal, "Vector", lambda x, y, z: (x, y, z)), \
+                mock.patch.object(level.C, "native_class", lambda name: name), \
+                mock.patch.object(level.C, "load_json", lambda name: dict(
+                    stones=[[10.2, 20.4, 150.0, 30.0], [500.0, 0.0, 150.0, 30.0], [900.0, 0.0, 10.0, 30.0]],
+                    piers=[[7.0, 8.0, 9.0, 100.0]])), \
+                mock.patch.object(level.fab_materials, "Dresser", lambda: mock.Mock(done={})), \
+                mock.patch.object(placer, "_fab_groups", lambda g: g), \
+                mock.patch.object(placer, "mesh", lambda name: rock), \
+                mock.patch.object(placer, "spawn", spawn), \
+                mock.patch.object(level.C, "set_props") as props:
+            placer.instances()
+            made.clear()
+            props.reset_mock()
+            placer.wet_stones()
+        # the pier, and the rock whose top is at 200 cm; not the one that ends at 100, nor one that was never placed
+        self.assertEqual([where for where, _ in made], [(7.0, 8.0, 9.0), (10.2, 20.4, 150.0)])
+        self.assertEqual(props.call_args.kwargs["decal_size"], (150.0, 1.25 * 120.0, 1.25 * 120.0))
+
     def test_prune_deletes_only_what_this_build_did_not_use(self) -> None:
         folder = "/Game/DuelAcademy/Materials/Fab"
         names = ("MI_Fab_Used", "MI_Fab_Failed", "MI_Fab_Old", "MI_ByHand")

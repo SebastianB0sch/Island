@@ -1794,7 +1794,7 @@ def _boys_fountain(mb, nc, aset, cx, cy):
     # basin wall (solid on the left of the profile)
     lathe_crisp(mb, [(R + 0.4, -0.3), (R + 0.4, 0.5), (R + 0.6, 0.6), (R + 0.6, 0.8), (R - 0.35, 0.8),
                      (R - 0.35, 0.1)], MARBLE, 48, center=(cx, cy, 0.0))
-    disc(mb, cx, cy, 0.12, R - 0.35, TRIM, seg=48)                      # blue tiled floor
+    disc(mb, cx, cy, 0.12, R - 0.35, MARBLE, seg=48)                    # pale: the water gives the colour
     nc.poly([(x, y, 0.62) for x, y in circle(48, R - 0.34, cx, cy)], FT.WATER)
     # tier 1
     lathe_crisp(mb, [(1.7, 0.12), (1.7, 0.7), (1.3, 0.85), (0.8, 1.0), (0.65, 1.7), (0.75, 1.95),

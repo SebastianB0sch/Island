@@ -132,6 +132,9 @@ public:
 	/** How far the body has sunk below the character's floor while the legs absorb a landing (cm, <= 0). */
 	void SetBodyDip(float InDip) { BodyDip = InDip; }
 
+	/** Forward lean of the back on a slope (degrees). */
+	void SetSlopeLean(float InLean) { SlopeLean = InLean; }
+
 	/** How much of a look at the target the current action leaves the head (1 = all). */
 	void SetLookScale(float InScale) { LookScaleTarget = FMath::Clamp(InScale, 0.f, 1.f); }
 
@@ -218,6 +221,7 @@ private:
 	bool bFeetOnGround = true;
 	bool bJustLanded = false;
 	float BodyDip = 0.f;
+	float SlopeLean = 0.f;
 	float FootGround[2] = { 0.f, 0.f };
 	float FootGroundWorld[2] = { 0.f, 0.f };    // the same in the world, where it is eased: a planted shoe stays put
 	float FootGroundSpeed[2] = { 0.f, 0.f };

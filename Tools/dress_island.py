@@ -84,6 +84,16 @@ def ue_yaw(yaw):
     return round((-float(yaw) + 180.0) % 360.0 - 180.0, 1) + 0.0
 
 
+def bridge_line(pts, run_out=14.0):
+    """(half width, the two ends) of the straight stretch of road over a bridge, from the points of its mesh in plan."""
+    c = (pts.min(0) + pts.max(0)) / 2.0
+    way = np.linalg.eigh(np.cov((pts - pts.mean(0)).T))[1][:, -1]
+    along, across = (pts - c) @ way, (pts - c) @ (-way[1], way[0])
+    mid, half = (across.max() + across.min()) / 2.0, float(np.ptp(across)) / 2.0
+    c = c + mid * np.array([-way[1], way[0]])
+    return half, np.array([c + (along.min() - run_out) * way, c + (along.max() + run_out) * way])
+
+
 def segment_distance(px, py, a, b):
     """Distance of points to the segment a-b."""
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -337,6 +347,10 @@ class Site:
     def _keep_clear(self):
         L = self.layout
         self.paths = [(p["id"], p["width"] / 2.0, np.array(p["pts"], float)) for p in C.PATHS]
+        # a road is straightened where a bridge carries it (dai/terrain.py): the bend it would have there is metres away
+        for k, name in enumerate(self.names):
+            if name.startswith("SM_Bridge_") and not name.endswith("_NoCol"):
+                self.paths.append((name, *bridge_line(self.tri[self.sid == k].reshape(-1, 3)[:, :2])))
         spots = [(z["spawn"]["loc"], 3.0, f"the arrival at {z['id']}") for z in L["zones"]]
         spots += [(i["loc"], 1.6, f"the sign '{i['title']}'") for i in L["interacts"]]
         spots += [(d["loc"], 2.2, f"the door {d['mesh']}") for d in L["doors"]]

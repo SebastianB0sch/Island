@@ -105,6 +105,7 @@ class HeightBlendTests(MaterialCase):
         tex = self.flat_colours()
         tex.update(splat_textures(**weights))
         tex["T_Noise"] = constant(noise, noise, noise, 1.0)
+        tex["T_WaterShore"] = constant(0.0, 0.0, 0.0, 0.0)             # dry land: wet ground has colours of its own
         for layer, h in (heights or {}).items():
             tex[f"T_Terrain_{layer}_H"] = constant(h, h, h, 1.0)
         return self.value(self.terrain, "MP_BASE_COLOR", tex, uvs={0: (0.31, 0.62)})
@@ -186,7 +187,7 @@ class HeightBlendTests(MaterialCase):
         terrain = self.materials.build_terrain()
         self.materials.build_road()
         self.assertEqual(self.unreal.LOG["warning"] + self.unreal.LOG["error"] + self.unreal.PROBLEMS, [])
-        tex = dict(self.flat_colours(), T_Noise=constant(0.5, 0.5, 0.5, 1.0))
+        tex = dict(self.flat_colours(), T_Noise=constant(0.5, 0.5, 0.5, 1.0), T_WaterShore=constant(0.0, 0.0, 0.0, 0.0))
         out = {w: self.value(terrain, "MP_BASE_COLOR", dict(tex, **splat_textures(Rock=w)), uvs={0: (0.2, 0.2)})
                for w in (0.0, 0.5, 1.0)}
         self.assertAlmostEqual(out[0.5][0], (out[0.0][0] + out[1.0][0]) / 2.0, places=9)
@@ -319,7 +320,7 @@ class RoadIsTheTerrainTests(MaterialCase):
     def test_the_far_tint_and_the_wet_band_are_shared(self):
         # beyond the macro-blend distance and on a wet bank the two still agree (one finishing function)
         p = self.SPOTS[3]
-        wet = {"T_WaterShore": constant(0.4, 0.2, 0.0, 0.9)}
+        wet = {"T_WaterShore": constant(0.0, 0.0, 0.47, 0.9)}
         ground = self.value(self.terrain, "MP_BASE_COLOR", wet, uvs={0: self.island_uv(p)}, world_position=p,
                             pixel_depth=45000.0)
         ribbon = self.value(self.road, "MP_BASE_COLOR", wet, world_position=p, pixel_depth=45000.0,
@@ -424,7 +425,7 @@ class SeamTests(unittest.TestCase):
             x, y = (np.interp(t, np.arange(len(p)), p[:, i]) for i in (0, 1))
             col = np.clip(((x - lo[0]) / size * n).astype(int), 0, n - 1)
             row = np.clip(((y - lo[1]) / size * n).astype(int), 0, n - 1)
-            self.assertGreater(float(a[row, col, 2].min()), 0.8, river["id"])
+            self.assertGreater(float(a[row, col, 2].min()), 0.55, river["id"])
 
     # maps of the whole island and single pictures: these do not repeat
     NOT_TILES = ("TerrainColor", "TerrainSplat", "WaterShore", "WaveMask", "IslandMap", "CardBack", "White",
@@ -453,7 +454,9 @@ class SeamTests(unittest.TestCase):
 
     def test_the_waterline_is_a_ramp(self):
         a = self.load("T_WaterShore.png")
-        self.assertLess(self.steepest(a[..., 2]), 0.55, "submerged")
+        # (blue is a height: it runs through the waterline on every flat shore, with no step at 0.5)
+        near = (np.abs(a[..., 2] - 0.5) < 0.02).sum()
+        self.assertGreater(int(near), 2000, "cells close to the water's own height")
         self.assertLess(self.steepest(a[..., 3]), 0.45, "wet band")
 
     def test_the_ground_keeps_its_colour_with_distance(self):

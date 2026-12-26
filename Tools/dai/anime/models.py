@@ -760,7 +760,7 @@ def build_model(cid, entry, key_name, log=print):
         if entry.get("wear"):
             # generated garments cut from this body's cross-sections (wardrobe.py) replace the base outfit
             from . import wardrobe
-            _, cloth_mats, hidden_skin = wardrobe.build(arm, meshes, body, rig, entry, key, log)
+            worn, cloth_mats, hidden_skin = wardrobe.build(arm, meshes, body, rig, entry, key, log)
             tailored |= cloth_mats
             _drop_unused_slots(body)
         elif entry.get("outfit"):
@@ -796,7 +796,9 @@ def build_model(cid, entry, key_name, log=print):
         merge_face_parts(key, face_obj, log, repaint=facepaint.repaint_for(entry) if painted else None)
         add_face_outline(face_obj, entry.get("outline", 0.0022) * 0.8, log)
     if hidden_skin is not None:
-        wardrobe.strip_skin(body, hidden_skin)       # the skin under the clothes (nothing left to poke through)
+        from . import fitcheck
+        wardrobe.strip_skin(body, hidden_skin)       # the skin under the clothes ...
+        fitcheck.settle_skin(body, worn, arm, log, entry.get("outline", 0.0022))   # ... and what is left of it at their edges moves with them
     tailor_fit = bool(entry.get("outfit")) and not entry.get("wear")
     if body is not None and tailor_fit:
         # cloth fit relaxation: loosen the clothes wherever a take would push an inner layer through them

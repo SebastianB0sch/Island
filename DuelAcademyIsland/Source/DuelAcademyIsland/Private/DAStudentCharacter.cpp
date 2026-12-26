@@ -12,6 +12,7 @@
 #include "DAInteractableInterface.h"
 #include "DAIslandManager.h"
 #include "DAIslandSubsystem.h"
+#include "DALivingMotion.h"
 #include "DALocationVolume.h"
 #include "DAMotorcycleComponent.h"
 #include "DAMovementAudioComponent.h"
@@ -469,6 +470,14 @@ void ADAStudentCharacter::UpdateFootPace(UCharacterMovementComponent& Move, floa
 		Speed *= TurnSpeedScale(FMath::FindDeltaAngleDegrees(static_cast<float>(GetActorRotation().Yaw),
 			static_cast<float>(Wish.Rotation().Yaw)));
 	}
+	// Hills and water set the pace too (a floor seen at a glance is a triangle of the terrain: eased).
+	const FFindFloorResult& Floor = Move.CurrentFloor;
+	if (Move.IsMovingOnGround() && Floor.bBlockingHit)
+	{
+		const FVector Way = Move.Velocity.SizeSquared2D() > 400.0 ? Move.Velocity : Wish;
+		DALiving::Damp(GroundGrade, GroundGradeSpeed, DALiving::GradeAlong(Floor.HitResult.ImpactNormal, Way), 0.2f, DeltaSeconds);
+	}
+	Speed *= DALiving::SlopePace(GroundGrade) * DALiving::WadePace(WadeDepth);
 	Move.MaxWalkSpeed = Speed;
 	const float Now = static_cast<float>(Move.Velocity.Size2D());
 	Move.MaxAcceleration = FMath::GetMappedRangeValueClamped(FVector2f(JogSpeed, SprintSpeed),
@@ -785,6 +794,7 @@ void ADAStudentCharacter::UpdateSwimming(float DeltaSeconds)
 	{
 		return;
 	}
+	WadeDepth = 0.f;
 	if (!Sub)
 	{
 		// Without the world subsystem there is no water query; never leave the
@@ -823,6 +833,7 @@ void ADAStudentCharacter::UpdateSwimming(float DeltaSeconds)
 		bShallowBody = Water.Body == EDAWaterBody::River;
 	}
 	const float Depth = WaterZ - (Loc.Z - Half);
+	WadeDepth = FMath::Clamp(Depth, 0.f, 2.f * Half);
 
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(DAStudentSwim), false, this);

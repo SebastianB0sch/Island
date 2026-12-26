@@ -5681,12 +5681,12 @@ FOUNTAIN_JETS, FOUNTAIN_JET_A0, FOUNTAIN_JET_LAND = 12, 15.0, 4.7   # jet ring: 
 def _fountain(mb, nocol, aset):
     seg = 48
     with mb.at((0, 0, 0), scale=FK), nocol.at((0, 0, 0), scale=FK):
-        # outer basin: outer wall + rim (marble), inner wall + floor (blue tiles)
+        # outer basin: outer wall + rim (marble), inner wall + floor (pale: the water gives the colour; blue tiles under it made a cobalt sheet)
         mb.lathe([(9.4, -0.4), (9.4, 0.45)], "M_Marble", seg=seg, cap_top=False, cap_bottom=False)
         mb.lathe([(9.4, 0.45), (9.25, 0.62), (8.95, 0.68), (8.7, 0.62), (8.6, 0.5)], "M_Marble", seg=seg,
                  cap_top=False, cap_bottom=False)
-        mb.lathe([(8.6, 0.5), (8.6, 0.1)], "M_AcademyBlue", seg=seg, cap_top=False, cap_bottom=False)
-        mb.lathe([(8.6, 0.1), (1.6, 0.1)], "M_AcademyBlue", seg=seg, cap_top=True, cap_bottom=False)
+        mb.lathe([(8.6, 0.5), (8.6, 0.1)], "M_Marble", seg=seg, cap_top=False, cap_bottom=False)
+        mb.lathe([(8.6, 0.1), (1.6, 0.1)], "M_Marble", seg=seg, cap_top=True, cap_bottom=False)
         # gold rim inlay
         ring_sector(mb, (0, 0), 8.9, 9.0, 0.0, 360.0, 0.6, 0.685, "M_Gold", faces="t", n=seg)
         # pedestal, middle bowl, upper column, top bowl
@@ -5696,12 +5696,12 @@ def _fountain(mb, nocol, aset):
         mb.lathe([(1.2, 2.35), (2.4, 2.6), (3.25, 2.95), (3.4, 3.25)], "M_Marble", seg=seg, cap_top=False,
                  cap_bottom=False)
         mb.lathe([(3.4, 3.25), (3.2, 3.32), (3.05, 3.2)], "M_Gold", seg=seg, cap_top=False, cap_bottom=False)
-        mb.lathe([(3.05, 3.2), (2.4, 3.0), (0.6, 2.85)], "M_AcademyBlue", seg=seg, cap_top=False, cap_bottom=False)
+        mb.lathe([(3.05, 3.2), (2.4, 3.0), (0.6, 2.85)], "M_Marble", seg=seg, cap_top=False, cap_bottom=False)
         mb.lathe([(0.6, 2.85), (0.5, 3.1), (0.45, 4.3), (0.75, 4.55)], "M_Marble", seg=24, cap_top=False,
                  cap_bottom=False)
         mb.lathe([(0.75, 4.55), (1.5, 4.75), (1.8, 4.98)], "M_Marble", seg=32, cap_top=False, cap_bottom=False)
         mb.lathe([(1.8, 4.98), (1.68, 5.05), (1.55, 4.98)], "M_Gold", seg=32, cap_top=False, cap_bottom=False)
-        mb.lathe([(1.55, 4.98), (0.45, 4.85)], "M_AcademyBlue", seg=32, cap_top=False, cap_bottom=False)
+        mb.lathe([(1.55, 4.98), (0.45, 4.85)], "M_Marble", seg=32, cap_top=False, cap_bottom=False)
         mb.lathe([(0.45, 4.85), (0.38, 5.6), (0.6, 5.72), (0.6, 5.9)], "M_Gold", seg=16, cap_top=True,
                  cap_bottom=False)
         # crest statue on top (two-sided)

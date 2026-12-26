@@ -58,5 +58,16 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(MR.mesh_problems("SM_G", False, [("M_GlassClear", "MI_M_GlassClear", True)], 10, None), [])
 
 
+class ExactUvTests(unittest.TestCase):
+    def test_what_is_mapped_in_metres_over_a_kilometre_keeps_its_uvs(self):
+        import json
+        data = Path(__file__).resolve().parents[2] / "DuelAcademyIsland" / "SourceAssets" / "Data" / "assets.json"
+        exact = {e["name"] for e in json.loads(data.read_text(encoding="utf-8")) if MR.needs_exact_uvs(e)}
+        self.assertLessEqual({"SM_River_AcademyRiver", "SM_River_ForestCreek", "SM_Road_main_road", "SM_Bridge_ToGym",
+                              "SM_Bridge_ToGym_NoCol", "SM_Volcano_Summit"}, exact)
+        self.assertNotIn("SM_BroadTree_C", exact)
+        self.assertNotIn("SM_Terrain_00_00", exact)
+
+
 if __name__ == "__main__":
     unittest.main()

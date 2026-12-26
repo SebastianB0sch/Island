@@ -8,7 +8,7 @@ tileable water textures. Pure numpy / scipy / Pillow (no bpy), so the tests and 
   wave_mask                   T_WaveMask   - wave amplitude scale (shallows, sheltered water, domain edge)
   shore_map                   T_WaterShore - depth / distance from the shore / submerged / wet band
   ripple_normal               T_WaterRipple<L|M|S>_N: the waves between the meshes and the roughness, one tile per band
-  build_textures              the ripple tiles, T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples
+  build_textures              the ripple tiles, T_WaterDetailN, T_WaterFoam, T_WaterPatches, T_Caustics, T_Ripples
   water_json                  Data/water.json (wave sets, the wave mask bytes, the rivers) for the engine
 
 Wave i: unit direction D, wavelength L, amplitude A, choppiness s, phase speed c, phase phi.
@@ -38,6 +38,10 @@ G = 9.81
 MAX_WAVES = 12         # wave slots of M_DA_Water = DAWater::MaxWaves (DAWaterWaves.h) = level.py pack_waves
 TRAIL_WAVES = 6        # M_DA_Water looks back in time at the first (steepest) slots for the foam a crest leaves behind
 OCEAN_CELL = 5.0       # m, inner ocean grid (terrain_mesh.build_water)
+SURF_SPLIT = 6         # ... each cell cut this many times where breakers run up an open beach: their face is 1.6 m wide
+SURF_REACH_M = 26.0    # how far out they stand up (M_Ocean shore_reach x 40 m)
+SURF_DEPTH_M = (2.0, 4.0)       # full breakers / none in water this deep: they do not stand up under a cliff
+SURF_OPENNESS = (0.12, 0.6)     # none / full breakers at this much openness (swash_map)
 LAKE_CELL = 1.5        # m, lake grid
 
 
@@ -156,6 +160,7 @@ SHORE_DEPTH_M = 8.0        # T_WaterShore.R = 1 at this depth
 SHORE_DIST_M = 40.0        # T_WaterShore.G = 1 this far out from the waterline
 WET_BAND_M = 4.0           # T_WaterShore.A falls to 0 this far up the bank / beach
 WET_DEPTH_M = 1.2          # ... and at this depth under the water
+GROUND_M = 1.25            # T_WaterShore.B: 0 = this far above the water, 0.5 = the waterline, 1 = this far below
 EDGE_FADE_M = 220.0        # waves die away towards the edge of the fine ocean grid (flat, coarse sea beyond)
 JOIN_CALM_M = (18.0, 60.0)              # no waves / full waves this far from where a river joins the lake or the sea
 LAKE_MASK_MARGIN_M = 30.0               # two texels of the wave mask: the lake's own shore reads 1
@@ -223,6 +228,27 @@ def swash_map(h, sp):
     return _smoothstep(SWASH_OPENNESS[0], SWASH_OPENNESS[1], openness).astype(np.float32)
 
 
+def surf_map(h, sp, joins=()):
+    """How high the breakers stand, 0..1 on the heightfield grid: on open coasts (swash_map) over a shallow bottom, and
+    not where a river joins (`joins`), as its own surface would stay flat beside them. It is 0 wherever SM_Ocean is
+    too coarse to show one (surf_zone)."""
+    sea = (h < 0.0).astype(np.float32)
+    m = sea * swash_map(h, sp) * (1.0 - _smoothstep(SURF_DEPTH_M[0], SURF_DEPTH_M[1], -h))
+    blur = [ndimage.gaussian_filter(a.astype(np.float32), 4.0 / sp, mode="nearest") for a in (m, sea)]
+    m = blur[0] / np.maximum(blur[1], 1e-3)                    # of the water only: the land beside a cliff is not shallow
+    xs = (np.arange(h.shape[0]) - (h.shape[0] - 1) / 2.0) * sp
+    for x, y in joins:
+        m = m * _smoothstep(JOIN_CALM_M[0], JOIN_CALM_M[1], np.hypot(xs[None, :] - x, -xs[:, None] - y))
+    return _smoothstep(SURF_OPENNESS[0], SURF_OPENNESS[1], m).astype(np.float32)
+
+
+def surf_zone(h, sp, joins=()):
+    """Where breakers stand up, as a bool grid like the heightfield: open water within SURF_REACH_M of the shore
+    where surf_map lets them."""
+    off_shore = ndimage.distance_transform_edt(h < 0.0) * sp
+    return (off_shore > 0.0) & (off_shore < SURF_REACH_M + sp) & (surf_map(h, sp, joins) > 0.004)
+
+
 def shore_map(h, level, sp):
     """T_WaterShore channels on the heightfield grid. `level`: water surface height per cell, NaN where dry."""
     wet = np.isfinite(level)
@@ -238,7 +264,11 @@ def shore_map(h, level, sp):
     sd = ndimage.gaussian_filter(sd, 1.2, mode="nearest")
     r = depth.astype(np.float32)
     g = np.clip(sd / SHORE_DIST_M, 0.0, 1.0) * wet
-    b = _smoothstep(-0.75 * sp, 2.0 * sp, sd)                    # three cells wide, mostly under the water
+    # How high the ground lies to the water beside it. Heights, not a band: between two cells they run on in a line as
+    # the ground itself does, so the material finds the waterline where the water is, to a few centimetres; a band
+    # drawn on cells of 1.5 m was a smear, most of it under the water. (Ground of the same height farther away is dry.)
+    b = np.clip(0.5 + 0.5 * (np.where(wet, lv, near_level) - h) / GROUND_M, 0.0, 1.0)
+    b = b * np.where(wet, 1.0, 1.0 - _smoothstep(6.0, 10.0, d_out))
     # the wet band fades up the bank, and on into the water with depth: it has no edge at the waterline
     bank = (1.0 - _smoothstep(0.0, WET_BAND_M, -sd)) * (1.0 - _smoothstep(0.25, 1.1, h - near_level))
     bed = 1.0 - _smoothstep(0.0, WET_DEPTH_M, lv - h)
@@ -246,11 +276,12 @@ def shore_map(h, level, sp):
     return r, g, b, a
 
 
-def save_wave_mask(mask_u8, swash_u8, out_textures):
-    """T_WaveMask.png: R = wave amplitude (the bytes of water.json), G = run-up on the beach, B = R."""
+def save_wave_mask(mask_u8, swash, surf, out_textures):
+    """T_WaveMask.png: R = wave amplitude (the bytes of water.json), G = run-up on the beach, B = height of the breakers."""
     from PIL import Image
     from . import atomic
-    atomic.save_image(Image.fromarray(np.stack([mask_u8, swash_u8, mask_u8], -1), "RGB"),
+    gb = [(np.clip(_resize(c, mask_u8.shape[0]), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8) for c in (swash, surf)]
+    atomic.save_image(Image.fromarray(np.stack([mask_u8] + gb, -1), "RGB"),
                       os.path.join(out_textures, "T_WaveMask.png"), optimize=True)
 
 
@@ -263,7 +294,7 @@ def save_maps(h, level, sp, out_textures, rivers=()):
         return (np.clip(x, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
     m = u8(_resize(wave_mask(h, sp, level, river_joins(rivers)), WAVE_MASK_SIZE))
-    save_wave_mask(m, u8(_resize(swash_map(h, sp), WAVE_MASK_SIZE)), out_textures)
+    save_wave_mask(m, swash_map(h, sp), surf_map(h, sp, river_joins(rivers)), out_textures)
     chans = [u8(_resize(c, SHORE_SIZE)) for c in shore_map(h, level, sp)]
     atomic.save_image(Image.fromarray(np.stack(chans, -1), "RGBA"), os.path.join(out_textures, "T_WaterShore.png"),
                       optimize=True)
@@ -465,23 +496,58 @@ def _even(a):
     return out.reshape(a.shape)
 
 
+def _bubble_walls(n, cells, seed, spread, thin, thick):
+    """0..1: the water-filled walls between bubbles of very different sizes, periodic. A big bubble pushes its round
+    side into the small ones (distances less the radius: the walls are arcs, where plain Worley cells have straight
+    ones and look like a cobweb); the walls are `thin` .. `thick` cells wide from place to place."""
+    from scipy.spatial import cKDTree
+    from .textures import band
+    rng = np.random.default_rng(seed)
+    pts = rng.random((cells * cells, 2))
+    size = np.minimum(np.exp(rng.standard_normal(len(pts)) * spread) * 0.30, 1.3)
+    v, u = np.mgrid[0:n, 0:n].astype(np.float64) / n
+    # (bent at two scales, so no wall is a clean arc either)
+    for low, high, amount in ((2.0, 5.0, 0.22), (8.0, 20.0, 0.13)):
+        du, dv = band(n, low, high, seed + 1), band(n, low, high, seed + 2)
+        u, v = u + du / du.std() * amount / cells, v + dv / dv.std() * amount / cells
+    d, i = cKDTree(pts, boxsize=1.0).query(np.stack([u.ravel() % 1.0, v.ravel() % 1.0], -1), k=24)
+    near = np.partition(d * cells - size[i], 1, axis=1)
+    wall = (near[:, 1] - near[:, 0]).reshape(n, n)
+    width = thin + (thick - thin) * _even(band(n, 1.5, 7.0, seed + 3)) ** 2.0
+    return np.exp(-(wall / width) ** 1.5)
+
+
 def foam(n=1024):
     """T_WaterFoam: R foam as a relief to be flooded (a threshold at 1 - c leaves foam on a share c of the surface:
-    islands with holes in them that break up into threads), G lacy foam network (the cell walls between bubbles),
-    B fine bubbles."""
-    from .textures import norm01, spectral
-    d1, _i, _p = _worley(n, 14, 21)
-    d2, _i, _p = _worley(n, 34, 22)
-    lace = np.clip(1.0 - (d1[..., 1] - d1[..., 0]) * 3.2, 0, 1) ** 1.6 * 0.75 \
-        + np.clip(1.0 - (d2[..., 1] - d2[..., 0]) * 3.6, 0, 1) ** 2.0 * 0.45
-    lace = _warp(n, np.clip(lace, 0, 1), 0.012, 23)
-    d3, _i, _p = _worley(n, 90, 25)
-    bubbles = np.clip(1.0 - d3[..., 0] * 2.6, 0, 1) ** 2.0
-    bubbles = np.clip(bubbles * 0.9 + norm01(spectral(n, 0.8, 26)) * 0.25, 0, 1)
+    islands with holes in them that break up into threads), G lacy foam network (the walls between round holes of all
+    sizes, wide in some places and torn in others), B froth: the walls of fine bubbles."""
+    from .textures import band, spectral
+    small = _even(band(n, 2.0, 6.0, 27))
+    lace = np.maximum(_bubble_walls(n, 17, 21, 0.70, 0.06, 0.30),
+                      _bubble_walls(n, 44, 31, 0.60, 0.08, 0.36) * np.clip(small * 2.2 - 0.5, 0.0, 0.9))
+    torn = _even(band(n, 5.0, 16.0, 28))
+    lace = np.clip(lace * (0.35 + 0.85 * torn), 0.0, 1.0)
+    # (froth: big bubbles with small ones crowded between them, bright where their walls meet; more in some places.
+    # Even dots, as they were, are printed cloth)
+    froth = np.maximum(_bubble_walls(n, 52, 25, 0.75, 0.10, 0.26), 0.8 * _bubble_walls(n, 115, 26, 0.55, 0.14, 0.34))
+    bubbles = np.clip(froth * (0.35 + 0.35 * _even(band(n, 6.0, 20.0, 29))), 0.0, 1.0)
     # patches a third of the tile wide, carved by the network and pitted by the bubbles
     cloud = ndimage.gaussian_filter(spectral(n, 2.6, 24), n / 512.0, mode="wrap")
-    thick = _even(_even(cloud) * 1.0 + np.clip(lace, 0, 1) * 0.55 + bubbles * 0.22)
-    return np.stack([thick, np.clip(lace, 0, 1), bubbles], -1).astype(np.float32)
+    thick = _even(_even(cloud) * 1.0 + lace * 0.55 + bubbles * 0.22)
+    return np.stack([thick, lace, bubbles], -1).astype(np.float32)
+
+
+def patches(n=512):
+    """T_WaterPatches: three independent smooth fields (R, G, B), each with some 3 - 4 patches along the tile and its
+    values spread evenly over 0..1. What has to vary slowly reads it: which breaker breaks, where the whitecaps gather,
+    when a wash arrives. (T_Noise is grain: three quarters of it is finer than a sixteenth of its tile.)"""
+    from .textures import band
+    fields = []
+    for seed in (71, 72, 73):
+        a = band(n, 1.5, 4.5, seed)
+        # (a finer octave of a fifth, so that no patch is a plain oval)
+        fields.append(_even(a / a.std() + 0.2 * (lambda b: b / b.std())(band(n, 6, 11, seed + 10))))
+    return np.stack(fields, -1).astype(np.float32)
 
 
 CAUSTIC_TILE_M = 3.5         # what CausticScale of M_DA_Terrain maps one T_Caustics tile to
@@ -543,6 +609,7 @@ def build_textures(out_textures=None, log=print):
         _save(ripple_normal(tile_m, shortest, longest, seed=11 + i), os.path.join(out, name + ".png"), "RGB")
     _save(detail_normal(), os.path.join(out, "T_WaterDetailN.png"), "RGB")
     _save(foam(), os.path.join(out, "T_WaterFoam.png"), "RGB")
+    _save(patches(), os.path.join(out, "T_WaterPatches.png"), "RGB")
     _save(caustics(), os.path.join(out, "T_Caustics.png"), "RGB")
     _save(ripples(), os.path.join(out, "T_Ripples.png"), "RGBA")
-    log("  water textures: T_WaterRippleL_N / M_N / S_N, T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples")
+    log("  water textures: T_WaterRippleL_N / M_N / S_N, T_WaterDetailN, T_WaterFoam, T_WaterPatches, T_Caustics, T_Ripples")

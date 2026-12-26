@@ -51,11 +51,44 @@ Written by the terrain stage, in the terrain's own layout (row 0 = north):
 
 | Texture | Channels |
 |---|---|
-| `T_WaveMask` (256²) | R = wave amplitude scale. 1 in deep open water, small in the shallows, in coves and in the harbour basin behind the breakwater, 0 at the edge of the terrain domain (the coarse far sea stays flat). The lake is 1. G = how far the wash runs up the beach: full on an open coast, nothing in coves and in the harbour. Both waters' waves fade to 0 over the last 60 m to where a river joins (`JOIN_CALM_M`). The same bytes are in `water.json` for the C++ side. |
-| `T_WaterShore` (2048², RGBA) | R = water depth (0 at the waterline .. 1 at 8 m), G = distance from the shore into the water (1 at 40 m), B = submerged (sea, lake, river, pond), A = wet band (1 at the waterline, 0 four metres up the bank and 1.2 m down under the water: no edge at the waterline) |
+| `T_WaveMask` (256²) | R = wave amplitude scale. 1 in deep open water, small in the shallows, in coves and in the harbour basin behind the breakwater, 0 at the edge of the terrain domain (the coarse far sea stays flat). The lake is 1. G = how far the wash runs up the beach: full on an open coast, nothing in coves and in the harbour. B = how high breakers stand: open coast times shallow water, 0 at river joins. Both waters' waves fade to 0 over the last 60 m to where a river joins (`JOIN_CALM_M`). The same bytes are in `water.json` for the C++ side. |
+| `T_WaterShore` (2048², RGBA) | R = water depth (0 at the waterline .. 1 at 8 m), G = distance from the shore into the water (1 at 40 m), B = height of the ground to the water beside it (0 = 1.25 m above, 0.5 = the waterline, 1 = 1.25 m below; dry land 10 m away is 0), A = how far up a beach (1 at the waterline, 0 four metres up; the wash reads it) |
 
 `T_WaterShore` drives the shoreline foam, the depth tint of the water, and - in the terrain material - the
-caustics under shallow water and the dark wet band along every bank and beach.
+caustics under shallow water and the dark wet band along every bank and beach. B is a height and not a band on
+purpose: heights run on in a line between two cells of 1.5 m, as the ground itself does, so the wet edge follows the
+water to a few centimetres. Up to 20 cm above the water and everywhere below it green ground turns to mud.
+
+## What made shallow water milky
+
+Three mistakes looked like one white veil over every shore (switch them off one at a time with `run_tour.py --exec`:
+`ShowFlag.Specular 0`, `r.Water.SingleLayer.Reflection 0`, `ShowFlag.Fog 0`):
+
+* wet ground was as smooth as a puddle and mirrored the sky over its own darkening: a pale kerb along the rivers;
+* the bed kept that gloss under water. Water against wet stone reflects next to nothing, so `Specular` goes to 0.04 there;
+* a flat plane with a normal map shows the ripples that lean away as often as those that lean towards the eye. From low
+  down the first are hidden behind the second, so the normal leans to the camera by what one would see (`_facing`).
+
+A fourth was the exposure of the whole level: `auto_exposure_bias` was +0.6 and is 0.35 (`level.py`). It acts on
+everything, not only on water. Film with `settle` at 240 frames or more, or the exposure has not adapted yet.
+
+## The bed
+
+(`_sea_bed`, `_terrain_finish` and `_swash` in the terrain material.)
+
+* Under the sea the sand is pale; the water does the darkening. With the tone of damp sand, and the
+  orange of the dry beach, every shallow was brown as tea. A greyer sand still (1.42, 1.78 for green and blue in
+  `_sea_bed`) is clearer turquoise at eye height and milky from above; the judges called it even.
+* Where waves reach, the ripples of the wind are gone, from the relief and from the colour.
+* The wet edge may wander by 5 cm of height at the sea (22 cm inland). On a flat beach 22 cm are metres of sand, and
+  the edge passed for the shadow of a cloud.
+* Sea grass lies in patches from 1.5 m down, frayed by the relief of the foam texture. `T_WaterPatches` alone is too
+  smooth for that: it gave round discs and, here and there, an edge as straight as a ruler.
+* Caustics are the square of the net (thin bright lines; as it is, the net reads as dark cells), slightly bent, only
+  from some 40 cm down, only in places, and not under a low sun. Bent four times as far they looked like the grain
+  of wood.
+* The B channel of `T_WaterFoam` (bubbles) is a field of dots. It is fine as grain from afar and printed cloth when
+  enlarged: the wash does not use it.
 
 ## Tileable textures
 
@@ -66,6 +99,7 @@ caustics under shallow water and the dark wet band along every bank and beach.
 | `T_WaterRippleL_N`, `M_N`, `S_N` | waves of 3 - 9 m, 0.9 - 3 m and 0.15 - 0.9 m that run towards +u, on tiles of 40, 13 and 3.5 m, with narrow crests and wide troughs; rms slope 0.25 each |
 | `T_WaterDetailN` | (rivers) wind ripples and capillary waves from a Phillips spectrum (two crossing wave trains) |
 | `T_WaterFoam` | R foam as a relief with evenly spread values: flooding it up to 1 - c covers a share c, first in patches, then in threads; G lacy foam network, B fine bubbles |
+| `T_WaterPatches` | three independent smooth fields with evenly spread values: where a breaker breaks, gusts, the size of a whitecap, the unevenness of the wash. `T_Noise` is grain and no substitute: it tore breakers into flecks of a metre |
 | `T_Caustics` | the light net on a shallow bed: sunlight refracted by a rippled surface and counted where it lands |
 | `T_Ripples` | rain-ring data (R ring profile, GB direction, A time offset) for fountain basins and pools |
 
@@ -73,11 +107,13 @@ caustics under shallow water and the dark wet band along every bank and beach.
 
 | Master | Palette kind | Used by |
 |---|---|---|
-| `M_DA_Water` | `water` | sea, lake: Gerstner displacement, analytic normal + three bands of ripples, light through the water, shoreline foam with lapping bands, whitecaps with trails |
+| `M_DA_Water` | `water` | sea, lake: Gerstner displacement, analytic normal + four bands of ripples (the longest tile twice, enlarged the second time), light through the water, breakers and shoreline foam with lapping bands, whitecaps with trails, white water under the falls |
 | `M_DA_PoolWater` | `pool` | fountain basins, hot springs, interior pools: still water with rain rings and, by day, caustics on the floor |
 | `M_DA_River` | `river` | rivers, the creek, the pond: flows along the mesh's UV0.v, foam in the rapids and along the banks |
-| `M_DA_Waterfall` | `waterfall` | the falls |
+| `M_DA_Waterfall` | `waterfall` | the falls, the spouts of the hot springs |
 | `M_DA_WaterFlow` | `flow` | fountain sheets, jets and foam |
+| `M_DA_SurfSpray`, `M_DA_RapidSpray` | `surfspray`, `rapidspray` | spray of the breakers and of the rapids |
+| `M_DA_WetStone` | - | decal: wet boulders and piers |
 
 Palette keys are documented at the top of `Tools/dai/palette.py`; every one ends up in a parameter of the instance.
 `M_DA_Terrain` and `M_DA_Road` belong to the water too: wet band, darker submerged ground, caustics and the wash.
@@ -116,19 +152,74 @@ stretches the sun's glitter path and keeps the far sea from being a mirror.
 
 ### Foam and wash
 
-* Whitecaps sit where the fold exceeds `CrestStart` x `fold_ref`. The same question asked 0.8 s and 2 s back in time
+* Foam has a body (`_foam_body`): thin foam is a grey film of bubbles with water between them; only thick foam is closed
+  and white, and it has a bright side towards the sun and a shaded one. Even coverage at full brightness is paper.
+  In the rivers the slope of its relief also bends the normal, and `T_WaterFoam` B is froth: the walls of small bubbles.
+* Breakers: on an open, shallow coast (`T_WaveMask` B) every band of the wash stands up as a wave with a steep face towards
+  the beach. `_surf_lift` moves the mesh, `_surf_relief` shades it, and the height is the exact integral of the shaded
+  slope (tested), so light and shape agree. `SURF_HEIGHT` is the slope of the face (0.95 with three bands); the crest
+  leans over towards the beach. Along the coast they break here and not there (`T_WaterPatches`). The white starts half-way
+  up the face, water before the foot is churned, and the foam thins out behind. On the face the foam's pattern is shifted
+  by the height, or it is drawn out into strands. A river mouth takes the same from `SeaSurfHeight`.
+* Spray (`SM_SurfSpray`, `M_DA_SurfSpray`): small cards along the breaking coast, closed until a crest passes, then torn off
+  it and gone in 0.17 of a period. They run on the breakers' own clock, cost nothing on the game thread and are lit from
+  above like the foam (volumetric lighting picked up the sand and made white water brown).
+* Under the falls (`_plunge`) the lake is white with holes in it, scraps of foam drift out over four times the radius, and
+  broken rings run outwards. The place comes from the "waterfall"
+  special in `layout.json` (`_set_plunge`) and follows the mesh (`FALL_OUT` in `assets/features.py`); the radius is
+  `PLUNGE_RADIUS_CM`.
+* Whitecaps sit where the fold exceeds `CrestStart` x `fold_ref`, less in a lull and more in a gust (`Gusts`, areas of
+  hundreds of metres that move with the wind), and no two crests break equally far (`CrestVariety`). A crest never
+  closes entirely. The same question asked 0.8 s and 2 s back in time
   gives what the crest has left behind; it lies still, tears into threads and fades.
 * One clock, `ShoreSpeed` washes per second (uneven along the coast by `ShoreWobble`), moves the foam bands on the
   water and the wash on the sand (`_swash` in the terrain material): a film of water runs up as the band arrives, with
-  foam on its edge, and leaves the sand dark. The beach takes the sea's values, so they cannot drift apart.
+  foam on its edge, and leaves the sand dark. The damp sand reaches a good way past the foam (the wave before ran farther),
+  is smooth and shines, and dries out over its last stretch: with a clean edge it was a sheet of plastic. The beach takes the sea's values, so they cannot drift apart.
+
+* Waterline: the engine fades the reflection of single layer water out over the last 50 cm it is looked through
+  (`ShoreOpacity` in `SingleLayerWaterComposite.usf`), which airbrushes every edge. By the sea and the lake the ground under
+  the water mirrors what is missing. Not along rivers: there the height map is some centimetres off, and the mirror was a
+  pale line up the bank.
+
+### What the upscaler has to know
+
+The picture is drawn at part of its size and put together from the last few frames. The upscaler follows every surface
+by its motion vector, and a texture that slides over a mesh has none: for a long time it averaged the ripples into haze
+and wiped the foam of the rivers into brush strokes, and no change to the textures could bring them back (compare with
+`r.AntiAliasingMethod 0`: everything was there). `_temporal` in `materials.py` now tells it two things:
+
+* **Where the water was** (motion vector world offset). `M_DA_River` knows it exactly: `Flow` down the stream; its layers run at 0.88 to
+  1.07 of that. On the sea and the lake ripples run in all directions, so it gets their mean, the wind; foam lies still,
+  and so does all water less than 2 m deep, where one looks at the bed (told to run, the light net on the sand was wiped
+  into scratches; all three judges saw it).
+* **How far to trust old frames** (`responsive`, 0.5 = distrust them). Above 0.5 they are thrown away: a little sharper
+  still, but the grain of the reflections shows and flickers.
+
+Both need `r.Velocity.PixelShaderMotionVectorWorldOffset.Supported=1` and `r.Velocity.TemporalResponsiveness.Supported=1`
+(`DefaultEngine.ini`; read at the start, and changing one compiles every shader again). Without them the materials
+still work and the smear is back. Falls and spray are translucent and have no motion vectors.
+
+### Wet stone
+
+Ground near water is dark by its height (`T_WaterShore` B). Boulders and piers have materials of their own, some of
+them from Fab packs, so they get a decal each (`M_DA_WetStone`): dark and glossy below the water and up to an uneven line
+a hand above it. The layout stage writes every rock with its foot in water (`Data/wet_stones.json`); `level.py` lays a decal
+where the mesh it really placed sticks out. The rocks of the Fab packs are up to twice as tall as the pipeline's own.
 
 ## Meshes
 
 * `SM_Ocean` - a 5 m grid over the whole terrain domain wherever there is sea, then rings of doubling cell
-  size out to 20 km, stitched 2:1 so the displaced part has no T-junctions.
+  size out to 20 km, stitched 2:1 so the displaced part has no T-junctions. Where breakers stand (`water.surf_zone`) each
+  cell is split six ways, under a metre, with fans in the neighbours: about 1 million triangles in all. Frame times did
+  not change (medians 12.8 to 15.5 ms over the eight views of `Tools/tour/perf.json`).
+* `SM_SurfSpray` - 37 893 tiny quads in the same zone; the material opens them.
 * `SM_LakeSurface` - a 1.5 m grid over the lake and its arms.
 * `SM_River_<Name>` - a 1.5 m grid over each river (a grid cannot fold over itself in a tight bend or a round
-  pond the way a ribbon does). UV0 = (metres from the left bank, metres downstream), UV1 = (foam, bank).
+  pond the way a ribbon does), 25 cm where the water is white and round everything that stands in it. UV0 = (metres
+  from the left bank, metres downstream), UV1 = (foam, bank). The importer keeps these UVs in 32 bits
+  (`mesh_rules.needs_exact_uvs`, also for roads, bridges and the volcano's summit): at 16 bits a coordinate past 1024
+  moves in steps of a metre and the foam is smeared into strokes.
 
 ## Rivers
 
@@ -137,7 +228,7 @@ stretches the sun's glitter path and keeps the far sea from being a mirror.
 
 * the water level is the highest a river can have - just below the ground along its line, never rising
   downstream - so it pools on flats, runs down slopes as rapids and cuts a gorge only where a ridge is in the way;
-* the channel is cut after everything else: a flat bed, banks at about 30 degrees, a low levee where the
+* the channel is cut after everything else on land: a flat bed, banks at about 30 degrees, a low levee where the
   ground beside it lies below the water;
 * wherever a path crosses, the road profile is held clear of the water and a bridge record is written; the
   layout stage builds the bridge (`assets/bridges.py`: stone arches under the paved roads, timber trestles on
@@ -155,6 +246,39 @@ Transform node; if the editor refuses it, the river keeps its own ripples to the
 is not carried up the river: `T_WaveMask` lets it die out before the river begins, for the material and for
 `ADAIslandManager`'s buoyancy queries alike.
 
+### Rapids
+
+Where a river falls fast enough to turn white, its mesh has standing waves (`terrain_mesh.rapid_waves`): water runs through
+them, they stay where they are, so they cost no more per frame than a flat surface. Sharp crests and long troughs some 2 m
+apart, bent into a tongue pointing downstream, moved about and broken up from place to place - evenly spaced they were
+corrugated iron. They are white on the crests, fade out at the banks and lie flat in calm water. `RAPID_WAVE_M` is their
+height, `RAPID_FOAM` how white the water must be to have them.
+
+Water piles up against whatever stands in it, dips along its sides and trails a V behind it (`pier_wave`): the piers of the
+stone bridges (`bridges.stone_piers`) and the boulders of the layout that break the surface or end less than 40 cm under
+it, which also get a collar of broken water. The boulders are only known at the end of the layout stage, so that stage writes the river meshes again
+(`layout.shape_rivers`).
+
+Where the bed falls by more than 13 to 22 % the brook runs in steps (`brook_steps`): level pools some 3 m long, a bent and
+broken lip, a drop, churning water at its foot that clears before the next lip. As an even slope it was a film on a
+ramp. Lips stand at most 30 cm over the even slope and pools as far under it; the bed lies 60 cm down.
+
+Small squares on the whitest water (`SM_RapidSpray`) throw drops again and again (`M_DA_RapidSpray`): now a high puff,
+now none, carried downstream and down again.
+
+White water is full of air: `M_DA_River` makes it cloudy an arm's length down (`RapidsAir`). As clear as the pools, the
+boulders in it stood in glass; in jade, which is glacier water, all three judges took it for paint. The game does not know these waves: `QueryWater` answers with the level below them.
+
+The look (`M_River`): three layers of ripples (tiles of 3, 1.3 and 0.47 m) at a low `wave_strength` (0.15) - at 0.34
+nothing on the banks was mirrored and the surface was frosted glass - and an olive body. The turquoise of the lake is
+wrong between banks of earth.
+
+## Falls and fountains
+
+The sheet of the falls heaves by up to 45 cm and tears at its edges; mist and spray stand along its foot. Jets pinch
+into beads as they fall (`clump`, `neck` of `M_FountainJet`, more in `M_FountainJetFall`). These masters set
+`enable_responsive_aa`, or the temporal anti-aliasing averages drops and torn edges away.
+
 ## The lake's arms
 
 `config.LAKE_INLETS`: an arm of the lake is a polyline with the water's half width at each point, from its
@@ -169,6 +293,8 @@ water at the lake's level, without the lake's wavelets.
 
 * `ADAIslandManager::QueryWater` / `GetWaterSurfaceZ` answer for any location: river, lake or sea, waves
   included. Rivers and ponds are wading water (never deep enough to swim); the swimmer rides the swell.
+  **The breakers are not included**: near an open beach the drawn water can stand up to some 0.7 m above what gameplay
+  is told, for a second or two. Harmless for wading, visible on a swimmer or a boat left there.
 * `ADAFloatingActor` samples the surface at bow, stern, port and starboard and follows heave, pitch and roll
   through a damped spring - the ferry in the sheltered basin barely moves, a buoy outside it bobs.
 * `ADAEmitter` kind `Jet` throws ballistic droplets along a fountain jet's path and splashes where they land;
@@ -179,11 +305,15 @@ water at the lake's level, without the lake's wavelets.
 The look, without touching the island: change `Tools/dai/palette.py`, then
 
     python Tools/refresh_water.py --look
-    UnrealEditor-Cmd DuelAcademyIsland.uproject -ExecutePythonScript="<abs path>/Content/Python/rebuild_water_cli.py"
+    UnrealEditor-Cmd DuelAcademyIsland.uproject /Engine/Maps/Entry -ExecutePythonScript="<abs path>/Content/Python/rebuild_water_cli.py" -RenderOffscreen
 
 The first writes the water entries of `materials.json` and nothing else; the second imports the water textures, rebuilds
-the seven masters and their instances, waits for the shaders and fails when one does not compile. Numbers can also be
-tried on the open instance (`MI_M_Ocean`, ...) and carried back into the palette.
+the masters and their instances, waits for the shaders and fails when one does not compile. Keep both
+`/Engine/Maps/Entry` and `-RenderOffscreen` in the command. With the island open the graphics driver hung four times out
+of four. On the empty map with an editor window, seven runs were fine and then two in a row died presenting that window
+(`887A002B`, cause not found); offscreen the next three went through. A run that dies halfway can leave a master
+deleted, so run it again until the log says "water rebuild succeeded": Unreal can return exit code 0 after a failure.
+Numbers can also be tried on the open instance (`MI_M_Ocean`, ...) and carried back into the palette.
 `Tools/build_freshness.py` still calls the content stale afterwards, because `materials.json` is newer than the last
 build of all materials: run Build Island before packaging.
 
@@ -193,11 +323,13 @@ build of all materials: run Build Island before packaging.
 | shallow water lacks turquoise | `shallow_absorb` up (0.6 - 1.3), `shallow_scatter` (1 - 2.5) |
 | the surface is too lively / too flat | `wave_strength` (0.6 - 1.4), or `ripples` for one band |
 | it glitters too broadly / the far sea is a mirror | `rough_max` (0.25 - 0.45) |
-| the glitter flickers | `rough_near` (0.06 - 0.14) |
+| the glitter flickers | `rough_near` (0.06 - 0.14), `responsive` down (0 - 0.5) |
 | too many / too few whitecaps | `crest_start` (0.8 - 1.2), `crest` (0 - 1), `trail` (0 - 1) |
-| whitecaps stand in even rows / in too few places | `gusts` (0 - 2.5) |
+| whitecaps stand in even rows / in too few places | `gusts` (0 - 1.5) |
+| whitecaps are all of one size | `variety` (0 - 1) |
+| breakers are too high / the coast is a pond | `surf` (0 - 0.8) |
 | whitecaps look like solid patches / are too thin | `streaks` (0 - 1) |
-| rapids are too white / too bare | M_River `rapids_cover` (0.5 - 1) |
+| rapids are too white / too bare | M_River `rapids_cover` (0.5 - 1; 0.74) |
 | crests glow too green against the sun | `crest_glow` (0 - 3) |
 | the bed swims too much | `refraction` (0.03 - 0.12), `refraction_max` (0.02 - 0.08) |
 | the wash is too busy | `shore_speed` (0.08 - 0.16), M_Terrain `swash_reach` (0.3 - 1), `swash_foam` (0.6 - 1.4) |
@@ -208,9 +340,54 @@ Other changes:
   `blender --background --factory-startup --python-exit-code 1 --python Tools/refresh_water.py` (rewrites the sets in
   `water.json`, the water textures and G of `T_WaveMask`), `rebuild_water_cli.py` and - the level holds a copy for
   everything that floats - `rebuild_level_cli.py`.
+* The sea bed: `terrain.py foreshore` lets it fall away evenly from the waterline (1 : 18, steeper farther out; a step
+  is filled by at most 1.2 m). In front of beaches, not of cliffs, it runs out gently: 1.6 m deep at 30 m, 8 m at some
+  145 m. From eye height a bed that is 8 m deep after 50 m shows the whole passage from sand to deep blue as one hard
+  line. It changes ground under the sea only; land, waterline, rivers and the harbour basin stay, and
+  so does the depth at a pier (`config.MOORINGS`).
 * Calmer or rougher coast: `wave_mask` in the same file, then the terrain stage.
 * A new river: add it to `config.RIVERS`, run `terrain meshes layout`. A new arm of the lake: add it to
   `config.LAKE_INLETS`, the same stages.
+
+## How real it looks
+
+Judged blind on 2026-12-26, in pairs of stills (by 3 AI agents, not by people; 28 ratings a round unless noted; 5 = a decent game, 7 = a very good realistic
+game, 10 = a photograph):
+
+| Round | New | Old | New better / same / worse |
+|---|---:|---:|---|
+| 10: new look against commit e7135383 | 5.7 | 4.1 | 25 / 0 / 3 |
+| 13: breakers with height and spray against round 10's water | 5.4 | 4.8 | 13 / 15 / 0 |
+| of these, the six views with surf | 5.9 | 4.3 | 9 / 0 / 0 |
+| 17: rivers only (11 views, 33 ratings): standing waves against flat rapids | 5.1 | 3.4 | 25 / 8 / 0 |
+| 21: rivers: motion for the upscaler, steps, spray and wet stone against round 17's | 5.8 | 3.8 | 33 / 0 / 0 |
+| 22: sea, lake and falls (14 views, 42 ratings), the same two versions | 6.1 | 5.9 | 14 / 28 / 0 |
+| 23, 24: the same views with the reflection denoiser on, against round 22's: **rejected** | 5.3 | 5.7 | 19 / 11 / 45 |
+| 25: rivers: foam with relief and froth, denoiser off again, against round 22's | 5.4 | 5.4 | 9 / 22 / 2 |
+| 26: sea, lake and falls: wet sand, waterline, churned pool, against round 22's | 5.9 | 5.8 | 19 / 20 / 3 |
+
+Scores of different rounds do not compare: the same pictures get more or less beside another rival. Best are the coast from
+above, the cove, the quay and the harbour (7), weakest the falls, the lake and the surf under a low sun (5). Rounds 25 and 26 gained little: preferred where they
+differ (open beach, cove, falls, mill), hardly higher in score. It is a good game's water
+and no photograph.
+
+What still gives it away, by the judges:
+
+* Breakers begin and end abruptly and leave little white water behind; from above their foam looks combed. Whitecaps far out
+  and the wash on the sand are still flat colour.
+* Wet sand shines too little by day. Under a low sun it is a milky strip with toothed edges, and the older, narrower one was
+  preferred there (3 of 3).
+* The pool under the falls does not heave; its foam is a flat layer. The rock and the bank beside the falls are dry.
+* The sun's glitter seen from above is crumpled foil, not points: it is smaller than a pixel. The light net on the bed comes
+  and goes in patches and has one size at every depth.
+* Reflections of trees and grass crumble into green specks.
+* Banks: where water and ground meet there is no crisp line, the water fades out over them. Stones and grass under water are
+  paler than they should be.
+* Seen from eye height the passage from green to deep blue is a line.
+* Under a low sun the shadows of trees lie on shallow water as on a floor.
+* Rapids: foam is flat white without bubbles or thickness and as dense in the open as behind a stone; on the drops it is drawn
+  out like feathers. The steps are smooth folds, much alike.
+* The bowls of the fountain overflow in smooth glass domes.
 
 ## Still open
 
@@ -222,8 +399,9 @@ Not checked one by one in the engine - look here first if something seems wrong:
 
 * **Refraction, pixel animation.** `refraction_method` and `has_pixel_animation` are set by the names Unreal's Python
   gives these properties by its rules. A warning naming one of them in the build log means the name is another.
-* **Noise.** `r.Water.SingleLayer.Reflection.Denoising=1` is on because rough water reflects noisily; its cost and its
-  smearing have not been looked at.
+* **Noise.** `r.Water.SingleLayer.Reflection.Denoising=0`: the denoiser smears the ripples out of every reflection. The
+  price is grain: reflections of trees and hills break into specks. It was tried again once the water reported its motion,
+  and lost (rounds 23 and 24 below). `...Reflection.ScreenSpaceReconstruction=1` crashes Unreal 5.8 with an assertion.
 * **Cloud shadows.** The sun casts them now (`cast_cloud_shadows` in `level.py`,
   `r.Water.SingleLayerWater.SupportCloudShadow`): they darken the land as well, and on water they are computed per
   vertex, so they are coarse beyond the 5 m grid.

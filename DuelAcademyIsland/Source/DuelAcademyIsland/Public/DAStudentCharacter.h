@@ -93,6 +93,9 @@ public:
 	/** Developer harness (DATourSubsystem, -DALocomotionTest): hold "walk", "jog" or "sprint"; empty gives control back. */
 	void SetTourGait(const FString& Gait) { TourGait = Gait; }
 
+	/** Water above the soles (cm). */
+	float GetWadeDepth() const { return WadeDepth; }
+
 	/** True while the player is inside a generated interior cell (its Z is far below the island). */
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy")
 	void SetInInterior(bool bNewInInterior);
@@ -310,6 +313,10 @@ private:
 	bool bIndoors = false;
 	float IndoorTimer = 0.f;
 	/** How long the roof has been overhead: a gateway is run through, a room is walked in. */
+	/** Slope along the way (rise over run, eased) and water above the soles (cm): both slow a walker. */
+	float GroundGrade = 0.f;
+	float GroundGradeSpeed = 0.f;
+	float WadeDepth = 0.f;
 	float IndoorTime = 0.f;
 	float SwimAlpha = 0.f;
 	float FocusTimer = 0.f;

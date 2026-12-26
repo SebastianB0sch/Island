@@ -624,6 +624,23 @@ def hide_layers(body, parts, shares, log=print):
         log(f"  wardrobe: {gone} hidden faces of inner layers removed")
 
 
+LINING = "lining"                # face attribute: the inner side of a double-walled part (gloves, sleeves, boot shafts)
+
+
+def _mark_lining(obj, body, n):
+    """Mark which of the first n faces (the rest is ink) look at the skin: they cover nothing. The fit check took the
+    inner wall of a glove for its outside and pushed skin out through it. (Told by the skin's own normal: cloth that lies
+    a little under the skin still faces outwards.)"""
+    polys = obj.data.polygons
+    cen = np.array([polys[i].center[:] for i in range(n)])
+    nrm = np.array([polys[i].normal[:] for i in range(n)])
+    a, b, c = (body.co[body.tris[body.nearest(cen)[2]][:, k]] for k in range(3))
+    flag = np.zeros(len(polys), bool)
+    flag[:n] = (np.cross(b - a, c - a) * nrm).sum(1) < 0.0
+    at = obj.data.attributes.new(LINING, "BOOLEAN", "FACE")
+    at.data.foreach_set("value", flag)
+
+
 def _delete_faces(me, pick):
     """Delete the faces pick(bmesh face) accepts (and the vertices only they used)."""
     import bmesh
@@ -749,6 +766,7 @@ def build(arm, meshes, body_obj, rig, entry, key, log=print):
     parts = [p for p in parts if p.f]
     line = entry.get("outline", 0.0022) * 1.15
     obj = AM.assemble(OBJECT_NAME, parts, arm, preview_material, outline=line, log=None)
+    _mark_lining(obj, body, sum(len(p.f) for p in parts))
     meshes.append(obj)
     log(f"  wardrobe: {key}: {len(parts)} parts, {sum(p.tris() for p in parts)} tris, "
         f"hem chains {sorted(kit.cloth_prefixes) or '-'}")

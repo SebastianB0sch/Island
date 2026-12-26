@@ -196,6 +196,17 @@ int main(int argc, char** argv) {
       Off = std::max(Off, std::fabs(Turner.Move.MaxWalkSpeed - Turner.JogSpeed * (std::fabs(Way) < 45 ? 1.0 : 0.35)));
     }
     Check("speed kept in a turn off the rule (cm/s)", Off, 0.5);
+    // up a hill of 20 degrees at 0.71 of the jog, down it at 0.87, waist-deep in water at 0.42; level again: the full jog
+    double Hill = 0;
+    struct FCase { double X, Water, Share; };      // the ground's normal along the way, cm of water, share of the jog
+    for (const FCase& Q : {FCase{-0.342, 0, 0.714}, FCase{0.342, 0, 0.871}, FCase{0, 95, 0.42}, FCase{0, 0, 1.0}}) {
+      static ADAStudentCharacter Walker; static bool Once = (Walker.Setup(), true); (void)Once;
+      Walker.Last = FVector(1, 0, 0); Walker.WadeDepth = (float)Q.Water; Walker.Move.CurrentFloor.bBlockingHit = true;
+      Walker.Move.CurrentFloor.HitResult.ImpactNormal = FVector(Q.X, 0, std::sqrt(1 - Q.X * Q.X));
+      for (int i = 0; i < 200; ++i) Walker.UpdateFootPace(Walker.Move, (float)Dt * 2);
+      Hill = std::max(Hill, std::fabs(Walker.Move.MaxWalkSpeed / Walker.JogSpeed - Q.Share));
+    }
+    Check("pace on hills and in water off the rule (share)", Hill, 0.01);
   }
   if (!Course || Length > 25) Check("seconds between blinks", Length / std::max(Blinks, 0.01), 8);
   if (Scene == 1) Check("the mouth stays shut while talking (1 = shut)", 1 - Mouth, 0.7);

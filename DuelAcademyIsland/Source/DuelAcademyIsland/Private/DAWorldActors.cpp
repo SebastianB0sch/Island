@@ -232,7 +232,8 @@ void ADAEmitter::BeginPlay()
 		Color = FLinearColor(0.22f, 0.21f, 0.21f);
 		break;
 	case EDAEmitterKind::Mist:
-		Count = 14; Lifetime = 5.5f; Rise = 70.f * S; Spread = 240.f * S; BaseSize = 1.0f * S; MaxOpacity = 0.38f;
+		Count = 14; Lifetime = 5.5f; Rise = 70.f * S; Spread = 240.f * S; BaseSize = 1.0f * S; MaxOpacity = 0.26f;
+		Color = FLinearColor(0.74f, 0.87f, 1.f);   // cooler than white: in the warm sun white puffs looked like dust
 		break;
 	case EDAEmitterKind::Sparks:
 		Count = 20; Lifetime = 1.6f; Rise = 500.f * S; Spread = 120.f * S; BaseSize = 0.08f * S; MaxOpacity = 1.f;
@@ -264,7 +265,7 @@ void ADAEmitter::BeginPlay()
 		const int32 Splash = FMath::Clamp(Stream / 3, 6, 36);
 		FirstSplash = NextSplash = Stream;
 		Count = Stream + Splash;
-		Rise = 22.f * S; Spread = 30.f * S; BaseSize = 0.05f * S; MaxOpacity = 0.9f;
+		Rise = 22.f * S; Spread = 30.f * S; BaseSize = 0.034f * S; MaxOpacity = 0.75f;   // (5 cm drops looked like pellets)
 		Color = FLinearColor(0.92f, 0.97f, 1.f);
 		break;
 	}
@@ -313,13 +314,13 @@ void ADAEmitter::BeginPlay()
 
 FTransform ADAEmitter::DropletTransform(const FVector& Pos, const FVector& Vel, float Size, float StretchPerSpeed)
 {
-	// A falling drop reads as a short streak: stretch the sphere along its velocity (up to 4x at speed).
+	// A falling drop reads as a short streak: stretch the sphere along its velocity (up to 5x at speed).
 	const float Speed = static_cast<float>(Vel.Size());
 	if (Speed < 1.f || StretchPerSpeed <= 0.f)
 	{
 		return FTransform(FQuat::Identity, Pos, FVector(Size));
 	}
-	const float Stretch = 1.f + FMath::Min(Speed * StretchPerSpeed, 3.f);
+	const float Stretch = 1.f + FMath::Min(Speed * StretchPerSpeed, 4.f);
 	return FTransform(FRotationMatrix::MakeFromX(Vel).ToQuat(), Pos, FVector(Size * Stretch, Size, Size));
 }
 
@@ -349,7 +350,7 @@ void ADAEmitter::RespawnJet(FPuff& P, bool bInitial)
 	P.Life = FMath::Clamp(Disc > 0.f ? (Vz + FMath::Sqrt(Disc)) / Gravity : JetFlightTime, 0.1f, 8.f);
 	P.Age = bInitial ? Rng.FRandRange(0.f, P.Life) : 0.f;
 	P.bIdle = false;
-	P.Size0 = BaseSize * Rng.FRandRange(0.65f, 1.1f);
+	P.Size0 = BaseSize * FMath::Lerp(0.35f, 1.25f, FMath::Square(Rng.FRand()));   // many fine drops, a few big ones
 	P.Size1 = P.Size0 * 0.7f;
 }
 
@@ -539,7 +540,7 @@ void ADAEmitter::Tick(float DeltaSeconds)
 			// Stream: solid from the nozzle on, thinning out just before it lands. Splash: fades as it hops.
 			const float Opacity = P.bSplash ? MaxOpacity * 0.8f * (1.f - T)
 				: MaxOpacity * FMath::Min(1.f, T * 20.f) * FMath::Min(1.f, (1.f - T) * 8.f + 0.35f);
-			Transforms[i] = DropletTransform(Pos, Vel, Size, P.bSplash ? 0.002f : 0.004f);
+			Transforms[i] = DropletTransform(Pos, Vel, Size, P.bSplash ? 0.003f : 0.007f);
 			Puffs->SetCustomDataValue(i, 0, Opacity, false);
 		}
 		Puffs->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);

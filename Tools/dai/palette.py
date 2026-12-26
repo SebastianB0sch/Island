@@ -40,6 +40,8 @@ RIVER_PARAMS and TERRAIN_PARAMS in duel_academy/materials.py name it, Docs/WATER
   streaks          how much the wind tears a whitecap into streaks (0 = solid patches)
   variety, surf    how much whitecaps differ in size; how steep the breakers on an open beach are (0 = foam only)
   rapids_cover     (rivers) how much of a rapid is foam (1 = closed white)
+  rapids_air       (rivers) how cloudy the water of a rapid is (0 = as clear as the pools)
+  responsive       how far the temporal upscaler distrusts old frames of this water (0 smears, 0.5, above that grain)
   trail_fade1, trail_fade2, foam_color   how much of that foam is left after 0.8 s and 2 s; the linear colour of foam
   shore_speed, shore_wobble        the wash: per second, and how unevenly it arrives along the coast
   swash_reach, swash_foam          (M_Terrain) the wash running up the beach
@@ -172,21 +174,22 @@ MATERIALS = {
     # Clear tropical water over sand: of the light, 1.5 m of it leave (0.28, 0.67, 0.73), 4.5 m (0.02, 0.30, 0.39),
     # 15 m almost nothing. ripples: a wind of 8 m/s
     "M_Ocean":          dict(kind="water", color=_c(0.05, 0.35, 0.50), rough=0.05, detail=None, waves="ocean",
-                             mask=True, shore=True, foam=0.9, crest=0.75, crest_start=1.06, gusts=2.2, trail=1.0, crest_glow=1.5, wind=100.0,
+                             mask=True, shore=True, foam=0.9, crest=0.75, crest_start=1.16, gusts=0.8, variety=0.7, trail=1.0, crest_glow=1.5, wind=100.0,
                              scatter=(0.0013, 0.0327, 0.0547), absorb=(0.4187, 0.1023, 0.0503), shallow_absorb=0.95,
                              ripples=(0.076, 0.080, 0.097, 0.119, 0.076),
                              shore_bands=3.0, shore_reach=0.65),
-    # a little greener, and the bed is gone at 5 - 6 m; a light breeze (2.5 m/s)
+    # a little greener, and the bed is gone at 5 - 6 m; a light breeze (2.5 m/s, with M and S
+    # raised by hand: larger smooth patches mirrored the grass as flat green blots)
     "M_LakeWater":      dict(kind="water", color=_c(0.10, 0.45, 0.45), rough=0.05, detail=None, waves="lake",
-                             mask=True, shore=True, foam=0.25, crest=0.0, trail=0.0, crest_glow=0.0, wind=205.0,
-                             scatter=(0.0050, 0.052, 0.068), absorb=(0.543, 0.138, 0.140),
-                             ripples=(0.049, 0.052, 0.063, 0.077, 0.0), rough_max=0.30, shore_reach=0.15, shore_rim=0.02),
+                             mask=True, shore=True, foam=0.45, crest=0.0, trail=0.0, crest_glow=0.0, wind=205.0,
+                             scatter=(0.0036, 0.034, 0.041), absorb=(0.543, 0.156, 0.163),
+                             ripples=(0.018, 0.022, 0.030, 0.045, 0.0), rough_max=0.30, shore_reach=0.15, shore_rim=0.02),
     # rivers, the creek and the ponds: flows along +V of UV0 (terrain_mesh.river_surface); clear over its bed
     "M_River":          dict(kind="river", color=_c(0.12, 0.42, 0.40), rough=0.05, detail=None, flow=0.9,
-                             foam=0.8, wave_strength=0.55, turbidity=1.8, scatter=(0.008, 0.048, 0.053),
-                             absorb=(0.392, 0.112, 0.137)),
+                             foam=0.8, wave_strength=0.15, rough_max=0.11, turbidity=1.3, scatter=(0.010, 0.030, 0.023),
+                             absorb=(0.400, 0.170, 0.270)),
     "M_Lava":           dict(kind="lava", color=_c(1.00, 0.35, 0.05), strength=40.0),
-    "M_Waterfall":      dict(kind="waterfall", color=_c(0.85, 0.95, 1.00), opacity=0.92, base=0.5),
+    "M_Waterfall":      dict(kind="waterfall", color=_c(0.85, 0.95, 1.00), opacity=0.95, base=0.72),
     # fountains (assets/fountain.py): clear pools with small quick ripples, streaming sheets and jets, foam
     "M_FountainWater":  dict(kind="pool", color=_c(0.16, 0.60, 0.68), rough=0.03, detail=None, turbidity=2.5,
                              wave_scale=0.0045, wave_speed=6.0, wave_strength=0.5, ripple=0.8, ripple_scale=1.1,
@@ -194,11 +197,18 @@ MATERIALS = {
     "M_FountainFall":   dict(kind="flow", color=_c(0.86, 0.95, 1.00), opacity=0.55, flow=2.4, streak=1.6,
                              stretch=4.0, base=0.22, contrast=1.8, sparkle=0.5, wobble=1.0),
     "M_FountainJet":    dict(kind="flow", color=_c(0.92, 0.97, 1.00), opacity=0.7, flow=-3.0, streak=3.0,
-                             stretch=3.0, base=0.4, contrast=1.4, sparkle=0.7, wobble=0.5),
+                             stretch=3.0, base=0.25, contrast=1.9, sparkle=0.7, wobble=0.5, breakup=0.6, clump=22.0,
+                             neck=1.4),
+    # ... and on its way down, where a jet comes apart
+    "M_FountainJetFall": dict(kind="flow", color=_c(0.92, 0.97, 1.00), opacity=0.7, flow=3.0, streak=3.0,
+                             stretch=3.0, base=0.08, contrast=2.2, sparkle=0.7, wobble=0.6, breakup=1.0, clump=26.0,
+                             neck=2.3),
     "M_FountainFoam":   dict(kind="flow", color=_c(0.96, 0.98, 1.00), opacity=0.65, flow=0.0, foam_scale=1.2,
                              foam_speed=1.0, base=0.0, contrast=2.2, sparkle=0.3, wobble=0.0),
     "M_Hologram":       dict(kind="hologram", color=_c(0.30, 0.90, 1.00), strength=6.0),
     "M_CardBack":       dict(kind="emissive", color=_c(0.65, 0.40, 0.18), strength=2.5, texture="T_CardBack"),
+    "M_SurfSpray":      dict(kind="surfspray", color=_c(0.93, 0.97, 1.00), opacity=0.8),
+    "M_RapidSpray":     dict(kind="rapidspray", color=_c(0.93, 0.97, 1.00), opacity=0.7),
     "M_Smoke":          dict(kind="smoke", color=_c(0.55, 0.55, 0.57), opacity=0.5),
     "M_Steam":          dict(kind="smoke", color=_c(0.95, 0.95, 0.97), opacity=0.35),
     "M_LampGlow":       dict(kind="emissive", color=_c(1.00, 0.85, 0.55), strength=15.0),

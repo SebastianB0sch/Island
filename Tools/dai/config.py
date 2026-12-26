@@ -166,10 +166,26 @@ VOLCANO_VIEW = (850.0, 690.0)  # viewpoint at the end of the volcano trail (foot
 VOLCANO_VIEW_YAW = math.degrees(math.atan2(700.0 - 690.0, 720.0 - 850.0))   # facing the crater
 CRATER_DEPTH = 40.0           # floor is this far below the rim (rim is measured)
 HARBOR_RECT = (60.0, -1066.0, 235.0, 60.0)   # cx, cy, half-x, half-y of the flat quay
+
+# Turf let into the paved pads (x0, x1, y0, y1): a quay paved from end to end was four hectares of bare stone.
+LAWNS = [
+    (-186.0, -128.0, -1026.0, -985.0),          # harbour: west green
+    (-106.0, 26.0, -1027.0, -985.0),            # behind the warehouses
+    (68.0, 172.0, -1026.0, -985.0),             # behind the terminal
+    (126.0, 156.0, -1098.0, -1044.0),           # beside the terminal
+    (215.0, 298.0, -1102.0, -1022.0),           # the sea garden in the east
+]
+# Paving round a building whose pad is turf (as pad_specs), and the footways that lead to it: (points, width in m)
+APRONS = [dict(center=(695.3, -735.8), r=(57.0, 40.0), yaw=-67.0, falloff=2.5, shape="rect")]        # gym and court
+FOOTWAYS = [([(628.0, -746.0), (668.0, -728.0)], 9.0), ([(718.0, -654.0), (702.0, -684.0)], 3.2),
+            ([(-60.0, -1030.0), (-60.0, -984.0)], 3.0), ([(120.0, -1030.0), (120.0, -988.0)], 3.0),
+            ([(212.0, -1062.0), (301.0, -1062.0)], 3.0), ([(256.0, -1106.0), (256.0, -1018.0)], 3.0)]
 # x0, x1, y0, y1 dredged flat to HARBOR_DEPTH: right up to the quay face (the south edge of HARBOR_RECT), whose
 # wall reaches 1 m below that bed; the pier's piles stand on it
 HARBOR_BASIN = (-250.0, 420.0, -1420.0, -1126.0)
 HARBOR_DEPTH = -12.0
+# where boats lie at a pier on a beach: the sea bed keeps its depth there (terrain.foreshore); x, y
+MOORINGS = ((675.0, -926.0),)       # the pier of Fishers' Cove
 SEA_STACKS = [(-1300.0, 60.0, 22.0, 34.0), (-1265.0, -95.0, 16.0, 26.0), (-1350.0, 210.0, 26.0, 42.0),
               (-1215.0, -455.0, 14.0, 22.0), (-990.0, 1010.0, 20.0, 30.0), (420.0, 1390.0, 18.0, 28.0)]
 

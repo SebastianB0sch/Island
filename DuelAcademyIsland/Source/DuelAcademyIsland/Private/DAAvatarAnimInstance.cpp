@@ -924,6 +924,8 @@ namespace DABodyIK
 		float EyePitch = 0.f;
 		/** Extra breath, 0 .. 1. */
 		float Breath = 0.f;
+		/** Forward lean of the back on a slope (degrees); the head stays up. */
+		float Lean = 0.f;
 	};
 
 	struct FUpperState
@@ -934,6 +936,10 @@ namespace DABodyIK
 		bool bHave = false;
 	};
 
+	/** The lean of the back after spine_01, spine_02 and spine_03 (share), and what the neck and the head take back. */
+	constexpr float LeanTotal[3] = { 0.45f, 0.75f, 1.f };
+	constexpr float NeckBack = 0.4f;
+	constexpr float HeadBack = 0.5f;
 	constexpr float ChestShare = 0.14f;
 	constexpr float NeckShare = 0.36f;
 	/** VRM eyes: the iris slides over a flat face, so a small turn of the eye bone reads as a wide glance. */
@@ -968,6 +974,34 @@ namespace DABodyIK
 		const FCompactPoseBoneIndex Chest(Rig.Spine[2]);
 		const FCompactPoseBoneIndex NeckBone(Rig.Neck);
 		const FCompactPoseBoneIndex HeadBone(Rig.Head);
+		const bool bLean = !bPosed && FMath::Abs(In.Lean) > 0.05f;
+		FQuat NeckUp = FQuat::Identity;
+		FQuat HeadUp = FQuat::Identity;
+		if (bLean)
+		{
+			// (the spine may have been posed with the feet already: bent from where it is, not composed from Local)
+			FTransform Was[3];
+			for (int32 i = 0; i < 3; ++i)
+			{
+				Was[i] = CS.GetComponentSpaceTransform(FCompactPoseBoneIndex(Rig.Spine[i]));
+			}
+			FVector At = Was[0].GetLocation();
+			FQuat Below = FQuat::Identity;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				if (i > 0)
+				{
+					At = At + Below.RotateVector(Was[i].GetLocation() - Was[i - 1].GetLocation());
+				}
+				Below = DARiderIK::Bend(In.Lean * LeanTotal[i], 0.f);
+				FTransform T = Was[i];
+				T.SetLocation(At);
+				T.SetRotation((Below * Was[i].GetRotation()).GetNormalized());
+				CS.SetComponentSpaceTransform(FCompactPoseBoneIndex(Rig.Spine[i]), T);
+			}
+			NeckUp = DARiderIK::Bend(-In.Lean * NeckBack, 0.f);
+			HeadUp = DARiderIK::Bend(-In.Lean * HeadBack, 0.f);
+		}
 		const FTransform Chest0 = CS.GetComponentSpaceTransform(Chest);
 		const bool bBreath = !bPosed && In.Breath > 0.002f;
 		const bool bLook = !bPosed && In.HeadWeight > 0.002f;
@@ -983,7 +1017,9 @@ namespace DABodyIK
 		else
 		{
 			Neck = Local[NeckBone] * Chest0;
+			Neck.SetRotation((NeckUp * Neck.GetRotation()).GetNormalized());
 			Head = Local[HeadBone] * Neck;
+			Head.SetRotation((HeadUp * Head.GetRotation()).GetNormalized());
 		}
 		{
 			float Yaw, Pitch;
@@ -998,7 +1034,7 @@ namespace DABodyIK
 			State.MeanYaw += (Yaw - State.MeanYaw) * A;
 			State.MeanPitch += (Pitch - State.MeanPitch) * A;
 		}
-		if (bBreath || bLook)
+		if (bBreath || bLook || bLean)
 		{
 			const float W = HeadWeight;
 			const FVector From = Direction(State.MeanYaw, State.MeanPitch);
@@ -1017,9 +1053,9 @@ namespace DABodyIK
 				CS.SetComponentSpaceTransform(B, T);
 			}
 			Neck = Local[NeckBone] * C;
-			Neck.SetRotation((Lift.Inverse() * FQuat::Slerp(FQuat::Identity, Look, NeckShare) * Neck.GetRotation()).GetNormalized());
+			Neck.SetRotation((Lift.Inverse() * FQuat::Slerp(FQuat::Identity, Look, NeckShare) * NeckUp * Neck.GetRotation()).GetNormalized());
 			Head = Local[HeadBone] * Neck;
-			Head.SetRotation((FQuat::Slerp(FQuat::Identity, Look, 1.f - ChestShare - NeckShare) * Head.GetRotation()).GetNormalized());
+			Head.SetRotation((FQuat::Slerp(FQuat::Identity, Look, 1.f - ChestShare - NeckShare) * HeadUp * Head.GetRotation()).GetNormalized());
 			CS.SetComponentSpaceTransform(NeckBone, Neck);
 			CS.SetComponentSpaceTransform(HeadBone, Head);
 		}
@@ -2496,6 +2532,7 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Proxy.Upper.HeadWeight = Gaze.HeadWeight * LookScale * (1.f - RiderAlpha);
 		Proxy.Upper.EyeYaw = Gaze.EyeYaw;
 		Proxy.Upper.EyePitch = Gaze.EyePitch;
+		Proxy.Upper.Lean = SlopeLean * (1.f - RiderAlpha);
 		// what tires is the fastest gait: with a sprint to go to, the run below it is an easy jog
 		const float EasySpeed = bCanSprint ? RunGroundSpeed * DALiving::FExertion::JogShare : WalkGroundSpeed;
 		const float HardSpeed = bCanSprint ? SprintGroundSpeed : RunGroundSpeed;

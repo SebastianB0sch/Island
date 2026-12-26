@@ -8,6 +8,7 @@
 #include "DACardDatabase.h"
 #include "DAHUD.h"
 #include "DAIslandSubsystem.h"
+#include "DALivingMotion.h"
 #include "DAStorySubsystem.h"
 #include "DAStudentCharacter.h"
 #include "Engine/World.h"
@@ -302,7 +303,9 @@ bool ADAStudentNPC::WalkTowards(const FVector& Dir, float DeltaSeconds)
 		return false;
 	}
 	bTurning = false;
-	AddMovementInput(Dir, FMath::Max(0.3f, FMath::Cos(FMath::DegreesToRadians(Off))));
+	const FFindFloorResult& Floor = GetCharacterMovement()->CurrentFloor;
+	const float Hill = Floor.bBlockingHit ? DALiving::SlopePace(DALiving::GradeAlong(Floor.HitResult.ImpactNormal, Dir)) : 1.f;
+	AddMovementInput(Dir, FMath::Max(0.3f, FMath::Cos(FMath::DegreesToRadians(Off)) * Hill));
 	return true;
 }
 

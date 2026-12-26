@@ -293,6 +293,8 @@ private:
 	float LeanForward = 0.f;
 	float LeanSideSpeed = 0.f;
 	float LeanForwardSpeed = 0.f;
+	float LeanSlope = 0.f;
+	float LeanSlopeSpeed = 0.f;
 	float LastYaw = 0.f;
 	float LastGroundSpeed = 0.f;
 	bool bHasLastYaw = false;

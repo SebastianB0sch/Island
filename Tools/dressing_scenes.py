@@ -165,9 +165,9 @@ scene("forest", "shrine offerings", 703, 347, -142, "StoneLantern@-1.6,0 StoneLa
 scene("forest", "woodcutters", 462.1, 136.1, 5, "LogPile@0,0 LogPile@.3,2.7,6 Stump_A@-2.7,-.4 Int_Lantern@-2.7,-.4^.54 Stump_A@2.9,-1.6,60*.9 HandCart@4.6,1.6,70 Driftwood_A@-3.4,2.6,70",
       [who("Isao Takagi", (-1.4, -1.5, 20), M, "white", GREY, "I only take what fell. The forest keeps the count, and so do I.",
            "Hear that? Then it is a bird. Hear nothing? Then walk faster.", "The dorm stoves eat a cart a week. The red one eats two.", scale=1.04)])
-scene("forest", "scout camp", 560.2, 94, -25, "Fire@0,0 Stump_A@-1.9,.8,30*.8 Stump_A@1.8,1,80*.8 PicnicBlanket@.2,3.3,4 Crate@2.7,3,14 Int_Lantern@2.7,3^.96 Int_Boots@-1.8,3.4,30")
+scene("forest", "scout camp", 561.8, 94, -50, "Fire@0,0 Stump_A@-1.9,.8,30*.8 Stump_A@1.8,1,80*.8 PicnicBlanket@.2,3.3,4 Crate@2.7,3,14 Int_Lantern@2.7,3^.96 Int_Boots@-1.8,3.4,30")
 scene("forest", "bug collectors' stump", 677, 270, 0, "Stump_A@0,0 Int_Magnifier@0,.1,90^.54 Int_Basket@1.2,.2,20 Crate@-1.6,.6,18 Int_Books@-1.6,.6,30^.96")
-scene("forest", "fallen giant", 520, 30, 60, "Driftwood_A@0,0,5*1.3 Stump_A@4.2,.3 Cairn@-4,-.4*.8 Fern_A@1.2,1.6 Fern_A@-1.6,1.5*.8")
+scene("forest", "fallen giant", 520, 30, 85, "Driftwood_A@0,0,5*1.3 Stump_A@4.2,.3 Cairn@-4,-.4*.8 Fern_A@1.2,1.6 Fern_A@-1.6,1.5*.8")
 
 # ------------------------------------------------------------------ Millbrook: flour, hay and washing lines
 scene("millbrook", "washing between the houses", 384, 42, 180, "LaundryLine@0,0 Int_Basket@1.7,-1.5,20 Int_FoldingStool@-1.6,-1.6,10")
@@ -207,7 +207,7 @@ scene("cliffs", "cliff picnic", -894, 280, 180, "PicnicBlanket@0,0 Int_Basket@1.
 scene("cliffs", "cairns", -1078, 128, -90, "Cairn@0,0 Cairn@1.9,.8*.7 Cairn@-1.4,1.6*.55")
 
 # ------------------------------------------------------------------ volcano: a survey and a hard climb
-scene("volcano", "survey camp", 932.7, 522.9, -168, "Crate@0,0,10 Int_Laptop@0,0,190^.96 Crate@1.5,.4,-8 Barrel@-1.4,.5 Int_Boots@.4,-1.2,20 Telescope@-2.9,-.6 Int_Toolbox@2.6,-.4,20",
+scene("volcano", "survey camp", 933.5, 522.9, -168, "Crate@0,0,10 Int_Laptop@0,0,190^.96 Crate@1.5,.4,-8 Barrel@-1.4,.5 Int_Boots@.4,-1.2,20 Telescope@-2.9,-.6 Int_Toolbox@2.6,-.4,20",
       [who("Professor Kuroda", (.2, 1.4, 0), M, "white", GREY, "The mountain hums in B flat. When it changes key, we leave.",
            "My instruments say safe. My eyebrows remember otherwise.", "Sample forty-one. Warm, black and slightly offended.", scale=1.03)])
 scene("volcano", "hikers' stumps", 1063.4, 618.2, 75, "Stump_A@0,0*.8 Stump_A@1.7,.7,50*.8 Int_Lantern@.9,1.6 Cairn@-1.9,.6*.9")
@@ -238,10 +238,10 @@ scene("lake", "angler", 32.3, 616.9, -168, "FishingRod@0,0 Int_FoldingStool@1.2,
       [who("Heizo Nomura", (-.5, 1.3, 0), M, "white", GREY, "The big one is called Chancellor. He also never comes when called.",
            "Lake fish are patient. They were here before the school.", "Cast, wait, wait, lose. Good training for you lot.")])
 scene("lake", "north shore table", 130, 945, 0, "PicnicTable@0,0 Int_Chess@0,.2,90^.75 FlowerBush_White@2.2,1*.8")
-scene("lake", "south shore table", 92.5, 610.3, 168, "PicnicTable@0,0,20 Int_Basket@0,.3,20^.75 TrashBin@2.3,.8 Bench@-3.6,.6,12")
+scene("lake", "south shore table", 93.1, 613.5, 168, "PicnicTable@0,0,20 Int_Basket@0,.3,20^.75 TrashBin@2.3,.8 Bench@-3.6,.6,12")
 scene("lake", "quiet corner", -27, 885.6, -135, "Bench@-1.7,0,-12 Bench@1.7,0,12 StoneLantern@0,.4 StoneLantern@3.6,.1 FlowerBush_Blue@-3.6,.4*.8 FlowerBush_Blue@-4.6,.1*.7 FlowerBush_Blue@.1,1.6*.9")
 scene("lake", "canoe landing", -78, 752, 90, "BeachedBoat@0,0,80 Int_LifeJacket@2.2,.6 Crate@-2,1.4,14 Stump_A@2.7,2.2*.8")
-scene("lake", "arrival bench", -131, 716, 65, "Bench@0,0 StoneLantern@-1.6,.3 FlowerBush_Blue@1.9,.4*.8 PicnicBlanket@.4,-3.6,8")
+scene("lake", "arrival bench", -131, 716, 40, "Bench@0,0 StoneLantern@-1.6,.3 FlowerBush_Blue@1.9,.4*.8 PicnicBlanket@.4,-3.6,8")
 scene("lake", "shore cairns", -84, 790, 80, "Cairn@0,0 Cairn@1.7,.6*.7 Driftwood_A@-3,.4,12*.7")
 
 # ------------------------------------------------------------------ along the roads
@@ -265,12 +265,12 @@ scene("to_girls", "lake view table", -81.9, 418.4, -77, "PicnicTable@0,0,14 Int_
 scene("to_girls", "ribbon tubs", -128.8, 571.8, 102, "FlowerTub@0,0 FlowerTub@1.4,.3*.8 Bench@-2.2,.3,-8")
 scene("to_girls", "sketching spot", -144.3, 711.3, -81, "Int_FoldingStool@0,0 Crate@1.1,.4,10 Int_Postcards@1.1,.4,8^.96 PicnicBlanket@-2.4,.8,-10")
 scene("to_abandoned", "last lantern", 720.9, -55.5, -1, "StoneLantern@0,0 Cairn@1.5,.4*.7 Driftwood_A@-2.9,1,10*.8")
-scene("to_abandoned", "woodland camp", 463.1, -21.3, 167, "Fire@0,0 Stump_A@-1.8,.9,20*.8 Stump_A@1.8,.7,50*.8 LogPile@.6,4,4")
+scene("to_abandoned", "woodland camp", 463.9, -21.3, 179, "Fire@0,0 Stump_A@-1.8,.9,20*.8 Stump_A@1.8,.7,50*.8 LogPile@.6,4,4")
 scene("to_abandoned", "trail head", 243.3, 43.9, 171, "NoticeBoard@0,0 Bench@2.7,.4,-10 TrashBin@-1.8,.2")
 scene("to_abandoned", "warning on the road", 820.9, -65.9, -166, "Barricade@0,0,-10 Int_Lantern@1.8,.2 Crate@-2.1,.5,24")
 scene("to_gym", "joggers' stop", 271.5, -968.5, 30, "Bench@0,0 Int_Bucket@1.4,.1 Crate@2.3,.4,10 Int_Ball@-1.6,-.2")
 scene("to_gym", "hurdles", 413.5, -893.9, -146, "HayBales@-3,0 HayBales@0,.3,4 HayBales@3,0,-5 Int_BaseballBat@4.8,.2")
-scene("to_gym", "sea picnic", 540.3, -807.6, -158, "PicnicBlanket@0,0 BeachUmbrella@1.8,.8 Int_Basket@-1.5,.3,20 FlowerBush_Yellow@3.4,1.3*.8")
+scene("to_gym", "sea picnic", 543.5, -807.6, -146, "PicnicBlanket@0,0 BeachUmbrella@1.8,.8 Int_Basket@-1.5,.3,20 FlowerBush_Yellow@3.4,1.3*.8")
 scene("to_springs", "coast bench", 877.4, -455.8, -128, "Bench@0,0 FlowerBush_White@1.9,.4*.8 FlowerBush_White@-1.9,.6*.7 FlowerBush_Yellow@2.9,1*.7")
 scene("to_springs", "travellers' table", 961.3, -271.7, 41, "PicnicTable@0,0 StoneLantern@2.1,.7 Int_Suitcase@-2,.6,70")
 scene("to_springs", "creek stumps", 1033.8, -81.2, -99, "Stump_A@0,0*.8 Stump_A@1.7,.6,40*.75 Stump_A@-1.6,.8,80*.85 Int_Lantern@.7,1.5")
@@ -281,7 +281,7 @@ scene("forest_trail", "mushroom pickers", 588.1, 96.8, 178, "Int_Basket@0,0,10 I
 scene("forest_trail", "ranger's bench", 336.3, 322.3, -88, "Bench@0,0 LogPile@3.2,1,8 Int_Lantern@-1.4,.1")
 scene("forest_trail", "lakeward stones", 235.0, 514.7, 118, "Cairn@0,0 Cairn@1.6,.6*.6 FlowerBush_Blue@-1.8,.6*.7")
 scene("to_cliffs", "windbreak", -758.7, 378.5, -149, "HayBales@0,0 Bench@-3,.2,-10 Fence_Wood@.4,1.8")
-scene("to_cliffs", "kite meadow", -902.4, 287.8, 38, "PicnicBlanket@0,0 Int_Ball@1.9,-.3 FlowerBush_Yellow@-2.2,.8*.8 Stump_A@2.4,1.3*.75")
+scene("to_cliffs", "kite meadow", -901.6, 287.8, 50, "PicnicBlanket@0,0 Int_Ball@1.9,-.3 FlowerBush_Yellow@-2.2,.8*.8 Stump_A@2.4,1.3*.75")
 scene("to_cliffs", "lantern before the cliffs", -996.2, 197.2, -140, "StoneLantern@0,0 Bench@1.9,.4,-6 Cairn@-1.6,.5*.6")
 scene("to_heliport", "freight verge", -103.6, -930.9, -93, "Barrel@0,0 Barrel@.8,.2 Crate@2.1,.3,12 Crate@3.5,.5,-10 PalletSacks@-1.8,.5,14")
 scene("pond_lane", "village sign", 94.0, -506.0, -107, "NoticeBoard@0,0 FlowerTub@1.9,.2 HayBales@-3.2,.8,8")
@@ -314,8 +314,92 @@ scene("gym", "agility course", 676, -640, 180, "HayBales@-5,0,90 HayBales@-1.6,.
 scene("gym", "referee's table", 650, -632, 180, "Int_CafeTable@0,0 Int_Clipboard@0,0,10^.5 Int_PlasticChair@0,1 Int_PlasticChair@1.3,1.1,12 NoticeBoard@-3,1.2,-10")
 scene("gym", "supporters' corner", 758, -742, -80, "Bench@0,0 HayBales@3.2,.4,-10 Int_Basket@-1.7,.1,20 BeachUmbrella@-2.8,.9")
 
+# ------------------------------------------------------------------ the open paving: a freight yard, a market street
+# and a waiting garden on the quay, a training ground round the gym. From a distance the two were empty stone.
+scene("harbor", "container row west", -96, -1096, 0, "Container_Blue@0,0,2 Container_Red@0,3.4,-1 Container_Yellow@.2,6.8,1 Barrel@4.3,.4 Barrel@4.4,1.3 Barricade@5.4,4,86")
+scene("harbor", "container row middle", -62, -1082, 90, "Container_Yellow@0,0,-1 Container_Blue@.3,3.4,2 Crate@4.6,.6,8 Crate@4.7,.5,28^.96 PalletSacks@4.8,2.6,-6")
+scene("harbor", "tally office", -44, -1072, 180, "Int_CafeTable@0,0 Int_Clipboard@0,0,14^.5 Int_FoldingStool@.1,1.1,4 Crate@-2.2,.5,12 Int_HandTruck@2.6,.7,-20 Barricade@4.6,.4,8 Barricade@-4.6,.4,-6",
+      [who("Kanji Morioka", (1.1, 1.5, 0), M, "white", BLACK, "Forty crates in, thirty-nine on the list. It is always the cards.",
+           "Mind the crane. It minds nobody.", "Sign here. No, that is the shrimp.", scale=1.03)])
+scene("harbor", "crane spares", 10, -1078, 0, "PalletSacks@0,0,4 PalletSacks@2.2,.3,-7 LogPile@-4,.5,4 RopeCoil@4.4,.2,60 RopeCoil@6.2,.8,10 Int_Toolbox@5.1,-1.2,30")
+scene("harbor", "market street fruit", 62, -1048, 90, "MarketStall_Fruit@0,0 Crate@3.1,.5,9 Int_Basket@3.1,.5,30^.96 Crate@-3.2,.7,-12 FlowerTub@4.9,.2",
+      [who("Natsu Oda", (.1, 1.5, 0), F, "white", BROWN, "Peaches from the ferry, plums from the hill behind Ra.",
+           "Take one for the road up. It is longer than it looks from the deck.", "A Slifer paid me in fusion material once. It was a plum.")])
+scene("harbor", "market street bread", 62, -1058, 90, "MarketStall_Bread@0,0 Crate@-3.1,.4,6 Int_Basket@-3.1,.4,-16^.96 TrashBin@3.2,.2 PalletSacks@-5,.9,14")
+scene("harbor", "market tables", 52, -1052, 0, "BeachUmbrella@0,0 Int_CafeTable@0,-1.1 Int_CafeChair@-1.1,-1,85 Int_CafeChair@1.1,-1.2,-95 BeachUmbrella@0,-5.2,30 Int_CafeTable@0,-6.3 Int_TeaSet@0,-6.3,20^.5 Int_CafeChair@-1.1,-6.4,92 Int_CafeChair@1.1,-6.2,-88")
+scene("harbor", "waiting garden north", 74, -1030, 0, "FlowerTub@-6,0 Bench@-3.6,0,2 FlowerTub@-1.2,0*1.1 Bench@1.2,0,-2 FlowerTub@3.6,0 Bench@6,0,3 FlowerTub@8.4,0*1.1")
+scene("harbor", "waiting garden south", 62, -1075, 180, "FlowerTub@-5,0*1.1 Bench@-2.6,.1,-3 FlowerTub@0,0 Bench@2.6,.1,3 FlowerTub@5,0*1.1 Int_Suitcase@-4,-.9,30")
+scene("harbor", "chandler's corner", 20, -1064, 0, "NetRack@0,0,4 Int_Lifebuoy@3.5,.1 Int_LifeJacket@4.2,.3,20 Crate@5.4,.3,10 RopeCoil@7,.2,40 Buoy@8.8,.6 Barrel@-3.4,.3")
+scene("harbor", "boat on the hard", 76, -1092, 100, "BeachedBoat@0,0 Int_Toolbox@3,.6,24 Int_Bucket@3.4,-.5 Int_Ladder@-3.2,.8,80 Crate@3.9,1.6,-8")
+scene("harbor", "quay planters west", -44, -1112, 0, "FlowerTub@-7,0 FlowerTub@0,0*1.1 FlowerTub@7,0 Bench@-3.5,.1 Bench@3.5,.1 TrashBin@5.6,.2")
+scene("harbor", "ferry line", 84, -1084, 0, "Barricade@-6,0 Barricade@-2.8,0 Barricade@.4,0 Barricade@3.6,0 Int_Suitcase@-4.4,-1.8,20 Int_Suitcase@-1.2,-1.9,70 Int_Suitcase@2.1,-1.8,-15 NoticeBoard@7,.3,-8")
+scene("harbor", "gate stacks", 60, -1010, 40, "Crate@0,0,4 Crate@1.6,.1,-9 Crate@1.6,.1,14^.96 HandCart@4.2,.4,-12 FlowerTub@-2.2,.3 FlowerTub@-3.6,.6*.85")
+scene("gym", "sparring ring", 627.4, -647.2, 132,
+      "HayBales@-4,3,90 HayBales@0,4.2,0 HayBales@4,3,90 HayBales@-4,-1.4,90 HayBales@4,-1.4,90 DuelDummy@-1.2,.6 DuelDummy@1.2,.8 Int_Radio@2.2,5.4,10",
+      [who("Ren Kisaragi", (0, -1.6, 180), M, "slifer", BROWN, "First to three. Loser moves the hay.",
+           "The dummy on the left has a better record than me. Do not tell Slifer.")])
+scene("gym", "sprint lane", 706, -650, 90, "Barricade@-9,0,0 Barrel@-9,-3 Barrel@-3,-3 Barrel@3,-3 Barrel@9,-3 Barricade@9,0,0 Int_FoldingStool@-10.6,-1.4,40")
+scene("gym", "weights by the wall", 640, -708, 100, "Crate@0,0,6 Barrel@1.5,.3 Barrel@2.4,.1 PalletSacks@-2.4,.5,-10 Bench@4.8,.2 Bench@7,.4,10 Int_Bucket@3.4,-.6")
+scene("gym", "juice stand", 628, -716, 95, "MarketStall_Fruit@0,0 BeachUmbrella@4,.4 Int_CafeTable@4,-.8 Int_PlasticChair@3,-.8,85 Int_PlasticChair@5,-.9,-92 TrashBin@-3.2,.1",
+      [who("Yui Sakamoto", (.1, 1.5, 0), F, "ra", FAIR, "Carrot and ginger. It tastes like losing a life point and gaining two.",
+           "Half price after a loss. Business is very good.")])
+scene("gym", "spectator arc", 722, -668, 200, "Bench@-6,1.4,-22 Bench@-3,.4,-10 Bench@0,0 Bench@3,.4,10 Bench@6,1.4,22 FlowerTub@-8.2,2.4 FlowerTub@8.2,2.4")
+scene("gym", "tournament entry", 656, -744.5, 204, "NoticeBoard@0,0 Int_CafeTable@3,0 Int_Clipboard@3,0,20^.5 Int_PlasticChair@3,1,3 Barricade@6,.2,-6 Barricade@9.4,.3,6 FlowerTub@-2,.1")
+scene("gym", "south planters", 654, -776, 20, "FlowerTub@-6,0 Bench@-3.4,.1 FlowerTub@-.8,0 Bench@1.8,.1 FlowerTub@4.4,0 PicnicTable@8.4,.6,12")
+scene("gym", "relay kit", 744, -660, 130, "HandCart@0,0,8 Int_Ball@2.4,.1 Int_Ball@2.9,.6 Int_BaseballBat@3.4,-.2,30 Crate@-2.6,.2,12 Barrel@-3.8,.5 HayBales@5.4,.6,80")
+scene("ra", "orchard rows", -712, -664, -25, "VegBed@0,0 VegBed@0,3 VegBed@4.2,0 VegBed@4.2,3 VegBed@8.4,0 VegBed@8.4,3 Int_Basket@-2.4,1,20 HandCart@11.6,1.4,80")
+scene("ra", "lawn seminar", -640, -632, -60, "NoticeBoard@0,1.6 Int_PlasticChair@-2,-1.6,180 Int_PlasticChair@-.7,-1.8,180 Int_PlasticChair@.7,-1.8,180 Int_PlasticChair@2,-1.6,180 Int_PlasticChair@-1.3,-3.2,180 Int_PlasticChair@.1,-3.3,180 Int_PlasticChair@1.5,-3.2,180",
+      [who("Tetsuo Arakawa", (1.7, .9, 0), M, "ra", BLACK, "Today: why ninety percent sure is not sure. Sit anywhere.",
+           "The wind took my notes. The wind has a good grasp of probability.")])
+scene("ra", "drive tubs", -628, -606, 60, "FlowerTub@-4,0 FlowerTub@4,0 Bench@0,.2 FlowerBush_Yellow@6.4,.5*.9 FlowerBush_Yellow@-6.4,.5*.9 StoneLantern@2.2,.6")
+scene("obelisk_girls", "rose arbour walk", -196, 830, 180, "FlowerBush_Red@-5,0*.9 FlowerBush_White@-2.5,.3*.9 Bench@0,.2 FlowerBush_White@2.5,.3*.9 FlowerBush_Red@5,0*.9 StoneLantern@6.8,.4")
+scene("obelisk_girls", "croquet lawn", -236, 834, 150, "Bench@0,3 Int_Ball@-2,-1 Int_Ball@1.4,-2.2 Int_BaseballBat@.2,.6,70 BeachUmbrella@2.6,3.2 Int_CafeTable@2.6,2.1 Int_Goblets@2.6,2.1^.5 FlowerTub@-2.4,3.1")
+scene("obelisk_girls", "sketching class", -214, 884, 195, "Int_FoldingStool@-1.6,0 Int_FoldingStool@0,.3 Int_FoldingStool@1.6,0 Int_Books@-2.4,.4,20 PicnicBlanket@4.4,.4 Int_Basket@4.6,.6,10^.05 FlowerBush_Blue@-4.2,.8*.8")
+
+# ------------------------------------------------------------------ parks on the lawns let into the paving (config.LAWNS)
+scene("harbor", "west green", -156, -1000, 0,
+      "BroadTree_A@-14,5 BroadTree_B@-3,9*1.1 BroadTree_A@9,6,70 Bench@-8,-2 Bench@-4,-2 Bush_A@-19,-6 Bush_B@-16,-7*.8 FlowerBush_Red@-11,-2.4*.8 FlowerBush_White@-1,-2.4*.8"
+      " BroadTree_B@14,-10,30 Bush_A@17,-6*.9 FlowerBush_Yellow@4,-9*.9 Rock_B@10,-13*.35")
+scene("harbor", "west green edge", -157, -1021, 0, "Bush_A@-24,0*.7 Bush_B@-20,0*.7 Bush_A@-16,0,90*.7 FlowerTub@-12.5,-.2 Bush_A@-9,0,40*.7 Bush_B@-5,0*.7 Bush_A@-1,0,130*.7 FlowerTub@2.5,-.2 Bush_B@6,0,60*.7 Bush_A@10,0*.7 Bush_B@14,0,20*.7")
+scene("harbor", "warehouse avenue west", -84, -1002, 0,
+      "BroadTree_B@-16,-6 BroadTree_A@-6,-5,40 BroadTree_B@6,-6,80 BroadTree_A@15,-5,200 BroadTree_A@-12,8,10*1.1 BroadTree_B@1,10,60 BroadTree_A@13,9,140 PicnicTable@-1,1,12 Bush_A@-19,2*.8 Bush_B@-17,4*.7 FlowerBush_Blue@5,2*.9 FlowerBush_White@7,1.4*.8")
+scene("harbor", "warehouse avenue middle", -30, -1003, 0,
+      "BroadTree_A@-20,-4,25 BroadTree_B@-10,-5,160 BroadTree_A@1,-4 BroadTree_B@11,-5,75 BroadTree_B@-15,8,200*1.1 BroadTree_A@-3,9,95 BroadTree_B@9,8,20 Bench@-5,1.6 Bench@-1,1.6 TrashBin@1.2,1.7 FlowerBush_Yellow@-8,1.9*.8 FlowerBush_Red@3.4,1.9*.8 Bush_A@17,3*.8")
+scene("harbor", "gate lawn", 10, -1008, 0, "BroadTree_B@-7,2,100 BroadTree_A@5,6,15 Bush_A@-2,-5*.7 Bush_B@2,-5.4*.7 Bush_A@6,-5.6,80*.7 FlowerBush_White@10,-4*.9 FlowerBush_Red@-6,-5*.9 StoneLantern@11,2")
+scene("harbor", "terminal lawn west", 86, -1004, 0,
+      "BroadTree_A@-13,4 BroadTree_B@-3,7,45 BroadTree_A@8,5,120 BroadTree_B@18,8,10 BroadTree_A@-8,-9,60 BroadTree_B@12,-10,170 PicnicBlanket@1,-3 Int_Basket@2,-2.8,30 Bush_A@-14,-12*.7 Bush_B@-10,-14*.7 FlowerBush_Blue@5,-12*.8 FlowerBush_White@8,-14*.8")
+scene("harbor", "terminal lawn east", 146, -1004, 0,
+      "BroadTree_B@-14,5,33 BroadTree_A@-4,8,210 BroadTree_B@7,5,99 BroadTree_A@18,8 BroadTree_B@-8,-10,12 BroadTree_A@4,-9,70 BroadTree_B@17,-8,150 Bench@-2,0 Bench@2,0,8 FlowerTub@0,.2 Bush_B@21,1*.8 FlowerBush_Red@-17,-6*.9")
+scene("harbor", "terminal garden", 141, -1072, 0,
+      "BroadTree_A@-7,16 BroadTree_B@6,12,60 BroadTree_A@-6,-2,130 BroadTree_B@7,-8,20 BroadTree_A@-6,-18,90 PicnicTable@0,4,20 PicnicTable@1,-13,-14 FlowerBush_White@-1,-6*.9 FlowerBush_Yellow@2,-6.6*.8 Bush_A@11,2*.8 Bush_A@-11,8*.8 Rock_B@-1,20*.3",
+      [who("Saburo Endo", (3.4, 4.4, -60), M, "white", GREY, "They laid grass over the old coal yard. Best thing on this quay.",
+           "The ferry horn is the lunch bell here.")])
+scene("harbor", "sea garden north", 236, -1041, 0,
+      "BroadTree_B@-15,8,14 BroadTree_A@-4,10,88 BroadTree_B@8,9,190 BroadTree_A@-12,-7,44 BroadTree_B@11,-9,120 FlowerBush_Red@4,-9*.9 FlowerBush_White@6,-8*.9 FlowerBush_Red@-6,-12*.9 Bush_A@15,1*.8 Bush_B@-18,0*.8")
+scene("harbor", "sea garden east", 277, -1041, 0,
+      "BroadTree_A@-11,9,55 BroadTree_B@2,8,133 BroadTree_A@13,9,201 BroadTree_B@-10,-9,77 BroadTree_A@13,-8,20 PicnicTable@1,-2,-10 FlowerTub@4,-2 Bush_A@-16,1*.8 FlowerBush_Yellow@8,1*.9 FlowerBush_Yellow@9.6,0*.8")
+scene("harbor", "sea garden south", 237, -1083, 0,
+      "BroadTree_A@-14,9,150 BroadTree_B@-2,10,35 BroadTree_A@11,8,72 BroadTree_B@13,-6,300 Bench@-1,-9,180 Bench@3,-9,180 FlowerTub@1,-8.8 Bush_A@-15,-3*.8 Bush_B@-13,-6*.7 FlowerBush_Blue@6,1*.9 Rock_B@-6,1,40*.35")
+scene("harbor", "sea garden corner", 278, -1083, 0,
+      "BroadTree_B@-13,10,66 BroadTree_A@0,10,12 BroadTree_B@13,8,111 BroadTree_A@-12,-7,250 StoneLantern@2,0 Bush_A@4.4,.8*.7 Bush_B@-.6,1.4*.7 FlowerBush_White@3,-2.4*.8 FlowerBush_Red@1,-2.4*.8 Rock_B@12,-6,15*.4")
+scene("gym", "north lawn trees", 660, -632, 0,
+      "BroadTree_A@-16,-1 BroadTree_B@-6,1,40 BroadTree_A@6,7,95 BroadTree_B@18,5,160 BroadTree_A@28,6,20 Bush_A@-2,3*.8 Bush_B@11,4*.8 FlowerBush_White@23,3*.9")
+scene("gym", "west lawn trees", 616, -692, 90,
+      "BroadTree_B@-22,3,15 BroadTree_A@-11,6,75 BroadTree_B@0,8,140 BroadTree_A@11,6,205 BroadTree_B@22,5,60 Bush_A@-16,1*.8 Bush_B@5,3*.7 FlowerBush_Red@8,2*.9 FlowerBush_Yellow@-6,2*.9")
+scene("gym", "forecourt hedge north", 640, -732, 65, "Bush_A@4,0*.65 Bush_B@7,0*.65 Bush_A@10,0,90*.65 Bush_B@13,0,40*.65 BroadTree_A@13,6,33 BroadTree_B@22,4,120 FlowerBush_White@16,-.4*.8")
+scene("gym", "south lawn trees", 660, -790, 0,
+      "BroadTree_A@-20,14,10 BroadTree_B@-10,3,50 BroadTree_A@2,-3,110 BroadTree_B@14,-5,170 Bush_A@-15,6*.8 Bush_B@-3,3*.8 FlowerBush_Yellow@8,-1*.9 FlowerBush_Red@10,-.4*.8")
+scene("gym", "east lawn trees", 762, -706, -90,
+      "BroadTree_B@-24,3,25 BroadTree_A@-12,5,85 BroadTree_B@14,6,145 Bush_A@-18,2*.8 Bush_B@-6,3*.7 FlowerBush_White@8,2*.9 FlowerBush_Blue@10,1.4*.8 Rock_B@19,2*.4")
+
 # ------------------------------------------------------------------ what the notice boards say: scene -> (title, text)
 BOARDS = {
+    "ferry line": ("Ferry", "Stand behind the barriers until the ramp is down.  |  One suitcase each. A deck is not a suitcase.  |  "
+                           "In fog the boat waits. So will you."),
+    "tournament entry": ("Open Tournament", "Write your name, your dorm and one excuse.  |  Forty cards, no more promises than that.  |  "
+                                            "The draw is posted at noon and argued about until two."),
+    "lawn seminar": ("Seminar on the Lawn", "This week: counting cards you have not seen.  |  Next week: losing on purpose, and why not to.  |  "
+                                            "Rain moves us to the reading room."),
     "quay entrance board": ("Harbour Notices", "Ferry: when the horn sounds twice, not once.  |  Lost: one deck box, blue. Reward: one sandwich.  |  "
                                                "Fish market every morning. Do not feed the gulls your losing hand."),
     "reading corner": ("Plaza Board", "Study group, Trap Timing, steps of the academy, sunset.  |  Wanted: fourth player for the card table.  |  "

@@ -98,6 +98,34 @@ def _arch(x0, x1, rise, n):
         (cx, cz, r)
 
 
+def stone_spans(length, drop, water_half):
+    """Openings of a stone bridge [(x0, x1)] and the highest rise of its arches: the highest arch the drop allows, as wide
+    as the water where it can be."""
+    drop = max(float(drop), 1.6)
+    rise_max = max(0.9, drop - CROWN - 0.55)             # springing stays just above the bed
+    pier = min(1.6, max(0.9, drop * 0.22))
+    end = max(1.3, min(2.4, length * 0.07))
+    want = 2.0 * water_half + 0.8
+    centre = max(3.4, min(want, 5.2 * rise_max, length - 2.0 * end))
+    return _layout_spans(length, centre, pier, end, max_side=max(centre, 3.0)), rise_max, pier
+
+
+def stone_piers(rec):
+    """World (x, y, half width) of the piers of a stone bridge record (terrain_info.json "bridges"), and the half length
+    of each along the stream including its cutwater: what the river has to flow round."""
+    if rec["kind"] != "stone":
+        return [], 0.0
+    (ax, ay, az), (bx, by, bz) = rec["a"], rec["b"]
+    run = math.hypot(bx - ax, by - ay)
+    spans, _rise, _pier = stone_spans(math.hypot(run, bz - az), (az + bz) / 2.0 - rec["bed"], rec["half_water"])
+    if len(spans) < 2:
+        return [], 0.0
+    wide = spans[1][0] - spans[0][1]
+    ux, uy, mx, my = (bx - ax) / run, (by - ay) / run, (ax + bx) / 2.0, (ay + by) / 2.0
+    at = [(a[1] + b[0]) / 2.0 for a, b in zip(spans, spans[1:])]
+    return [(mx + ux * x, my + uy * x, wide / 2.0) for x in at], rec["width"] / 2.0 + PARAPET_T + 0.9 + 0.25 * wide
+
+
 def stone_arch(mb, length, width, drop, water_half, nocol=None):
     """Masonry bridge: segmental arches with voussoir rings and keystones, piers with pointed cutwaters,
     solid parapets with coping and refuges over the piers, a paved deck."""
@@ -109,13 +137,7 @@ def stone_arch(mb, length, width, drop, water_half, nocol=None):
     bottom = -drop - DEEP
     deck_t = 0.14
 
-    # ---- how the openings are laid out: the highest arch the drop allows, as wide as the water where it can be
-    rise_max = max(0.9, drop - CROWN - 0.55)             # springing stays just above the bed
-    pier = min(1.6, max(0.9, drop * 0.22))
-    end = max(1.3, min(2.4, length * 0.07))
-    want = 2.0 * water_half + 0.8
-    centre = max(3.4, min(want, 5.2 * rise_max, length - 2.0 * end))
-    spans = _layout_spans(length, centre, pier, end, max_side=max(centre, 3.0))
+    spans, rise_max, pier = stone_spans(length, drop, water_half)
     arches = []
     for (x0, x1) in spans:
         n = max(8, min(20, int((x1 - x0) * 1.6)))

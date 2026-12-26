@@ -48,6 +48,16 @@ def segment_gap(p, a, b):
     return np.hypot(*(p - a - t[:, None] * d).T)
 
 
+class Bridges(unittest.TestCase):
+    def test_the_road_runs_straight_over_a_bridge(self):
+        way, side = np.array([0.8, 0.6]), np.array([-0.6, 0.8])
+        deck = np.array([(100, 50) + a * way + b * side for a in np.linspace(-15, 15, 31) for b in (-2.0, -1.0, 1.0, 2.0)])
+        half, ends = DI.bridge_line(deck)
+        self.assertAlmostEqual(half, 2.0, places=6)
+        ends = ends[np.argsort(ends[:, 0])]
+        np.testing.assert_allclose(ends, [(100, 50) - 29 * way, (100, 50) + 29 * way], atol=1e-6)
+
+
 class Merge(unittest.TestCase):
     NAMES = {"SM_Bench", "SM_Grass", "SM_Tub"}
 
@@ -201,7 +211,7 @@ class Shipped(unittest.TestCase):
 
     def test_the_people(self):
         people = self.extra["npcs"]
-        self.assertTrue(14 <= len(people) <= 20, len(people))
+        self.assertTrue(14 <= len(people) <= 30, len(people))
         spawns = json.loads((PROJECT / "Content" / "Data" / "World" / "spawns.json").read_text(encoding="utf-8"))
         taken = {n.get("display_name") for n in spawns.get("spawns", [])}
         self.assertGreater(len(taken), 1)

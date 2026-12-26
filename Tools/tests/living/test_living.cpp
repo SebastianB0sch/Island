@@ -459,6 +459,54 @@ void Breath()
     }
   }
 }
+
+void Hills()
+{
+  printf("hills and water\n");
+  Check(DALiving::SlopePace(0.f) == 1.f && DALiving::WadePace(0.f) == 1.f && DALiving::WadePace(10.f) == 1.f, "level ground and wet soles cost nothing");
+  bool Falls = true;
+  for (float G = 0.f; G < 1.f; G += 0.05f) Falls &= DALiving::SlopePace(G + 0.05f) < DALiving::SlopePace(G) && DALiving::SlopePace(-G - 0.05f) <= DALiving::SlopePace(-G);
+  Check(Falls, "steeper is slower, up and down");
+  Check(DALiving::SlopePace(0.36f) > 0.65f && DALiving::SlopePace(0.36f) < 0.8f, "pace left on a hill of 20 degrees", DALiving::SlopePace(0.36f));
+  Check(620.f * DALiving::SlopePace(1.f) > 250.f, "a sprint up the steepest walkable slope (cm/s)", 620.f * DALiving::SlopePace(1.f));
+  Check(DALiving::SlopePace(0.3f) < DALiving::SlopePace(-0.3f), "up is harder than down");
+  Check(DALiving::WadePace(95.f) < 0.45f && DALiving::WadePace(300.f) > 0.4f, "pace left in water to the hips", DALiving::WadePace(95.f));
+  const double A = 20 / 57.2958;
+  const FVector N(0, -std::sin(A), std::cos(A));
+  Check(std::fabs(DALiving::GradeAlong(N, FVector(0, 300, 40)) - std::tan(A)) < 1e-4, "grade straight up the hill", DALiving::GradeAlong(N, FVector(0, 300, 40)));
+  Check(std::fabs(DALiving::GradeAlong(N, FVector(200, 0, 0))) < 1e-4 && DALiving::GradeAlong(N, FVector(0, -5, 0)) < 0 && DALiving::GradeAlong(N, FVector(0, 0, 0)) == 0.f, "none across it, negative down it, none without a way");
+  Check(DALiving::SlopeLean(0.8f, 0.f) == 0.f && DALiving::SlopeLean(0.8f, 400.f) <= 16.f && DALiving::SlopeLean(-0.8f, 400.f) >= -6.f, "nobody leans while standing, nor without limit");
+
+  const int Eye[2] = { S.Find("J_Adj_L_FaceEye"), S.Find("J_Adj_R_FaceEye") };
+  for (int WithFeet = 0; WithFeet < 2; ++WithFeet)
+  {
+    FPose P0 = Take(Hips, Stance), P1 = Take(Hips, Stance);
+    for (FPose* P : { &P0, &P1 })
+    {
+      if (WithFeet)
+      {
+        DABodyIK::FFeet In; In.bGrounded = true; In.Ground[0] = 9.f; In.Ground[1] = -4.f;
+        DABodyIK::FFeetState St;
+        for (int f = 0; f < 60; ++f) { *P = Take(Hips, Stance); DABodyIK::ApplyFeet(Rig, *P, World(0), In, 1 / 60.f, St); }
+      }
+      DABodyIK::FUpper U; U.Lean = P == &P1 ? 12.f : 0.f;
+      DABodyIK::FUpperState Up;
+      DABodyIK::ApplyUpper(Rig, *P, S.RestCS[S.Find("head")].R, Eye, U, 1 / 60.f, Up, false);
+    }
+    auto Tip = [&](const char* Bone, double& Out) {
+      const FVector V = (Turned(P1, Bone) * Turned(P0, Bone).Inverse()).RotateVector(FVector(0, 0, 1));
+      Out = std::atan2(V.Y, V.Z) * 57.2958;
+    };
+    double Chest, Head;
+    Tip("spine_03", Chest); Tip("head", Head);
+    printf(WithFeet ? "  on uneven ground:\n" : "  on a floor:\n");
+    Check(std::fabs(Chest - 12) < 0.1, "the chest leans forward (degrees)", Chest);
+    Check(Head > 0.5 && Head < 2, "the head stays up (degrees)", Head);
+    Check((At(P1, "head") - At(P0, "head")).Y > 5, "and comes forward (cm)", (At(P1, "head") - At(P0, "head")).Y);
+    Check((SoleOf(P1, 0) - SoleOf(P0, 0)).Size() + (SoleOf(P1, 1) - SoleOf(P0, 1)).Size() < 1e-6, "over feet that have not moved");
+    Check(SameLengths(P1), "no bone is stretched");
+  }
+}
 }
 
 int main()
@@ -478,6 +526,7 @@ int main()
   Face(60);
   Face(30);
   Breath();
+  Hills();
   printf(Failures ? "LIVING FAIL\n" : "LIVING OK\n");
   return Failures ? 1 : 0;
 }

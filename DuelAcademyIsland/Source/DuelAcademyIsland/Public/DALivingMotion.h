@@ -59,6 +59,34 @@ namespace DALiving
 		Velocity = S;
 	}
 
+	// ------------------------------------------------------------------------------------------------- pace
+	/** Share of the pace on level ground that is left on a slope. Grade: rise over run along the way, + uphill. A climb
+	 *  costs speed from the first degree; downhill nobody slows until the slope is steep enough to brake on. */
+	inline float SlopePace(float Grade)
+	{
+		return Grade >= 0.f ? 1.f / (1.f + 1.1f * Grade) : 1.f / (1.f + 0.9f * FMath::Max(0.f, -Grade - 0.2f));
+	}
+
+	/** Share of the pace left in water that stands Depth cm above the soles: none lost at the ankle, over half at the hips. */
+	inline float WadePace(float Depth)
+	{
+		return FMath::Lerp(1.f, 0.42f, Smooth01((Depth - 12.f) / 83.f));
+	}
+
+	/** Forward lean of the back (degrees) that keeps the body over its feet on a slope; nothing while standing. */
+	inline float SlopeLean(float Grade, float GroundSpeed)
+	{
+		const float Slope = FMath::RadiansToDegrees(FMath::Atan2(Grade, 1.f));
+		return FMath::Clamp(Slope * (Slope > 0.f ? 0.42f : 0.2f), -6.f, 16.f) * FMath::Clamp(GroundSpeed / 150.f, 0.f, 1.f);
+	}
+
+	/** Rise over run of a floor with the unit normal N along the horizontal direction Way. */
+	inline float GradeAlong(const FVector& N, const FVector& Way)
+	{
+		const double Long = FMath::Sqrt(Way.X * Way.X + Way.Y * Way.Y);
+		return Long > 1e-3 && N.Z > 0.3 ? static_cast<float>(-(N.X * Way.X + N.Y * Way.Y) / (Long * N.Z)) : 0.f;
+	}
+
 	// ------------------------------------------------------------------------------------------------- feet
 	/**
 	 * Keeps the shoes where they touch the ground, in world space.

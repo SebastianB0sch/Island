@@ -1,8 +1,10 @@
 """Headless:  UnrealEditor-Cmd DuelAcademyIsland.uproject /Engine/Maps/Entry
-               -ExecutePythonScript="<abs path>/rebuild_water_cli.py"
+               -ExecutePythonScript="<abs path>/rebuild_water_cli.py" -RenderOffscreen
 
 Start it on the engine's empty map, as above: with the island open (the startup map) the graphics driver hung four
-times out of four while the masters were being rebuilt. On the empty map it also takes one minute instead of ten.
+times out of four while the masters were being rebuilt; on the empty map it also takes one minute instead of ten.
+Offscreen, because two of nine runs died presenting the editor window (887A002B), which can leave a master deleted.
+Unreal can return exit code 0 even when this script failed: look for "water rebuild succeeded" in the log.
 
 Imports the water textures and maps and rebuilds the water, river, pool, waterfall, fountain, terrain and road materials
 with their instances from Data/materials.json and Data/water.json. Meshes, the level and every other material stay as

@@ -22,15 +22,20 @@ import re
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 from mathutils.bvhtree import BVHTree
 
 # inner -> outer layer of every garment material (M_Anime_<Key>_<Garment>[_JacketTint])
-LAYER = {"skin": 0, "Pants": 1, "Gloves": 1, "Shirt": 2, "Skirt": 2, "Boots": 2, "Jacket": 3, "Collar": 3,
+# (the wardrobe's outfits share one slot, Cloth, tinted jackets included: skin through them is measured, one of their own
+# layers through another is not)
+LAYER = {"skin": 0, "ink": 0, "Cloth": 1, "Pants": 1, "Gloves": 1, "Shirt": 2, "Skirt": 2, "Boots": 2, "Jacket": 3, "Collar": 3,
          "Capelet": 4}
-GARMENTS = ("Pants", "Gloves", "Shirt", "Skirt", "Boots", "Jacket", "Collar", "Capelet")
+GARMENTS = ("Cloth", "Pants", "Gloves", "Shirt", "Skirt", "Boots", "Jacket", "Collar", "Capelet")
+BARE = ("skin", "ink")          # no garments: the skin, and the ink line drawn round it (a copy of it, inflated)
 STIFF = ("Capelet", "Collar")   # stiff pieces: fit relaxation tucks what is under them instead of pushing them
 STIFF_GIVE = 0.004               # ...and moves a stiff piece itself at most this far
 REACH = 0.03         # an outer surface further away than this does not cover the vertex
+INK_REACH = 0.005    # the ink line lies at most this far from the skin it is drawn round
 EPS = 0.0015         # tolerance above the outer surface (shading / outline thickness)
 COS_ABOVE = 0.55     # the offset must point along the outer surface's normal (not past its edge)
 
@@ -60,10 +65,14 @@ BUDGET_DEPTH = 4.0
 
 def _layer_of(mat_name):
     from .cel import classify
+    if mat_name.startswith("M_Anime_Outline"):
+        return "ink" if mat_name.endswith("Skin") else None
     base = re.sub(r"_JacketTint$", "", mat_name)
     for g in GARMENTS:
         if base.endswith("_" + g):
             return g
+    if base != mat_name:
+        return "Cloth"
     if classify(mat_name) in ("skin", "face"):
         return "skin"
     return None
@@ -122,7 +131,9 @@ def _intended_open(obj, groups, covered=None):
         hidden.update(int(inv[v]) for v in vs)
     holes = {}
     for g, faces in groups.items():
-        if g in ("skin", "Gloves"):          # fingerless gloves have their thumb openings
+        if g == "Cloth":                     # one slot for every part, down to buttons: all of them have edges
+            continue
+        if g in BARE + ("Gloves",):          # fingerless gloves have their thumb openings
             continue
         count = {}
         for fi in faces:
@@ -177,9 +188,32 @@ def pose_frames(arm, take_names=None, log=print, dense=False):
     return out
 
 
-def _anchor(tree, tris, co, pts, reach=REACH):
+def _lining(me):
+    """Per face: does it only line the garment (wardrobe._mark_lining)?"""
+    from .wardrobe import LINING
+    out = np.zeros(len(me.polygons), bool)
+    at = me.attributes.get(LINING)
+    if at is not None:
+        at.data.foreach_get("value", out)
+    return out
+
+
+def _between(tris):
+    """Points inside the faces: ((n x 3) vertices, (n x 3) shares) of every edge's middle and every triangle's centre.
+    A face can cut through the cloth while its corners are all under it."""
+    e = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+    idx = np.concatenate([np.column_stack([e, e[:, 0]]), tris])
+    return idx, np.concatenate([np.tile([0.5, 0.5, 0.0], (len(e), 1)), np.full((len(tris), 3), 1.0 / 3.0)])
+
+
+def _at(co, idx, share):
+    return np.einsum("ikj,ik->ij", co[idx], share)
+
+
+def _anchor(tree, tris, co, pts, reach=REACH, held=None):
     """Rest-pose covering triangle of each point: (point index, triangle, barycentric) for the points that lie
-    under an outer surface (within reach, below it along its normal, not past its edge)."""
+    under an outer surface (within reach, below it along its normal, not past its edge). held: points that count as
+    covered wherever they are now (they were before they were moved)."""
     keep, tri_of, bary = [], [], []
     for i, q in enumerate(pts):
         loc, nrm, ti, dist = tree.find_nearest(q, reach)
@@ -188,7 +222,7 @@ def _anchor(tree, tris, co, pts, reach=REACH):
         d = q - np.array(loc)
         ln = float(np.linalg.norm(d))
         h = float(d @ np.array(nrm))
-        if ln >= EPS and (h > EPS or abs(h) / ln < COS_ABOVE):
+        if (held is None or not held[i]) and ln >= EPS and (h > EPS or abs(h) / ln < COS_ABOVE):
             continue
         a, b, c = co[tris[ti]]
         m = np.array([b - a, c - a]).T
@@ -262,24 +296,48 @@ def audit(obj, arm, poses, log=print):
     faces_all = [tuple(p.vertices) for p in me.polygons]
     verts_of = {g: np.array(sorted({v for fi in f for v in me.polygons[fi].vertices})) for g, f in groups.items()}
     scene = bpy.context.scene
-    outers = [g for g in groups if g != "skin"]
+    outers = [g for g in groups if g not in BARE]
     RT._assign(arm, None)
     arm.data.pose_position = "REST"
     if me.shape_keys:
         for kb in me.shape_keys.key_blocks[1:]:
             kb.value = 0.0
-    co, _ = _evaluated(obj)
+    # skin and ink are measured between their vertices as well
+    n_v, inside, share = len(me.vertices), np.zeros((0, 3), np.int64), np.zeros((0, 3))
+    for g in BARE:
+        if g in groups:
+            i_, s_ = _between(_tris([faces_all[fi] for fi in groups[g]]))
+            verts_of[g] = np.concatenate([verts_of[g], n_v + len(inside) + np.arange(len(i_))])
+            inside, share = np.concatenate([inside, i_]), np.concatenate([share, s_])
+    whole = lambda c: np.concatenate([c, _at(c, inside, share)])
+    co = whole(_evaluated(obj)[0])
     arm.data.pose_position = "POSE"
     anchors = {}
+    lining = _lining(me)
     for outer in outers:
-        ofaces = [faces_all[fi] for fi in groups[outer]]
+        ofaces = [faces_all[fi] for fi in groups[outer] if not lining[fi]]
+        if not ofaces:
+            continue
         tree, tris = _bvh(co, ofaces)
         edge = _edge_tris(obj, ofaces, tris)
         tri_key = {tuple(t): e for t, e in zip(tris.tolist(), edge)}
+        under = np.zeros(n_v, bool)                       # skin vertices this garment covers, and the ink drawn round them
+        bare = verts_of.get("skin", np.zeros(0, np.int64))
+        bare = bare[bare < n_v]
+        if len(bare) and LAYER[outer] > LAYER["skin"]:
+            under[bare[_anchor(tree, tris, co, co[bare])[0]]] = True
+            if "ink" in verts_of:
+                from scipy.spatial import cKDTree
+                ink = verts_of["ink"][verts_of["ink"] < n_v]
+                near, at = cKDTree(co[bare]).query(co[ink], distance_upper_bound=INK_REACH)
+                hit = np.isfinite(near)
+                under[ink[hit]] = under[bare[at[hit]]]
+        under = np.concatenate([under, under[inside].all(axis=1)])
         for inner, iv in verts_of.items():
             if LAYER[outer] <= LAYER[inner] or not len(iv):
                 continue
-            keep, tri_of, bary = _anchor(tree, tris, co, co[iv])
+            # (what stands out of the cloth already at rest, between covered corners or as their ink, counts as covered)
+            keep, tri_of, bary = _anchor(tree, tris, co, co[iv], held=under[iv] if inner in BARE else None)
             if len(keep):
                 # at an open edge (vent, hem) a point that leaves the triangle is uncovered, not poking:
                 # exact projection there, a little slack between neighbouring triangles elsewhere
@@ -288,7 +346,12 @@ def audit(obj, arm, poses, log=print):
     side = _leg_side(obj)
     surfaces = {g: _Surface([faces_all[fi] for fi in groups[g]], co, side) for g in outers}
     rest_fold = {g: srf.check(co)[0] for g, srf in surfaces.items()}
-    result = {"Rest": dict(poke={}, depth=0.0, fold=sum(rest_fold.values()), tear=0)}
+    pairs, worst = {}, 0.0
+    for (inner, outer), (idx, tri_of, bary, slack) in anchors.items():
+        h = _heights(co, idx, tri_of, bary, slack)
+        if (h > EPS).any():
+            pairs[f"{inner}>{outer}"], worst = int((h > EPS).sum()), max(worst, float(h.max()) * 1000.0)
+    result = {"Rest": dict(poke=pairs, depth=round(worst, 1), fold=sum(rest_fold.values()), tear=0)}
     for pose, act, frames in poses:
         RT._assign(arm, act)
         worst = 0.0
@@ -297,7 +360,7 @@ def audit(obj, arm, poses, log=print):
         for fr in frames:
             scene.frame_set(fr)
             correctives.apply(obj, arm)          # the thigh-driven corrective morphs, as Unreal drives them
-            co, _ = _evaluated(obj)
+            co = whole(_evaluated(obj)[0])
             for g, srf in surfaces.items():
                 f_, t_ = srf.check(co)
                 fold, tear = max(fold, f_ - rest_fold[g] if f_ > rest_fold[g] else 0), max(tear, t_)
@@ -312,7 +375,7 @@ def audit(obj, arm, poses, log=print):
     RT._assign(arm, None)
     covered = {}
     for (inner, _), (idx, _, _, _) in anchors.items():
-        covered.setdefault(inner, set()).update(int(i) for i in idx)
+        covered.setdefault(inner, set()).update(int(i) for i in idx if i < n_v)
     return result, _intended_open(obj, groups, covered)
 
 
@@ -399,7 +462,7 @@ def relax(obj, arm, log=print, iterations=12, margin=0.002, max_push=0.03, max_t
     groups = _groups(obj)
     faces_all = [tuple(p.vertices) for p in me.polygons]
     verts_of = {g: np.array(sorted({v for fi in f for v in me.polygons[fi].vertices})) for g, f in groups.items()}
-    outers = [g for g in groups if g != "skin"]
+    outers = [g for g in groups if g not in BARE]
     nbr = [[] for _ in me.vertices]
     for e in me.edges:
         a, b = e.vertices
@@ -527,6 +590,245 @@ def relax(obj, arm, log=print, iterations=12, margin=0.002, max_push=0.03, max_t
     return left
 
 
+def _bone_weights(obj, bones):
+    """(vertices x bones) skin weights of a mesh, as the armature modifier normalises them."""
+    col = {b: i for i, b in enumerate(bones)}
+    group = {g.index: col.get(g.name) for g in obj.vertex_groups}
+    W = np.zeros((len(obj.data.vertices), len(bones)))
+    for v in obj.data.vertices:
+        for g in v.groups:
+            if group.get(g.group) is not None:
+                W[v.index, group[g.group]] += g.weight
+    return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+
+def _pose_matrices(arm, bones, step=DENSE_STEP):
+    """(frames x bones x 4 x 4) world matrices from the rest pose to every step-th frame of every authored take."""
+    from . import build as B
+    from . import takes as RT
+    scene = bpy.context.scene
+    world = np.array(arm.matrix_world)
+    back = np.linalg.inv(world)
+    rest = {b: np.linalg.inv(np.array(arm.data.bones[b].matrix_local)) for b in bones}
+    out = []
+    for state, (keys, _loop, _speed) in B.AUTHORED.items():
+        act = RT.pose_action(arm, f"fit_{state}", keys(arm))
+        f0, f1 = (int(round(v)) for v in act.frame_range)
+        for fr in range(f0, f1 + 1, step):
+            scene.frame_set(fr)
+            out.append([world @ np.array(arm.pose.bones[b].matrix) @ rest[b] @ back for b in bones])
+        RT._assign(arm, None)
+        bpy.data.actions.remove(act)
+    return np.array(out)
+
+
+def _joined_normals(co, tris, same):
+    """Vertex normals with the corners' angles as weights (Blender's own way), one for all copies of a position."""
+    out = np.zeros((same.max() + 1, 3))
+    a, b, c = co[tris[:, 0]], co[tris[:, 1]], co[tris[:, 2]]
+    n = np.cross(b - a, c - a)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    for k, (p, q, r) in enumerate(((a, b, c), (b, c, a), (c, a, b))):
+        u, v = q - p, r - p
+        cos = (u * v).sum(1) / np.maximum(np.linalg.norm(u, axis=1) * np.linalg.norm(v, axis=1), 1e-12)
+        np.add.at(out, same[tris[:, k]], n * np.arccos(np.clip(cos, -1.0, 1.0))[:, None])
+    return (out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12))[same]
+
+
+def _cloth_surface(cloth, arm):
+    """(rest positions, tree, triangles) of the garment without its ink."""
+    from .models import role_of
+    co, _ = _evaluated(cloth)
+    names = [s.material.name if s.material else "" for s in cloth.material_slots]
+    ink = [role_of(n) == "outline" or "Outline" in n for n in names]
+    lining = _lining(cloth.data)
+    return (co, *_bvh(co, [tuple(p.vertices) for p in cloth.data.polygons if not ink[p.material_index] and not lining[p.index]]))
+
+
+def _skin_tris(body):
+    from .models import role_of
+    slots = {i for i, s in enumerate(body.material_slots) if s.material and role_of(s.material.name) == "skin"}
+    faces = [tuple(p.vertices) for p in body.data.polygons if p.material_index in slots]
+    return np.array(_tris(faces), np.int64).reshape(-1, 3)
+
+
+def _posed(co, W, m):
+    return np.einsum("vb,bij,vj->vi", W, m[:, :3], np.concatenate([co, np.ones((len(co), 1))], axis=1), optimize=True)
+
+
+def drop_hidden(body, cloth, arm, M, log=print, tight=0.012, margin=0.010):
+    """Delete the skin that lies close under cloth that stays put on it in every frame (gloves, stockings) and further
+    from anything uncovered than `margin` and twice the gap: nobody can see it, and what is gone cannot come through.
+    Under a loose sleeve or a skirt it stays. Returns the number of faces deleted."""
+    import heapq
+    tri_s = _skin_tris(body)
+    if not len(tri_s):
+        return 0
+    bones = [b.name for b in arm.data.bones]
+    co, _ = _evaluated(body)
+    over, tree, tris = _cloth_surface(cloth, arm)
+    skin = np.unique(tri_s)
+    keep, tri, bary = _anchor(tree, tris, over, co[skin])
+    gap = np.full(len(co), np.inf)
+    if len(keep):
+        at = skin[keep]
+        used, tri_in = np.unique(tri, return_inverse=True)
+        tri_in = tri_in.reshape(tri.shape) + len(at)
+        P = np.concatenate([co[at], over[used]])
+        W = np.concatenate([_bone_weights(body, bones)[at], _bone_weights(cloth, bones)[used]])
+        far = np.zeros(len(at))
+        for m in M:
+            far = np.maximum(far, np.abs(_heights(_posed(P, W, m), np.arange(len(at)), tri_in, bary, slack=1.0)))
+        gap[at] = np.where(far < tight, far, np.inf)
+    same = np.unique(np.round(co / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+    nbr = {}
+    for t in tri_s:
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            d = float(np.linalg.norm(co[a] - co[b]))
+            nbr.setdefault(int(same[a]), {})[int(same[b])] = d
+            nbr.setdefault(int(same[b]), {})[int(same[a])] = d
+    way = {int(s): 0.0 for s in same[skin[~np.isfinite(gap[skin])]]}               # along the skin, from what shows
+    heap = [(0.0, s) for s in way]
+    while heap:
+        d, s = heapq.heappop(heap)
+        if d > way[s]:
+            continue
+        for u, l in nbr.get(s, {}).items():
+            if d + l < way.get(u, np.inf):
+                way[u] = d + l
+                heapq.heappush(heap, (d + l, u))
+    hid = np.zeros(len(co), bool)
+    hid[skin] = [np.isfinite(gap[v]) and way.get(int(same[v]), np.inf) > margin + 2.0 * gap[v] for v in skin]
+    pick = {p.index for p in body.data.polygons if all(hid[v] for v in p.vertices)}
+    if pick:
+        from .wardrobe import _delete_faces
+        _delete_faces(body.data, lambda f: f.index in pick)
+    log(f"  anime: {cloth.name}: {len(pick)} skin faces under close-fitting cloth removed")
+    return len(pick)
+
+
+def settle_skin(body, cloth, arm, log=print, line=0.0022, rounds=8, tuck=0.003, ring=0.5, influences=8):
+    """Build time, for the wardrobe's outfits: skin the clothes cover, close to where it comes into view, is still there
+    (wardrobe.strip_skin takes the rest) and has bones of its own - in a stride the ankle turned out of the shoe and
+    the armpit out of the sleeve. What sits deep in close-fitting cloth goes (drop_hidden). The corners of every face that
+    then breaks through its covering cloth in some frame of any take, at a corner or in between, get the bone weights of
+    the cloth over them and go `tuck` under it; covered neighbours follow `ring` of the way, skin in view never moves.
+    The ink line that models.add_outline draws `line` above the skin afterwards is held under the cloth as well.
+    body and cloth are still two meshes. Returns the numbers of points breaking through (before, after)."""
+    from . import takes as RT
+    bones = [b.name for b in arm.data.bones]
+    M = _pose_matrices(arm, bones)
+    M = np.concatenate([np.broadcast_to(np.eye(4), (1, len(bones), 4, 4)), M])       # the rest pose counts too
+    RT._assign(arm, None)
+    arm.data.pose_position = "REST"
+    try:
+        drop_hidden(body, cloth, arm, M, log)
+        co, _ = _evaluated(body)
+        over, tree, tris = _cloth_surface(cloth, arm)
+    finally:
+        arm.data.pose_position = "POSE"
+        for pb in arm.pose.bones:                                                  # (the takes left their last frame on it)
+            pb.matrix_basis = Matrix.Identity(4)
+        bpy.context.view_layer.update()
+    tri_s = _skin_tris(body)
+    if not len(tri_s):
+        return 0, 0
+    skin = np.unique(tri_s)
+    W, Wo = _bone_weights(body, bones), _bone_weights(cloth, bones)
+    # the copies of a position (UV seams split vertices) move together, or the seam opens
+    same = np.unique(np.round(co / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+    copies, nbr = {}, {}
+    for v, s in enumerate(same):
+        copies.setdefault(int(s), []).append(v)
+    for e in body.data.edges:
+        a, b = (int(same[v]) for v in e.vertices)
+        nbr.setdefault(a, set()).add(b)
+        nbr.setdefault(b, set()).add(a)
+    faces = np.array(_tris([tuple(p.vertices) for p in body.data.polygons]), np.int64)
+    # the points measured: vertices first, then between them; the skin's, then the same of its ink line
+    idx, share = _between(tri_s)
+    idx = np.concatenate([np.repeat(skin[:, None], 3, axis=1), idx])
+    share = np.concatenate([np.tile([1.0, 0.0, 0.0], (len(skin), 1)), share])
+    n = len(idx)
+    held, own, bound, first, best = None, set(), {}, None, None
+    for _ in range(rounds + 1):
+        ink = co + _joined_normals(co, faces, same) * line                         # (of the skin as it lies now: it moves)
+        pts = np.concatenate([_at(co, idx, share), _at(ink, idx, share)])
+        keep, tri, bary = _anchor(tree, tris, over, pts, held=held)
+        if held is None:
+            held = np.zeros(2 * n, bool)
+            held[keep] = True                                                      # what the cloth covered stays its business
+            under = np.zeros(len(co), bool)
+            under[skin] = held[:len(skin)]
+            own = {int(same[v]) for v in np.nonzero(under)[0]}
+            # so is what stands out of it already at rest between covered corners, or as the ink line of covered skin
+            held |= np.tile(under[idx].all(axis=1), 2)
+            keep, tri, bary = _anchor(tree, tris, over, pts, held=held)
+        row = {int(k): i for i, k in enumerate(keep)}
+        worst = np.full(len(keep), -np.inf)
+        used, tri_in = np.unique(tri, return_inverse=True)
+        tri_in = tri_in.reshape(tri.shape) + len(keep)
+        for m in M:
+            p = np.concatenate([_at(_posed(co, W, m), idx, share), _at(_posed(ink, W, m), idx, share)])[keep]
+            worst = np.maximum(worst, _heights(np.concatenate([p, _posed(over[used], Wo[used], m)]), np.arange(len(keep)), tri_in, bary))
+        bad = np.nonzero(worst > EPS)[0]
+        first = len(bad) if first is None else first
+        if best is None or len(bad) < best[0]:
+            best = (len(bad), co.copy(), W.copy())
+        if not len(bad):
+            break
+        place = {int(v): i for i, v in enumerate(skin)}
+        targets = {}
+        for k in bad:
+            q = int(keep[k]) % n
+            for v in {int(v) for v, w in zip(idx[q], share[q]) if w > 0.0}:
+                s = int(same[v])
+                if s in own and s not in targets and place[v] in row:
+                    targets[s] = (v, row[place[v]])
+        for s, (v0, r) in targets.items():
+            t, b = tri[r], bary[r]
+            w = b @ Wo[t]
+            nn = np.cross(over[t[1]] - over[t[0]], over[t[2]] - over[t[0]])
+            nn /= max(np.linalg.norm(nn), 1e-12)
+            if bound.get(s, 0) >= 3:                                               # deeper, it comes out on the other side of a thumb
+                continue
+            # under the triangle by `tuck`, however far above or below it lay; a second time deeper
+            down = nn * (max(0.0, float((co[v0] - over[t[0]]) @ nn) + tuck) if s not in bound else tuck)
+            for v in copies[s]:
+                W[v] = w
+                co[v] = co[v] - down
+            bound[s] = bound.get(s, 0) + 1
+        for s in targets:
+            for u in nbr.get(s, ()):
+                if u in own and u not in bound:
+                    for v in copies[u]:
+                        W[v] = W[v] * (1.0 - ring) + W[copies[s][0]] * ring
+    left, co, W = best
+    if first == left:
+        log(f"  anime: {cloth.name}: skin or its line through cloth at {first} points, nothing to gain")
+        return first, left
+    W0 = _bone_weights(body, bones)
+    changed = np.nonzero((np.abs(W - W0).max(1) > 1e-4))[0]
+    groups = {g.name: g for g in body.vertex_groups}
+    for v in changed:
+        v, w = int(v), W[v].copy()
+        w[np.argsort(-w)[influences:]] = 0.0
+        w /= max(w.sum(), 1e-9)
+        for g in [g.group for g in body.data.vertices[v].groups]:
+            body.vertex_groups[g].remove([v])
+        for i in np.nonzero(w > 1e-5)[0]:
+            g = groups.get(bones[i])
+            if g is None:
+                g = groups[bones[i]] = body.vertex_groups.new(name=bones[i])
+            g.add([v], float(w[i]), "REPLACE")
+    inv = np.linalg.inv(np.array(body.matrix_world))
+    local = co @ inv[:3, :3].T + inv[:3, 3]
+    body.data.vertices.foreach_set("co", local.astype(np.float32).ravel())
+    body.data.update()
+    log(f"  anime: {cloth.name}: skin or its line through cloth at {first} points, {left} after binding {len(bound)} vertices to the clothes")
+    return first, left
+
+
 def fit_report(ids=None, takes=None, log=print, dense=False):
     """Build every cast member and audit it. Returns {cid: {"poses": ..., "holes": ...}}. Building a member
     paints its textures: they go to a temporary directory, so an audit never touches SourceAssets."""
@@ -562,14 +864,14 @@ def _fit_report(ids=None, takes=None, log=print, dense=False):
         arm, obj = M.build_model(cid, e, B.key_name, log=lambda *a: None)
         poses = pose_frames(arm, takes, log, dense=dense)
         res, holes = audit(obj, arm, poses, log)
-        out[cid] = dict(poses=res, holes=holes, layers=sorted(g for g in _groups(obj) if g != "skin"))
+        out[cid] = dict(poses=res, holes=holes, layers=sorted(g for g in _groups(obj) if g not in BARE))
         log(summary_line(cid, out[cid]))
     return out
 
 
 def over_budget(rep):
     """The poses over budget. A character none of whose materials is a known garment was not measured at all: that is
-    no pass (the wardrobe's outfits share one _Cloth slot, which LAYER does not know)."""
+    no pass."""
     bad = [] if rep.get("layers", True) else ["no garment recognised, nothing measured"]
     for pose, r in rep["poses"].items():
         n = max(r["poke"].values()) if r["poke"] else 0
@@ -584,7 +886,7 @@ def summary_line(cid, rep):
     for pose, r in rep["poses"].items():
         n = sum(r["poke"].values())
         extra = "".join(f" {k} {r[k]}" for k in ("fold", "tear") if r.get(k))
-        parts.append(f"{pose} {n}/{r['depth']}mm{extra}" if pose != "Rest" else f"Rest{extra or ' ok'}")
+        parts.append(f"{pose} {n}/{r['depth']}mm{extra}" if pose != "Rest" or n else f"Rest{extra or ' ok'}")
     holes = sum(rep["holes"].values())
     bad = over_budget(rep)
     tag = "OK  " if not bad and not holes else "FAIL"
@@ -602,7 +904,7 @@ def snap_residuals(obj, arm, log=print, shape_fn=None, rounds=6, ring=0.5, tuck=
     groups = _groups(obj)
     faces_all = [tuple(p.vertices) for p in me.polygons]
     verts_of = {g: np.array(sorted({v for fi in f for v in me.polygons[fi].vertices})) for g, f in groups.items()}
-    outers = [g for g in groups if g != "skin"]
+    outers = [g for g in groups if g not in BARE]
     poses = pose_frames(arm, None, log, dense=True)     # fit every other frame of every take
     nbr = [[] for _ in me.vertices]
     for e in me.edges:

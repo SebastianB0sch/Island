@@ -47,7 +47,7 @@ def main(module, out):
     text += [c + "\n" for c in re.findall(r"^\t((?:const|constexpr) float (?:Foot|Indoor|Turn)\w+ = [^;]+;)", player + npc, re.M)]
     text.append("}\nstruct ADAStudentCharacter : AFootPawn {\n")
     text += [member(n, player_h) + "\n" for n in ("WalkSpeed", "JogSpeed", "SprintSpeed")]
-    text.append("\tbool bIndoors = false, bInInterior = false, bSprinting = false, bWalkToggle = false; float IndoorTime = 0; FString TourGait;\n"
+    text.append("\tbool bIndoors = false, bInInterior = false, bSprinting = false, bWalkToggle = false; float IndoorTime = 0, GroundGrade = 0, GroundGradeSpeed = 0, WadeDepth = 0; FString TourGait;\n"
                 "\tstatic int32 FootGaitFor(bool, bool, bool); static float TurnSpeedScale(float); void UpdateFootPace(UCharacterMovementComponent&, float);\n")
     text.append(setup("ADAStudentCharacter", player) + "};\n")
     text += [body("ADAStudentCharacter", n, player) for n in ("FootGaitFor", "TurnSpeedScale", "UpdateFootPace")]

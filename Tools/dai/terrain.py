@@ -351,7 +351,7 @@ def pad_specs():
         "obelisk_boys": dict(center=L["obelisk_boys"]["pos"], r=(105.0, 92.0), yaw=L["obelisk_boys"]["yaw"], h=None, h_add=8.0, falloff=70.0, shape="ellipse"),
         "obelisk_girls": dict(center=L["obelisk_girls"]["pos"], r=(80.0, 65.0), yaw=L["obelisk_girls"]["yaw"], h=33.0, falloff=50.0, shape="ellipse"),
         "abandoned": dict(center=L["abandoned"]["pos"], r=(55.0, 50.0), yaw=L["abandoned"]["yaw"], h=None, falloff=40.0, shape="ellipse", dirt=0.6),
-        "gym": dict(center=L["gym"]["pos"], r=(78.0, 66.0), yaw=L["gym"]["yaw"], h=None, falloff=50.0, shape="ellipse", paving=0.5),
+        "gym": dict(center=L["gym"]["pos"], r=(78.0, 66.0), yaw=L["gym"]["yaw"], h=None, falloff=50.0, shape="ellipse", turf=1.0),
         "hotsprings": dict(center=L["hotsprings"]["pos"], r=(46.0, 40.0), yaw=L["hotsprings"]["yaw"], h=None, falloff=30.0, shape="ellipse", dirt=0.5),
         "waterfall": dict(center=L["waterfall"]["pos"], r=(26.0, 22.0), yaw=0.0, h=None, falloff=12.0, shape="ellipse"),
         # the volcano trail's end: a terrace cut into the 45 deg upper slope for the viewpoint deck and the foot
@@ -724,6 +724,7 @@ class Terrain:
 
         # ------------------------------------------------------------------ rivers (cut last: crisp beds)
         h = self.carve_rivers(h, log)
+        h = self.foreshore(h)
 
         self.h = h
         self.field = Field(h)
@@ -892,6 +893,46 @@ class Terrain:
         self.water = water
         return h.astype(np.float32)
 
+    # ------------------------------------------------------------------ the bed of the sea near the shore
+    def foreshore(self, h):
+        """Lets the sea bed fall away evenly from the waterline. The base profile leaves a shelf of 10 - 30 cm of
+        water up to 50 m wide in front of flat coasts that ends in a step: from the beach the sea showed a second,
+        angular shoreline out there. Only ground under the sea changes, and only the first 90 m of it (a step may be
+        filled by up to 1.2 m). In front of beaches - not of cliffs - it then runs out gently to 200 m: at 8 m of water
+        35 - 75 m out the whole passage from sand to deep blue was a line as seen from the beach. The waterline and all land stay as they are, and so do the harbour basin and the rivers
+        down to the sea's level. Runs after carve_rivers, which marks them."""
+        X, Y, sp = self.X, self.Y, self.sp
+        sea = (h < C.SEA_LEVEL) & (self.lake_q > 1.6) & (np.hypot(X, Y) > 700.0) & (self.river_wet < 0.5)
+        d = ndimage.distance_transform_edt(sea).astype(np.float32) * sp
+        x0, x1, y0, y1 = C.HARBOR_BASIN
+        away = np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0.0), np.maximum(np.maximum(y0 - Y, Y - y1), 0.0))
+        w = smoothstep(45.0, 90.0, away) * (1.0 - smoothstep(60.0, 90.0, d)) * sea
+        depth = np.maximum(C.SEA_LEVEL - h, 0.0)
+        # 1 : 18 at the waterline, steeper farther out
+        even = 0.055 * d + 0.0011 * d * d
+        deeper = np.maximum(depth, even)
+        # the step at the shelf's end is rounded off over some 12 m, by averaging within the sea alone
+        near = sea.astype(np.float32)
+        mean = ndimage.gaussian_filter(deeper * near, 8.0 / sp) / np.maximum(ndimage.gaussian_filter(near, 8.0 / sp), 1e-3)
+        smooth = lerp(deeper, np.maximum(mean, 0.7 * even), smoothstep(3.0, 14.0, d))
+        # (at most 1.2 m off what was there, but for the slope itself: the foot of a cliff is not smoothed into a pit)
+        smooth = np.clip(smooth, depth - 1.2, np.maximum(even, depth + 1.2))
+        h = np.where(w > 0.0, lerp(h, C.SEA_LEVEL - smooth, w), h).astype(np.float32)
+        # beaches: 1 : 20, 1.6 m deep at 30 m, 4 m at 75 m, 7.6 m at 140 m. By the highest ground within 25 m of the shore
+        size = max(3, int(round(50.0 / sp)) | 1)
+        high = ndimage.maximum_filter(np.where(sea, C.SEA_LEVEL, h), size=size)
+        iy, ix = ndimage.distance_transform_edt(sea, return_distances=False, return_indices=True)
+        beach = 1.0 - smoothstep(5.0, 11.0, high[iy, ix] - C.SEA_LEVEL)
+        beach = ndimage.gaussian_filter(beach.astype(np.float32), 14.0 / sp)
+        # (sand lies in tongues and hollows: an even slope draws the passage to deep water as a ruled contour)
+        # (bounded: with the noise as it comes, hollows far out rose above the water as islands)
+        far = d * np.clip(1.0 + 0.45 * fbm(self.res, 110.0, 3, seed=C.SEED + 77), 0.7, 1.4)
+        gentle = 0.050 * far + 0.00004 * far * far
+        for mx, my in C.MOORINGS:
+            beach *= smoothstep(35.0, 80.0, np.hypot(X - mx, Y - my))
+        fill = beach * smoothstep(45.0, 90.0, away) * (1.0 - smoothstep(130.0, 230.0, far)) * smoothstep(4.0, 16.0, d) * sea
+        return lerp(h, np.maximum(h, C.SEA_LEVEL - np.maximum(gentle, 0.035 * d)), fill).astype(np.float32)
+
     # ------------------------------------------------------------------ forest density
     def forest_density(self):
         X, Y, res = self.X, self.Y, self.res
@@ -1018,6 +1059,19 @@ class Terrain:
                 paved = np.maximum(paved, w * spec["paving"])
             if spec.get("dirt"):
                 dirt = np.maximum(dirt, w * spec["dirt"] * smoothstep(-0.3, 0.3, n1))
+            if spec.get("turf"):
+                sand = sand * (1.0 - w * spec["turf"])
+        # lawns in the paving, with aprons and footways on them; the edge is trodden, not ruled
+        for x0, x1, y0, y1 in C.LAWNS:
+            inside = np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Y - y0, y1 - Y))
+            w = smoothstep(-0.6, 0.6, inside + n2 * 0.5)
+            paved, sand, dirt = paved * (1.0 - w), sand * (1.0 - w), dirt * (1.0 - w)
+        for spec in C.APRONS:
+            paved = np.maximum(paved, np.clip(pad_weight(X, Y, spec)[0] * 1.4 - 0.4, 0, 1))
+        for pts, width in C.FOOTWAYS:
+            dist = polyline_distance(X, Y, pts, width / 2.0 + 4.0)[0]
+            dist = np.where(np.isfinite(dist), dist, 1e9)
+            paved = np.maximum(paved, 1.0 - smoothstep(width / 2.0 - 0.4, width / 2.0 + 0.6, dist + n2 * 0.4))
         # academy apron: paving around the building footprint only (lawns elsewhere)
         ax_, ay_ = C.LOCATIONS["academy"]["pos"]
         w, inner = pad_weight(X, Y, dict(center=(ax_, ay_ - 10.0), r=(128.0, 92.0), yaw=0.0, falloff=4.0, shape="rect"))

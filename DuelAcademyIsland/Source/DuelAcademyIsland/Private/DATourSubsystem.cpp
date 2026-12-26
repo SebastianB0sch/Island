@@ -301,8 +301,10 @@ bool UDATourSubsystem::Tick(float DeltaSeconds)
 		if (!Shot.Gait.IsEmpty())
 		{
 			const double Seconds = FMath::Max(World->GetTimeSeconds() - GaitStart, 1.0e-3);
-			UE_LOG(LogDATour, Display, TEXT("DATour: %s %s %.2f m/s"), *Shot.Name, *Shot.Gait,
-				FVector::Dist2D(Char->GetActorLocation(), GaitStartLocation) / Seconds / 100.0);
+			UE_LOG(LogDATour, Display, TEXT("DATour: %s %s %.2f m/s over %.1f m, rising %.1f m, water %.0f cm deep"), *Shot.Name, *Shot.Gait,
+				FVector::Dist2D(Char->GetActorLocation(), GaitStartLocation) / Seconds / 100.0,
+				FVector::Dist2D(Char->GetActorLocation(), GaitStartLocation) / 100.0,
+				(Char->GetActorLocation().Z - GaitStartLocation.Z) / 100.0, Char->GetWadeDepth());
 			if (Shot.Gait == TEXT("view") && PC->PlayerCameraManager)
 			{
 				const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();

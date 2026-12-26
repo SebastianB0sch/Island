@@ -313,7 +313,7 @@ OLD_TEXTURES = ["T_WaterNormal", "T_WaterStreaks", "T_Noise", "T_TerrainSplatA",
     f"T_Terrain_{layer}_{suffix}" for layer in ("Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt", "Paving")
     for suffix in ("BC", "N", "R")]
 RIPPLE_TEXTURES = ["T_WaterRippleL_N", "T_WaterRippleM_N", "T_WaterRippleS_N"]
-NEW_TEXTURES = ["T_WaterDetailN", "T_WaterFoam", "T_Caustics", "T_Ripples", "T_WaveMask", "T_WaterShore"] + RIPPLE_TEXTURES
+NEW_TEXTURES = ["T_WaterDetailN", "T_WaterFoam", "T_WaterPatches", "T_Caustics", "T_Ripples", "T_WaveMask", "T_WaterShore"] + RIPPLE_TEXTURES
 
 SAMPLE_PALETTE = {
     "M_Ocean": {"kind": "water", "color_linear": [0.004, 0.1, 0.21], "waves": "ocean", "mask": True, "shore": True,
@@ -330,10 +330,12 @@ SAMPLE_PALETTE = {
     "M_FountainFall": {"kind": "flow", "color_linear": [0.7, 0.89, 1.0], "opacity": 0.55, "flow": 2.4, "streak": 1.6,
                        "stretch": 4.0, "base": 0.22, "contrast": 1.8, "sparkle": 0.5, "wobble": 1.0},
     "M_Terrain": {"kind": "terrain", "color_linear": [0.3, 0.5, 0.2]},
+    "M_SurfSpray": {"kind": "surfspray", "color_linear": [0.85, 0.93, 1.0]},
+    "M_RapidSpray": {"kind": "rapidspray", "color_linear": [0.85, 0.93, 1.0]},
 }
 
 WATER_MASTERS = ("M_DA_Water", "M_DA_PoolWater", "M_DA_River", "M_DA_Waterfall", "M_DA_WaterFlow", "M_DA_Spray",
-                 "M_DA_Terrain")
+                 "M_DA_Terrain", "M_DA_SurfSpray", "M_DA_RapidSpray", "M_DA_WetStone")
 
 
 class WaterMaterialTests(unittest.TestCase):
@@ -370,9 +372,11 @@ class WaterMaterialTests(unittest.TestCase):
         m = self.materials
         mpc = m.build_mpc()
         masters = {"M_DA_Water": m.build_water(mpc), "M_DA_PoolWater": m.build_pool_water(mpc),
-                   "M_DA_River": m.build_river(),
+                   "M_DA_River": m.build_river(mpc),
                    "M_DA_Waterfall": m.build_waterfall(mpc), "M_DA_WaterFlow": m.build_water_flow(mpc=mpc),
-                   "M_DA_Spray": m.build_spray(), "M_DA_Terrain": m.build_terrain(mpc)}
+                   "M_DA_Spray": m.build_spray(), "M_DA_Terrain": m.build_terrain(mpc),
+                   "M_DA_SurfSpray": m.build_surf_spray(mpc), "M_DA_RapidSpray": m.build_rapid_spray(mpc),
+                   "M_DA_WetStone": m.build_wet_stone(mpc)}
         instances = m.build_instances(SAMPLE_PALETTE, masters)
         return masters, instances
 
@@ -394,6 +398,12 @@ class WaterMaterialTests(unittest.TestCase):
         overrides.setdefault("packed_normals", True)
         return self.unreal.evaluate(asset, getattr(self.unreal.MaterialProperty, prop), world_position=position,
                                     time=time, textures=textures, **overrides)
+
+    def evaluate_named(self, instance, output, position, time, **kw):
+        """An output of the material that is not one of its properties."""
+        textures = {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES}
+        return self.unreal.evaluate(instance, output, world_position=position, time=time, textures=textures,
+                                    packed_normals=True, **kw)
 
     def look_of(self, name, **extra):
         """The sea's or the lake's real palette entry, as this run's materials.json holds it."""
@@ -466,7 +476,7 @@ class WaterMaterialTests(unittest.TestCase):
         m = self.materials
         mpc = m.build_mpc()
         masters = {"M_DA_Water": m.build_water(mpc), "M_DA_PoolWater": m.build_pool_water(mpc),
-                   "M_DA_River": m.build_river(),
+                   "M_DA_River": m.build_river(mpc),
                    "M_DA_Waterfall": m.build_waterfall(mpc), "M_DA_WaterFlow": m.build_water_flow(mpc=mpc),
                    "M_DA_Terrain": m.build_terrain(mpc)}
         instances = m.build_instances(palette, masters)
@@ -492,7 +502,8 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertEqual(seen, {("M_DA_Water", "T_WaveMask"), ("M_DA_Water", "T_WaterShore"),
                                 ("M_DA_River", "T_WaterShore"), ("M_DA_River", "T_WaveMask"),
                                 ("M_DA_Terrain", "T_WaterShore"),
-                                ("M_DA_Terrain", "T_WaveMask")})
+                                ("M_DA_Terrain", "T_WaveMask"),
+                                ("M_DA_SurfSpray", "T_WaterShore"), ("M_DA_SurfSpray", "T_WaveMask")})
 
     def test_builds_against_source_assets_from_before_the_upgrade(self):
         # no water.json, none of the new textures: everything still builds, the sea is simply flat
@@ -591,7 +602,7 @@ class WaterMaterialTests(unittest.TestCase):
     def test_mirrored_level_mirrors_the_waves_and_the_mask_lookup(self):
         self.project()
         _, instances = self.build()
-        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 4)   # sea, lake, river, terrain
+        self.assertEqual(self.materials.mirror_water_instances(SAMPLE_PALETTE, instances), 7)   # sea, lake, river, terrain, falls, both sprays
         self.assertCleanBuild()
         ocean = instances["M_Ocean"]
         self.assertEqual(ocean.scalars["MirrorY"], 1.0)
@@ -796,8 +807,9 @@ class WaterMaterialTests(unittest.TestCase):
         ocean = instances["M_Ocean"]
         at_shore = {"T_WaterShore": lambda u, v: (0.0, 0.0, 1.0, 0.0), "T_WaterFoam": lambda u, v: (1.0, 1.0, 1.0, 1.0)}
         away = {"T_WaterShore": lambda u, v: (1.0, 1.0, 1.0, 0.0), "T_WaterFoam": lambda u, v: (0.0, 0.0, 0.0, 1.0)}
-        colours = [self.evaluate(ocean, "MP_BASE_COLOR", (0.0, 0.0, 0.0), 1.0, textures=t) for t in (at_shore, away)]
-        self.assertEqual(colours[0], colours[1], "the engine multiplies the base colour by the opacity: no foam in it")
+        thick, none = (self.evaluate(ocean, "MP_BASE_COLOR", (0.0, 0.0, 0.0), 1.0, textures=t) for t in (at_shore, away))
+        self.assertGreater(min(none), 0.4, "the engine multiplies the base colour by the opacity: foam's own colour, not black")
+        self.assertGreater(min(thick), max(none), "thick foam is whiter than a film of bubbles")
         self.assertAlmostEqual(self.evaluate(ocean, "MP_SPECULAR", (0.0, 0.0, 0.0), 1.0, textures=away)[0], 0.255)
         self.assertGreater(self.evaluate(ocean, "MP_SPECULAR", (0.0, 0.0, 0.0), 1.0, textures=at_shore)[0], 0.4)
         self.assertAlmostEqual(self.evaluate(instances["M_FountainWater"], "MP_SPECULAR", (0.0, 0.0, 0.0), 1.0)[0], 0.255)
@@ -911,7 +923,7 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertEqual(rough, sorted(rough), "never smoother farther away")
         self.assertLess(rough[0], 0.12)
         slopes = list(self.materials.RIPPLE_DEFAULTS.values())
-        want = (0.08 ** 4 + sum(s * s for s in slopes)) ** 0.25
+        want = (0.065 ** 4 + sum(s * s for s in slopes)) ** 0.25
         self.assertAlmostEqual(rough[-1], want, places=6)
         # the whole of it, waves included, is the slope a wind of 6 - 7 m/s gives the sea (Cox and Munk)
         self.assertTrue(0.003 + 0.00512 * 5.0 < want ** 4 < 0.003 + 0.00512 * 7.0)
@@ -938,9 +950,113 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertAlmostEqual(math.hypot(*far[:2]), 0.0, places=9)
         slope2 = sum(0.5 * (TWO_PI / w["wavelength"] * w["amplitude"]) ** 2 for w in OCEAN_WAVES)
         self.assertAlmostEqual(self.evaluate(ocean, "MP_ROUGHNESS", *at, pixel_depth=1e7, textures=full)[0],
-                               (0.08 ** 4 + slope2) ** 0.25, places=6)
+                               (0.065 ** 4 + slope2) ** 0.25, places=6)
         self.assertEqual(self.evaluate(ocean, "MP_WORLD_POSITION_OFFSET", *at, pixel_depth=1000.0, textures=full),
                          self.evaluate(ocean, "MP_WORLD_POSITION_OFFSET", *at, pixel_depth=1e7, textures=full))
+
+    def test_from_low_down_the_ripples_that_lean_this_way_are_seen(self):
+        # else half the sea mirrors the white sky at the horizon, and shallows and distance turn to milk
+        self.project()
+        _, instances = self.build()
+        lake = instances["M_LakeWater"]
+        lake.scalars["ReflectLift"] = 0.0
+        calm = {"T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0), "T_WaterShore": lambda u, v: (1.0, 1.0, 1.0, 0.0)}
+
+        def lean(vz, angle=0.0):
+            h = math.sqrt(1.0 - vz * vz)
+            c, s = math.cos(angle), math.sin(angle)
+            n = self.evaluate(lake, "MP_NORMAL", (0.0, 0.0, 3000.0), 0.0, camera_vector=(h * c, h * s, vz), textures=calm)
+            return (n[0] * c + n[1] * s) / n[2]
+        total = sum(lake.scalars[f"Ripple{b}"] ** 2 for b in ("L", "M", "S", "XL", "Micro")) * lake.scalars["WaveStrength"] ** 2
+        s = math.sqrt(total / 2.0)
+        self.assertAlmostEqual(lean(0.9999999), 0.0, delta=0.002)
+        level = lean(0.7071067811865476)
+        self.assertAlmostEqual(level, s * s / math.sqrt(1.0 + 0.64 * s * s), delta=0.002)
+        self.assertAlmostEqual(lean(0.02), 1.25 * s, delta=0.03 * s)
+        self.assertAlmostEqual(lean(0.1, 2.1), lean(0.1), delta=0.1 * s, msg="from every side alike")
+
+    def test_the_bed_has_no_gloss_and_no_meadow(self):
+        self.project()
+        _, instances = self.build()
+        terrain = instances["M_Terrain"]
+        terrain.scalars["CausticStrength"] = 0.0
+
+        def ground(prop, metres):
+            """Ground this far above (> 0) or below the water of a river."""
+            tex = {"T_WaterShore": lambda u, v: (0.0, 0.0, 0.5 - metres / 2.5, 0.0), "T_Caustics": lambda u, v: (0.5,) * 4}
+            tex.update({name: (lambda u, v: (0.2, 0.4, 0.05, 1.0)) for name in self.unreal_textures("_BC")})
+            return self.evaluate(terrain, prop, (0.0, 0.0, 1000.0), 0.0, uvs={0: (0.5, 0.5)}, textures=tex)
+        self.assertAlmostEqual(ground("MP_SPECULAR", 1.0)[0], 0.5)
+        self.assertLess(ground("MP_SPECULAR", -1.0)[0], 0.05)
+        self.assertAlmostEqual(ground("MP_ROUGHNESS", -1.0)[0], 1.0)
+        dry, wet, bed = (ground("MP_BASE_COLOR", m) for m in (1.0, 0.02, -1.0))
+        self.assertGreater(dry[1], 1.5 * dry[0], "a meadow")
+        for name, colour in (("the wet rim", wet), ("the bed", bed)):
+            self.assertLess(colour[1], 1.15 * colour[0], f"{name} is mud")
+            self.assertLess(sum(colour), 0.7 * sum(dry), f"{name} is dark")
+
+    def test_caustics_live_in_the_shallows(self):
+        self.project()
+        _, instances = self.build()
+        terrain = instances["M_Terrain"]
+
+        def play(metres):
+            """How much the net changes the bed this deep: brightest over darkest."""
+            seen = []
+            for net in (0.0, 1.0):
+                tex = {"T_WaterShore": lambda u, v: (min(metres / 8.0, 1.0), 0.5, min(0.5 + metres / 2.5, 1.0), 0.0),
+                       "T_Caustics": lambda u, v, net=net: (net,) * 4, "T_WaterPatches": lambda u, v: (0.8,) * 4}
+                seen.append(sum(self.evaluate(terrain, "MP_BASE_COLOR", (0.0, 0.0, -100.0 * metres), 0.0,
+                                              uvs={0: (0.5, 0.5)}, textures=tex)))
+            return seen[1] / seen[0]
+        self.assertAlmostEqual(play(0.0), 1.0, msg="no lens, no net")
+        self.assertGreater(play(0.8), 1.8)
+        self.assertGreater(play(0.8), play(2.5))
+        self.assertGreater(play(2.5), play(5.0))
+        self.assertAlmostEqual(play(8.0), 1.0, places=6, msg="too deep for lines")
+        for q in self.unreal.ASSETS[f"{load_editor_module('common').MAT_DIR}/MPC_DuelAcademy"].props["vector_parameters"]:
+            if str(q.get_editor_property("parameter_name")) == "SunDirection":
+                q.set_editor_property("default_value", self.unreal.LinearColor(0.995, 0.0, 0.1, 0.0))
+        self.assertAlmostEqual(play(0.8), 1.0, places=6, msg="a low sun draws none")
+
+    def unreal_textures(self, ending):
+        return [f"T_Terrain_{layer}{ending}" for layer in
+                ("Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt", "Paving")]
+
+    def test_the_falls_are_torn_at_the_foot_and_whole_at_the_lip(self):
+        self.project()
+        masters, instances = self.build()
+        for name in ("M_DA_WaterFlow", "M_DA_Waterfall"):
+            self.assertIs(masters[name].props["enable_responsive_aa"], True, name)
+        falls = instances["M_Waterfall"]
+        falls.scalars.update(FootZ=0.0, FallHeight=20.0, Wobble=0.0)
+
+        def swing(z):
+            """How far the sheet moves in and out over a second at this height (m), in cm."""
+            offs = [self.evaluate(falls, "MP_WORLD_POSITION_OFFSET", (0.0, 0.0, 100.0 * z), t / 20.0,
+                                  vertex_normal=(1.0, 0.0, 0.0))[0] for t in range(40)]
+            return max(offs) - min(offs)
+        self.assertLess(swing(20.0), 1.0, "it leaves the rock in one piece")
+        self.assertGreater(swing(2.0), 40.0)
+        self.assertLess(swing(2.0), 100.0)
+
+    def test_a_jet_pinches_into_beads_and_a_sheet_does_not(self):
+        self.project()
+        _, instances = self.build()
+        sheet = instances["M_FountainFall"]
+        sheet.scalars["Wobble"] = 0.0
+
+        def thickness():
+            return [self.evaluate(sheet, "MP_WORLD_POSITION_OFFSET", (0.0, 0.0, z * 7.0), 0.0,
+                                  vertex_normal=(1.0, 0.0, 0.0))[0] for z in range(60)]
+        self.assertEqual(sheet.scalars["Neck"], 0.0)
+        self.assertLess(max(map(abs, thickness())), 1e-9)
+        sheet.scalars["Neck"] = 2.0
+        beads = thickness()
+        self.assertTrue(all(-2.0 - 1e-9 <= t <= 1e-9 for t in beads), "it pinches, it does not swell")
+        self.assertGreater(max(beads) - min(beads), 1.5)
+        turns = sum((b - a) * (c - b) < 0 for a, b, c in zip(beads, beads[1:], beads[2:]))
+        self.assertGreater(turns, 8, "several beads over 4 m")
 
     def test_no_reflection_looks_into_the_water(self):
         # Seen flat over the sea the far side of a wave would mirror the sea bed: bright sand in the middle of the sea
@@ -990,15 +1106,14 @@ class WaterMaterialTests(unittest.TestCase):
     def sea_foam(self, ocean, place, gust, **textures):
         """Foam of the open sea at place = (x, y, t) where the gust noise reads `gust`."""
         x, y, t = place
-        noise = dict(self.OPEN_SEA, T_Noise=lambda u, v: (gust, gust, gust, 1.0), **textures)
+        noise = dict(self.OPEN_SEA, T_WaterPatches=lambda u, v: (0.5, 0.5, gust, 1.0), **textures)
         return self.evaluate(ocean, "MP_OPACITY", (x, y, 0.0), t, textures=noise)[0]
 
     def test_whitecaps_gather_in_the_gusts(self):
         self.project()
         _, instances = self.build()
         ocean = instances["M_Ocean"]
-        self.assertEqual(ocean.parent.parameters(self.unreal.MaterialExpressionScalarParameter)["Gusts"].prop("default_value"), 1.6)
-        ocean.scalars["CrestVariety"] = 0.0                # (reads the same picture, and here it is one value everywhere)
+        self.assertEqual(ocean.parent.parameters(self.unreal.MaterialExpressionScalarParameter)["Gusts"].prop("default_value"), 0.8)
         ref = ocean.scalars["FoldRef"]
         places = [(137.0 * i, -211.0 * i, 0.37 * i) for i in range(700)]
         crests = [p for p in places if 1.0 < ref_eval(OCEAN_WAVES, *p, 1.0)[6] / ref < 1.25][:12]
@@ -1006,28 +1121,28 @@ class WaterMaterialTests(unittest.TestCase):
         for trail in (0.0, 1.0):                           # the crest itself, and with what it leaves behind
             ocean.scalars["Trail"] = trail
             for p in crests:
-                calm, usual, gusty = (self.sea_foam(ocean, p, g) for g in (0.2, 0.52, 0.8))
+                calm, usual, gusty = (self.sea_foam(ocean, p, g) for g in (0.02, 0.5, 0.98))
                 self.assertEqual(calm, 0.0, "bare sea between the gusts")
                 self.assertGreater(gusty, 0.3)
                 self.assertGreaterEqual(gusty, usual)
         # 0 switches them off, for the crest and for its trail
         ocean.scalars["Gusts"] = 0.0
         for p in crests:
-            self.assertEqual(self.sea_foam(ocean, p, 0.2), self.sea_foam(ocean, p, 0.8))
-        # a gust raises no foam on water without waves, however strong the palette makes it (docs: up to 2.5)
+            self.assertEqual(self.sea_foam(ocean, p, 0.02), self.sea_foam(ocean, p, 0.98))
+        # a gust raises no foam on water without waves, however strong the palette makes it (more than the docs suggest)
         ocean.scalars["Gusts"] = 2.5
         for p in crests:
             self.assertEqual(self.sea_foam(ocean, p, 1.0, T_WaveMask=lambda u, v: (0.0, 0.0, 0.0, 1.0)), 0.0)
 
-    @unittest.skipUnless((REAL_TEXTURES / "T_Noise.png").exists(), "generated T_Noise.png not present")
+    @unittest.skipUnless((REAL_TEXTURES / "T_WaterPatches.png").exists(), "generated T_WaterPatches.png not present")
     def test_gusts_move_the_whitecaps_about_and_keep_their_number(self):
         try:
             from PIL import Image
         except ImportError:
             self.skipTest("needs Pillow")
-        with Image.open(REAL_TEXTURES / "T_Noise.png") as picture:
-            noise = sorted(picture.convert("RGB").getchannel(0).tobytes())
-        self.assertAlmostEqual(sum(noise) / len(noise) / 255.0, 0.52, delta=0.01, msg="build_water's 0.52 is this mean")
+        with Image.open(REAL_TEXTURES / "T_WaterPatches.png") as picture:
+            noise = sorted(picture.convert("RGB").getchannel(2).tobytes())
+        self.assertAlmostEqual(sum(noise) / len(noise) / 255.0, 0.5, delta=0.01, msg="build_water's 0.5 is this mean")
         levels = [noise[int(len(noise) * (i + 0.5) / 8)] / 255.0 for i in range(8)]     # equal shares of the sea
         self.project()
         _, instances = self.build()
@@ -1035,7 +1150,6 @@ class WaterMaterialTests(unittest.TestCase):
         rng = random.Random(3)
         places = [(rng.uniform(-1e5, 1e5), rng.uniform(-1e5, 1e5), rng.uniform(0.0, 600.0)) for _ in range(20000)]
         folds = sorted(ref_eval(OCEAN_WAVES, *p, 1.0)[6] for p in places[:5000])
-        ocean.scalars["CrestVariety"] = 0.0
         ocean.scalars.update(FoldRef=folds[4900], FoldRefTrail=folds[4900], CrestStart=0.98)    # as Tools/dai/water.py does
         places = places[:260]
         with_gusts = [sum(self.sea_foam(ocean, p, g) for p in places) / len(places) for g in levels]
@@ -1051,13 +1165,13 @@ class WaterMaterialTests(unittest.TestCase):
         _, instances = self.build()
 
         def lookup(ocean, x, y, t):
-            """Where the gust noise is read: the T_Noise lookup that changes the least over the sea."""
+            """Where the gust noise is read: the T_WaterPatches lookup that changes the least over the sea."""
             seen = []
 
             def noise(u, v):
                 seen.append((u, v))
                 return 0.5, 0.5, 0.5, 1.0
-            self.evaluate(ocean, "MP_OPACITY", (x, y, 0.0), t, textures=dict(self.OPEN_SEA, T_Noise=noise))
+            self.evaluate(ocean, "MP_OPACITY", (x, y, 0.0), t, textures=dict(self.OPEN_SEA, T_WaterPatches=noise))
             return seen
 
         def velocity(ocean):
@@ -1168,10 +1282,143 @@ class WaterMaterialTests(unittest.TestCase):
                                                        "MaterialExpressionTextureSampleParameter2D"))
                 todo += [src for src, _out in node.inputs.values()]
 
+    def test_breakers_have_the_height_their_shading_shows(self):
+        self.project()
+        _, instances = self.build()
+        ocean = instances["M_Ocean"]
+        wide = 1.0 / 40.0                                             # T_WaterShore.G: 1 in 40 m
+        def sea(stand, away=lambda x: x / 100.0 * wide):              # the shore lies west, at x = 0
+            lo, size = ISLAND_MIN, -2.0 * ISLAND_MIN
+            shore = lambda u, v: (0.2, min(max(away(lo + u * size), 0.0), 1.0), 1.0, 0.0)       # noqa: E731
+            flat = lambda u, v: (0.5, 0.5, 1.0, 1.0)                  # noqa: E731
+            return {"T_WaterShore": shore, "T_WaveMask": lambda u, v: (0.0, 1.0, stand, 1.0), "T_WaterNormal": flat,
+                    "T_WaterDetailN": flat, "T_WaterRippleM_N": flat, "T_Ripples": flat,
+                    "T_WaterPatches": lambda u, v: (0.5, 0.5, 0.5, 1.0)}
+        def lift(x, stand=1.0, t=3.0):
+            return self.evaluate(ocean, "MP_WORLD_POSITION_OFFSET", (x, 700.0, 0.0), t, textures=sea(stand))
+        spots = [25.0 * k for k in range(1, 104)]
+        up = [lift(x)[2] for x in spots]
+        self.assertGreater(max(up), 35.0, "cm: seen from the beach")
+        self.assertLess(max(up), 90.0)
+        self.assertGreaterEqual(min(up), -1e-6, "the trough is the level of the sea")
+        self.assertLess(lift(10.0)[2], 1.5, "nothing is left of them at the sand")
+        self.assertEqual(max(abs(c) for x in spots for c in lift(x, 0.0)), 0.0, "and none where the mesh is coarse")
+        self.assertGreater(-min(lift(x)[0] for x in spots), 10.0, "the crest leans to the beach")
+        # the slope of that height is the slope in the normal (away from the ends, where the wave also grows)
+        seen = 0
+        for k in range(120):
+            x, t = 900.0, 0.25 * k
+            n = self.evaluate(ocean, "MP_NORMAL", (x, 700.0, 0.0), t, textures=sea(1.0))
+            slope, true = -n[0] / n[2], (lift(x + 1.0, t=t)[2] - lift(x - 1.0, t=t)[2]) / 2.0
+            self.assertAlmostEqual(slope, true, delta=0.12, msg=f"{t} s")
+            seen = max(seen, abs(true))
+        self.assertGreater(seen, 0.4, "a breaker passed")
+
+    def test_the_upscaler_is_told_how_the_water_moves(self):
+        self.project()
+        masters, _ = self.build()
+        for name in ("M_DA_Water", "M_DA_River", "M_DA_PoolWater"):
+            kinds = [type(e).__name__ for e in masters[name].expressions]
+            self.assertEqual(sum(k.endswith("TemporalResponsivenessOutput") for k in kinds), 1, name)
+            self.assertEqual(sum(k.endswith("MotionVectorWorldOffsetOutput") for k in kinds), name != "M_DA_PoolWater", name)
+        ini = (REPO / "DuelAcademyIsland" / "Config" / "DefaultEngine.ini").read_text(encoding="utf-8")
+        for line in ("r.Velocity.PixelShaderMotionVectorWorldOffset.Supported=1", "r.Velocity.TemporalResponsiveness.Supported=1"):
+            self.assertIn(line, ini)
+
+    def test_a_river_reports_the_way_its_foam_runs(self):
+        # the point the vector leads to showed, one picture ago, the foam that is here now
+        self.project()
+        _, instances = self.build()
+        river = instances["M_River"]
+        seen = []
+
+        def foam(u, v):
+            seen.append((u, v))
+            return (0.5, 0.5, 0.5, 1.0)
+        mat = river.parent
+        mat.outputs["moved"] = next(e for e in mat.expressions if type(e).__name__.endswith("MotionVectorWorldOffsetOutput")).inputs["Input"]
+        try:
+            x, y, dt = 400.0, 300.0, 1.0 / 30.0
+            at = dict(tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+            back = self.evaluate_named(river, "moved", (x, y, 1500.0), 2.0, delta_time=dt, **at)
+        finally:
+            del mat.outputs["moved"]
+        self.assertAlmostEqual(back[1], SAMPLE_PALETTE["M_River"]["flow"] * 100.0 * dt, places=4)
+        self.assertAlmostEqual(back[0], 0.0, places=6)
+        for t, uv in ((2.0, (4.0, 3.0)), (2.0 - dt, (4.0 + back[0] / 100.0, 3.0 + back[1] / 100.0))):
+            seen.append(None)
+            self.evaluate(river, "MP_OPACITY", (x, y, 1500.0), t, uvs={0: uv, 1: (0.8, 1.0)}, textures={"T_WaterFoam": foam}, **at)
+        first, second = "".join("|" if q is None else "." for q in seen).split("|")[1:]
+        self.assertEqual(len(first), len(second))
+        n = len(first)
+        here, before = seen[-2 * n - 1:-n - 1], seen[-n:]
+        own = [(a, b) for a, b in zip(here, before) if math.dist(a, b) < 0.01]
+        self.assertGreaterEqual(len(own), 2, "both layers of the river's foam keep their place in the picture")
+
+    def test_drops_of_a_rapid_fly_downstream_and_come_down_again(self):
+        self.project()
+        _, instances = self.build()
+        spray, eye = instances["M_RapidSpray"], (-1500.0, 700.0, 170.0)
+
+        def middle(t, luck, way=0.25):                          # a quarter of a turn: the current runs towards +y
+            a, b = (self.evaluate(spray, "MP_WORLD_POSITION_OFFSET", (900.0, 700.0, 3.0), t, camera_position=eye,
+                                  uvs={0: c, 1: (way, luck)}) for c in ((0.0, 0.5), (1.0, 0.5)))
+            return [(p + q) / 2.0 for p, q in zip(a, b)], math.dist(a, b)
+        high, thrown = 0.0, 0
+        for luck in (0.1, 0.35, 0.6, 0.85):
+            for k in range(60):
+                at, wide = middle(0.05 * k, luck)
+                self.assertAlmostEqual(at[0], 0.0, delta=0.01)
+                self.assertGreaterEqual(at[1], -0.01, "never upstream")
+                self.assertGreaterEqual(at[2], -0.01, "never into the water")
+                high, thrown = max(high, at[2]), thrown + (wide > 1.0)
+        self.assertTrue(15.0 < high < 45.0, high)
+        self.assertTrue(60 < thrown < 200, f"now and then, not always: {thrown} of 240")
+
+    def test_a_stone_is_wet_up_to_a_hand_above_the_water(self):
+        self.project()
+        wet = self.build()[0]["M_DA_WetStone"]
+
+        def dark(above, uv=(0.5, 0.5)):
+            return self.evaluate(wet, "MP_OPACITY", (900.0, 700.0, 500.0 + above), 0.0, object_position=(900.0, 700.0, 500.0),
+                                 uvs={0: uv}, textures={"T_WaterPatches": lambda u, v: (0.5, 0.5, 0.5, 1.0)})[0]
+        self.assertGreater(dark(-60.0), 0.5)
+        self.assertGreater(dark(10.0), 0.5)
+        self.assertEqual(dark(45.0), 0.0)
+        self.assertEqual(dark(10.0, (1.0, 0.5)), 0.0, "the ground round it shows no square")
+
+    def test_spray_flies_only_while_a_crest_passes(self):
+        self.project()
+        _, instances = self.build()
+        spray, ocean = instances["M_SurfSpray"], instances["M_Ocean"]
+        lo, size = ISLAND_MIN, -2.0 * ISLAND_MIN
+        def sea(stand):
+            return {"T_WaterShore": lambda u, v: (0.2, min(max((lo + u * size) / 4000.0, 0.0), 1.0), 1.0, 0.0),
+                    "T_WaveMask": lambda u, v: (0.0, 1.0, stand, 1.0),
+                    "T_WaterPatches": lambda u, v: (0.5, 0.5, 0.5, 1.0)}
+        at, eye = (900.0, 700.0, 3.0), (-1500.0, 700.0, 170.0)
+        def corner(u, v, t, stand=1.0):
+            return self.evaluate(spray, "MP_WORLD_POSITION_OFFSET", at, t, textures=sea(stand), camera_position=eye,
+                                 uvs={0: (u, v), 1: (0.3, 0.6)})
+        times = [0.1 * k for k in range(84)]                            # a whole wave at 0.12 per second
+        def wide(t, **kw):
+            return math.dist(corner(0.0, 0.5, t, **kw), corner(1.0, 0.5, t, **kw))
+        flying = [t for t in times if wide(t) > 1.0]
+        self.assertTrue(5 < len(flying) < 25, len(flying))
+        self.assertGreater(max(wide(t) for t in times), 40.0)
+        self.assertEqual(max(wide(t, stand=0.0) for t in times), 0.0, "none where no breaker stands")
+        # it starts from the crest: that is where the sea itself stands highest just then
+        level = {t: self.evaluate(ocean, "MP_WORLD_POSITION_OFFSET", (900.0, 700.0, 0.0), t, textures=sea(1.0))[2] for t in times}
+        top = max(level, key=level.get)
+        gap = min(abs((t - top + 1 / 0.24) % (1 / 0.12) - 1 / 0.24) for t in flying)
+        self.assertLess(gap, 0.5)
+        self.assertGreater(max(corner(0.5, 0.5, t)[2] for t in flying), 0.6 * level[top])
+
     def test_texture_lookups_stay_within_reason(self):
         self.project()
         masters, _ = self.build()
-        for name, limit in (("M_DA_Water", 19), ("M_DA_River", 22), ("M_DA_PoolWater", 10)):
+        for name, limit in (("M_DA_Water", 26), ("M_DA_River", 28),        # (5 of the water's in the vertex shader; 2 of the river's for the light on its foam)
+                             ("M_DA_PoolWater", 10)):
             lookups = [e for e in masters[name].expressions if type(e).__name__.startswith("MaterialExpressionTextureSample")]
             self.assertLessEqual(len(lookups), limit, name)
             for e in lookups:                      # shared samplers: 16 textures are not the limit
@@ -1191,7 +1438,7 @@ class WaterMaterialTests(unittest.TestCase):
             shore = lambda u, v: (0.5, metres / 40.0 + (u - 0.5) * per_u, 1.0, 0.0)     # noqa: E731
             return self.evaluate(ocean, prop, (0.0, 0.0, 0.0), clock / ocean.scalars["ShoreSpeed"], textures={
                 "T_WaterShore": shore, "T_WaterFoam": lambda u, v: (0.75, 0.75, 0.5, 1.0),
-                "T_Noise": lambda u, v: (0.5, 0.5, 0.5, 1.0), "T_WaveMask": lambda u, v: (0.0, openness, 0.0, 1.0)})
+                "T_WaterPatches": lambda u, v: (0.5, 0.5, 0.5, 1.0), "T_WaveMask": lambda u, v: (0.0, openness, openness, 1.0)})
         spots = [2.0 + 0.25 * i for i in range(100)]
         tilt = [look("MP_NORMAL", d, 1.0)[0] for d in spots]
         self.assertLess(min(tilt), -0.2, "the steep face looks towards the beach")
@@ -1200,6 +1447,46 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertAlmostEqual(look("MP_NORMAL", 30.0, 1.0)[0], 0.0, places=9)
         surf, cove = (sum(look("MP_OPACITY", d, o)[0] for d in spots) for o in (1.0, 0.0))
         self.assertGreater(surf, 2.0 * cove)
+
+    @unittest.skipUnless((REAL_TEXTURES / "T_WaterPatches.png").exists(), "generated T_WaterPatches.png not present")
+    def test_what_varies_slowly_reads_a_smooth_picture(self):
+        # T_Noise changes from texel to texel: read as "patches of 30 m" it tore every breaker into flecks of a metre
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("needs Pillow")
+        with Image.open(REAL_TEXTURES / "T_WaterPatches.png") as picture:
+            size, pixels = picture.size[0], [c.tobytes() for c in picture.convert("RGB").split()]
+        for channel in pixels:
+            step = max(abs(channel[y * size + (x + 1) % size] - channel[y * size + x])
+                       for y in range(0, size, 7) for x in range(size))
+            self.assertLess(step / 255.0, 0.06)
+        self.project()
+        masters, _ = self.build()
+        for name in ("M_DA_Water", "M_DA_River"):
+            read = {e.props["texture"].name for e in masters[name].expressions if e.props.get("texture")}
+            self.assertIn("T_WaterPatches", read)
+            self.assertNotIn("T_Noise", read)
+
+    def test_the_falls_stand_in_a_mirrored_level_too(self):
+        self.project()
+        layout = Path(self.tmp.name) / "SourceAssets" / "Data" / "layout.json"
+        layout.write_text(json.dumps({"specials": [{"kind": "waterfall", "loc": [30000.0, -88000.0, 3000.0], "yaw": 150.0,
+                                                    "props": {"lip": [32000.0, -89000.0, 6500.0], "height": 3500.0}}]}), encoding="utf-8")
+        self.addCleanup(layout.unlink)
+        _, instances = self.build()
+
+        def seen(mirror):
+            side = -1.0 if mirror else 1.0
+            fall = instances["M_Waterfall"].vectors["Across"].rgba()
+            lateral = (31000.0 * fall[0] - side * 88500.0 * fall[1]) * 0.01 - fall[2]
+            foam = self.evaluate(instances["M_LakeWater"], "MP_OPACITY", (30100.0, -side * 88000.0, 3000.0), 1.0)[0]
+            return lateral, foam
+        plain = seen(False)
+        self.assertGreater(plain[1], 0.3, "white water where the falls come down")
+        self.materials.mirror_water_instances(SAMPLE_PALETTE, instances)
+        for a, b in zip(plain, seen(True)):
+            self.assertAlmostEqual(a, b, places=6)
 
     def test_the_threads_of_the_falls_do_not_cross(self):
         self.project()
@@ -1217,21 +1504,118 @@ class WaterMaterialTests(unittest.TestCase):
             seen[normal] = sorted(set(spots))
         self.assertEqual(len({tuple(v) for v in seen.values()}), 1, "whichever way the sheet leans")
 
+    def test_the_sea_bed_is_pale_sand_and_the_wet_edge_keeps_to_its_height(self):
+        self.project()
+        _, instances = self.build()
+        terrain = instances["M_Terrain"]
+        sand = (0.78, 0.53, 0.38, 1.0)
+
+        def ground(prop, metres_under, patch=0.5, z=-30.0):
+            b = 0.5 + metres_under / 2.5                 # T_WaterShore.B, see SHORE_GROUND_M
+            return self.evaluate(terrain, prop, (0.0, 0.0, z), 0.0, uvs={0: (0.5, 0.5)}, textures={
+                "T_WaterShore": lambda u, v: (0.05, 0.0, b, 1.0), "T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0),
+                "T_TerrainColor": lambda u, v: sand, "T_Caustics": lambda u, v: (0.25, 0.25, 0.25, 1.0),
+                "T_WaterPatches": lambda u, v: (patch, patch, patch, 1.0)})
+
+        bed, damp = ground("MP_BASE_COLOR", 0.4), ground("MP_BASE_COLOR", -0.05, z=5.0)
+        light = lambda c: 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]           # noqa: E731
+        self.assertGreater(light(bed), 1.15 * light(damp), "the bed is paler than damp sand")
+        self.assertLess(bed[0] / bed[2], 0.85 * sand[0] / sand[2], "and less orange than the beach: brown shallows")
+
+        def edge(patch):                                 # height above the water, cm, at which the ground is half dry
+            rough = [ground("MP_ROUGHNESS", -h / 100.0, patch, z=float(h))[0] for h in range(0, 60)]
+            middle = (rough[0] + rough[-1]) / 2
+            return next(h for h, r in enumerate(rough) if r > middle)
+        self.assertLess(abs(edge(1.0) - edge(0.0)), 8, "cm of height; on a flat beach that is metres of sand")
+
+    def test_the_ground_mirrors_what_the_engine_fades_from_the_waterline(self):
+        self.project()
+        _, instances = self.build()
+
+        def gloss(cm_under, z=3000.0):
+            uvs, textures = {0: (0.5, 0.5)}, {"T_WaterShore": lambda u, v: (0.0, 0.0, 0.5 + cm_under / 250.0, 1.0),
+                                              "T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0)}
+            return [self.evaluate(instances["M_Terrain"], p, (0.0, 0.0, z), 0.0, uvs=uvs, textures=textures)[0]
+                    for p in ("MP_ROUGHNESS", "MP_SPECULAR")]
+        rough, specular = gloss(4.0)
+        self.assertLess(rough, 0.35)
+        self.assertGreater(specular, 0.2)
+        rough, specular = gloss(80.0)                         # there the water has its own reflection
+        self.assertGreater(rough, 0.95)
+        self.assertLess(specular, 0.05)
+        self.assertGreater(gloss(-3.0)[0], 0.35, "nothing above the water")
+        self.assertGreater(gloss(4.0, 1500.0)[0], 0.35, "nor along a river: a pale line up the bank")
+
+    def test_wet_sand_reaches_past_the_foam(self):
+        self.project()
+        _, instances = self.build()
+        terrain = instances["M_Terrain"]
+        top = 1.0 - terrain.scalars.get("SwashReach", 0.75)
+
+        def rough(wet):
+            return self.evaluate(terrain, "MP_ROUGHNESS", (0.0, 0.0, 30.0), 0.25 / terrain.scalars["ShoreSpeed"], uvs={0: (0.5, 0.5)},
+                                 textures={"T_WaterShore": lambda u, v: (0.0, 0.0, 0.1, wet), "T_WaveMask": lambda u, v: (0.0, 1.0, 0.0, 1.0),
+                                           "T_WaterFoam": lambda u, v: (0.5, 0.0, 0.5, 1.0)})[0]
+        just_past, higher, dry = rough(top - 0.03), rough(top - 0.12), rough(0.0)
+        self.assertLess(just_past, 0.25, "wet sand in front of the foam")
+        self.assertLess(just_past, higher, "it dries out over its last stretch, without an edge")
+        self.assertLess(higher, dry)
+        self.assertGreater(dry, 0.35)
+
+    def test_a_river_bank_is_dark_as_high_as_its_waves_lap(self):
+        self.project()
+        _, instances = self.build()
+
+        def bank(prop, above):                            # cm above the water, 15 m above the sea
+            return self.evaluate(instances["M_Terrain"], prop, (0.0, 0.0, 1500.0), 0.0, uvs={0: (0.5, 0.5)}, textures={
+                "T_WaterShore": lambda u, v: (0.0, 0.0, 0.5 - above / 250.0, 1.0),
+                "T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0)})
+        for h in (3.0, 28.0):
+            self.assertGreater(bank("MP_ROUGHNESS", h)[0], 0.35, "a damp bank is no puddle: a pale streak of sky")
+            self.assertLess(sum(bank("MP_BASE_COLOR", h)), 0.75 * sum(bank("MP_BASE_COLOR", 60.0)))
+
+    def test_the_upscaler_takes_the_shallow_bed_and_foam_for_still(self):
+        self.project()
+        _, instances = self.build()
+        ocean = instances["M_Ocean"]
+        mat = ocean.parent
+        mat.outputs["moved"] = next(e for e in mat.expressions if type(e).__name__.endswith("MotionVectorWorldOffsetOutput")).inputs["Input"]
+
+        def run(depth_m):
+            textures = {n: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for n in OLD_TEXTURES + NEW_TEXTURES}
+            textures.update(T_WaterShore=lambda u, v: (depth_m / 8.0, 0.0, 1.0, 1.0), T_WaterFoam=lambda u, v: (0.0, 0.0, 0.0, 1.0),
+                            T_WaveMask=lambda u, v: (0.0, 0.0, 0.0, 1.0))
+            back = self.unreal.evaluate(ocean, "moved", world_position=(31234.5, -48987.6, 0.0), time=3.25, textures=textures,
+                                        packed_normals=True)
+            return math.hypot(back[0], back[1])
+        try:
+            self.assertEqual(run(1.5), 0.0)
+            self.assertGreater(run(7.0), 0.5)
+        finally:
+            del mat.outputs["moved"]
+
     def test_the_wash_runs_up_an_open_beach_and_nowhere_else(self):
         self.project()
         _, instances = self.build()
         terrain = instances["M_Terrain"]
         frothy = lambda u, v: (1.0, 1.0, 1.0, 1.0)         # noqa: E731
 
+        def height(wet):
+            return 0.5 - (1.0 - wet) * 0.4             # up a gentle beach: 1 m above the water where the run-up ends
+
         def ground(prop, wet, clock, open_coast=1.0, z=30.0, under=0.0):
             t = clock / terrain.scalars["ShoreSpeed"]
             return self.evaluate(terrain, prop, (0.0, 0.0, z), t, uvs={0: (0.5, 0.5)}, textures={
-                "T_WaterShore": lambda u, v: (0.0, 0.0, under, wet), "T_WaveMask": lambda u, v: (0.0, open_coast, 0.0, 1.0),
+                "T_WaterShore": lambda u, v: (0.0, 0.0, height(wet) if not under else 1.0, wet), "T_WaveMask": lambda u, v: (0.0, open_coast, 0.0, 1.0),
                 "T_WaterFoam": frothy if prop == "MP_BASE_COLOR" else (lambda u, v: (0.5, 0.0, 0.5, 1.0))})
         up, down = 0.25, 0.75
-        self.assertLess(ground("MP_ROUGHNESS", 0.6, up)[0], ground("MP_ROUGHNESS", 0.6, down)[0] - 0.1, "a film of water")
-        dry = ground("MP_ROUGHNESS", 0.6, down, open_coast=0.0)[0]
-        self.assertLess(ground("MP_ROUGHNESS", 0.6, down)[0], dry, "the sand it left is still damp")
+        self.assertLess(ground("MP_ROUGHNESS", 0.6, up)[0], ground("MP_ROUGHNESS", 0.6, down)[0] - 0.05, "a film of water")
+        dry = ground("MP_ROUGHNESS", 0.0, down)[0]
+        self.assertLess(ground("MP_ROUGHNESS", 0.6, down)[0], dry - 0.2, "the sand it left is still damp")
+        band = [ground("MP_ROUGHNESS", w / 50.0, down, open_coast=0.0)[0] for w in range(51)]
+        self.assertEqual(band, sorted(band, reverse=True))
+        between = [r for r in band if band[-1] + 0.02 < r < dry - 0.02]
+        self.assertLessEqual(len(between), 6, "wet sand ends at an edge, it does not fade up the beach")
         for kw in (dict(open_coast=0.0), dict(z=3000.0), dict(under=1.0)):
             self.assertEqual(ground("MP_ROUGHNESS", 0.6, up, **kw), ground("MP_ROUGHNESS", 0.6, down, **kw), str(kw))
         self.assertEqual(ground("MP_ROUGHNESS", 0.0, up), ground("MP_ROUGHNESS", 0.0, down), "it does not come this far")
@@ -1293,11 +1677,11 @@ class WaterMaterialTests(unittest.TestCase):
         masters, _ = self.build()
         m = self.materials
         derived = {"ScatterColor", "Absorption", "FoamColor", "MaskAmount", "ShoreAmount", "MirrorY", "FoldRef",
-                   "FoldRefTrail", "WaveFadeStart", "WaveFadeEnd", "BankFlip"}      # colour keys, water.json, the level
+                   "FoldRefTrail", "WaveFadeStart", "WaveFadeEnd", "BankFlip", "Plunge"}      # colour keys, water.json, the level
         derived |= {f"Wave{i}{c}" for i in range(1, m.WAVE_SLOTS + 1) for c in "ABC"}
         ripples = {f"Ripple{band}" for band in m.RIPPLE_DEFAULTS} | set(m.RIPPLE_VECTORS)
         shared = {row[1] for row in m.OPEN_LOOK} | ripples
-        ends = {body + p for body in ("Lake", "Sea") for p in shared | {"Scatter", "Absorption", "FoamColor"}} | {"LakeLevel"}
+        ends = {body + p for body in ("Lake", "Sea") for p in shared | {"Scatter", "Absorption", "FoamColor"}} | {"LakeLevel", "SeaSurfHeight"}
         keyed = {"M_DA_Water": shared | {row[1] for row in m.WATER_PARAMS}, "M_DA_PoolWater": {row[1] for row in m.POOL_PARAMS},
                  "M_DA_River": {row[1] for row in m.RIVER_PARAMS} | ends}
         for name, known in keyed.items():
@@ -1316,8 +1700,10 @@ class WaterMaterialTests(unittest.TestCase):
                           (instances["M_River"].vectors["LakeFoamColor"], m.FOAM_COLOR)):
             self.assertEqual(got.rgba()[:3], want)
         mouth = self.evaluate(instances["M_River"], "MP_BASE_COLOR", (0.0, 0.0, -1.0), 0.0, uvs={0: (0.5, 0.5), 1: (0.0, 0.0)})
+        shade = mouth[0] / 0.7                             # thin foam is darker, but of the same hue
+        self.assertTrue(0.5 < shade < 1.01)
         for got, want in zip(mouth, (0.7, 0.8, 0.9)):
-            self.assertAlmostEqual(got, want, places=6)
+            self.assertAlmostEqual(got / shade, want, places=6)
 
     # ------------------------------------------------------------------ rebuilding a part
     def test_the_parameter_collection_is_not_written_twice(self):
@@ -1473,7 +1859,7 @@ class WaterDataTests(unittest.TestCase):
 
     def test_new_textures_import_with_the_contract_settings(self):
         kinds = {name: self.importer.texture_kind(name) for name in NEW_TEXTURES + ["T_WaterNormal", "T_WaterStreaks"]}
-        self.assertEqual(kinds, {"T_WaterDetailN": "normal", "T_WaterFoam": "linear", "T_Caustics": "linear",
+        self.assertEqual(kinds, {"T_WaterDetailN": "normal", "T_WaterFoam": "linear", "T_WaterPatches": "linear", "T_Caustics": "linear",
                                  "T_Ripples": "linear", "T_WaveMask": "masks", "T_WaterShore": "masks",
                                  "T_WaterNormal": "normal", "T_WaterStreaks": "linear",
                                  **{name: "normal" for name in RIPPLE_TEXTURES}})

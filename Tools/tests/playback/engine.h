@@ -95,7 +95,7 @@ struct FFindFloorResult { bool bBlockingHit = false; FHitResult HitResult; };
 // Walking on the ground as UCharacterMovementComponent does it (CalcVelocity, ApplyVelocityBraking, PhysicsRotation of
 // UE 5.8, reduced to one flat step a frame); the defaults are the engine's.
 struct UCharacterMovementComponent {
-  bool bFalling = false; FFindFloorResult CurrentFloor; bool IsFalling() const { return bFalling; } float GetGravityZ() const { return -980.f; }
+  bool bFalling = false; FFindFloorResult CurrentFloor; bool IsFalling() const { return bFalling; } bool IsMovingOnGround() const { return !bFalling; } float GetGravityZ() const { return -980.f; }
   FVector Velocity; FRotator RotationRate = FRotator(0, 360, 0);
   float MaxWalkSpeed = 600, MinAnalogWalkSpeed = 0, MaxAcceleration = 2048, BrakingDecelerationWalking = 2048, GroundFriction = 8, BrakingFriction = 0, BrakingFrictionFactor = 2;
   bool bUseSeparateBrakingFriction = false, bOrientRotationToMovement = false;

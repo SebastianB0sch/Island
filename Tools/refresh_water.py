@@ -7,8 +7,8 @@ materials.json is otherwise written by the layout stage, which places the whole 
 T_WaveMask by the terrain stage, which rebuilds the terrain. This changes only
   * the entries of Data/materials.json whose kind is in KINDS, from the palette (also entries asset modules add);
   * the wave sets of Data/water.json (OCEAN_WAVES / LAKE_WAVES) with the references for their whitecaps;
-  * T_WaveMask.png: R stays the wave mask of water.json; G, the run-up on the beach, is worked out from
-    Heightmap/T_IslandHeight16.png, the terrain as it was exported (1 cm steps);
+  * T_WaveMask.png: R stays the wave mask of water.json; G, the run-up on the beach, and B, the height of the
+    breakers, are worked out from Heightmap/T_IslandHeight16.png, the terrain as it was exported (1 cm steps);
   * the water textures (dai/water.py build_textures) and T_WaterNormal.
 The result is what those stages would write. Files that would not change are left alone, so that nothing looks newer
 than its import (Tools/build_freshness.py). After it: Content/Python/rebuild_water_cli.py in the editor.
@@ -36,7 +36,7 @@ from dai import config as C  # noqa: E402
 from dai import jsonio, palette  # noqa: E402
 from dai import water as W  # noqa: E402
 
-KINDS = ("water", "pool", "river", "waterfall", "flow", "terrain", "road")
+KINDS = ("water", "pool", "river", "waterfall", "flow", "terrain", "road", "surfspray")
 
 
 def palette_entries():
@@ -126,6 +126,11 @@ def move_new(tmp):
     print("textures:", ", ".join(changed) if changed else "up to date")
 
 
+def sea_joins(water):
+    """Where the rivers of water.json run into the lake or the sea, as the terrain stage saw it (Blender axes, m)."""
+    return W.river_joins([{"points": [(x / 100.0, -y / 100.0, z / 100.0) for x, y, z, *_ in r["points"]]} for r in water["rivers"]])
+
+
 def refresh_pictures(water):
     import numpy as np
     from PIL import Image
@@ -139,8 +144,8 @@ def refresh_pictures(water):
             h = np.asarray(img).astype(np.float32) / 65535.0 * (C.HEIGHT_MAX - C.HEIGHT_MIN) + C.HEIGHT_MIN
         size = water["wave_mask"]["size"]
         mask = np.frombuffer(base64.b64decode(water["wave_mask"]["data"]), np.uint8).reshape(size, size)
-        swash = W._resize(W.swash_map(h, C.WORLD_SIZE / (h.shape[0] - 1)), size)
-        W.save_wave_mask(mask, (np.clip(swash, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8), tmp)
+        sp = C.WORLD_SIZE / (h.shape[0] - 1)
+        W.save_wave_mask(mask, W.swash_map(h, sp), W.surf_map(h, sp, sea_joins(water)), tmp)
         move_new(tmp)
 
 

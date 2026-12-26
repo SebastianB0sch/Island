@@ -51,7 +51,7 @@ def material(name):
     if kind in ("emissive", "lava", "hologram", "beam"):
         _set_input(bsdf, ("Emission Color", "Emission"), (*lin, 1.0))
         _set_input(bsdf, ("Emission Strength",), min(spec.get("strength", 1.0), 30.0))
-    if kind in ("glass", "water", "pool", "river", "waterfall", "flow", "smoke", "beam", "hologram"):
+    if kind in ("glass", "water", "pool", "river", "waterfall", "flow", "smoke", "beam", "hologram", "surfspray", "rapidspray"):
         alpha = spec.get("opacity", 0.4 if kind not in ("water", "pool", "river") else 0.85)
         bsdf.inputs["Alpha"].default_value = alpha
         try:

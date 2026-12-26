@@ -1576,7 +1576,7 @@ class Layout:
             for ci in range(C.CHUNKS):
                 self.static.append(dict(mesh=f"SM_Terrain_{ci:02d}_{cj:02d}", folder="Terrain", loc=[0, 0, 0], yaw=0.0,
                                         collision="complex", group="terrain", label=f"Terrain_{ci:02d}_{cj:02d}"))
-        for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface"] + self.river_meshes():
+        for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface", "SM_SurfSpray", "SM_RapidSpray"] + self.river_meshes():
             self.static.append(dict(mesh=n, folder="Water", loc=[0, 0, 0], yaw=0.0, collision="none", group="water",
                                     label=n.replace("SM_", "")))
 
@@ -1841,6 +1841,7 @@ class Layout:
             zones=[{k: v for k, v in z.items() if not k.startswith("_")} for z in self.zones()],
         )
         jsonio.write_json(os.path.join(C.OUT_DATA, "layout.json"), layout, separators=(",", ":"))
+        self.shape_rivers(inst)
         jsonio.write_json(os.path.join(C.OUT_DATA, "materials.json"), palette.material_json(), indent=1)
         jsonio.write_json(os.path.join(C.OUT_DATA, "assets.json"), self.manifest, indent=1)
         n_inst = sum(len(v["items"]) for v in inst.values())
@@ -1848,6 +1849,28 @@ class Layout:
                  f"{len(self.lights)} lights, {len(self.texts)} texts, {len(self.interacts)} interactables, "
                  f"{len(self.emitters)} emitters, {len(self.audio)} sounds, {len(self.npcs)} npcs, "
                  f"{len(self.specials)} specials, {len(self.doors)} doors")
+
+
+    def shape_rivers(self, inst):
+        """The river surfaces once more, now that the boulders lie in them: the water piles up against each stone and
+        trails off behind it (terrain_mesh.river_surface)."""
+        from . import blend, terrain_mesh
+        cache = {}
+
+        def outline(name):
+            if name not in cache:
+                o = P.build_object(name)
+                cache[name] = np.array([tuple(v.co) for v in o.data.vertices])
+                blend.delete([o])
+            return cache[name]
+
+        objs, tris = terrain_mesh.export_rivers(self.meta, inst, outline)
+        wet = terrain_mesh.wet_solids(self.meta, inst, outline, terrain.load_water())
+        jsonio.write_json(os.path.join(C.OUT_DATA, "wet_stones.json"),
+                          {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]
+                           for key, some in zip(("stones", "piers"), wet)})
+        blend.delete(list(objs.values()))
+        self.log(f"  rivers: {tris} triangles, shaped round {', '.join(sorted(cache)) or 'no boulders'}; {len(wet[0])} stones and {len(wet[1])} piers stand in water")
 
 
 # --------------------------------------------------------------------------- shared asset exports
@@ -1883,6 +1906,6 @@ def terrain_manifest(manifest):
                                  nanite=False, category="terrain"))
     rivers = [waterways.mesh_name(r["id"]) for r in
               jsonio.read_json(os.path.join(C.CACHE_DIR, "terrain_info.json")).get("rivers", [])]
-    for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface"] + rivers:
+    for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface", "SM_SurfSpray", "SM_RapidSpray"] + rivers:
         manifest.append(dict(file=f"Meshes/Water/{n}.fbx", name=n, folder="Water", collision="none", nanite=False,
                              category="water"))

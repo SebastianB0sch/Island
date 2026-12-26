@@ -180,7 +180,7 @@ def build(obj, arm, log=print):
         return 0
     faces_all = [tuple(p.vertices) for p in me.polygons]
     verts_of = {g: np.array(sorted({v for fi in f for v in me.polygons[fi].vertices})) for g, f in groups.items()}
-    outers = [g for g in groups if g != "skin"]
+    outers = [g for g in groups if g not in F.BARE]
     from . import takes as RT
     RT._assign(arm, None)
     arm.data.pose_position = "REST"

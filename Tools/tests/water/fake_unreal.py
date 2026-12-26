@@ -98,7 +98,8 @@ MaterialProperty = _enum("MaterialProperty", "MP_BASE_COLOR", "MP_METALLIC", "MP
                          "MP_WORLD_POSITION_OFFSET", "MP_AMBIENT_OCCLUSION", "MP_REFRACTION")
 
 RefractionMode = _enum("RefractionMode", "RM_NONE", "RM_INDEX_OF_REFRACTION", "RM_PIXEL_NORMAL_OFFSET")
-MaterialDomain = _enum("MaterialDomain", "MD_SURFACE", "MD_POST_PROCESS")
+MaterialDomain = _enum("MaterialDomain", "MD_SURFACE", "MD_POST_PROCESS", "MD_DEFERRED_DECAL")
+MaterialDecalResponse = _enum("MaterialDecalResponse", "MDR_COLOR_NORMAL_ROUGHNESS", "MDR_NONE")
 BlendableLocation = _enum("BlendableLocation", "BL_SCENE_COLOR_BEFORE_DOF", "BL_SCENE_COLOR_AFTER_TONEMAPPING")
 SceneTextureId = _enum("SceneTextureId", "PPI_POST_PROCESS_INPUT0", "PPI_DIFFUSE_COLOR", "PPI_ROUGHNESS",
                        "PPI_CUSTOM_STENCIL", "PPI_SCENE_DEPTH", "PPI_CUSTOM_DEPTH")
@@ -135,6 +136,7 @@ EXPRESSIONS = {
     "MaterialExpressionTime": ((), ("",), ("ignore_pause", "override_period", "period")),
     "MaterialExpressionPixelDepth": ((), ("",), ()),
     "MaterialExpressionCameraVectorWS": ((), ("",), ()),
+    "MaterialExpressionCameraPositionWS": ((), ("",), ()),
     "MaterialExpressionEyeAdaptation": ((), ("",), ()),
     "MaterialExpressionSceneTexture": (("UVs",), ("Color", "Size", "InvSize"), ("scene_texture_id", "filtered")),
     "MaterialExpressionTextureCoordinate": ((), ("",), ("coordinate_index", "u_tiling", "v_tiling")),
@@ -171,6 +173,10 @@ EXPRESSIONS = {
     "MaterialExpressionFresnel": (("ExponentIn", "BaseReflectFractionIn", "Normal"), ("",),
                                   ("exponent", "base_reflect_fraction")),
     "MaterialExpressionDepthFade": (("Opacity", "FadeDistance"), ("",), ("opacity_default", "fade_distance_default")),
+    "MaterialExpressionObjectPositionWS": ((), ("",), ()),
+    "MaterialExpressionDeltaTime": ((), ("",), ()),
+    "MaterialExpressionMotionVectorWorldOffsetOutput": (("Input",), (), ()),
+    "MaterialExpressionTemporalResponsivenessOutput": (("Input",), (), ()),
     "MaterialExpressionSingleLayerWaterMaterialOutput": (
         ("Scattering Coefficients", "Absorption Coefficients", "Phase G", "Color Scale Behind Water"), (), ()),
 }
@@ -215,7 +221,7 @@ for _name, (_ins, _outs, _props) in EXPRESSIONS.items():
 
 
 # --------------------------------------------------------------------------- assets
-MATERIAL_PROPS = {"shading_model", "blend_mode", "two_sided", "tangent_space_normal", "translucency_lighting_mode",
+MATERIAL_PROPS = {"material_decal_response", "shading_model", "enable_responsive_aa", "blend_mode", "two_sided", "tangent_space_normal", "translucency_lighting_mode",
                   "used_with_instanced_static_meshes", "used_with_nanite", "used_with_skeletal_mesh",
                   "used_with_morph_targets", "material_domain", "blendable_location", "opacity_mask_clip_value",
                   "refraction_method", "has_pixel_animation"}
@@ -468,7 +474,8 @@ def _zip(fn, a, b):
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
              tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0),
-             packed_normals=False, custom_data=()):
+             packed_normals=False, custom_data=(), camera_position=(0.0, 0.0, 300.0),
+             object_position=(0.0, 0.0, 0.0), delta_time=1.0 / 30.0):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
@@ -521,6 +528,12 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return pin(node, "Opacity")
         if cls == "CameraVectorWS":
             return tuple(float(c) for c in camera_vector)
+        if cls == "CameraPositionWS":
+            return tuple(float(c) for c in camera_position)
+        if cls == "ObjectPositionWS":
+            return tuple(float(c) for c in object_position)
+        if cls == "DeltaTime":
+            return (float(delta_time),)
         if cls == "SceneTexture":
             return tuple(float(c) for c in scene[node.props["scene_texture_id"].split(".")[1]])
         if cls == "EyeAdaptation":

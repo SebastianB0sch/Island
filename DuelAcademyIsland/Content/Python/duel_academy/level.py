@@ -69,6 +69,7 @@ class Placer:
         self.ysign = ysign            # +1 if the exported convention matched the import, -1 to mirror Y
         self.count = 0
         self._bounds_done = set()     # water meshes whose bounds were already extended
+        self.rocks = {}               # where a scattered rock stands (x, y in whole cm) -> its top, its half width
 
     # ------------------------------------------------------------------ helpers
     def loc(self, v):
@@ -147,7 +148,8 @@ class Placer:
         try:
             s = ppv.get_editor_property("settings")
             for k, v in (("auto_exposure_min_brightness", -1.5), ("auto_exposure_max_brightness", 14.0),
-                         ("auto_exposure_bias", 0.6), ("bloom_intensity", 0.55), ("vignette_intensity", 0.25),
+                         ("auto_exposure_bias", 0.35),   # (at 0.6 sand, banks and shallows bleached)
+                          ("bloom_intensity", 0.55), ("vignette_intensity", 0.25),
                          ("auto_exposure_speed_up", 2.0), ("auto_exposure_speed_down", 1.5)):
                 try:
                     s.set_editor_property("override_" + k, True)
@@ -327,6 +329,31 @@ class Placer:
             C.set_props(a, amplitude=float(e.get("amplitude", 10.0)), period=float(e.get("period", 5.0)),
                         sway=float(e.get("sway", 1.0)))
 
+    def wet_stones(self):
+        """A wet band on every boulder and pier that stands in water and out of it (Data/wet_stones.json,
+        M_DA_WetStone). After instances(): how high a boulder is depends on the mesh that was found for it."""
+        material = C.load(f"{C.MAT_DIR}/M_DA_WetStone")
+        try:
+            wet = C.load_json("wet_stones.json")
+            stones = list(wet["piers"])
+            for x, y, z, _r in wet["stones"]:
+                top, half = self.rocks.get((round(x), round(y)), (z, 0.0))
+                if top > z + 5.0:
+                    stones.append((x, y, z, half))
+        except Exception:  # noqa: BLE001 - layouts from before it have none
+            stones = []
+        if material is None or not stones:
+            C.warn("no wet stones: M_DA_WetStone or Data/wet_stones.json is missing")
+            return
+        for i, (x, y, z, r) in enumerate(stones):
+            a = self.spawn(unreal.DecalActor, self.loc((x, y, z)), 0.0, f"Wet_{i:03d}", "Island/wet_stones")
+            # (set, not spawned with: a decal actor is turned to look down as it is, and the two would add up)
+            a.set_actor_rotation(C.rot(pitch=-90.0), False)
+            a.decal.set_decal_material(material)
+            # half sizes: down, and to either side
+            C.set_props(a.decal, decal_size=unreal.Vector(150.0, 1.25 * r, 1.25 * r), fade_screen_size=0.004)
+        C.log(f"{len(stones)} boulders and piers are wet at the waterline")
+
     # ------------------------------------------------------------------ instances
     @staticmethod
     def _fab_groups(groups):
@@ -374,6 +401,12 @@ class Placer:
             if slow:
                 slow.enter_progress_frame(step, f"Scattering {label} ({len(items)})")
             rot = g.get("rot") or (0.0, 0.0, 0.0)
+            if "Rock" in name or "Stone" in name:
+                b = mesh.get_bounds()
+                top = float(b.origin.z) + float(b.box_extent.z)
+                half = max(abs(float(b.origin.x)) + float(b.box_extent.x), abs(float(b.origin.y)) + float(b.box_extent.y))
+                for it in items:
+                    self.rocks[round(it[0]), round(it[1])] = (it[2] + top * it[4], half * it[4])
             xforms = []
             for it in items:
                 x, y, z, yaw, s = it[:5]

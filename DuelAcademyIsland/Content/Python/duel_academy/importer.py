@@ -18,7 +18,7 @@ from . import common as C
 #   colour textures     default sRGB      (Color sampler)
 # water data textures (Tools/dai/water.py): foam / caustics / rain rings are plain linear data, the wind ripples
 # (T_WaterRippleL_N ...) normal maps by their name ...
-LINEAR = {"T_Noise", "T_WaterStreaks", "T_WaterFoam", "T_Caustics", "T_Ripples"}
+LINEAR = {"T_Noise", "T_WaterStreaks", "T_WaterFoam", "T_WaterPatches", "T_Caustics", "T_Ripples"}
 # ... the island-wide maps are channel masks, clamped like the splat maps (they must not wrap at the edge)
 MASKS = {"T_TerrainSplatA", "T_TerrainSplatB", "T_WaveMask", "T_WaterShore"}
 NORMALS = {"T_WaterNormal", "T_WaterDetailN", "T_FlatNormal"}
@@ -64,7 +64,8 @@ def _import_tasks(files, dest, options=None, names=None):
 # --------------------------------------------------------------------------- textures
 # what the water, the wet shore and the flowing water sample (rebuild_water_cli.py imports only these)
 WATER_TEXTURES = {"T_WaterRippleL_N", "T_WaterRippleM_N", "T_WaterRippleS_N", "T_WaterNormal", "T_WaterDetailN",
-                  "T_WaterFoam", "T_WaterStreaks", "T_Caustics", "T_Ripples", "T_WaveMask", "T_WaterShore"}
+                  "T_WaterFoam", "T_WaterPatches", "T_WaterStreaks", "T_Caustics", "T_Ripples", "T_WaveMask",
+                  "T_WaterShore"}
 
 
 def import_textures(slow=None, only=None):
@@ -157,10 +158,10 @@ def _fbx_options(nanite):
     except Exception:  # noqa: BLE001
         pass
     try:
-        # road ribbons carry their paving coverage as vertex colour (M_DA_Road); every other mesh has none
-        # and keeps the default white
+        # road ribbons carry their paving coverage as vertex colour (M_DA_Road); the foam of the
+        # fountains its thickness (M_DA_WaterFlow); every other mesh has none and keeps the default white
         sm.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
-    except Exception as e:  # noqa: BLE001 - without it the roads are simply paved to their very edge
+    except Exception as e:  # noqa: BLE001 - without it roads are paved to their very edge and fountain foam is a ring
         C.warn(f"vertex colour import not enabled: {e}")
     return ui
 
@@ -319,6 +320,17 @@ def configure_mesh(mesh, entry, materials):
             unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).remove_collisions(mesh)
         except Exception:  # noqa: BLE001
             pass
+
+    # ---- texture coordinates in metres over a kilometre: at 16 bits they come in steps of half a metre and more, and
+    # everything on them is smeared into streaks
+    if MR.needs_exact_uvs(entry):
+        try:
+            tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+            build = tools.get_lod_build_settings(mesh, 0)
+            C.set_props(build, strict=True, use_full_precision_u_vs=True)
+            tools.set_lod_build_settings(mesh, 0, build)
+        except Exception as e:  # noqa: BLE001
+            C.warn(f"{name}: texture coordinates stay at 16 bits: {e}")
 
     # ---- nanite (vegetation / rocks) - keeps 90k instances cheap
     if entry.get("nanite"):

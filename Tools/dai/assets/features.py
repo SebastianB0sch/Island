@@ -309,6 +309,9 @@ def _crater_summit(a, vpx, vpy, base, yaw):
 
 
 # --------------------------------------------------------------------------- waterfall
+FALL_OUT = 8.0                  # metres from the lake's edge to where the falls hit the water
+
+
 def build_waterfall():
     a = new_set("waterfall")
     t = _terrain()
@@ -339,15 +342,17 @@ def build_waterfall():
     # falling sheet: parabola from the lip, landing at `bottom`
     fall = a.mesh("Waterfall_Water_NoCol")
     rows = []
-    n = 16
-    reach = max(bottom - s_lip, 4.0) + 2.0
+    n, columns = 56, 12         # (fine enough for the material to heave it about, see M_DA_Waterfall)
+    # (0.8: it goes on through the surface, or its lower edge hangs in the air over the lake)
+    # it leaps clear of the bank into the lake: `bottom` is the waterline, and a sheet that ends there falls on sand
+    reach = max(bottom - s_lip, 4.0) + FALL_OUT
     for i in range(n + 1):
         tt = i / n
         out = s_lip - 2.0 + (reach + 2.0) * tt
-        z = pad_h + 0.25 - drop * max(0.0, (out - s_lip) / reach) ** 1.8 - (0.0 if out > s_lip else 0.0)
+        z = pad_h + 0.25 - (drop + 0.8) * max(0.0, (out - s_lip) / reach) ** 1.8 - (0.0 if out > s_lip else 0.0)
         width = 9.0 + 4.0 * tt
-        rows.append([(out, -width / 2), (out, 0.0), (out, width / 2)])
-        rows[-1] = [(o, w, z - (0.6 if abs(w) > 0.1 else 0.0) * tt) for (o, w) in rows[-1]]
+        across = [2.0 * k / columns - 1.0 for k in range(columns + 1)]
+        rows.append([(out, c * width / 2, z - 0.6 * c * c * tt) for c in across])
     pts_rows = []
     for row in rows:
         pr = []
@@ -369,10 +374,9 @@ def build_waterfall():
         srow_l.append((*L(a, l.x, l.y), pad_h + 0.18))
         srow_r.append((*L(a, r.x, r.y), pad_h + 0.18))
     fall.grid_faces([[srow_l[k], srow_r[k]] for k in range(9)], "M_LakeWater", smooth=False)
-    # foam ring at the plunge pool
-    pp = Vector((wx0, wy0, 0)) + d * (s_lip + reach * 0.85)
+    # where it hits the water; the foam there is drawn by the lake's own surface (M_DA_Water, Plunge)
+    pp = Vector((wx0, wy0, 0)) + d * (s_lip + reach)
     plx, ply = L(a, pp.x, pp.y)
-    disk(fall, (plx, ply, C.LAKE_LEVEL + 0.08), 9.0, "M_Waterfall", seg=20)
     # rocks: spring source + lip boulders
     blx, bly = L(a, back.x, back.y)
     rocks = a.mesh("Waterfall_Rocks")
@@ -383,6 +387,12 @@ def build_waterfall():
         blob(rocks, (qx, qy, pad_h + 1.0), 3.2, "M_Rock", seed=40 + sgn, seg=11, rings=7, scale=(1.0, 1.2, 1.0), rough=0.4)
     a.emitter("mist", (plx, ply, C.LAKE_LEVEL + 1.0), scale=3.0, rate=1.2)
     a.emitter("mist", (plx, ply, C.LAKE_LEVEL + 6.0), scale=2.0, rate=0.8)
+    # the splash along the whole foot, a little in front of it, where one looks at it from
+    for off in (-4.5, 0.0, 4.5):
+        q = pp + side * off + d * 1.5
+        qx, qy = L(a, q.x, q.y)
+        a.emitter("mist", (qx, qy, C.LAKE_LEVEL + 0.4), scale=1.2, rate=1.0)
+        a.emitter("spray", (qx, qy, C.LAKE_LEVEL + 0.1), scale=3.5, rate=2.0)
     a.audio("A_Waterfall", (plx, ply, C.LAKE_LEVEL + 3), radius=140.0)
     a.light((plx, ply, C.LAKE_LEVEL + 3.0), color=(0.6, 0.85, 1.0), intensity=3000.0, radius=30.0, night_only=True)
     a.special("waterfall", (plx, ply, C.LAKE_LEVEL), yaw=math.degrees(math.atan2(d.y, d.x)),

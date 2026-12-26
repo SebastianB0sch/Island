@@ -149,6 +149,16 @@ class WaterTextureTests(unittest.TestCase):
         for cover in (0.1, 0.3, 0.6, 0.9):
             self.assertAlmostEqual(float((thick > 1.0 - cover).mean()), cover, delta=0.02)
 
+    def test_the_holes_in_the_foam_come_in_all_sizes(self):
+        # a net of cells of one size with straight walls is a cobweb
+        dark = self.picture("T_WaterFoam")[..., 1] < 0.25
+        step = np.diff(np.pad(dark.astype(np.int8), ((0, 0), (1, 1))), axis=1)          # chords along the rows
+        chord = np.nonzero(step == -1)[1] - np.nonzero(step == 1)[1]
+        chord = chord[chord > 2]
+        self.assertGreater(len(chord), 2000)
+        # (2.0 in the net it replaced)
+        self.assertGreater(float(np.percentile(chord, 95) / np.percentile(chord, 50)), 3.5)
+
     def test_caustic_mean_is_the_one_the_pool_takes_off(self):
         # M_DA_PoolWater scales the light on the floor by 1 + amount * (net - CAUSTIC_MEAN): it must not change the
         # brightness of a pool as a whole
@@ -158,6 +168,35 @@ class WaterTextureTests(unittest.TestCase):
         other = np.roll(c[::-1, ::-1], (137, 211), (0, 1))             # stands for the second, drifting copy
         low, high = np.minimum(c, other), np.maximum(c, other)
         self.assertAlmostEqual(float((low + 0.4 * (high - low)).mean()), mean, delta=0.03)
+        square = float(source.split("CAUSTIC_SQUARE_MEAN = ")[1].split()[0])
+        self.assertAlmostEqual(float(((low + 0.4 * (high - low)) ** 2).mean()), square, delta=0.01)
+
+    def test_beaches_run_out_gently(self):
+        # 8 m of water 35 - 60 m out made one hard line of the whole passage from sand to deep blue
+        depth = self.picture("T_WaterShore")[..., 0] * 8.0
+        for x, y, yaw in ((88507, 61775, 14), (59639, 95965, 70), (89800, 60500, 30)):         # as in Tools/tour/water.json
+            c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+            line = np.array([depth[int((y + 100 * d * s + 153600) / 150), int((x + 100 * d * c + 153600) / 150)]
+                             for d in range(0, 80, 2)])
+            self.assertLess(float(line[25]), 4.0, f"50 m from {x}, {y}")
+            self.assertGreater(float(line[-1]), 1.2, "yet it does get deep (one line runs aslant to the shore)")
+            self.assertLess(float(np.diff(line).max()), 0.6, "no step")
+
+    def test_no_islands_that_nobody_drew(self):
+        # the uneven sea bed must stay under water: beyond the last sea stack there is only sea
+        depth = self.picture("T_WaterShore")[..., 0] * 8.0
+        i = (np.arange(depth.shape[0]) + 0.5) * 3072.0 / depth.shape[0] - 1536.0
+        x, y = np.meshgrid(i, i)
+        last = max(math.hypot(sx, sy) + 2.0 * rad for sx, sy, rad, _h in C.SEA_STACKS)
+        self.assertGreater(float(depth[np.hypot(x, y) > last].min()), 2.0)
+
+    def test_fishing_boats_float_free(self):
+        depth = self.picture("T_WaterShore")[..., 0] * 8.0
+        layout = json.loads((DATA / "layout.json").read_text(encoding="utf-8"))
+        boats = [f["loc"] for f in layout["floating"] if f["mesh"] == "SM_FishingBoat" and abs(f["loc"][2]) < 1.0]
+        self.assertGreater(len(boats), 3)
+        for x, y, _ in boats:
+            self.assertGreater(float(depth[int((y + 153600) / 150), int((x + 153600) / 150)]), 2.0, f"boat at {x}, {y}")
 
     def test_the_wash_runs_up_open_beaches(self):
         m = self.picture("T_WaveMask")
@@ -175,6 +214,133 @@ class WaterTextureTests(unittest.TestCase):
             h = np.asarray(img).astype(np.float32) / 65535.0 * (C.HEIGHT_MAX - C.HEIGHT_MIN) + C.HEIGHT_MIN
         want = W._resize(W.swash_map(h, C.WORLD_SIZE / (h.shape[0] - 1)), W.WAVE_MASK_SIZE)
         self.assertLess(float(np.abs(want - self.picture("T_WaveMask")[..., 1]).max()), 0.01)
+
+    @unittest.skipUnless(HAVE_SCIPY, "the maps need scipy")
+    def test_breakers_only_stand_up_where_the_ocean_mesh_can_show_them(self):
+        n, sp = 400, 1.5
+        x = (np.arange(n) - (n - 1) / 2.0) * sp
+        beach = np.tile(-0.05 * x[None, :], (n, 1)).astype(np.float32)          # sea in the east, 5 cm deeper per metre
+        surf, zone = W.surf_map(beach, sp), W.surf_zone(beach, sp)
+        row = n // 2
+        self.assertGreater(float(surf[row, x > 5][0]), 0.5)
+        self.assertEqual(float(surf[row, -20]), 0.0)                             # deep water
+        self.assertTrue(zone[row][(x > 2) & (x < 20)].all())
+        self.assertFalse(zone[row][(x < 0) | (x > W.SURF_REACH_M + 3)].any())
+        calm = W.surf_map(beach, sp, [(5.0, -x[row])])                           # a river joins there
+        self.assertEqual(float(calm[row, np.argmin(abs(x - 5))]), 0.0)
+        self.assertFalse(W.surf_zone(np.where(x[None, :] > 0, -12.0, 9.0) * np.ones((n, 1)), sp).any(), "under a cliff")
+        # the refined strip of the mesh leaves no gap to its coarse neighbours
+        from dai import terrain_mesh as TM
+        xs = ys = np.arange(7) * 5.0
+        fine, keep = np.zeros((6, 6), bool), np.ones((6, 6), bool)
+        fine[2:4, 2] = fine[3, 3] = True
+        new, tris, done = TM._split_cells(fine, keep, xs, ys[::-1], 6, 49)
+        grid = np.stack([g.ravel() for g in np.meshgrid(xs, ys[::-1])], 1)
+        v, t = np.vstack([grid, new]), np.vstack([TM._grid_tris(keep & ~done, 7), tris])
+        a, b, c = (v[t[:, i]] for i in range(3))
+        area = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]
+        self.assertGreater(float(area.min()), 0.0)
+        self.assertAlmostEqual(float(area.sum()) / 2.0, 900.0, places=6)
+        edges = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+        self.assertEqual(int((np.unique(edges, axis=0, return_counts=True)[1] == 1).sum()), 24, "only the outline is open")
+
+    @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+    def test_white_water_stands_in_waves_and_calm_water_lies_flat(self):
+        from dai import terrain_mesh as TM
+        y = np.arange(0.0, 122.0, 2.0)                                  # 40 m level, 40 m of rapids (15 %), 40 m level
+        level = 20.0 - 0.15 * np.clip(y - 40.0, 0.0, 40.0)
+        points = np.stack([np.zeros_like(y), y, level, np.full_like(y, 6.0), np.ones_like(y)], 1)
+        stone = [([(0.5, 20.0, 0.6)], 0.7)]
+        for piers in ((), stone):
+            v, t, uv0, uv1 = TM.river_surface(points, piers=piers)
+            n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+            self.assertGreater(float(n[:, 2].min()), 0.0)
+            edges = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+            lines, uses = np.unique(edges, axis=0, return_counts=True)
+            self.assertLessEqual(int(uses.max()), 2)
+            self.assertGreater(float(uv1[np.unique(lines[uses == 1]), 1].min()), 0.8, "a gap inside the river")
+            up = v[:, 2] - np.interp(v[:, 1], y, level)
+            rapid = (v[:, 1] > 48) & (v[:, 1] < 74) & (np.abs(v[:, 0]) < 3)
+            self.assertTrue(0.10 < float(np.ptp(up[rapid])) < 0.35)
+            self.assertLess(float(np.abs(up[(uv1[:, 1] > 0.999)]).max()), 0.02, "the water's edge stays where the bank meets it")
+            self.assertLess(float(np.abs(up[(v[:, 1] < 34) & (np.hypot(v[:, 0] - 0.5, v[:, 1] - 20.0) > 9)]).max()), 1e-6)
+            foam = uv1[rapid, 0]
+            self.assertGreater(float(np.corrcoef(up[rapid], foam)[0, 1]), 0.5, "white on the crests")
+            self.assertGreater(float(foam.min()), 0.25)                   # (a rapid is never taken for lake water)
+        above, below = v[np.hypot(v[:, 0] - 0.5, v[:, 1] - 19.1) < 0.4], v[np.hypot(v[:, 0] - 0.5, v[:, 1] - 23.0) < 0.4]
+        self.assertGreater(float(above[:, 2].max()) - 20.0, 0.05, "the stream piles up against a stone")
+        self.assertLess(float(below[:, 2].max()) - 20.0, 0.05)
+
+    @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+    def test_a_steep_brook_falls_from_pool_to_pool(self):
+        from dai import terrain_mesh as TM
+        y = np.arange(0.0, 82.0, 2.0)
+        def brook(fall):
+            points = np.stack([np.zeros_like(y), y, 40.0 - fall * y, np.full_like(y, 3.5), np.full_like(y, 0.6)], 1)
+            v, _t, _uv0, uv1 = TM.river_surface(points)
+            mid = (np.abs(v[:, 0]) < 0.13) & (v[:, 1] > 10) & (v[:, 1] < 70)
+            order = np.argsort(v[mid, 1])
+            return v[mid][order], uv1[mid, 0][order], 40.0 - fall * v[mid][order][:, 1]
+        v, white, ramp = brook(0.3)
+        grade = -np.diff(v[:, 2]) / np.maximum(np.diff(v[:, 1]), 1e-6)
+        self.assertGreater(float((grade < 0.15).mean()), 0.35, "pools")
+        self.assertGreater(float((grade > 0.6).mean()), 0.10, "drops")
+        self.assertLess(float(np.abs(v[:, 2] - ramp).max()), 0.45, "never through the bed, 60 cm down")
+        self.assertGreater(float(np.ptp(white)), 0.6, "white under the drops, clear at the end of a pool")
+        v, _white, ramp = brook(0.12)                                   # rapids, not a staircase
+        self.assertLess(float(np.abs(v[:, 2] - ramp).max()), 0.25)
+
+    @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+    def test_the_water_parts_where_the_piers_of_a_bridge_stand(self):
+        from dai.assets import bridges as BR
+        from dai.geo import MeshBuilder
+        rec = dict(kind="stone", a=[-12.0, 5.0, 10.0], b=[12.0, 5.0, 10.0], bed=6.8, half_water=6.0, width=6.0)
+        piers, reach = BR.stone_piers(rec)
+        built = BR.stone_arch(MeshBuilder("x"), 24.0, 6.0, 3.2, 6.0)
+        np.testing.assert_allclose([p[0] for p in piers], built["piers"], atol=1e-9)
+        self.assertGreater(len(piers), 1)
+        self.assertGreater(reach, built["overall_width"] / 2.0)
+        self.assertEqual(BR.stone_piers(dict(rec, kind="wood")), ([], 0.0))
+
+
+@unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+class StonesInWaterTests(unittest.TestCase):
+    def test_every_boulder_with_its_foot_in_water_is_listed(self):
+        import numpy as np
+        from dai import config as C, terrain_mesh as TM
+        n = 513
+        sp = C.WORLD_SIZE / (n - 1)
+        x = -C.HALF + np.arange(n) * sp
+        level = np.where(x[None, :] < 0.0, 0.0, np.nan) * np.ones((n, 1))          # sea in the west, land in the east
+        cube = np.array([(a, b, c) for a in (-1.0, 1.0) for b in (-1.0, 1.0) for c in (0.0, 2.0)])
+
+        def at(east, up):
+            return [east * 100.0, 0.0, up * 100.0, 0.0, 1.0]
+        found, piers = TM.wet_solids({}, {"SM_Rock_A": {"items": [at(-200.0, -1.0), at(-300.0, -3.0), at(-400.0, 0.5), at(200.0, -1.0)]},
+                                   "SM_Int_RockingChair": {"items": [at(-250.0, -1.0)]}, "SM_Bush_A": {"items": [at(-260.0, -1.0)]}},
+                              lambda name: cube, level)
+        # the sunk one too (the level may draw a taller rock there), not the hovering one and not the one on land
+        self.assertEqual([(q[0], q[2]) for q in found], [(-200.0, 0.0), (-300.0, 0.0)])
+        self.assertEqual(piers, [])
+        self.assertAlmostEqual(found[0][3], 2.0 ** 0.5, places=2)
+
+    def test_spray_stands_on_white_water_and_knows_the_way_down(self):
+        import numpy as np
+        from dai import terrain_mesh as TM
+        # a rapid that runs north: -Y in Unreal, three quarters of a turn
+        points = [(0.0, 2.0 * i, 40.0 - 0.3 * i, 5.0, 1.0) for i in range(60)]
+        v, _t, _uv0, uv1 = TM.river_surface(points)
+        at, tris, corner, luck = TM.rapid_spray([(points, v, uv1)])
+        self.assertGreater(len(at), 4 * 20)
+        self.assertEqual(len(tris), len(at) // 2)
+        np.testing.assert_allclose(luck[:, 0], 0.75, atol=1e-6)
+        middle = at.reshape(-1, 4, 3).mean(1)
+        d = np.hypot(middle[:, None, 0] - v[None, :, 0], middle[:, None, 1] - v[None, :, 1])
+        self.assertLess(d.min(1).max(), 1e-6)
+        self.assertGreater(uv1[d.argmin(1), 0].min(), 0.55)
+        calm = [(0.0, 2.0 * i, 20.0, 5.0, 1.0) for i in range(60)]
+        v, _t, _uv0, uv1 = TM.river_surface(calm)
+        self.assertEqual(len(TM.rapid_spray([(calm, v, uv1)])[0]), 0)
 
 
 class RefreshTests(unittest.TestCase):

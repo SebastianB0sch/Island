@@ -95,6 +95,7 @@ python Tools/puzzles/validate.py           # 145 checks, 0 failures
 python Tools/opponents/import_canon_decks.py --check  # 32/32 runtime decks, 37/37 constructed
 python Tools/effects/audit.py              # PASS; 854 scripted + 346 vanilla, 0 pending
 python -m unittest Tools.tests.test_duel_engine  # builds the duel engine and duel screen without Unreal, runs the self-tests and plays duels
+python -m unittest Tools.tests.test_cast_fit     # skin stays under the clothes on a moving leg (needs Blender); Tools/fit_check.py audits the cast
 python Tools/portrait_check.py --strict    # every named speaker/opponent has a bust and all declared expressions
 python -m unittest Tools.tests.test_water_pipeline Tools.tests.test_water_engine Tools.tests.test_waterside   # waves, rivers, lake arms, road grades, materials
 .venv/bin/python Tools/alignment_check.py  # roads, bridges, footings, props, doors, boats against the drawn terrain: 0 failures
@@ -236,6 +237,10 @@ rises steadily. Only neighbouring gaits mix, and every locomotion clip is driven
 of the pose actually shown and the (lightly filtered) real ground speed, so the planted foot moves backwards at
 exactly the speed the capsule travels — the legs never cycle faster or slower than the body moves. The body
 leans into turns (a fraction of the centripetal angle, capped) and briefly into acceleration and braking.
+
+The ground sets the pace as well (`DALivingMotion.h`, "pace"): up a hill of 20 degrees the jog drops from 4.0 to about
+2.9 m/s and the back leans into the slope with the head kept level, down it to 3.5 m/s; waist-deep in water it is 1.7 m/s.
+Islanders slow down on hills by the same rule.
 
 Jump, Fall, Land, Swim, Tread, Duel and gestures are crossfaded action layers with per-action blend times:
 

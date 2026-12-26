@@ -42,8 +42,38 @@ the front and turned by 35 degrees (`--view`; the drawings are three-quarter vie
 Syrus' hair is 1.58 times as wide at the jaw as near the crown in the drawing; it was 1.17 and is now 1.90. The corner count
 is mixed: it counts wind-blown points of cropped action poses against models that stand still. Judge the shapes by eye.
 
-`Tools/hair_check.py` covers these heads. `Tools/fit_check.py` does not cover these clothes: it tells layers apart by
-material, and they share one atlas, so its zeros mean nothing here; look at `cast_turnaround.py --state Run` / `Sit`.
+`Tools/hair_check.py` covers these heads. `Tools/fit_check.py` measures the clothes: every
+outfit shares one `_Cloth` slot, which counts as one layer over the skin and over the skin's ink line.
+
+**Skin through the clothes.** The skin left under a glove, a hem or an ankle had bone weights of its own, so in a stride it
+came out through the cloth. `fitcheck.settle_skin` (called by `models.build_model`) plays every second frame of every
+authored take and does two things. Skin that lies close under cloth that stays put on it, further in than anyone can look,
+is deleted (`drop_hidden`: some 200 faces on the hero and the heroine each). At the edges, the corners of every face that
+still comes through get the weights of the cloth over them and go 3 mm under it; skin in view never moves. Over 15
+characters and ten takes (the check samples a few frames of each, at the vertices and between them):
+
+| | before | now | limit |
+|---|---|---|---|
+| Points through the cloth, all poses added up | 4049 | 1407 | |
+| Most in one pose | 67 | 40 | 12 of skin or of ink |
+| Deepest | 13.1 mm | 10.6 mm | 4 mm |
+| Poses over the limit (of 150) | 86 | 31 | |
+
+So `fit_check.py` still fails ten characters. What is left was looked at from eight sides on three of them: on Alexis (346 points, ten
+poses) the edge of a sleeveless armhole with the arm lying against it, which reads as an arm; on the male student
+one point of ink inside a boot shaft in the duel pose (8.9 mm; eight men have it), out of sight; on the gloves specks at the thumb. In a blind
+comparison of the 24 pairs of pictures that changed most, three reviewers (AI agents, not people) gave 68 votes to the new
+clothes, 1 to the old, 3 to neither.
+
+Two traps. A first version won on seven characters and made the gloves of the hero and the heroine worse while the check
+read 0: it looked at vertices only, and it took the inner wall of a double-walled glove for its outside.
+`wardrobe._mark_lining` marks those walls (face attribute `lining`). And a close-up camera needs a small `clip_start`
+(`blend.camera` sets 0.5 m), or it cuts shoes open.
+
+What the check does not see: parts of an outfit going through each other (a stocking through a boot, a shaft through a
+shoe), since they share the slot; open edges of the outfit, which it leaves out because every button has some; and folds,
+which it counts but does not judge. Look at `cast_turnaround.py --state Run` / `Sit` for those. Binding the boot shafts to
+the shoe was tried and dropped: better in the numbers, a visible gap on the heroine's instep.
 
 **Against the leading action games** (Wuthering Waves is the bar we look at): the studio publishes no mesh or texture
 figures, so quality was judged blind. In seven rounds fresh reviewers (AI agents, not people) got two unlabelled sheets of

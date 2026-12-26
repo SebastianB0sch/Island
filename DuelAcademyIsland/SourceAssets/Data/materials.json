@@ -1715,8 +1715,9 @@
   "shore": true,
   "foam": 0.9,
   "crest": 0.75,
-  "crest_start": 1.06,
-  "gusts": 2.2,
+  "crest_start": 1.16,
+  "gusts": 0.8,
+  "variety": 0.7,
   "trail": 1.0,
   "crest_glow": 1.5,
   "wind": 100.0,
@@ -1762,26 +1763,26 @@
   "waves": "lake",
   "mask": true,
   "shore": true,
-  "foam": 0.25,
+  "foam": 0.45,
   "crest": 0.0,
   "trail": 0.0,
   "crest_glow": 0.0,
   "wind": 205.0,
   "scatter": [
-   0.005,
-   0.052,
-   0.068
+   0.0036,
+   0.034,
+   0.041
   ],
   "absorb": [
    0.543,
-   0.138,
-   0.14
+   0.156,
+   0.163
   ],
   "ripples": [
-   0.049,
-   0.052,
-   0.063,
-   0.077,
+   0.018,
+   0.022,
+   0.03,
+   0.045,
    0.0
   ],
   "rough_max": 0.3,
@@ -1808,17 +1809,18 @@
   "detail": null,
   "flow": 0.9,
   "foam": 0.8,
-  "wave_strength": 0.55,
-  "turbidity": 1.8,
+  "wave_strength": 0.15,
+  "rough_max": 0.11,
+  "turbidity": 1.3,
   "scatter": [
-   0.008,
-   0.048,
-   0.053
+   0.01,
+   0.03,
+   0.023
   ],
   "absorb": [
-   0.392,
-   0.112,
-   0.137
+   0.4,
+   0.17,
+   0.27
   ],
   "color_linear": [
    0.01341174889765847,
@@ -1856,8 +1858,8 @@
    0.95,
    1.0
   ],
-  "opacity": 0.92,
-  "base": 0.5,
+  "opacity": 0.95,
+  "base": 0.72,
   "color_linear": [
    0.692071056865372,
    0.8900054069935289,
@@ -1932,10 +1934,42 @@
   "flow": -3.0,
   "streak": 3.0,
   "stretch": 3.0,
-  "base": 0.4,
-  "contrast": 1.4,
+  "base": 0.25,
+  "contrast": 1.9,
   "sparkle": 0.7,
   "wobble": 0.5,
+  "breakup": 0.6,
+  "clump": 22.0,
+  "neck": 1.4,
+  "color_linear": [
+   0.8275708303626798,
+   0.9331068418238677,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "tiling": 1.0,
+  "strength": 1.0
+ },
+ "M_FountainJetFall": {
+  "kind": "flow",
+  "color": [
+   0.92,
+   0.97,
+   1.0
+  ],
+  "opacity": 0.7,
+  "flow": 3.0,
+  "streak": 3.0,
+  "stretch": 3.0,
+  "base": 0.08,
+  "contrast": 2.2,
+  "sparkle": 0.7,
+  "wobble": 0.6,
+  "breakup": 1.0,
+  "clump": 26.0,
+  "neck": 2.3,
   "color_linear": [
    0.8275708303626798,
    0.9331068418238677,
@@ -2011,6 +2045,44 @@
   "detail": null,
   "tiling": 1.0,
   "opacity": 1.0
+ },
+ "M_SurfSpray": {
+  "kind": "surfspray",
+  "color": [
+   0.93,
+   0.97,
+   1.0
+  ],
+  "opacity": 0.8,
+  "color_linear": [
+   0.8480882574948619,
+   0.9331068418238677,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "tiling": 1.0,
+  "strength": 1.0
+ },
+ "M_RapidSpray": {
+  "kind": "rapidspray",
+  "color": [
+   0.93,
+   0.97,
+   1.0
+  ],
+  "opacity": 0.7,
+  "color_linear": [
+   0.8480882574948619,
+   0.9331068418238677,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "tiling": 1.0,
+  "strength": 1.0
  },
  "M_Smoke": {
   "kind": "smoke",
@@ -6447,734 +6519,6 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Int_Boots_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "rubber_boots_dirty",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Boots/T_Int_Boots_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Boots_1": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "rubber_boots",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Boots/T_Int_Boots_1_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_TallSideTable_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "side_table_tall_01",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_TallSideTable/T_Int_TallSideTable_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_WallSconce_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "industrial_wall_sconce",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_WallSconce/T_Int_WallSconce_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_WallSconce_1": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "industrial_wall_sconce_bulb",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_WallSconce/T_Int_WallSconce_1_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Rowboat_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Material",
-  "base": "ThirdParty/Rowboat/T_Rowboat_0_BC",
-  "normal": "ThirdParty/Rowboat/T_Rowboat_0_N",
-  "orm": "ThirdParty/Rowboat/T_Rowboat_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Buoy_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "buoy",
-  "base": "ThirdParty/Buoy/T_Buoy_0_BC",
-  "normal": "ThirdParty/Buoy/T_Buoy_0_N",
-  "orm": "ThirdParty/Buoy/T_Buoy_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Container_Blue_0": {
-  "kind": "pbr",
-  "color": [
-   0.12,
-   0.32,
-   0.72
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "ContainerLow",
-  "base": "ThirdParty/Container_Blue/T_Container_Blue_0_BC",
-  "normal": "ThirdParty/Container_Blue/T_Container_Blue_0_N",
-  "orm": "ThirdParty/Container_Blue/T_Container_Blue_0_ORM",
-  "rough_channel": "R",
-  "color_linear": [
-   0.01341174889765847,
-   0.0835351274258047,
-   0.47699978456654196
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Container_Red_0": {
-  "kind": "pbr",
-  "color": [
-   0.78,
-   0.16,
-   0.12
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "ContainerLow",
-  "base": "ThirdParty/Container_Red/T_Container_Red_0_BC",
-  "normal": "ThirdParty/Container_Red/T_Container_Red_0_N",
-  "orm": "ThirdParty/Container_Red/T_Container_Red_0_ORM",
-  "rough_channel": "R",
-  "color_linear": [
-   0.5704815954749093,
-   0.021980947079887205,
-   0.01341174889765847
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Container_Yellow_0": {
-  "kind": "pbr",
-  "color": [
-   0.92,
-   0.72,
-   0.12
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "ContainerLow",
-  "base": "ThirdParty/Container_Yellow/T_Container_Yellow_0_BC",
-  "normal": "ThirdParty/Container_Yellow/T_Container_Yellow_0_N",
-  "orm": "ThirdParty/Container_Yellow/T_Container_Yellow_0_ORM",
-  "rough_channel": "R",
-  "color_linear": [
-   0.8275708303626798,
-   0.47699978456654196,
-   0.01341174889765847
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FishingBoat_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 1.0,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "lambert3SG",
-  "base": "ThirdParty/FishingBoat/T_FishingBoat_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Dustpan_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "dustpan",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Dustpan/T_Int_Dustpan_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Lifebuoy_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "lifebuoy",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Lifebuoy/T_Int_Lifebuoy_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Magnifier_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "magnifying_glass_01",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Magnifier/T_Int_Magnifier_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Magnifier_1": {
-  "kind": "toon",
-  "color": [
-   0.8631654204406407,
-   0.906331789156457,
-   0.9030788877305614
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "magnifying_glass_01_lense",
-  "fill": 0.35,
-  "color_linear": [
-   0.7164804339408875,
-   0.8000000715255737,
-   0.7935186624526978
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_PlasticChair_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "plastic_monobloc_chair_01",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_PlasticChair/T_Int_PlasticChair_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_DeadTree_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzBark_willow",
-  "base": "ThirdParty/DeadTree_A/T_DeadTree_A_0_BC",
-  "normal": "ThirdParty/DeadTree_A/T_DeadTree_A_0_N",
-  "orm": "ThirdParty/DeadTree_A/T_DeadTree_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_Dartboard_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "dartboard",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_Dartboard/T_Int_Dartboard_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Int_DiningTable_0": {
-  "kind": "toon",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.5,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "dining_table",
-  "fill": 0.35,
-  "base": "ThirdParty/Int_DiningTable/T_Int_DiningTable_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_LampPost_Old_0": {
-  "kind": "pbr",
-  "color": [
-   0.72,
-   0.56,
-   0.45
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "LanternPost_Mat",
-  "base": "ThirdParty/LampPost_Old/T_LampPost_Old_0_BC",
-  "normal": "ThirdParty/LampPost_Old/T_LampPost_Old_0_N",
-  "orm": "ThirdParty/LampPost_Old/T_LampPost_Old_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   0.47699978456654196,
-   0.27383841647314605,
-   0.17064493581555268
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Side_Support",
-  "base": "ThirdParty/BeachChair/T_BeachChair_0_BC",
-  "normal": "ThirdParty/BeachChair/T_BeachChair_0_N",
-  "orm": "ThirdParty/BeachChair/T_BeachChair_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_1": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Cloth",
-  "base": "ThirdParty/BeachChair/T_BeachChair_1_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_2": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Side_rail",
-  "base": "ThirdParty/BeachChair/T_BeachChair_2_BC",
-  "normal": "ThirdParty/BeachChair/T_BeachChair_2_N",
-  "orm": "ThirdParty/BeachChair/T_BeachChair_2_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_3": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.6000000238418579,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Support",
-  "base": "ThirdParty/BeachChair/T_BeachChair_3_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_4": {
-  "kind": "pbr",
-  "color": [
-   0.906331789156457,
-   0.6582362817712929,
-   0.14984373191093786
-  ],
-  "rough": 1.0,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Fittings",
-  "color_linear": [
-   0.8000000715255737,
-   0.3907997906208038,
-   0.01957079768180847
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BeachChair_5": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Hemi",
-  "base": "ThirdParty/BeachChair/T_BeachChair_5_BC",
-  "normal": "ThirdParty/BeachChair/T_BeachChair_5_N",
-  "orm": "ThirdParty/BeachChair/T_BeachChair_5_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PineTree_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzBark_pine",
-  "base": "ThirdParty/PineTree_A/T_PineTree_A_0_BC",
-  "normal": "ThirdParty/PineTree_A/T_PineTree_A_0_N",
-  "orm": "ThirdParty/PineTree_A/T_PineTree_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PineTree_A_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzLeaves_pine",
-  "base": "ThirdParty/PineTree_A/T_PineTree_A_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Rock_C_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "rock_face_02",
-  "base": "ThirdParty/Rock_C/T_Rock_C_0_BC",
-  "normal": "ThirdParty/Rock_C/T_Rock_C_0_N",
-  "orm": "ThirdParty/Rock_C/T_Rock_C_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Rock_D_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "coast_rocks_05",
-  "base": "ThirdParty/Rock_D/T_Rock_D_0_BC",
-  "normal": "ThirdParty/Rock_D/T_Rock_D_0_N",
-  "orm": "ThirdParty/Rock_D/T_Rock_D_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_VolcanicRock_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Material.003",
-  "base": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_BC",
-  "normal": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_N",
-  "orm": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Driftwood_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "dead_tree_trunk_02",
-  "base": "ThirdParty/Driftwood_A/T_Driftwood_A_0_BC",
-  "normal": "ThirdParty/Driftwood_A/T_Driftwood_A_0_N",
-  "orm": "ThirdParty/Driftwood_A/T_Driftwood_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
  "M_BridgeStone": {
   "kind": "opaque",
   "color": [
@@ -7289,135 +6633,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_PalmTree_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.7999999523162842,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Coconut",
-  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PalmTree_A_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8418861031532288,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Leaves",
-  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PalmTree_A_2": {
-  "kind": "pbr",
-  "color": [
-   0.86,
-   0.74,
-   0.6
-  ],
-  "rough": 0.9292893409729004,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Trunk",
-  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_2_BC",
-  "color_linear": [
-   0.7105664902244221,
-   0.5070785101492276,
-   0.31854677812509186
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PalmTree_B_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Coconut",
-  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PalmTree_B_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8418861031532288,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Leaves",
-  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_PalmTree_B_2": {
-  "kind": "pbr",
-  "color": [
-   0.86,
-   0.74,
-   0.6
-  ],
-  "rough": 0.9292893409729004,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Trunk",
-  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_2_BC",
-  "color_linear": [
-   0.7105664902244221,
-   0.5070785101492276,
-   0.31854677812509186
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BroadTree_A_0": {
+ "MT_LampPost_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -7427,10 +6643,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "MI_EzBark_oak",
-  "base": "ThirdParty/BroadTree_A/T_BroadTree_A_0_BC",
-  "normal": "ThirdParty/BroadTree_A/T_BroadTree_A_0_N",
-  "orm": "ThirdParty/BroadTree_A/T_BroadTree_A_0_ORM",
+  "source_material": "street_lamp_01",
+  "base": "ThirdParty/LampPost/T_LampPost_0_BC",
+  "normal": "ThirdParty/LampPost/T_LampPost_0_N",
+  "orm": "ThirdParty/LampPost/T_LampPost_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7441,29 +6657,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_BroadTree_A_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzLeaves_ash",
-  "base": "ThirdParty/BroadTree_A/T_BroadTree_A_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BroadTree_B_0": {
+ "MT_LampPost_1": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -7473,10 +6667,11 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "MI_EzBark_oak",
-  "base": "ThirdParty/BroadTree_B/T_BroadTree_B_0_BC",
-  "normal": "ThirdParty/BroadTree_B/T_BroadTree_B_0_N",
-  "orm": "ThirdParty/BroadTree_B/T_BroadTree_B_0_ORM",
+  "source_material": "street_lamp_01_glass",
+  "base": "ThirdParty/LampPost/T_LampPost_1_BC",
+  "masked": true,
+  "normal": "ThirdParty/LampPost/T_LampPost_1_N",
+  "orm": "ThirdParty/LampPost/T_LampPost_1_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7487,73 +6682,8 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_BroadTree_B_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzLeaves_ash",
-  "base": "ThirdParty/BroadTree_B/T_BroadTree_B_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BroadTree_C_0": {
+ "MT_LampPost_2": {
   "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.9292893409729004,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Trunk",
-  "base": "ThirdParty/BroadTree_C/T_BroadTree_C_0_BC",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_BroadTree_C_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8418861031532288,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Leaves",
-  "base": "ThirdParty/BroadTree_C/T_BroadTree_C_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Bush_A_0": {
-  "kind": "pbr_foliage",
   "color": [
    1.0,
    1.0,
@@ -7562,11 +6692,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "anthurium_botany_01",
-  "base": "ThirdParty/Bush_A/T_Bush_A_0_BC",
-  "masked": true,
-  "normal": "ThirdParty/Bush_A/T_Bush_A_0_N",
-  "orm": "ThirdParty/Bush_A/T_Bush_A_0_ORM",
+  "source_material": "street_lamp_01_bulb",
+  "base": "ThirdParty/LampPost/T_LampPost_2_BC",
+  "normal": "ThirdParty/LampPost/T_LampPost_2_N",
+  "orm": "ThirdParty/LampPost/T_LampPost_2_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7577,7 +6706,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Bush_B_0": {
+ "MT_Signpost_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -7587,10 +6716,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "MI_EzBark_oak",
-  "base": "ThirdParty/Bush_B/T_Bush_B_0_BC",
-  "normal": "ThirdParty/Bush_B/T_Bush_B_0_N",
-  "orm": "ThirdParty/Bush_B/T_Bush_B_0_ORM",
+  "source_material": "Material.002",
+  "base": "ThirdParty/Signpost/T_Signpost_0_BC",
+  "normal": "ThirdParty/Signpost/T_Signpost_0_N",
+  "orm": "ThirdParty/Signpost/T_Signpost_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7601,62 +6730,21 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Bush_B_1": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.800000011920929,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "MI_EzLeaves_ash",
-  "base": "ThirdParty/Bush_B/T_Bush_B_1_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Red_0": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8999999761581421,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Leaves",
-  "base": "ThirdParty/FlowerBush_Red/T_FlowerBush_Red_0_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Red_1": {
+ "MT_Signpost_1": {
   "kind": "pbr",
   "color": [
    1.0,
    1.0,
    1.0
   ],
-  "rough": 0.9292893409729004,
+  "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "Rose",
-  "base": "ThirdParty/FlowerBush_Red/T_FlowerBush_Red_1_BC",
+  "source_material": "Material.005",
+  "base": "ThirdParty/Signpost/T_Signpost_1_BC",
+  "masked": true,
+  "orm": "ThirdParty/Signpost/T_Signpost_1_ORM",
+  "rough_channel": "G",
   "color_linear": [
    1.0,
    1.0,
@@ -7666,21 +6754,49 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_FlowerBush_Red_2": {
+ "MT_Rock_B_0": {
   "kind": "pbr",
   "color": [
-   0.41176429571333667,
-   0.4549014738866293,
-   0.35294162087433983
+   1.0,
+   1.0,
+   1.0
   ],
-  "rough": 0.9292893409729004,
+  "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "Stem",
+  "source_material": "rock_09",
+  "base": "ThirdParty/Rock_B/T_Rock_B_0_BC",
+  "normal": "ThirdParty/Rock_B/T_Rock_B_0_N",
+  "orm": "ThirdParty/Rock_B/T_Rock_B_0_ORM",
+  "rough_channel": "G",
   "color_linear": [
-   0.1412629932165146,
-   0.17464700341224668,
-   0.10224200040102006
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Rock_D_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "coast_rocks_05",
+  "base": "ThirdParty/Rock_D/T_Rock_D_0_BC",
+  "normal": "ThirdParty/Rock_D/T_Rock_D_0_N",
+  "orm": "ThirdParty/Rock_D/T_Rock_D_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
   ],
   "tiling": 1.0,
   "strength": 1.0,
@@ -7744,90 +6860,6 @@
    0.1412629932165146,
    0.17464700341224668,
    0.10224200040102006
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Blue_0": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.9292893409729004,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "PinkFlowers",
-  "base": "ThirdParty/FlowerBush_Blue/T_FlowerBush_Blue_0_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Blue_1": {
-  "kind": "pbr",
-  "color": [
-   0.3001515245491554,
-   0.5166603507852228,
-   0.3149143996173181
-  ],
-  "rough": 0.9292893409729004,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Trunk",
-  "color_linear": [
-   0.07331400364637375,
-   0.22978700697422022,
-   0.08084200322628021
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Blue_2": {
-  "kind": "pbr",
-  "color": [
-   0.41176429571333667,
-   0.537254632836091,
-   0.2784313329477071
-  ],
-  "rough": 0.8999999761581421,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Stem",
-  "color_linear": [
-   0.1412629932165146,
-   0.2501580119132995,
-   0.06300999969244005
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_FlowerBush_Blue_3": {
-  "kind": "pbr_foliage",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8999999761581421,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "HydrangeaLeaf",
-  "base": "ThirdParty/FlowerBush_Blue/T_FlowerBush_Blue_3_BC",
-  "masked": true,
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
   ],
   "tiling": 1.0,
   "strength": 1.0,
@@ -7917,8 +6949,8 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Fern_A_0": {
-  "kind": "pbr_foliage",
+ "MT_PicnicTable_0": {
+  "kind": "pbr",
   "color": [
    1.0,
    1.0,
@@ -7927,11 +6959,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "fern_02",
-  "base": "ThirdParty/Fern_A/T_Fern_A_0_BC",
-  "masked": true,
-  "normal": "ThirdParty/Fern_A/T_Fern_A_0_N",
-  "orm": "ThirdParty/Fern_A/T_Fern_A_0_ORM",
+  "source_material": "wooden_picnic_table_bottom",
+  "base": "ThirdParty/PicnicTable/T_PicnicTable_0_BC",
+  "normal": "ThirdParty/PicnicTable/T_PicnicTable_0_N",
+  "orm": "ThirdParty/PicnicTable/T_PicnicTable_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7942,8 +6973,8 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_GrassClump_A_0": {
-  "kind": "pbr_foliage",
+ "MT_PicnicTable_1": {
+  "kind": "pbr",
   "color": [
    1.0,
    1.0,
@@ -7952,12 +6983,385 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "grass_medium_01",
-  "base": "ThirdParty/GrassClump_A/T_GrassClump_A_0_BC",
-  "masked": true,
-  "normal": "ThirdParty/GrassClump_A/T_GrassClump_A_0_N",
-  "orm": "ThirdParty/GrassClump_A/T_GrassClump_A_0_ORM",
+  "source_material": "wooden_picnic_table_table",
+  "base": "ThirdParty/PicnicTable/T_PicnicTable_1_BC",
+  "normal": "ThirdParty/PicnicTable/T_PicnicTable_1_N",
+  "orm": "ThirdParty/PicnicTable/T_PicnicTable_1_ORM",
   "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_TrashBin_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "metal_trash_can",
+  "base": "ThirdParty/TrashBin/T_TrashBin_0_BC",
+  "normal": "ThirdParty/TrashBin/T_TrashBin_0_N",
+  "orm": "ThirdParty/TrashBin/T_TrashBin_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Blue_0": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "PinkFlowers",
+  "base": "ThirdParty/FlowerBush_Blue/T_FlowerBush_Blue_0_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Blue_1": {
+  "kind": "pbr",
+  "color": [
+   0.3001515245491554,
+   0.5166603507852228,
+   0.3149143996173181
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Trunk",
+  "color_linear": [
+   0.07331400364637375,
+   0.22978700697422022,
+   0.08084200322628021
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Blue_2": {
+  "kind": "pbr",
+  "color": [
+   0.41176429571333667,
+   0.537254632836091,
+   0.2784313329477071
+  ],
+  "rough": 0.8999999761581421,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Stem",
+  "color_linear": [
+   0.1412629932165146,
+   0.2501580119132995,
+   0.06300999969244005
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Blue_3": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8999999761581421,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "HydrangeaLeaf",
+  "base": "ThirdParty/FlowerBush_Blue/T_FlowerBush_Blue_3_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Bench_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "M_bench_wood",
+  "base": "ThirdParty/Bench/T_Bench_0_BC",
+  "normal": "ThirdParty/Bench/T_Bench_0_N",
+  "orm": "ThirdParty/Bench/T_Bench_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_StoneLantern_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "RootNode",
+  "base": "ThirdParty/StoneLantern/T_StoneLantern_0_BC",
+  "masked": true,
+  "normal": "ThirdParty/StoneLantern/T_StoneLantern_0_N",
+  "orm": "ThirdParty/StoneLantern/T_StoneLantern_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BroadTree_C_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Trunk",
+  "base": "ThirdParty/BroadTree_C/T_BroadTree_C_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BroadTree_C_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8418861031532288,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Leaves",
+  "base": "ThirdParty/BroadTree_C/T_BroadTree_C_1_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_B_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Coconut",
+  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_B_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8418861031532288,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Leaves",
+  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_1_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_B_2": {
+  "kind": "pbr",
+  "color": [
+   0.86,
+   0.74,
+   0.6
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Trunk",
+  "base": "ThirdParty/PalmTree_B/T_PalmTree_B_2_BC",
+  "color_linear": [
+   0.7105664902244221,
+   0.5070785101492276,
+   0.31854677812509186
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.7999999523162842,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Coconut",
+  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_A_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8418861031532288,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Leaves",
+  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_1_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PalmTree_A_2": {
+  "kind": "pbr",
+  "color": [
+   0.86,
+   0.74,
+   0.6
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Trunk",
+  "base": "ThirdParty/PalmTree_A/T_PalmTree_A_2_BC",
+  "color_linear": [
+   0.7105664902244221,
+   0.5070785101492276,
+   0.31854677812509186
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BroadTree_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzBark_oak",
+  "base": "ThirdParty/BroadTree_A/T_BroadTree_A_0_BC",
+  "normal": "ThirdParty/BroadTree_A/T_BroadTree_A_0_N",
+  "orm": "ThirdParty/BroadTree_A/T_BroadTree_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BroadTree_A_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzLeaves_ash",
+  "base": "ThirdParty/BroadTree_A/T_BroadTree_A_1_BC",
+  "masked": true,
   "color_linear": [
    1.0,
    1.0,
@@ -7991,7 +7395,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Rock_B_0": {
+ "MT_BroadTree_B_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8001,10 +7405,199 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "rock_09",
-  "base": "ThirdParty/Rock_B/T_Rock_B_0_BC",
-  "normal": "ThirdParty/Rock_B/T_Rock_B_0_N",
-  "orm": "ThirdParty/Rock_B/T_Rock_B_0_ORM",
+  "source_material": "MI_EzBark_oak",
+  "base": "ThirdParty/BroadTree_B/T_BroadTree_B_0_BC",
+  "normal": "ThirdParty/BroadTree_B/T_BroadTree_B_0_N",
+  "orm": "ThirdParty/BroadTree_B/T_BroadTree_B_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BroadTree_B_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzLeaves_ash",
+  "base": "ThirdParty/BroadTree_B/T_BroadTree_B_1_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_DeadTree_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzBark_willow",
+  "base": "ThirdParty/DeadTree_A/T_DeadTree_A_0_BC",
+  "normal": "ThirdParty/DeadTree_A/T_DeadTree_A_0_N",
+  "orm": "ThirdParty/DeadTree_A/T_DeadTree_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PineTree_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzBark_pine",
+  "base": "ThirdParty/PineTree_A/T_PineTree_A_0_BC",
+  "normal": "ThirdParty/PineTree_A/T_PineTree_A_0_N",
+  "orm": "ThirdParty/PineTree_A/T_PineTree_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_PineTree_A_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzLeaves_pine",
+  "base": "ThirdParty/PineTree_A/T_PineTree_A_1_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_VolcanicRock_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Material.003",
+  "base": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_BC",
+  "normal": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_N",
+  "orm": "ThirdParty/VolcanicRock_A/T_VolcanicRock_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Rock_C_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "rock_face_02",
+  "base": "ThirdParty/Rock_C/T_Rock_C_0_BC",
+  "normal": "ThirdParty/Rock_C/T_Rock_C_0_N",
+  "orm": "ThirdParty/Rock_C/T_Rock_C_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Driftwood_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "dead_tree_trunk_02",
+  "base": "ThirdParty/Driftwood_A/T_Driftwood_A_0_BC",
+  "normal": "ThirdParty/Driftwood_A/T_Driftwood_A_0_N",
+  "orm": "ThirdParty/Driftwood_A/T_Driftwood_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Bush_A_0": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "anthurium_botany_01",
+  "base": "ThirdParty/Bush_A/T_Bush_A_0_BC",
+  "masked": true,
+  "normal": "ThirdParty/Bush_A/T_Bush_A_0_N",
+  "orm": "ThirdParty/Bush_A/T_Bush_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8039,7 +7632,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_LampPost_0": {
+ "MT_Pebbles_A_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8049,10 +7642,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "street_lamp_01",
-  "base": "ThirdParty/LampPost/T_LampPost_0_BC",
-  "normal": "ThirdParty/LampPost/T_LampPost_0_N",
-  "orm": "ThirdParty/LampPost/T_LampPost_0_ORM",
+  "source_material": "stone_01",
+  "base": "ThirdParty/Pebbles_A/T_Pebbles_A_0_BC",
+  "normal": "ThirdParty/Pebbles_A/T_Pebbles_A_0_N",
+  "orm": "ThirdParty/Pebbles_A/T_Pebbles_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8063,7 +7656,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_LampPost_1": {
+ "MT_Stump_A_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8073,12 +7666,57 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "street_lamp_01_glass",
-  "base": "ThirdParty/LampPost/T_LampPost_1_BC",
+  "source_material": "tree_stump_01",
+  "base": "ThirdParty/Stump_A/T_Stump_A_0_BC",
+  "normal": "ThirdParty/Stump_A/T_Stump_A_0_N",
+  "orm": "ThirdParty/Stump_A/T_Stump_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Bush_B_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzBark_oak",
+  "base": "ThirdParty/Bush_B/T_Bush_B_0_BC",
+  "normal": "ThirdParty/Bush_B/T_Bush_B_0_N",
+  "orm": "ThirdParty/Bush_B/T_Bush_B_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Bush_B_1": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "MI_EzLeaves_ash",
+  "base": "ThirdParty/Bush_B/T_Bush_B_1_BC",
   "masked": true,
-  "normal": "ThirdParty/LampPost/T_LampPost_1_N",
-  "orm": "ThirdParty/LampPost/T_LampPost_1_ORM",
-  "rough_channel": "G",
   "color_linear": [
    1.0,
    1.0,
@@ -8088,8 +7726,8 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_LampPost_2": {
-  "kind": "pbr",
+ "MT_Fern_A_0": {
+  "kind": "pbr_foliage",
   "color": [
    1.0,
    1.0,
@@ -8098,82 +7736,11 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "street_lamp_01_bulb",
-  "base": "ThirdParty/LampPost/T_LampPost_2_BC",
-  "normal": "ThirdParty/LampPost/T_LampPost_2_N",
-  "orm": "ThirdParty/LampPost/T_LampPost_2_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Bench_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "M_bench_wood",
-  "base": "ThirdParty/Bench/T_Bench_0_BC",
-  "normal": "ThirdParty/Bench/T_Bench_0_N",
-  "orm": "ThirdParty/Bench/T_Bench_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Signpost_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Material.002",
-  "base": "ThirdParty/Signpost/T_Signpost_0_BC",
-  "normal": "ThirdParty/Signpost/T_Signpost_0_N",
-  "orm": "ThirdParty/Signpost/T_Signpost_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Signpost_1": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "Material.005",
-  "base": "ThirdParty/Signpost/T_Signpost_1_BC",
+  "source_material": "fern_02",
+  "base": "ThirdParty/Fern_A/T_Fern_A_0_BC",
   "masked": true,
-  "orm": "ThirdParty/Signpost/T_Signpost_1_ORM",
+  "normal": "ThirdParty/Fern_A/T_Fern_A_0_N",
+  "orm": "ThirdParty/Fern_A/T_Fern_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8184,8 +7751,71 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_TrashBin_0": {
+ "MT_FlowerBush_Red_0": {
+  "kind": "pbr_foliage",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8999999761581421,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Leaves",
+  "base": "ThirdParty/FlowerBush_Red/T_FlowerBush_Red_0_BC",
+  "masked": true,
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Red_1": {
   "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Rose",
+  "base": "ThirdParty/FlowerBush_Red/T_FlowerBush_Red_1_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_FlowerBush_Red_2": {
+  "kind": "pbr",
+  "color": [
+   0.41176429571333667,
+   0.4549014738866293,
+   0.35294162087433983
+  ],
+  "rough": 0.9292893409729004,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Stem",
+  "color_linear": [
+   0.1412629932165146,
+   0.17464700341224668,
+   0.10224200040102006
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_GrassClump_A_0": {
+  "kind": "pbr_foliage",
   "color": [
    1.0,
    1.0,
@@ -8194,15 +7824,40 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "metal_trash_can",
-  "base": "ThirdParty/TrashBin/T_TrashBin_0_BC",
-  "normal": "ThirdParty/TrashBin/T_TrashBin_0_N",
-  "orm": "ThirdParty/TrashBin/T_TrashBin_0_ORM",
+  "source_material": "grass_medium_01",
+  "base": "ThirdParty/GrassClump_A/T_GrassClump_A_0_BC",
+  "masked": true,
+  "normal": "ThirdParty/GrassClump_A/T_GrassClump_A_0_N",
+  "orm": "ThirdParty/GrassClump_A/T_GrassClump_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
    1.0,
    1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_LampPost_Old_0": {
+  "kind": "pbr",
+  "color": [
+   0.72,
+   0.56,
+   0.45
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "LanternPost_Mat",
+  "base": "ThirdParty/LampPost_Old/T_LampPost_Old_0_BC",
+  "normal": "ThirdParty/LampPost_Old/T_LampPost_Old_0_N",
+  "orm": "ThirdParty/LampPost_Old/T_LampPost_Old_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   0.47699978456654196,
+   0.27383841647314605,
+   0.17064493581555268
   ],
   "tiling": 1.0,
   "strength": 1.0,
@@ -8294,6 +7949,126 @@
   "base": "ThirdParty/Barrel/T_Barrel_0_BC",
   "normal": "ThirdParty/Barrel/T_Barrel_0_N",
   "orm": "ThirdParty/Barrel/T_Barrel_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Container_Red_0": {
+  "kind": "pbr",
+  "color": [
+   0.78,
+   0.16,
+   0.12
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "ContainerLow",
+  "base": "ThirdParty/Container_Red/T_Container_Red_0_BC",
+  "normal": "ThirdParty/Container_Red/T_Container_Red_0_N",
+  "orm": "ThirdParty/Container_Red/T_Container_Red_0_ORM",
+  "rough_channel": "R",
+  "color_linear": [
+   0.5704815954749093,
+   0.021980947079887205,
+   0.01341174889765847
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Container_Blue_0": {
+  "kind": "pbr",
+  "color": [
+   0.12,
+   0.32,
+   0.72
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "ContainerLow",
+  "base": "ThirdParty/Container_Blue/T_Container_Blue_0_BC",
+  "normal": "ThirdParty/Container_Blue/T_Container_Blue_0_N",
+  "orm": "ThirdParty/Container_Blue/T_Container_Blue_0_ORM",
+  "rough_channel": "R",
+  "color_linear": [
+   0.01341174889765847,
+   0.0835351274258047,
+   0.47699978456654196
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Container_Yellow_0": {
+  "kind": "pbr",
+  "color": [
+   0.92,
+   0.72,
+   0.12
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "ContainerLow",
+  "base": "ThirdParty/Container_Yellow/T_Container_Yellow_0_BC",
+  "normal": "ThirdParty/Container_Yellow/T_Container_Yellow_0_N",
+  "orm": "ThirdParty/Container_Yellow/T_Container_Yellow_0_ORM",
+  "rough_channel": "R",
+  "color_linear": [
+   0.8275708303626798,
+   0.47699978456654196,
+   0.01341174889765847
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Rowboat_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Material",
+  "base": "ThirdParty/Rowboat/T_Rowboat_0_BC",
+  "normal": "ThirdParty/Rowboat/T_Rowboat_0_N",
+  "orm": "ThirdParty/Rowboat/T_Rowboat_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Buoy_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "buoy",
+  "base": "ThirdParty/Buoy/T_Buoy_0_BC",
+  "normal": "ThirdParty/Buoy/T_Buoy_0_N",
+  "orm": "ThirdParty/Buoy/T_Buoy_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8464,7 +8239,7 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_StoneLantern_0": {
+ "MT_BeachChair_0": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8474,11 +8249,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "RootNode",
-  "base": "ThirdParty/StoneLantern/T_StoneLantern_0_BC",
-  "masked": true,
-  "normal": "ThirdParty/StoneLantern/T_StoneLantern_0_N",
-  "orm": "ThirdParty/StoneLantern/T_StoneLantern_0_ORM",
+  "source_material": "Side_Support",
+  "base": "ThirdParty/BeachChair/T_BeachChair_0_BC",
+  "normal": "ThirdParty/BeachChair/T_BeachChair_0_N",
+  "orm": "ThirdParty/BeachChair/T_BeachChair_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8489,7 +8263,28 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_PicnicTable_0": {
+ "MT_BeachChair_1": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.800000011920929,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Cloth",
+  "base": "ThirdParty/BeachChair/T_BeachChair_1_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BeachChair_2": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8499,10 +8294,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "wooden_picnic_table_bottom",
-  "base": "ThirdParty/PicnicTable/T_PicnicTable_0_BC",
-  "normal": "ThirdParty/PicnicTable/T_PicnicTable_0_N",
-  "orm": "ThirdParty/PicnicTable/T_PicnicTable_0_ORM",
+  "source_material": "Side_rail",
+  "base": "ThirdParty/BeachChair/T_BeachChair_2_BC",
+  "normal": "ThirdParty/BeachChair/T_BeachChair_2_N",
+  "orm": "ThirdParty/BeachChair/T_BeachChair_2_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8513,7 +8308,48 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_PicnicTable_1": {
+ "MT_BeachChair_3": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.6000000238418579,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Support",
+  "base": "ThirdParty/BeachChair/T_BeachChair_3_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BeachChair_4": {
+  "kind": "pbr",
+  "color": [
+   0.906331789156457,
+   0.6582362817712929,
+   0.14984373191093786
+  ],
+  "rough": 1.0,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "Fittings",
+  "color_linear": [
+   0.8000000715255737,
+   0.3907997906208038,
+   0.01957079768180847
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_BeachChair_5": {
   "kind": "pbr",
   "color": [
    1.0,
@@ -8523,10 +8359,10 @@
   "rough": 0.8,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "wooden_picnic_table_table",
-  "base": "ThirdParty/PicnicTable/T_PicnicTable_1_BC",
-  "normal": "ThirdParty/PicnicTable/T_PicnicTable_1_N",
-  "orm": "ThirdParty/PicnicTable/T_PicnicTable_1_ORM",
+  "source_material": "Hemi",
+  "base": "ThirdParty/BeachChair/T_BeachChair_5_BC",
+  "normal": "ThirdParty/BeachChair/T_BeachChair_5_N",
+  "orm": "ThirdParty/BeachChair/T_BeachChair_5_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -8537,45 +8373,18 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Stump_A_0": {
+ "MT_FishingBoat_0": {
   "kind": "pbr",
   "color": [
    1.0,
    1.0,
    1.0
   ],
-  "rough": 0.8,
+  "rough": 1.0,
   "metallic": 0.0,
   "detail": null,
-  "source_material": "tree_stump_01",
-  "base": "ThirdParty/Stump_A/T_Stump_A_0_BC",
-  "normal": "ThirdParty/Stump_A/T_Stump_A_0_N",
-  "orm": "ThirdParty/Stump_A/T_Stump_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_Pebbles_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "stone_01",
-  "base": "ThirdParty/Pebbles_A/T_Pebbles_A_0_BC",
-  "normal": "ThirdParty/Pebbles_A/T_Pebbles_A_0_N",
-  "orm": "ThirdParty/Pebbles_A/T_Pebbles_A_0_ORM",
-  "rough_channel": "G",
+  "source_material": "lambert3SG",
+  "base": "ThirdParty/FishingBoat/T_FishingBoat_0_BC",
   "color_linear": [
    1.0,
    1.0,
@@ -10018,6 +9827,28 @@
   "strength": 1.0,
   "opacity": 1.0
  },
+ "MT_Int_Lifebuoy_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "lifebuoy",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Lifebuoy/T_Int_Lifebuoy_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
  "MT_Int_Radio_0": {
   "kind": "toon",
   "color": [
@@ -11168,6 +10999,49 @@
   "strength": 1.0,
   "opacity": 1.0
  },
+ "MT_Int_Magnifier_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "magnifying_glass_01",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Magnifier/T_Int_Magnifier_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_Magnifier_1": {
+  "kind": "toon",
+  "color": [
+   0.8631654204406407,
+   0.906331789156457,
+   0.9030788877305614
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "magnifying_glass_01_lense",
+  "fill": 0.35,
+  "color_linear": [
+   0.7164804339408875,
+   0.8000000715255737,
+   0.7935186624526978
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
  "MT_Int_FireAlarm_0": {
   "kind": "toon",
   "color": [
@@ -11490,6 +11364,28 @@
   "source_material": "chess_set_pieces_white",
   "fill": 0.35,
   "base": "ThirdParty/Int_Chess/T_Int_Chess_2_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_Dartboard_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "dartboard",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Dartboard/T_Int_Dartboard_0_BC",
   "color_linear": [
    1.0,
    1.0,
@@ -12118,6 +12014,28 @@
   "strength": 1.0,
   "opacity": 1.0
  },
+ "MT_Int_Dustpan_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "dustpan",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Dustpan/T_Int_Dustpan_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
  "MT_Int_TrashBag_0": {
   "kind": "toon",
   "color": [
@@ -12131,6 +12049,50 @@
   "source_material": "trashbag",
   "fill": 0.35,
   "base": "ThirdParty/Int_TrashBag/T_Int_TrashBag_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_Boots_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "rubber_boots_dirty",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Boots/T_Int_Boots_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_Boots_1": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "rubber_boots",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_Boots/T_Int_Boots_1_BC",
   "color_linear": [
    1.0,
    1.0,
@@ -12404,6 +12366,28 @@
   "strength": 1.0,
   "opacity": 1.0
  },
+ "MT_Int_PlasticChair_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "plastic_monobloc_chair_01",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_PlasticChair/T_Int_PlasticChair_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
  "MT_Int_FoldingStool_0": {
   "kind": "toon",
   "color": [
@@ -12505,6 +12489,50 @@
   "source_material": "modern_coffee_table_01",
   "fill": 0.35,
   "base": "ThirdParty/Int_CoffeeTableB/T_Int_CoffeeTableB_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_TallSideTable_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "side_table_tall_01",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_TallSideTable/T_Int_TallSideTable_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_DiningTable_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "dining_table",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_DiningTable/T_Int_DiningTable_0_BC",
   "color_linear": [
    1.0,
    1.0,
@@ -12659,6 +12687,50 @@
   "source_material": "wooden_ladder",
   "fill": 0.35,
   "base": "ThirdParty/Int_Ladder/T_Int_Ladder_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_WallSconce_0": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "industrial_wall_sconce",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_WallSconce/T_Int_WallSconce_0_BC",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Int_WallSconce_1": {
+  "kind": "toon",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.5,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "industrial_wall_sconce_bulb",
+  "fill": 0.35,
+  "base": "ThirdParty/Int_WallSconce/T_Int_WallSconce_1_BC",
   "color_linear": [
    1.0,
    1.0,

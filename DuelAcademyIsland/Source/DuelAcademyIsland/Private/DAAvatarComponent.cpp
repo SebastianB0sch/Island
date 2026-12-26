@@ -418,6 +418,7 @@ void UDAAvatarComponent::UpdateBodyLean(float DeltaTime, float GroundSpeed)
 
 	float TargetSide = 0.f;
 	float TargetForward = 0.f;
+	float TargetSlope = 0.f;
 	const bool bGrounded = !bWasInAir && SwimAlpha < 0.1f;
 	if (bGrounded)
 	{
@@ -428,9 +429,17 @@ void UDAAvatarComponent::UpdateBodyLean(float DeltaTime, float GroundSpeed)
 		TargetSide = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(GroundSpeed * Omega / 980.f)) * 0.45f, -8.f, 8.f);
 		// Lean into acceleration, rock back while braking (only during the speed change).
 		TargetForward = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(Accel / 980.f)) * 0.3f, -3.f, 4.f);
+		// The back leans into a climb and a little away from a descent.
+		const ACharacter* Walker = Cast<ACharacter>(Owner);
+		const UCharacterMovementComponent* Move = Walker ? Walker->GetCharacterMovement() : nullptr;
+		if (Move && Move->CurrentFloor.bBlockingHit)
+		{
+			TargetSlope = DALiving::SlopeLean(DALiving::GradeAlong(Move->CurrentFloor.HitResult.ImpactNormal, Move->Velocity), GroundSpeed);
+		}
 	}
 	DALiving::Damp(LeanSide, LeanSideSpeed, TargetSide, 0.2f, DeltaTime);
 	DALiving::Damp(LeanForward, LeanForwardSpeed, TargetForward, 0.22f, DeltaTime);
+	DALiving::Damp(LeanSlope, LeanSlopeSpeed, TargetSlope, 0.3f, DeltaTime);
 }
 
 void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool bInAir)
@@ -524,6 +533,7 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 	{
 		Anim->SetFeetOnGround(!bInAir && SwimAlpha < 0.1f && RideAlpha < 0.5f);
 		Anim->SetBodyDip(Dip);
+		Anim->SetSlopeLean(LeanSlope * Land01);
 		FDARiderIKTargets IK;
 		const bool bHaveIK = bRiderIK && MakeRiderIK(IK);
 		Anim->SetRider(IK, bHaveIK ? DALiving::Smooth01(RideBlend) : 0.f);

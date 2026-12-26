@@ -174,10 +174,54 @@ def _grid_tris(keep, nc):
     return np.concatenate([np.stack([a, d, e], 1), np.stack([a, e, b], 1)])
 
 
-def ocean_surface(h):
+def _cells_in(zone, n, cell, half):
+    """Which of the n x n ocean cells touch the bool grid `zone` (heightfield layout)."""
+    r, c = np.nonzero(zone)
+    sp = C.HALF * 2.0 / (zone.shape[0] - 1)
+    i = np.clip(((-C.HALF + c * sp + half) / cell).astype(int), 0, n - 1)
+    j = np.clip(((half - (C.HALF - r * sp)) / cell).astype(int), 0, n - 1)
+    hit = np.zeros((n, n), bool)
+    hit[j, i] = True
+    return hit
+
+
+def _split_cells(fine, keep, xs, ys, k, base):
+    """The cells of `fine` cut k x k. A kept neighbour on their edge becomes a fan that uses the same new vertices, so
+    the finer edge cannot open when the waves move it. -> (new vertices numbered from base, triangles, cells done)."""
+    n = fine.shape[1]
+    new, index, tris = [], {}, []
+
+    def vid(r, c):                                     # a vertex by its place on the k times finer grid
+        if r % k == 0 and c % k == 0:
+            return (r // k) * (n + 1) + c // k
+        if (r, c) not in index:
+            index[(r, c)] = base + len(new)
+            x0, y0 = xs[c // k], ys[r // k]
+            new.append((x0 + (c % k) * (xs[1] - xs[0]) / k, y0 + (r % k) * (ys[1] - ys[0]) / k))
+        return index[(r, c)]
+    for r, c in zip(*np.nonzero(fine)):
+        ids = [[vid(r * k + a, c * k + b) for b in range(k + 1)] for a in range(k + 1)]
+        for a in range(k):
+            for b in range(k):
+                nw, ne, sw, se = ids[a][b], ids[a][b + 1], ids[a + 1][b], ids[a + 1][b + 1]
+                tris += [(nw, sw, se), (nw, se, ne)]
+    p = np.pad(fine, 1)
+    rim = keep & ~fine & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
+    for r, c in zip(*np.nonzero(rim)):
+        ring = []                                      # round the cell counter-clockwise, seen from above
+        for near, line in ((p[r + 1, c], [(b, 0) for b in range(k)]), (p[r + 2, c + 1], [(k, b) for b in range(k)]),
+                           (p[r + 1, c + 2], [(k - b, k) for b in range(k)]), (p[r, c + 1], [(0, k - b) for b in range(k)])):
+            ring += [vid(r * k + a, c * k + b) for a, b in (line if near else line[:1])]
+        hub = base + len(new)
+        new.append(((xs[c] + xs[c + 1]) / 2.0, (ys[r] + ys[r + 1]) / 2.0))
+        tris += [(hub, ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring))]
+    return (np.asarray(new, np.float64).reshape(-1, 2), np.asarray(tris, np.int64).reshape(-1, 3), fine | rim)
+
+
+def ocean_surface(h, joins=()):
     """Ocean mesh for a displaced sea: a 5 m grid over the terrain domain wherever there is sea (or land low
     enough for a wave to wash over), then rings of doubling cell size out to 20 km. The rings are stitched
-    2:1 (no T-junctions), and the wave mask is zero from the domain edge outwards, so they stay flat."""
+    2:1 (no T-junctions). Along open beaches the grid is SURF_SPLIT times finer, for the breakers. The wave mask is zero from the domain edge outwards, so they stay flat."""
     from . import water as W
     from .terrain import Field
     cell = W.OCEAN_CELL
@@ -190,9 +234,13 @@ def ocean_surface(h):
     keep = low[:-1, :-1] | low[1:, :-1] | low[:-1, 1:] | low[1:, 1:]
     keep[[0, -1], :] = True                                       # the rim the first ring is stitched to
     keep[:, [0, -1]] = True
-    verts = [np.stack([X.ravel(), Y.ravel()], 1)]
-    tris = [_grid_tris(keep, n + 1)]
     base = (n + 1) * (n + 1)
+    fine = _cells_in(W.surf_zone(h, C.HALF * 2.0 / (h.shape[0] - 1), joins), n, cell, half) & keep
+    fine[[0, -1], :] = fine[:, [0, -1]] = False
+    more_v, more_t, done = _split_cells(fine, keep, xs, ys, W.SURF_SPLIT, base)
+    verts = [np.stack([X.ravel(), Y.ravel()], 1), more_v]
+    tris = [_grid_tris(keep & ~done, n + 1), more_t]
+    base += len(more_v)
     # ---- rings: cell size doubles; the ring's inner row of cells fans onto the finer boundary's midpoints
     index = {}
     for i, (x, y) in enumerate(verts[0]):
@@ -252,6 +300,57 @@ def ocean_surface(h):
     return v3, t, uvs
 
 
+SPRAY_CELL_M = 1.4            # one card of spray in a square this wide
+SPRAY_CARD_M = 0.04
+
+
+def surf_spray(h, joins=()):
+    """SM_SurfSpray: 4 cm squares scattered over the strip where breakers stand up, 3 cm above the sea. Its material opens
+    them into cards when a crest passes (materials.py build_surf_spray). -> (vertices, triangles, corner uvs, two
+    random numbers per card as uvs)."""
+    from . import water as W
+    from .terrain import Field
+    from scipy import ndimage
+    sp = C.HALF * 2.0 / (h.shape[0] - 1)
+    rng = np.random.default_rng(C.SEED + 77)
+    n = int(C.HALF * 2.0 / SPRAY_CELL_M)
+    i, j = np.meshgrid(np.arange(n), np.arange(n))
+    p = (np.stack([i.ravel(), j.ravel()], 1) + rng.uniform(0.0, 1.0, (n * n, 2))) * SPRAY_CELL_M - C.HALF
+    off = Field((ndimage.distance_transform_edt(h < 0.0) * sp).astype(np.float32))(p[:, 0], p[:, 1])
+    p = p[(off > 4.0) & (off < W.SURF_REACH_M * 0.85) & (Field(W.surf_map(h, sp, joins))(p[:, 0], p[:, 1]) > 0.3)]
+    corner = np.array([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    v = np.concatenate([(p[:, None] + (corner - 0.5) * SPRAY_CARD_M).reshape(-1, 2), np.full((len(p) * 4, 1), 0.03)], 1)
+    base = np.arange(len(p))[:, None, None] * 4
+    t = (base + np.array([[0, 1, 2], [0, 2, 3]])).reshape(-1, 3)
+    luck = np.repeat(rng.uniform(0.0, 1.0, (len(p), 2)), 4, axis=0)
+    return v, t, np.tile(corner, (len(p), 1)), luck
+
+
+RAPID_SPRAY_SHARE = 0.075      # of the vertices (25 cm apart) in the whitest water: how many throw spray
+
+
+def rapid_spray(surfaces):
+    """SM_RapidSpray: the same small squares on the white water of the rivers, most of them where it is whitest: crests,
+    boulders, piers (M_DA_RapidSpray). surfaces = [(river points, vertices, uv1)] of river_surface.
+    -> (vertices, triangles, corner uvs, (way the current runs there in Unreal's axes, 0..1 of a turn; a random number))."""
+    rng = np.random.default_rng(C.SEED + 78)
+    at, way = [np.zeros((0, 3))], [np.zeros(0)]
+    for points, v, uv1 in surfaces:
+        p = np.asarray(points, np.float64)
+        odds = np.clip((uv1[:, 0] - 0.55) / 0.45, 0.0, 1.0) * np.clip((0.75 - uv1[:, 1]) * 4.0, 0.0, 1.0)
+        v = v[rng.uniform(0.0, 1.0, len(v)) < odds * RAPID_SPRAY_SHARE]
+        k = np.array([int(np.hypot(p[:, 0] - x, p[:, 1] - y).argmin()) for x, y, _z in v], int).reshape(-1)
+        k = np.minimum(k, len(p) - 2)
+        at.append(v)
+        way.append(np.arctan2(p[k, 1] - p[k + 1, 1], p[k + 1, 0] - p[k, 0]) / (2.0 * np.pi) % 1.0)
+    at, way = np.concatenate(at), np.concatenate(way)
+    corner = np.array([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    flat = np.concatenate([(corner - 0.5) * SPRAY_CARD_M, np.full((4, 1), 0.02)], 1)
+    t = (np.arange(len(at))[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]])).reshape(-1, 3)
+    luck = np.repeat(np.stack([way, rng.uniform(0.0, 1.0, len(at))], 1), 4, axis=0)
+    return (at[:, None] + flat).reshape(-1, 3), t, np.tile(corner, (len(at), 1)), luck
+
+
 def lake_surface(level):
     """Lake mesh: a 1.5 m grid (fine enough for the lake's wavelets) over every lake cell of the water raster."""
     from scipy import ndimage
@@ -277,13 +376,105 @@ def lake_surface(level):
     return verts, tris, uvs
 
 
-def river_surface(points, cell=1.5):
+RAPID_SPLIT = 6                     # rapids and the water round a pier: cells of 25 cm
+RAPID_FOAM = 0.20                   # from this much white water on a river has standing waves
+RAPID_WAVE_M = 0.21                 # height of the highest from trough to crest, per root of a metre of depth
+
+
+def _nearest_on(p, arc, x, y):
+    """Distance from points to the centre line p (n x 2), arc length there and the side (+1 = left bank)."""
+    a, ab = p[:-1], np.diff(p, axis=0)
+    l2 = np.maximum((ab ** 2).sum(1), 1e-9)
+    dist, s, side = np.empty(len(x)), np.empty(len(x)), np.empty(len(x))
+    for i in range(0, len(x), 4096):
+        q = np.stack([x[i:i + 4096], y[i:i + 4096]], 1)[:, None, :] - a[None]
+        t = np.clip((q * ab[None]).sum(2) / l2, 0.0, 1.0)
+        d = np.hypot(*np.moveaxis(q - t[..., None] * ab[None], 2, 0))
+        k = d.argmin(1)
+        r = np.arange(len(k))
+        dist[i:i + 4096], s[i:i + 4096] = d[r, k], arc[k] + t[r, k] * np.sqrt(l2[k])
+        side[i:i + 4096] = np.sign(ab[k, 0] * q[r, k, 1] - ab[k, 1] * q[r, k, 0])
+    return dist, s, side
+
+
+def _wander(x, y, size, seed):
+    """A smooth, never repeating -1 .. 1 of the place: a few waves of about `size` metres in all directions."""
+    rng = np.random.default_rng(seed)
+    a, k, ph = rng.uniform(0, 2 * np.pi, 7), 2 * np.pi / (size * rng.uniform(0.7, 1.6, 7)), rng.uniform(0, 2 * np.pi, 7)
+    return np.sin((x[..., None] * np.cos(a) + y[..., None] * np.sin(a)) * k + ph).sum(-1) / 3.2
+
+
+def rapid_waves(x, y, s, across, foam, depth):
+    """Standing waves of white water: they stay where the bed makes them while the water runs through.
+    s = metres downstream, across = -1 .. 1 from bank to bank. -> (height in metres, 0 in calm water and at the banks,
+    crest 0 .. 1). Sharp crests and long troughs, bent into a tongue that points downstream, broken up from place to
+    place and crossed by the waves both banks throw back."""
+    edge = np.clip(1.0 - np.abs(across) ** 4, 0.0, 1.0)
+    calm = np.clip((foam - RAPID_FOAM) / 0.4, 0.0, 1.0)
+    size = RAPID_WAVE_M * np.sqrt(depth) * calm * calm * (3.0 - 2.0 * calm) * edge
+    length = 2.15                                                  # 2 pi v^2 / g of water at 1.8 m/s
+    # (never one even row behind the other, that is corrugated iron: the bed moves them about and each breaks where it likes)
+    run = s - 1.3 * across ** 2 + 0.7 * _wander(x, y, 5.0, 5) + 1.5 * _wander(x, y, 15.0, 7)
+    main = (0.5 + 0.5 * np.cos(2.0 * np.pi * run / length)) ** 1.8
+    side = sum(0.5 + 0.5 * np.cos(2.0 * np.pi * (0.62 * s + k * 0.78 * across * 5.0) / 1.25 + 1.7 * k) for k in (-1.0, 1.0)) / 2.0
+    broken = np.clip(0.42 + 0.95 * _wander(x, y, 3.8, 9), 0.05, 1.3) * (1.0 - 0.35 * across ** 2)
+    crest = np.clip(main * broken + 0.38 * (side - 0.5), 0.0, 1.0)
+    return size * (crest - 0.34), crest
+
+
+STEP_SLOPE = (0.13, 0.22)           # from this fall on a brook runs in steps and pools instead of down a ramp
+STEP_M = 3.1                        # from lip to lip
+STEP_RISE_M = 0.30                  # a lip stands at most this far over the even slope, its pool as far under it
+
+
+def brook_steps(x, y, s, across, slope):
+    """A steep brook lies in pools and drops over a lip from each into the next. -> (height over the even slope in
+    metres, white water 0 .. 1, share: 0 where the brook is not steep enough .. 1). The lip is bent and broken, and
+    no pool is as long as the one before it."""
+    share = np.clip((slope - STEP_SLOPE[0]) / (STEP_SLOPE[1] - STEP_SLOPE[0]), 0.0, 1.0)
+    share = share * share * (3.0 - 2.0 * share)
+    fall = 0.24                                                    # share of a step that is the drop
+    turn = ((s - 0.9 * across ** 2 + 1.1 * _wander(x, y, 4.0, 11) + 1.6 * _wander(x, y, 11.0, 12)) / STEP_M) % 1.0
+    pool = np.clip(turn / (1.0 - fall), 0.0, 1.0)
+    drop = np.clip((turn - 1.0 + fall) / fall, 0.0, 1.0)
+    drop = drop * drop * (3.0 - 2.0 * drop)
+    rise = np.minimum(0.5 * (1.0 - fall) * STEP_M * slope, STEP_RISE_M) * np.clip(0.75 + 0.8 * _wander(x, y, 2.3, 13), 0.4, 1.2)
+    up = rise * (2.0 * pool - 1.0 - 2.0 * drop) * np.clip(1.0 - np.abs(across) ** 4, 0.0, 1.0)
+    # the drop is white, the water it falls into churns, and the end of the pool is clear
+    white = np.maximum(np.where(turn > 1.0 - fall, 0.35 + 0.6 * drop, 0.0), np.where(turn <= 1.0 - fall, 1.0 * np.exp(-pool / 0.26), 0.0))
+    return up * share, np.clip(white, 0.12, 1.0), share
+
+
+def pier_wave(x, y, piers, reach, flow, rise=0.13):
+    """Water round bridge piers: it piles up against the cutwater, dips along the sides, and trails a V of waves with
+    broken water between. flow = unit vectors downstream at each point. -> (height in metres, foam 0 .. 1)."""
+    up, foam = np.zeros(len(x)), np.zeros(len(x))
+    for px, py, half in piers:
+        size = min(1.0, 0.35 + half)                              # a small stone makes a small wave
+        along = (x - px) * flow[:, 0] + (y - py) * flow[:, 1]
+        off = np.abs(-(x - px) * flow[:, 1] + (y - py) * flow[:, 0])
+        head = np.exp(-((along + reach + 0.15) / 0.6) ** 2 - (off / (half + 0.35)) ** 2)
+        beside = np.exp(-((off - half - 0.3) / 0.45) ** 2) * (np.abs(along) < reach) * np.clip((reach - np.abs(along)) / 1.0, 0.0, 1.0)
+        behind = np.clip(along + reach, 0.0, None)
+        arm = half + 0.25 + 0.34 * behind
+        fade = np.exp(-behind / 6.0) * (along > -reach - 0.5)
+        vee = np.exp(-((off - arm) / 0.38) ** 2) * fade
+        wake = np.exp(-(off / (half + 0.5)) ** 2) * np.clip((along - reach + 0.3) / 0.6, 0.0, 1.0) * np.exp(-np.clip(along - reach, 0.0, None) / 4.5)
+        up += size * rise * (head + 0.42 * vee - 0.4 * beside) + size * 0.05 * wake * np.cos(2 * np.pi * along / 0.9)
+        # broken water all round a boulder (what stands in the stream is never met by a clean line)
+        collar = 0.0 if len(piers) > 1 else 0.9 * np.clip((reach + 0.55 - np.hypot(along, off)) / 0.4, 0.0, 1.0)
+        foam = np.maximum(foam, size * np.clip(np.maximum(0.95 * head + 0.55 * vee + 0.85 * wake + 0.35 * beside, collar), 0.0, 1.0))
+    return up, foam
+
+
+def river_surface(points, cell=1.5, piers=()):
     """Water surface of one river (terrain_info.json record points [x, y, level, half, depth], every 2 m).
 
     A grid, not a ribbon: a ribbon folds over itself in tight bends and round ponds. Every vertex takes its
     height, its flow coordinate and its distance from the centre line from the nearest centre-line point.
     UV0 = (metres from the left bank, metres downstream); UV1 = (foam: rapids and the pool below them,
-    bank: 0 mid-stream .. 1 at the water's edge)."""
+    bank: 0 mid-stream .. 1 at the water's edge). Where the water is white, and round the piers of a bridge, the cells are
+    split RAPID_SPLIT ways and carry standing waves. piers: [([(x, y, half width)], half length along the stream)]."""
     from scipy import ndimage
     from .terrain import polyline_distance, smoothstep
     p = np.asarray(points, np.float64)
@@ -317,36 +508,164 @@ def river_surface(points, cell=1.5):
     side = np.sign(tx * (Y - p[idx, 1]) - ty * (X - p[idx, 0]))
     d = np.where(ok, dist, reach)
     z = np.interp(sarc, arc, level)
-    verts = np.stack([X.ravel(), Y.ravel(), z.ravel()], 1)
-    uv0 = np.stack([(hw - side * d).ravel(), sarc.ravel()], 1)
-    uv1 = np.stack([np.interp(sarc, arc, foam).ravel(), np.clip(d / np.maximum(hw, 0.5), 0.0, 1.0).ravel() ** 2], 1)
-    verts, tris, uv0, uv1 = _compact(verts, _grid_tris(keep, nx), uv0, uv1)
+    white = np.where(ok, np.interp(sarc, arc, foam), 0.0)
+    near = np.zeros(X.shape, bool)
+    for at, reach_p in piers:
+        for px, py, _half in at:
+            near |= np.hypot(X - px, Y - py) < reach_p + (8.0 if len(at) > 1 else 3.5)
+    rough = ndimage.binary_dilation(inside & ((white > RAPID_FOAM) | near))
+    fine = keep & (rough[:-1, :-1] | rough[1:, :-1] | rough[:-1, 1:] | rough[1:, 1:])
+    new, split, done = _split_cells(fine, keep, X[0], Y[:, 0], RAPID_SPLIT, X.size)
+    x, y = np.concatenate([X.ravel(), new[:, 0]]), np.concatenate([Y.ravel(), new[:, 1]])
+    dn, sn, side_n = _nearest_on(p[:, :2], arc, new[:, 0], new[:, 1])
+    d, s = np.concatenate([d.ravel(), dn]), np.concatenate([sarc.ravel(), sn])
+    side = np.concatenate([side.ravel(), side_n])
+    hw, z, white = np.interp(s, arc, half), np.interp(s, arc, level), np.interp(s, arc, foam)
+    bank = np.clip(d / np.maximum(hw, 0.5), 0.0, 1.0)
+    # only inside the split part, and nothing where the river meets the sea or a lake still as glass
+    smooth = np.zeros(len(x), bool)
+    smooth[X.size:] = True
+    ids = np.arange(X.size).reshape(X.shape)
+    for r, c in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        smooth[ids[r:ids.shape[0] - 1 + r, c:ids.shape[1] - 1 + c][fine]] = True
+    wave, crest = rapid_waves(x, y, s, side * bank, white, np.interp(s, arc, p[:, 4]))
+    step, churn, steep = brook_steps(x, y, s, side * bank, np.interp(s, arc, slope))
+    away = np.clip((z - 0.5) / 0.5, 0.0, 1.0) * smooth
+    z = z + (wave * (1.0 - 0.6 * steep) + step) * away
+    # white sits on the crests, dark water shows in the troughs
+    white = white * np.where(smooth, 0.46 + 0.8 * crest, 1.0)
+    white = white + (churn - white) * steep * smooth
+    k = np.clip(np.searchsorted(arc, s) - 1, 0, len(arc) - 2)
+    flow = np.stack([p[k + 1, 0] - p[k, 0], p[k + 1, 1] - p[k, 1]], 1)
+    flow /= np.maximum(np.hypot(flow[:, 0], flow[:, 1]), 1e-9)[:, None]
+    for at, reach_p in piers:
+        up, churned = pier_wave(x, y, at, reach_p, flow)
+        z, white = z + up * smooth * (1.0 - bank ** 4), np.maximum(white, churned * smooth)
+    verts = np.stack([x, y, z], 1)
+    uv0 = np.stack([hw - side * d, s], 1)
+    uv1 = np.stack([np.clip(white, 0.0, 1.0), bank ** 2], 1)
+    verts, tris, uv0, uv1 = _compact(verts, np.concatenate([_grid_tris(keep & ~done, nx), split]), uv0, uv1)
     return verts, tris, uv0, uv1
+
+
+def river_piers(info, river_id):
+    """What stands in this river: the piers of its stone bridges."""
+    from .assets import bridges as BR
+    found = [BR.stone_piers(b) for b in info.get("bridges", []) if b["river"] == river_id]
+    return [f for f in found if f[0]]
+
+
+SUNK_STONE_M = 0.4
+
+
+def river_stones(points, instances, outline):
+    """The boulders of the layout (instances of layout.json, UE cm) that a river has to go round or heaves over, as
+    river_surface's piers: those that break its surface or come within SUNK_STONE_M of it. (The ones a Fab pack brings are
+    taller and all of these stand out.) outline(name) = the vertices of that prop in metres."""
+    p = np.asarray(points, np.float64)
+    out = []
+    for name, group in sorted(instances.items()):
+        if "Rock" not in name or name.startswith("SM_Int_"):
+            continue
+        at = np.asarray([it[:5] for it in group["items"]], np.float64).reshape(-1, 5)
+        x, y, base, size = at[:, 0] / 100.0, -at[:, 1] / 100.0, at[:, 2] / 100.0, at[:, 4]
+        for i in range(len(x)):
+            d = np.hypot(p[:, 0] - x[i], p[:, 1] - y[i])
+            k = int(d.argmin())
+            if d[k] > p[k, 3]:
+                continue
+            v = outline(name) * size[i]
+            top, line = float(v[:, 2].max()), float(p[k, 2] - base[i])
+            wet = np.abs(v[:, 2] - min(line, top)) < 0.25 * np.ptp(v[:, 2])
+            if top < line - SUNK_STONE_M or not wet.any():
+                continue                                               # deep down
+            r = float(np.quantile(np.hypot(v[wet, 0], v[wet, 1]), 0.7))
+            out.append(([(float(x[i]), float(y[i]), 0.75 * r)], 0.85 * r))
+    return out
+
+
+def wet_solids(info, instances, outline, level):
+    """Every boulder of the layout with its foot in water, and the piers of the stone bridges: two lists of
+    [x, y, z of the water, half width] in metres. Whether a boulder breaks the surface is for the level to say: it may
+    draw a taller one from a Fab pack. level: the water's height per heightfield cell, NaN where dry."""
+    n = level.shape[0]
+    sp = C.WORLD_SIZE / (n - 1)
+    stones, piers = [], []
+
+    def surface(x, y, r):
+        """The water nearest to (x, y), at most r away, or None. (The highest within r is the water upstream, and on a
+        steep brook that stands above most of its stones.)"""
+        c, row = (x + C.HALF) / sp, (C.HALF - y) / sp
+        k = max(r / sp, 1.0)
+        rows, cols = (np.arange(max(int(q - k), 0), min(int(q + k) + 2, n)) for q in (row, c))
+        near = level[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1] if len(rows) and len(cols) else np.empty((0, 0))
+        away = np.where(np.isfinite(near), np.hypot(rows[:, None] - row, cols[None] - c), np.inf)
+        return float(near.flat[away.argmin()]) if near.size and away.min() <= k else None
+    for name, group in sorted(instances.items()):
+        if "Rock" not in name or name.startswith("SM_Int_") or not group["items"]:       # (a rocking chair)
+            continue
+        v = outline(name)
+        lo = float(v[:, 2].min())
+        for it in group["items"]:
+            x, y, base, size = it[0] / 100.0, -it[1] / 100.0, it[2] / 100.0, it[4]
+            r = float(np.hypot(v[:, 0], v[:, 1]).max()) * size
+            z = surface(x, y, r)
+            if z is not None and base + lo * size < z - 0.05:
+                stones.append((x, y, z, r))
+    for rec in info.get("rivers", []):
+        p = np.asarray(rec["points"], np.float64)
+        for places, half in river_piers(info, rec["id"]):
+            for x, y, r in places:
+                k = int(np.hypot(p[:, 0] - x, p[:, 1] - y).argmin())
+                piers.append((float(x), float(y), float(p[k, 2]), float(max(r, half))))
+    return tuple([[round(q, 3) for q in o] for o in out] for out in (stones, piers))
+
+
+def export_rivers(info, instances=None, outline=None, export=True):
+    """Every river surface -> Meshes/Water; with the layout's instances also round the boulders. -> (objects, triangles)."""
+    objs, n, surfaces = {}, 0, []
+    for rec in info.get("rivers", []):
+        solid = river_piers(info, rec["id"])
+        if instances is not None:
+            solid += river_stones(rec["points"], instances, outline)
+        v, t, uv0, uv1 = river_surface(rec["points"], piers=solid)
+        name = river_mesh_name(rec["id"])
+        objs[name] = tri_mesh(name, v, t, uv0, "M_River", uvs2=uv1)
+        n += len(t)
+        surfaces.append((rec["points"], v, uv1))
+    v, t, uv0, uv1 = rapid_spray(surfaces)
+    objs["SM_RapidSpray"] = tri_mesh("SM_RapidSpray", v, t, uv0, "M_RapidSpray", uvs2=uv1)
+    n += len(t)
+    if export:
+        for name, o in objs.items():
+            blend.export_fbx([o], os.path.join(C.OUT_MESHES, "Water", name + ".fbx"))
+    return objs, n
 
 
 def build_water(h, export=True, log=print):
     """Ocean (graded grid), sea floor plane, lake and river surfaces -> Meshes/Water."""
     from . import jsonio, terrain
     objs = {}
-    v, t, uv = ocean_surface(h)
+    from . import water as W
+    info = jsonio.read_json(os.path.join(C.CACHE_DIR, "terrain_info.json"))
+    joins = W.river_joins(info.get("rivers", []))
+    v, t, uv = ocean_surface(h, joins)
     objs["SM_Ocean"] = tri_mesh("SM_Ocean", v, t, uv, "M_Ocean")
     n_ocean = len(t)
+    v, t, uv0, uv1 = surf_spray(h, joins)
+    objs["SM_SurfSpray"] = tri_mesh("SM_SurfSpray", v, t, uv0, "M_SurfSpray", uvs2=uv1)
+    n_spray = len(t) // 2
     objs["SM_SeaFloor"] = flat_square("SM_SeaFloor", 20000.0, C.SEA_FLOOR - 0.4, 8, "M_Sand")
     level = terrain.load_water()
     v, t, uv = lake_surface(level)
     objs["SM_LakeSurface"] = tri_mesh("SM_LakeSurface", v, t, uv, "M_LakeWater")
     n_lake = len(t)
-    info = jsonio.read_json(os.path.join(C.CACHE_DIR, "terrain_info.json"))
-    n_river = 0
-    for rec in info.get("rivers", []):
-        v, t, uv0, uv1 = river_surface(rec["points"])
-        name = river_mesh_name(rec["id"])
-        objs[name] = tri_mesh(name, v, t, uv0, "M_River", uvs2=uv1)
-        n_river += len(t)
+    rivers, n_river = export_rivers(info, export=False)       # (the layout stage writes them again, round its boulders)
+    objs.update(rivers)
     if export:
         for name, o in objs.items():
             blend.export_fbx([o], os.path.join(C.OUT_MESHES, "Water", name + ".fbx"))
-    log(f"  water: ocean {n_ocean} tris, lake {n_lake}, rivers {n_river} ({len(info.get('rivers', []))})")
+    log(f"  water: ocean {n_ocean} tris, {n_spray} cards of spray, lake {n_lake}, rivers {n_river} ({len(info.get('rivers', []))})")
     return objs
 
 

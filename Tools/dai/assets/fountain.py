@@ -19,8 +19,9 @@ G = 9.81
 TAU = 2.0 * math.pi
 
 WATER = "M_FountainWater"   # pools (single layer water, small fast ripples)
-FALL = "M_FountainFall"     # falling sheets and the falling half of every jet
+FALL = "M_FountainFall"     # falling sheets
 JET = "M_FountainJet"       # rising half of every jet
+JET_FALL = "M_FountainJetFall"      # its falling half, which comes apart
 FOAM = "M_FountainFoam"     # churned water where it lands
 
 
@@ -75,8 +76,9 @@ def jet_path(p0, p1, apex, n=14):
     return pts, ia
 
 
-def jet_arc(mb, p0, p1, apex, r0=0.06, r1=0.035, rise=JET, fall=FALL, n=14, sides=6):
-    """Round water jet from nozzle p0 landing at p1 (apex m above p0), thinning from r0 to r1."""
+def jet_arc(mb, p0, p1, apex, r0=0.06, r1=0.035, rise=JET, fall=JET_FALL, n=42, sides=6):
+    """Round water jet from nozzle p0 landing at p1 (apex m above p0), thinning from r0 to r1. n: a point every 10 cm
+    or so, for the beads the material pinches it into (Neck)."""
     pts, ia = jet_path(p0, p1, apex, n)
     rows = []
     for k, p in enumerate(pts):
@@ -95,14 +97,28 @@ def jet_arc(mb, p0, p1, apex, r0=0.06, r1=0.035, rise=JET, fall=FALL, n=14, side
     return pts[-1]
 
 
+THICKEST = 0.95                 # vertex colour of closed foam; exactly 1 means "not painted" (M_DA_WaterFlow)
+
+
 def foam_ring(mb, center, r_in, r_out, z, mat=FOAM, seg=48):
-    """Flat annulus of churned water at height z (a few mm above the pool surface)."""
+    """Flat annulus of churned water at height z (a few mm above the pool surface). Its vertex colour is how much foam
+    there is (M_DA_WaterFlow): most in the middle, none at the rims, which lie a little outside r_in .. r_out - with an
+    even cover it was a paper ring."""
     cx, cy = center[0], center[1]
-    mb.lathe([(r_out, z), (r_in, z)], mat, seg, cap_top=False, cap_bottom=False, center=(cx, cy, 0.0))
+    pad = 0.35 * (r_out - r_in)
+    rows = [(r_out + pad, 0.0), ((r_in + r_out) / 2.0, THICKEST), (max(r_in - pad, 0.0), 0.0)]
+    for i in range(seg):
+        a, b = TAU * i / seg, TAU * (i + 1) / seg
+        for (r0, c0), (r1, c1) in zip(rows, rows[1:]):
+            mb.cquad([(cx + math.cos(a) * r0, cy + math.sin(a) * r0, z), (cx + math.cos(b) * r0, cy + math.sin(b) * r0, z),
+                      (cx + math.cos(b) * r1, cy + math.sin(b) * r1, z), (cx + math.cos(a) * r1, cy + math.sin(a) * r1, z)],
+                     (c0, c0, c1, c1), mat)
 
 
 def foam_patch(mb, p, r, mat=FOAM, seg=12):
-    mb.poly([(p[0] + math.cos(TAU * i / seg) * r, p[1] + math.sin(TAU * i / seg) * r, p[2]) for i in range(seg)], mat)
+    for i in range(0, seg, 2):              # quads from the middle to the rim, where the foam ends (see foam_ring)
+        rim = [(p[0] + math.cos(TAU * k / seg) * r * 1.6, p[1] + math.sin(TAU * k / seg) * r * 1.6, p[2]) for k in (i, i + 1, i + 2)]
+        mb.cquad([tuple(p[:3])] + rim, (THICKEST, 0.0, 0.0, 0.0), mat)
 
 
 def jet_velocity(p0, p1, apex):
