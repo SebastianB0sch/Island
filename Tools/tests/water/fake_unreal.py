@@ -97,10 +97,11 @@ MaterialProperty = _enum("MaterialProperty", "MP_BASE_COLOR", "MP_METALLIC", "MP
                          "MP_EMISSIVE_COLOR", "MP_OPACITY", "MP_OPACITY_MASK", "MP_NORMAL",
                          "MP_WORLD_POSITION_OFFSET", "MP_AMBIENT_OCCLUSION", "MP_REFRACTION")
 
+RefractionMode = _enum("RefractionMode", "RM_NONE", "RM_INDEX_OF_REFRACTION", "RM_PIXEL_NORMAL_OFFSET")
 MaterialDomain = _enum("MaterialDomain", "MD_SURFACE", "MD_POST_PROCESS")
 BlendableLocation = _enum("BlendableLocation", "BL_SCENE_COLOR_BEFORE_DOF", "BL_SCENE_COLOR_AFTER_TONEMAPPING")
 SceneTextureId = _enum("SceneTextureId", "PPI_POST_PROCESS_INPUT0", "PPI_DIFFUSE_COLOR", "PPI_ROUGHNESS",
-                       "PPI_CUSTOM_STENCIL")
+                       "PPI_CUSTOM_STENCIL", "PPI_SCENE_DEPTH", "PPI_CUSTOM_DEPTH")
 
 # sampler type each kind of fake texture needs (importer.texture_kind -> compression / sRGB -> sampler)
 SAMPLER_FOR_KIND = {"color": MaterialSamplerType.SAMPLERTYPE_COLOR, "linear": MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
@@ -129,6 +130,7 @@ _TEX_PROPS = ("texture", "sampler_type", "sampler_source", "mip_value_mode", "co
 EXPRESSIONS = {
     "MaterialExpressionWorldPosition": ((), ("XYZ",), ("world_position_shader_offset",)),
     "MaterialExpressionVertexNormalWS": ((), ("",), ()),
+    "MaterialExpressionPixelNormalWS": ((), ("",), ()),
     "MaterialExpressionVertexColor": ((), ("", "R", "G", "B", "A"), ()),
     "MaterialExpressionTime": ((), ("",), ("ignore_pause", "override_period", "period")),
     "MaterialExpressionPixelDepth": ((), ("",), ()),
@@ -160,6 +162,7 @@ EXPRESSIONS = {
     "MaterialExpressionSine": (("Input",), ("",), ("period",)),
     "MaterialExpressionCosine": (("Input",), ("",), ("period",)),
     "MaterialExpressionSaturate": (("Input",), ("",), ()),
+    "MaterialExpressionSquareRoot": (("Input",), ("",), ()),
     "MaterialExpressionOneMinus": (("Input",), ("",), ()),
     "MaterialExpressionAbs": (("Input",), ("",), ()),
     "MaterialExpressionFrac": (("Input",), ("",), ()),
@@ -178,7 +181,7 @@ ALL_INPUTS_REQUIRED = {
     "MaterialExpressionMin", "MaterialExpressionDotProduct", "MaterialExpressionCrossProduct",
     "MaterialExpressionLinearInterpolate",
     "MaterialExpressionSine", "MaterialExpressionCosine", "MaterialExpressionSaturate", "MaterialExpressionOneMinus",
-    "MaterialExpressionAbs", "MaterialExpressionFrac", "MaterialExpressionNormalize",
+    "MaterialExpressionAbs", "MaterialExpressionFrac", "MaterialExpressionNormalize", "MaterialExpressionSquareRoot",
 }
 _PROP_DEFAULTS = {"period": 1.0, "coordinate_index": 0, "speed_x": 0.0, "speed_y": 0.0, "r": 0.0}
 
@@ -214,7 +217,8 @@ for _name, (_ins, _outs, _props) in EXPRESSIONS.items():
 # --------------------------------------------------------------------------- assets
 MATERIAL_PROPS = {"shading_model", "blend_mode", "two_sided", "tangent_space_normal", "translucency_lighting_mode",
                   "used_with_instanced_static_meshes", "used_with_nanite", "used_with_skeletal_mesh",
-                  "used_with_morph_targets", "material_domain", "blendable_location", "opacity_mask_clip_value"}
+                  "used_with_morph_targets", "material_domain", "blendable_location", "opacity_mask_clip_value",
+                  "refraction_method", "has_pixel_animation"}
 
 
 class Material:
@@ -231,6 +235,10 @@ class Material:
     def set_editor_property(self, name, value):
         if name not in MATERIAL_PROPS:
             raise AttributeError(f"Material: no editable property '{name}'")
+        if name == "shading_model" and value == MaterialShadingModel.MSM_SINGLE_LAYER_WATER and not any(
+                type(e).__name__.endswith("SingleLayerWaterMaterialOutput") and e.inputs for e in self.expressions):
+            # the editor compiles after every change from here on, and each time without the node is an error in its log
+            PROBLEMS.append(f"{self.name}: single layer water before its output node is there and wired")
         self.props[name] = value
 
     def get_editor_property(self, name):
@@ -257,6 +265,9 @@ class MaterialParameterCollection:
 
     def set_editor_property(self, name, value):
         self.props[name] = value
+
+    def get_editor_property(self, name):
+        return self.props[name]
 
 
 class _Bag:
@@ -319,7 +330,11 @@ class EditorAssetLibrary:
         return ASSETS.pop(path, None) is not None
 
     @staticmethod
-    def save_loaded_asset(asset):
+    def save_loaded_asset(asset, only_if_is_dirty=True):
+        return True
+
+    @staticmethod
+    def save_directory(path, only_if_is_dirty=True, recursive=True):
         return True
 
     @staticmethod
@@ -372,7 +387,9 @@ class MaterialEditingLibrary:
 
     @staticmethod
     def recompile_material(material):
-        """What the shader compiler would reject: unwired maths, texture samples without / with the wrong texture."""
+        """What the shader compiler would reject: unwired maths, texture samples without / with the wrong texture.
+        Returns it, as the editor does since 5.8."""
+        known = len(PROBLEMS)
         for e in material.expressions:
             cls = type(e).__name__
             if cls in ALL_INPUTS_REQUIRED:
@@ -385,6 +402,16 @@ class MaterialEditingLibrary:
                     PROBLEMS.append(f"{material.name}: texture sample without a texture")
                 elif SAMPLER_FOR_KIND[tex.kind] != e.props.get("sampler_type"):
                     PROBLEMS.append(f"{material.name}: {tex.name} ({tex.kind}) sampled as {e.props.get('sampler_type')}")
+        return PROBLEMS[known:]
+
+    @staticmethod
+    def get_statistics(material):
+        broken = any(line.startswith(f"{material.name}:") for line in PROBLEMS)
+        stats = _Bag()
+        stats.props = {"num_pixel_shader_instructions": 0 if broken else 500, "num_vertex_shader_instructions": 200,
+                       "num_samplers": 3, "num_pixel_texture_samples": sum(
+                           type(e).__name__.startswith("MaterialExpressionTextureSample") for e in material.expressions)}
+        return stats
 
     @staticmethod
     def set_material_instance_parent(instance, parent):
@@ -412,6 +439,11 @@ class MaterialEditingLibrary:
         return cls._set(instance, instance.textures, MaterialExpressionTextureSampleParameter2D, name, value)  # noqa: F821
 
     @staticmethod
+    def clear_all_material_instance_parameters(instance):
+        for store in (instance.scalars, instance.vectors, instance.textures):
+            store.clear()
+
+    @staticmethod
     def update_material_instance(instance):
         return None
 
@@ -435,11 +467,14 @@ def _zip(fn, a, b):
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
-             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0)):
+             tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0),
+             packed_normals=False, custom_data=()):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
     textures: texture name -> fn(u, v) -> (r, g, b, a); uvs: texture coordinate index -> (u, v).
+    packed_normals: the functions of normal maps return texels (0..1), not the vector the sampler makes of them.
+    custom_data: per-instance custom data floats. Nothing stands close behind the surface (DepthFade lets all through).
     scene: SceneTextureId member name -> (r, g, b, a), for post-process materials; exposure: EyeAdaptation.
     Only the node types the tested graphs use are implemented; anything else raises NotImplementedError.
     """
@@ -475,6 +510,15 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return channel(tuple(float(c) for c in vertex_color), out)
         if cls == "VertexNormalWS":
             return tuple(float(c) for c in vertex_normal)
+        if cls == "PixelNormalWS":
+            if MaterialProperty.MP_NORMAL in material.outputs:
+                raise NotImplementedError("evaluate: PixelNormalWS of a material with a normal of its own")
+            return tuple(float(c) for c in vertex_normal)
+        if cls == "PerInstanceCustomData":
+            index = int(node.props.get("data_index", 0))
+            return (float(custom_data[index]) if index < len(custom_data) else float(node.props.get("const_default_value", 0.0)),)
+        if cls == "DepthFade":
+            return pin(node, "Opacity")
         if cls == "CameraVectorWS":
             return tuple(float(c) for c in camera_vector)
         if cls == "SceneTexture":
@@ -504,7 +548,12 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return channel(color.rgba(), out)
         if cls in ("TextureSample", "TextureSampleParameter2D"):
             u, v = pin(node, "UVs")[:2]
-            return channel(textures[node.props["texture"].name](u, v), out)
+            texel = textures[node.props["texture"].name](u, v)
+            if packed_normals and node.props.get("sampler_type") == MaterialSamplerType.SAMPLERTYPE_NORMAL:
+                # UnpackNormalMap: two channels, 0..1 -> -1..1, and the third worked out from them
+                x, y = texel[0] * 2.0 - 1.0, texel[1] * 2.0 - 1.0
+                texel = (x, y, math.sqrt(max(1.0 - x * x - y * y, 0.0)), 1.0)
+            return channel(texel, out)
         if cls == "Panner":
             coord = pin(node, "Coordinate")
             t = pin(node, "Time")[0] if "Time" in node.inputs else float(time)
@@ -534,6 +583,8 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return tuple(fn(x * 2.0 * math.pi / period) if period > 0.0 else fn(x) for x in pin(node, "Input"))
         if cls == "Saturate":
             return tuple(min(max(x, 0.0), 1.0) for x in pin(node, "Input"))
+        if cls == "SquareRoot":
+            return tuple(math.sqrt(x) for x in pin(node, "Input"))
         if cls == "OneMinus":
             return tuple(1.0 - x for x in pin(node, "Input"))
         if cls == "Abs":

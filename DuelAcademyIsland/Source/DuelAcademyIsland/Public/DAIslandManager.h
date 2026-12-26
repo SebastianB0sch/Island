@@ -197,7 +197,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Water")
 	bool bWavesEnabled = true;
 
-	/** Gerstner set of the open sea (at most 6 are used - the material has 6 slots). Empty = flat sea. */
+	/** Gerstner set of the open sea (at most DAWater::MaxWaves are used - the material has as many slots). Empty = flat sea. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Water")
 	TArray<FDAGerstnerWave> OceanWaves;
 

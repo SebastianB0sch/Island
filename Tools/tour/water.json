@@ -1,0 +1,256 @@
+{
+ "warmup": 240,
+ "shots": [
+  {
+   "name": "w_beach_along",
+   "pos": [
+    89088,
+    61925,
+    170.0
+   ],
+   "yaw": 69,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 2,
+   "burst": 3,
+   "interval": 1.5
+  },
+  {
+   "name": "w_beach_out",
+   "pos": [
+    88507,
+    61775,
+    250.0
+   ],
+   "yaw": 14,
+   "pitch": -14,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_beach_low_sun",
+   "pos": [
+    88507,
+    61775,
+    170.0
+   ],
+   "yaw": 60,
+   "pitch": -4,
+   "hour": 17.4,
+   "above_ground": true
+  },
+  {
+   "name": "w_quay_edge",
+   "pos": [
+    975,
+    112375,
+    170.0
+   ],
+   "yaw": 90,
+   "pitch": -22,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_harbor_boats",
+   "pos": [
+    975,
+    112375,
+    170.0
+   ],
+   "yaw": 50,
+   "pitch": -6,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_lake",
+   "pos": [
+    16,
+    -66034,
+    170.0
+   ],
+   "yaw": -9,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_lake_low_sun",
+   "pos": [
+    16,
+    -66034,
+    170.0
+   ],
+   "yaw": -60,
+   "pitch": -4,
+   "hour": 17.4,
+   "above_ground": true
+  },
+  {
+   "name": "w_cove",
+   "pos": [
+    59639,
+    95965,
+    170.0
+   ],
+   "yaw": 95,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_river_mill",
+   "pos": [
+    30660,
+    -2641,
+    220.0
+   ],
+   "yaw": -98,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_river_mid",
+   "pos": [
+    32296,
+    21327,
+    260.0
+   ],
+   "yaw": -93,
+   "pitch": -12,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_river_low",
+   "pos": [
+    31469,
+    42461,
+    220.0
+   ],
+   "yaw": -104,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_creek",
+   "pos": [
+    74897,
+    -7237,
+    220.0
+   ],
+   "yaw": -169,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_falls",
+   "pos": [
+    29000,
+    -84500,
+    220.0
+   ],
+   "yaw": -70,
+   "pitch": 2,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_fountain",
+   "pos": [
+    -300,
+    2700,
+    220.0
+   ],
+   "yaw": -85,
+   "pitch": -6,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "w_shallows_above",
+   "pos": [
+    92000,
+    62500,
+    2500
+   ],
+   "yaw": 20,
+   "pitch": -50,
+   "hour": 11
+  },
+  {
+   "name": "w_coast_above",
+   "pos": [
+    80000,
+    70000,
+    12000
+   ],
+   "yaw": 30,
+   "pitch": -28,
+   "hour": 11
+  },
+  {
+   "name": "w_harbor_above",
+   "pos": [
+    0,
+    104000,
+    6000
+   ],
+   "yaw": 80,
+   "pitch": -30,
+   "hour": 11
+  },
+  {
+   "name": "w_crests",
+   "pos": [
+    60000,
+    125000,
+    250
+   ],
+   "yaw": 100,
+   "pitch": -6,
+   "hour": 9,
+   "burst": 3,
+   "interval": 1.0
+  },
+  {
+   "name": "w_surf_above",
+   "pos": [
+    89800,
+    60500,
+    900
+   ],
+   "yaw": 50,
+   "pitch": -22,
+   "hour": 11
+  },
+  {
+   "name": "w_surf_low_sun",
+   "pos": [
+    89800,
+    60500,
+    500
+   ],
+   "yaw": 50,
+   "pitch": -14,
+   "hour": 17.4
+  },
+  {
+   "name": "w_falls_side",
+   "pos": [
+    24500,
+    -81500,
+    300
+   ],
+   "yaw": -50,
+   "pitch": 4,
+   "hour": 11,
+   "above_ground": true
+  }
+ ]
+}

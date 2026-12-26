@@ -4,6 +4,8 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "DAIslandManager.h"
+#include "DAIslandSubsystem.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -23,6 +25,15 @@ namespace
 		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 		const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 		return Pawn ? FVector::Dist(Pawn->GetActorLocation(), Point) : 0.0;
+	}
+
+	/** 0 by day, 1 at night (0 while there is no island manager, e.g. in a test map). */
+	float NightNow(const UObject* Context)
+	{
+		const UDAIslandSubsystem* Sub = UDAIslandSubsystem::Get(Context);
+		const ADAIslandManager* Manager = Sub ? Sub->GetManager() : nullptr;
+		const float Night = Manager ? Manager->GetNightFactor() : 0.f;
+		return FMath::IsFinite(Night) ? Night : 0.f;
 	}
 }
 
@@ -117,6 +128,18 @@ void ADABirdFlock::BeginPlay()
 		BodyColor = FLinearColor(0.2f, 0.13f, 0.08f);
 		WingColor = FLinearColor(0.13f, 0.09f, 0.06f);
 	}
+	else if (Kind == EDABirdKind::Butterfly)
+	{
+		// Larger than life (a 14 cm span), or nobody would see them from the third-person camera.
+		BodyLength = 4.f; WingSpan = 7.f; FlapRate = 7.f; GlideShare = 0.05f; FlightSpeed = 120.f;
+		FlapAngle = 62.f; WingChord = 1.35f; Flutter = 14.f;
+		ActiveDistance = FMath::Min(ActiveDistance, 6000.f);
+		BodyColor = FLinearColor(0.1f, 0.08f, 0.06f);
+		// One colour per flower bed, chosen by where it lies so it is the same in every session.
+		const FLinearColor Colours[] = { FLinearColor(0.95f, 0.75f, 0.25f), FLinearColor(0.35f, 0.55f, 0.95f), FLinearColor(0.95f, 0.93f, 0.88f) };
+		const int64 Spot = FMath::Abs(FMath::RoundToInt64(GetActorLocation().X / 100.0) + FMath::RoundToInt64(GetActorLocation().Y / 100.0));
+		WingColor = Colours[Spot % UE_ARRAY_COUNT(Colours)];
+	}
 	else
 	{
 		BodyLength = 45.f; WingSpan = 58.f; FlapRate = 2.6f; GlideShare = 0.65f; FlightSpeed = 900.f;
@@ -173,7 +196,8 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 	if (CheckTimer <= 0.f)
 	{
 		CheckTimer = 0.5f;
-		const bool bNear = PlayerDistance(GetWorld(), GetActorLocation()) < ActiveDistance + Radius;
+		const bool bNear = PlayerDistance(GetWorld(), GetActorLocation()) < ActiveDistance + Radius
+			&& (Kind != EDABirdKind::Butterfly || NightNow(this) <= 0.3f);   // butterflies settle at dusk
 		if (bNear != bAwake)
 		{
 			bAwake = bNear;
@@ -197,7 +221,8 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 		// A wobbling circle: the radius breathes and the bird climbs and sinks slowly.
 		const float Wobble = 1.f + 0.22f * FMath::Sin(B.Angle * 0.37f + B.Seed);
 		const float Rad = B.Loop * Wobble;
-		const float Climb = Height * 0.12f * FMath::Sin(Time * 0.17f + B.Seed * 1.9f);
+		const float Climb = Height * 0.12f * FMath::Sin(Time * 0.17f + B.Seed * 1.9f)
+			+ Flutter * FMath::Sin(Time * 3.1f + B.Seed) * FMath::Sin(Time * 1.7f + B.Seed * 0.6f);
 		FVector Pos = B.Home + FVector(FMath::Cos(B.Angle) * Rad, FMath::Sin(B.Angle) * Rad, Climb);
 		// Heading = the tangent of the loop; bank into the turn like a gliding bird.
 		const float Yaw = FMath::RadiansToDegrees(B.Angle) + 90.f * B.Turn;
@@ -214,7 +239,7 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 		const float BeatPhase = Time * FlapRate * 2.f * PI + B.FlapPhase;
 		const float Beat = FMath::Cos(BeatPhase - 0.35f * (1.f - FMath::Cos(BeatPhase)));
 		const float Glide = 8.f + 3.f * FMath::Sin(Time * 0.9f + B.Seed);
-		const float WingAngle = FMath::Lerp(Glide, 6.f + 36.f * Beat, Beating);
+		const float WingAngle = FMath::Lerp(Glide, 6.f + FlapAngle * Beat, Beating);
 		Pos.Z -= BodyLength * 0.12f * B.Scale * Beating * Beat;
 
 		const float S = B.Scale;
@@ -229,7 +254,7 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 			const FVector Shoulder = Pos + Body.RotateVector(FVector(BodyLength * 0.08f * S, 0.0, BodyLength * 0.06f * S));
 			const FVector Centre = Shoulder + Wing.RotateVector(FVector(0.0, Sign * WingSpan * 0.5f * S, 0.0));
 			WingTransforms[i * 2 + Side] = FTransform(Wing, Centre,
-				FVector(BodyScale * 0.42f * S, WingLength * S, 0.012f * S));
+				FVector(BodyScale * WingChord * S, WingLength * S, FMath::Min(0.012f, BodyScale * 0.1f) * S));
 		}
 	}
 	Bodies->BatchUpdateInstancesTransforms(0, BodyTransforms, false, true, true);

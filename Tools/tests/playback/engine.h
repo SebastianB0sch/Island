@@ -28,6 +28,10 @@ struct FMathExtra : FMath {
   static float FInterpTo(float c, float t, float dt, float s) { if (s <= 0) return t; float d = t - c; return d * d < 1e-8f ? t : c + d * Clamp(dt * s, 0.f, 1.f); }
   static float FInterpConstantTo(float c, float t, float dt, float s) { return c + Clamp(t - c, -s * dt, s * dt); }
   static float FindDeltaAngleDegrees(float a, float b) { float d = std::fmod(b - a, 360.f); return d > 180 ? d - 360 : (d < -180 ? d + 360 : d); }
+  template <class V> static float GetMappedRangeValueClamped(const V& i, const V& o, float x) { return Lerp(o.X, o.Y, Clamp((x - i.X) / (i.Y - i.X), 0.f, 1.f)); }
+  // (rotations about the vertical only: all a character on foot has)
+  template <class R> static R RInterpTo(const R& c, const R& t, float dt, float s) { const float d = FindDeltaAngleDegrees((float)c.Yaw, (float)t.Yaw); return R(0, c.Yaw + d * Clamp(dt * s, 0.f, 1.f), 0); }
+  template <class R> static R RInterpConstantTo(const R& c, const R& t, float dt, float s) { const float d = FindDeltaAngleDegrees((float)c.Yaw, (float)t.Yaw); return R(0, c.Yaw + Clamp(d, -s * dt, s * dt), 0); }
   static std::mt19937& G() { static std::mt19937 g(7); return g; }
   static float FRand() { return std::uniform_real_distribution<float>(0, 1)(G()); }
   static float FRandRange(float a, float b) { return a + (b - a) * FRand(); }
@@ -69,6 +73,8 @@ struct FRotator {
   }
   FVector RotateVector(const FVector& v) const { return Quaternion().RotateVector(v); }
 };
+inline FRotator FVector::Rotation() const { return FRotator(std::atan2(Z, Size2D()) * 57.29577951308232, std::atan2(Y, X) * 57.29577951308232, 0); }
+struct FVector2f { float X, Y; FVector2f(float x, float y) : X(x), Y(y) {} };
 struct FLinearColor { float R = 0, G = 0, B = 0, A = 1; FLinearColor() {} FLinearColor(float r, float g, float b, float a = 1) : R(r), G(g), B(b), A(a) {} };
 
 // ---- objects, actors, components
@@ -84,12 +90,44 @@ template <class T> T* LoadObject(UObject*, const TCHAR* Name, const TCHAR* = nul
 struct AActor : UObject { FTransform Where; FVector Velocity; UWorld* World = nullptr; FVector GetVelocity() const { return Velocity; }
   FRotator GetActorRotation() const { FVector f = Where.R.RotateVector(FVector(1, 0, 0)); return FRotator(0, std::atan2(f.Y, f.X) * 57.29577951, 0); } };
 struct APawn : AActor { bool bPlayer = true; bool IsPlayerControlled() const { return bPlayer; } };
-struct UCharacterMovementComponent { bool bFalling = false; bool IsFalling() const { return bFalling; } float GetGravityZ() const { return -980.f; } };
+struct FHitResult { bool bStartPenetrating = false; FVector ImpactPoint, ImpactNormal = FVector(0, 0, 1); };
+struct FFindFloorResult { bool bBlockingHit = false; FHitResult HitResult; };
+// Walking on the ground as UCharacterMovementComponent does it (CalcVelocity, ApplyVelocityBraking, PhysicsRotation of
+// UE 5.8, reduced to one flat step a frame); the defaults are the engine's.
+struct UCharacterMovementComponent {
+  bool bFalling = false; FFindFloorResult CurrentFloor; bool IsFalling() const { return bFalling; } float GetGravityZ() const { return -980.f; }
+  FVector Velocity; FRotator RotationRate = FRotator(0, 360, 0);
+  float MaxWalkSpeed = 600, MinAnalogWalkSpeed = 0, MaxAcceleration = 2048, BrakingDecelerationWalking = 2048, GroundFriction = 8, BrakingFriction = 0, BrakingFrictionFactor = 2;
+  bool bUseSeparateBrakingFriction = false, bOrientRotationToMovement = false;
+  void Brake(float Dt) {
+    const double F = std::max(0.f, (bUseSeparateBrakingFriction ? BrakingFriction : GroundFriction) * BrakingFrictionFactor); const FVector Old = Velocity, Rev = Old.GetSafeNormal() * -BrakingDecelerationWalking;
+    for (double Left = Dt; Left > 1e-6;) { const double S = Left > 1 / 33.0 ? std::min(1 / 33.0, Left * 0.5) : Left; Left -= S; Velocity = Velocity + (Velocity * -F + Rev) * S; if (FVector::DotProduct(Velocity, Old) <= 0) { Velocity = FVector(); return; } }
+    if (Velocity.Size() <= 10) Velocity = FVector();
+  }
+  void Walk(const FVector& Input, float Dt) {
+    const double Stick = std::min(1.0, Input.Size()); const FVector Dir = Input.GetSafeNormal(), Accel = Dir * (MaxAcceleration * Stick); const bool None = Stick < 1e-4;
+    const double Max = std::max(MaxWalkSpeed * Stick, (double)MinAnalogWalkSpeed); auto Over = [&](double M) { return Velocity.SizeSquared() > M * M * 1.01; };
+    if (None || Over(Max)) { const bool Was = Over(Max); const FVector Old = Velocity; Brake(Dt); if (Was && Velocity.Size() < Max && FVector::DotProduct(Accel, Old) > 0) Velocity = Old.GetSafeNormal() * Max; }
+    else { const double Speed = Velocity.Size(); Velocity = Velocity - (Velocity - Dir * Speed) * std::min(Dt * GroundFriction, 1.f); }
+    if (!None) { const double M = Over(Max) ? Velocity.Size() : Max; Velocity += Accel * Dt; if (Velocity.Size() > M) Velocity = Velocity.GetSafeNormal() * M; }
+  }
+};
 struct ACharacter : APawn { UCharacterMovementComponent Move; UCharacterMovementComponent* GetCharacterMovement() const { return const_cast<UCharacterMovementComponent*>(&Move); } };
+// a character on foot: the input of a frame is consumed by the movement, which ticks before its pawn
+struct AFootPawn : ACharacter {
+  FVector Pending, Last;
+  void AddMovementInput(const FVector& Dir, float Scale) { Pending += Dir * Scale; }
+  FVector GetLastMovementInputVector() const { return Last; }
+  void SetActorRotation(const FRotator& r) { Where.R = r.Quaternion(); }
+  void Step(float Dt) {
+    Last = Pending; Pending = FVector(); Move.Walk(Last, Dt);
+    if (Move.bOrientRotationToMovement && Last.Size() > 1e-4) { const float D = FMath::FindDeltaAngleDegrees((float)GetActorRotation().Yaw, (float)Last.Rotation().Yaw), M = (float)Move.RotationRate.Yaw * Dt; SetActorRotation(FRotator(0, GetActorRotation().Yaw + FMath::Clamp(D, -M, M), 0)); }
+    Where.T += Move.Velocity * Dt; Velocity = Move.Velocity;
+  }
+};
 struct APlayerCameraManager { FVector L; FVector GetCameraLocation() const { return L; } };
 struct APlayerController : AActor { APlayerCameraManager* PlayerCameraManager = nullptr; };
 struct FCollisionQueryParams { FCollisionQueryParams(FName, bool, const AActor* = nullptr) {} };
-struct FHitResult { bool bStartPenetrating = false; FVector ImpactPoint, ImpactNormal; };
 enum ECollisionChannel { ECC_Visibility };
 struct UWorld {
   std::function<bool(const FVector&, double&, FVector&)> Ground;   // height and normal under a point

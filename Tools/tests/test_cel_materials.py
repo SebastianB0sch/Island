@@ -32,11 +32,12 @@ class CelPost(unittest.TestCase):
         self.post = self.materials.build_cel_post()
         self.assertEqual(self.unreal.LOG["warning"] + self.unreal.LOG["error"] + self.unreal.PROBLEMS, [])
 
-    def shade(self, light, cls, albedo=(0.5, 0.5, 0.5), stencil=1.0):
+    def shade(self, light, cls, albedo=(0.5, 0.5, 0.5), stencil=1.0, front=500.0, own=500.0):
         tone = self.materials.shadow_tone(dict(cel.params("x", {"cel": cls})))
         color = tuple(a * light for a in albedo) + (1.0,)
         scene = {"PPI_POST_PROCESS_INPUT0": color, "PPI_DIFFUSE_COLOR": albedo + (1.0,),
-                 "PPI_ROUGHNESS": (tone, tone, tone, 1.0), "PPI_CUSTOM_STENCIL": (stencil, 0.0, 0.0, 0.0)}
+                 "PPI_ROUGHNESS": (tone, tone, tone, 1.0), "PPI_CUSTOM_STENCIL": (stencil, 0.0, 0.0, 0.0),
+                 "PPI_SCENE_DEPTH": (front, 0.0, 0.0, 0.0), "PPI_CUSTOM_DEPTH": (own, 0.0, 0.0, 0.0)}
         return self.unreal.evaluate(self.post, self.unreal.MaterialProperty.MP_EMISSIVE_COLOR, scene=scene)
 
     def test_lit_surfaces_keep_their_colour(self):
@@ -61,6 +62,17 @@ class CelPost(unittest.TestCase):
     def test_only_the_cast_is_banded(self):
         for got in self.shade(0.1, "cloth", stencil=0.0):
             self.assertAlmostEqual(got, 0.05, places=6)
+
+    def test_a_student_behind_something_is_left_alone(self):
+        # under water or behind a wall the stencil is still set, but the picture there shows something else
+        for front in (300.0, 5000.0):
+            for got in self.shade(0.1, "cloth", front=front, own=front * 1.05):
+                self.assertAlmostEqual(got, 0.05, places=6)
+        # the two depth buffers may differ by a hair, also far away
+        near = self.shade(0.1, "cloth")
+        for front in (300.0, 5000.0):
+            for got, want in zip(self.shade(0.1, "cloth", front=front, own=front * 1.001), near):
+                self.assertAlmostEqual(got, want, places=6)
 
     def test_tone_stays_clear_of_lumen_reflections(self):
         for cls in cel.CLASSES:

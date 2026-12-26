@@ -4190,6 +4190,206 @@
   "category": "prop"
  },
  {
+  "file": "Meshes/Props/SM_MarketStall_Fruit.fbx",
+  "name": "SM_MarketStall_Fruit",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_MarketStall_Bread.fbx",
+  "name": "SM_MarketStall_Bread",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_MarketStall_Fish.fbx",
+  "name": "SM_MarketStall_Fish",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_BeachedBoat.fbx",
+  "name": "SM_BeachedBoat",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_NetRack.fbx",
+  "name": "SM_NetRack",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_VegBed.fbx",
+  "name": "SM_VegBed",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_LaundryLine.fbx",
+  "name": "SM_LaundryLine",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Campfire.fbx",
+  "name": "SM_Campfire",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_RopeCoil.fbx",
+  "name": "SM_RopeCoil",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_NoticeBoard.fbx",
+  "name": "SM_NoticeBoard",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_PicnicBlanket.fbx",
+  "name": "SM_PicnicBlanket",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_BeachTowel.fbx",
+  "name": "SM_BeachTowel",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Surfboards.fbx",
+  "name": "SM_Surfboards",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Sandcastle.fbx",
+  "name": "SM_Sandcastle",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_LogPile.fbx",
+  "name": "SM_LogPile",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_HayBales.fbx",
+  "name": "SM_HayBales",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_HandCart.fbx",
+  "name": "SM_HandCart",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_PalletSacks.fbx",
+  "name": "SM_PalletSacks",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_FishingRod.fbx",
+  "name": "SM_FishingRod",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Telescope.fbx",
+  "name": "SM_Telescope",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Barricade.fbx",
+  "name": "SM_Barricade",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_Cairn.fbx",
+  "name": "SM_Cairn",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_TowelRack.fbx",
+  "name": "SM_TowelRack",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_CardSpread.fbx",
+  "name": "SM_CardSpread",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
+  "file": "Meshes/Props/SM_FlowerTub.fbx",
+  "name": "SM_FlowerTub",
+  "folder": "Props",
+  "collision": "simple",
+  "nanite": false,
+  "category": "prop"
+ },
+ {
   "file": "Meshes/Characters/SM_Avatar_Torso.fbx",
   "name": "SM_Avatar_Torso",
   "folder": "Characters",

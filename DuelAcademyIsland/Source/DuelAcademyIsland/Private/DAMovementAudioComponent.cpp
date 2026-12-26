@@ -815,7 +815,7 @@ void UDAMovementAudioComponent::PostSwimStroke(bool bLeft, float Intensity, floa
 float UDAMovementAudioComponent::EstimateCadence(float Speed)
 {
 	// Same human cadence shape the avatar uses: ~1.0 cycle/s at a 1.5 m/s walk,
-	// rising to ~1.36 at a 4.2 m/s run, then a gentle increase above that.
+	// rising to ~1.36 at a 4.2 m/s run and ~1.62 at a 6.5 m/s sprint, then a gentle increase above that.
 	const float S = FMath::Max(0.f, Speed);
 	if (S <= 150.f)
 	{
@@ -825,7 +825,27 @@ float UDAMovementAudioComponent::EstimateCadence(float Speed)
 	{
 		return FMath::Lerp(1.0f, 1.36f, (S - 150.f) / 270.f);
 	}
-	return 1.36f * FMath::Pow(S / 420.f, 0.30f);
+	if (S < 650.f)
+	{
+		return FMath::Lerp(1.36f, 1.62f, (S - 420.f) / 230.f);
+	}
+	return 1.62f * FMath::Pow(S / 650.f, 0.30f);
+}
+
+float UDAMovementAudioComponent::EffortFor(float Speed)
+{
+	// Footfalls, cloth and breath follow the effort, not the speed: a jog is most of the way in speed but the breath
+	// stays easy; only the sprint brings everything to full.
+	const float S = FMath::Max(0.f, Speed);
+	if (S <= 150.f)
+	{
+		return S / 420.f;
+	}
+	if (S <= 400.f)
+	{
+		return FMath::Lerp(150.f / 420.f, 0.62f, (S - 150.f) / 250.f);
+	}
+	return FMath::Lerp(0.62f, 1.f, FMath::Clamp((S - 400.f) / 220.f, 0.f, 1.f));
 }
 
 EDAMovementSurface UDAMovementAudioComponent::ClassifySurfaceMaterial(const FString& MaterialName, float SlopeDegrees,
@@ -1025,7 +1045,7 @@ void UDAMovementAudioComponent::UpdateAirAndWater(const FDAMovementAudioParams& 
 	{
 		if (Params.VerticalSpeed > 120.f)
 		{
-			PostJump(FMath::Clamp(Params.VerticalSpeed / 560.f, 0.f, 1.f));
+			PostJump(FMath::Clamp(Params.VerticalSpeed / 430.f, 0.f, 1.f));
 		}
 		LastAirVerticalSpeed = Params.VerticalSpeed;
 	}
@@ -1122,7 +1142,7 @@ void UDAMovementAudioComponent::GatherAndPost(float DeltaSeconds)
 	FDAMovementAudioParams Params;
 	const FVector Velocity = Character->GetVelocity();
 	Params.Speed = FMath::Max(0.f, static_cast<float>(Velocity.Size2D()));
-	Params.Speed01 = FMath::Clamp(Params.Speed / 420.f, 0.f, 1.f);
+	Params.Speed01 = EffortFor(Params.Speed);
 	Params.VerticalSpeed = static_cast<float>(Velocity.Z);
 	Params.bGrounded = Move ? Move->IsMovingOnGround() : true;
 	Params.bSwimming = Student && Student->IsSwimming();
@@ -1318,7 +1338,7 @@ bool UDAMovementAudioComponent::RenderOfflineTest(const FString& WavPath, FStrin
 		}
 		else if (T < 3.8f)
 		{
-			P.Speed = 420.f;
+			P.Speed = 620.f;
 			P.Surface = EDAMovementSurface::Stone;
 		}
 		else if (T < 4.8f)
@@ -1361,7 +1381,7 @@ bool UDAMovementAudioComponent::RenderOfflineTest(const FString& WavPath, FStrin
 			P.Speed = 25.f;
 			P.Surface = EDAMovementSurface::Stone;
 		}
-		P.Speed01 = FMath::Clamp(P.Speed / 420.f, 0.f, 1.f);
+		P.Speed01 = EffortFor(P.Speed);
 		P.Phase = FMath::Fmod(T * (T < 3.8f ? 1.0f : 1.35f), 1.f);
 		P.Cadence = EstimateCadence(P.Speed);
 		State->Set(P);

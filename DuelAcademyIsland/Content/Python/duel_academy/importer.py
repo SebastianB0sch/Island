@@ -16,7 +16,8 @@ from . import common as C
 #   _N normal maps      normal map        (Normal sampler)
 #   splat maps          masks             (Masks sampler)
 #   colour textures     default sRGB      (Color sampler)
-# water data textures (Tools/dai/water.py): foam / caustics / rain rings are plain linear data ...
+# water data textures (Tools/dai/water.py): foam / caustics / rain rings are plain linear data, the wind ripples
+# (T_WaterRippleL_N ...) normal maps by their name ...
 LINEAR = {"T_Noise", "T_WaterStreaks", "T_WaterFoam", "T_Caustics", "T_Ripples"}
 # ... the island-wide maps are channel masks, clamped like the splat maps (they must not wrap at the edge)
 MASKS = {"T_TerrainSplatA", "T_TerrainSplatB", "T_WaveMask", "T_WaterShore"}
@@ -61,13 +62,21 @@ def _import_tasks(files, dest, options=None, names=None):
 
 
 # --------------------------------------------------------------------------- textures
-def import_textures(slow=None):
-    """Imports Textures/*.png|jpg and Textures/<sub>/**/ (third-party PBR sets keep their sub folders)."""
+# what the water, the wet shore and the flowing water sample (rebuild_water_cli.py imports only these)
+WATER_TEXTURES = {"T_WaterRippleL_N", "T_WaterRippleM_N", "T_WaterRippleS_N", "T_WaterNormal", "T_WaterDetailN",
+                  "T_WaterFoam", "T_WaterStreaks", "T_Caustics", "T_Ripples", "T_WaveMask", "T_WaterShore"}
+
+
+def import_textures(slow=None, only=None):
+    """Imports Textures/*.png|jpg and Textures/<sub>/**/ (third-party PBR sets keep their sub folders).
+    only: names (without folder) to import instead of all of them. Returns the names that were imported."""
     C.ensure_dir(C.TEX_DIR)
     root = os.path.join(C.source_dir(), "Textures")
     by_dir = {}
     for f in sorted(glob.glob(os.path.join(root, "**", "*.*"), recursive=True)):
         if os.path.splitext(f)[1].lower() not in (".png", ".jpg", ".jpeg", ".tga"):
+            continue
+        if only is not None and os.path.splitext(os.path.basename(f))[0] not in only:
             continue
         rel = os.path.relpath(os.path.dirname(f), root).replace(os.sep, "/")
         dest = C.TEX_DIR if rel in (".", "") else f"{C.TEX_DIR}/{rel}"
@@ -574,6 +583,29 @@ def _import_one(rel, name, options):
     return C.load(f"{CHAR_DIR}/{name}")
 
 
+def _import_cast_mesh(rel, name, skeleton=None):
+    """Import a cast mesh as a new asset and return it (None on failure, with the previous one back in place).
+
+    Never over the existing asset: UE 5.8 then drops every morph target of the FBX - no blinking, no lip-sync, no
+    expressions, no fitted cloth - and keeps the slots of all earlier versions of the model. The skeleton stays the one
+    the mesh had, the takes are bound to it."""
+    path = f"{CHAR_DIR}/{name}"
+    if skeleton is None and C.exists(path):
+        old = C.load(path)
+        skeleton = old.get_editor_property("skeleton") if old is not None else None
+    backup = _backup_asset(path)
+    try:
+        mesh = _import_one(rel, name, _skeletal_mesh_options(skeleton))
+    except Exception:
+        _restore_asset(backup, path)
+        raise
+    if mesh is None:
+        _restore_asset(backup, path)
+        return None
+    _drop_backup(backup)
+    return mesh
+
+
 def _assign_slots(mesh, lookup, instances, label):
     """Set every material slot of a skeletal mesh: lookup(slot name) -> palette name -> instance."""
     try:
@@ -664,7 +696,7 @@ CAST_LODS = ((0.22, 0.60), (0.08, 0.28), (0.03, 0.11))
 
 
 def _lods(mesh):
-    """Auto LODs of a cast mesh (CAST_LODS)."""
+    """Auto LODs of a cast mesh (CAST_LODS). True when its face works in all of them."""
     subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     count = len(CAST_LODS) + 1
     try:
@@ -678,53 +710,27 @@ def _lods(mesh):
             subsystem.regenerate_lod(mesh, count)
     except Exception as e:  # noqa: BLE001
         C.warn(f"{mesh.get_name()}: LOD generation skipped ({e})")
-    _check_face_morphs(mesh)
+    return _check_face_morphs(mesh)
 
 
 def _tune_lods(mesh, first=0):
     """Turn on "remap morph targets" in the reduction settings of LOD `first` and up and give the generated LODs
-    their triangle share and screen size (CAST_LODS). Returns the number of LODs changed (0 when all had it, or
-    when this engine version does not expose the settings)."""
-    try:
-        infos = list(mesh.get_editor_property("lod_info"))
-        changed = 0
-        for i, info in enumerate(infos):
-            if i < first:
-                continue
-            settings = info.get_editor_property("reduction_settings")
-            want = {"remap_morph_targets": True}
-            if 1 <= i <= len(CAST_LODS):
-                want["num_of_triangles_percentage"] = CAST_LODS[i - 1][0]
-            new = {k: v for k, v in want.items() if abs(float(settings.get_editor_property(k)) - float(v)) > 1e-4}
-            if new:
-                for k, v in new.items():
-                    settings.set_editor_property(k, v)
-                info.set_editor_property("reduction_settings", settings)
-                changed += 1
-            if 1 <= i <= len(CAST_LODS):
-                try:
-                    size = info.get_editor_property("screen_size")
-                    size.set_editor_property("default", CAST_LODS[i - 1][1])
-                    info.set_editor_property("screen_size", size)
-                except Exception as e:  # noqa: BLE001 - keeps the engine's own switch distances
-                    C.warn(f"{mesh.get_name()}: LOD {i} screen size not set ({e})")
-        if infos:
-            mesh.set_editor_property("lod_info", infos)
-        return changed
-    except Exception as e:  # noqa: BLE001
-        C.warn(f"{mesh.get_name()}: could not tune the generated LODs ({e}); faces will only blink at LOD 0")
-        return 0
+    their triangle share and screen size (CAST_LODS). Returns the number of LODs changed. Through the C++ module:
+    UE 5.8 no longer shows a skeletal mesh's LOD settings to Python."""
+    return unreal.DACastTools.tune_lods(mesh, [share for share, _size in CAST_LODS], [size for _share, size in CAST_LODS],
+                                        first)
 
 
 def _check_face_morphs(mesh):
-    """Warn when a cast mesh arrived without its facial rig (UDAAvatarAnimInstance blinks through "Blink")."""
-    try:
-        names = {m.get_name() for m in mesh.get_editor_property("morph_targets") if m is not None}
-    except Exception:  # noqa: BLE001 - not readable from Python on this engine version: nothing to check
-        return
-    if "Blink" not in names:
-        C.warn(f"{mesh.get_name()}: no 'Blink' morph target after import ({len(names)} morphs); "
-               f"the character will not blink or lip-sync")
+    """True when the facial rig (UDAAvatarAnimInstance blinks through "Blink") is there, in every LOD."""
+    names = {m.get_name() for m in mesh.get_editor_property("morph_targets") if m is not None}
+    lods = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).get_lod_count(mesh)
+    per_lod = [unreal.DACastTools.count_morphs(mesh, i) for i in range(lods)]
+    if "Blink" in names and all(per_lod):
+        return True
+    C.error(f"{mesh.get_name()}: face morph targets missing after import ({len(names)} morphs, {per_lod} per LOD); "
+            f"the character will not blink or lip-sync")
+    return False
 
 
 CAST_STATE_REL = os.path.join("Saved", "DuelAcademy", "cast_assets.json")
@@ -890,10 +896,10 @@ def import_cast(masters, prune=True):
                 continue
             base = g.get("base_mesh")
             if base:
-                base_mesh = _import_one(base["file"], base["name"], _skeletal_mesh_options())
+                base_mesh = _import_cast_mesh(base["file"], base["name"])
             else:   # procedural group: the first member's FBX creates the skeleton
                 first = next(iter(members.values()))
-                base_mesh = _import_one(first["file"], first["name"], _skeletal_mesh_options())
+                base_mesh = _import_cast_mesh(first["file"], first["name"])
             if base_mesh is None:
                 C.error(f"cast: {group} base mesh failed to import")
                 continue
@@ -928,14 +934,14 @@ def import_cast(masters, prune=True):
                         C.warn(f"cast: {a['name']} length {actual:.3f}s, expected {a['seconds']}s")
             disk = g.get("duel_disk")
             if disk:
-                dm = _import_one(disk["file"], disk["name"], _skeletal_mesh_options(skeleton))
+                dm = _import_cast_mesh(disk["file"], disk["name"], skeleton)
                 if dm is not None:
                     _assign_slots(dm, lambda s: s, instances, disk["name"])
             for cid, m in members.items():
                 path = f"{CHAR_DIR}/{m['name']}"
                 if "file" in m:
-                    mesh = base_mesh if m["name"] == base_mesh.get_name() else _import_one(
-                        m["file"], m["name"], _skeletal_mesh_options(skeleton))
+                    mesh = base_mesh if m["name"] == base_mesh.get_name() else _import_cast_mesh(
+                        m["file"], m["name"], skeleton)
                     lookup = (lambda s: s)
                 else:
                     if C.exists(path):

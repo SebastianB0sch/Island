@@ -39,6 +39,7 @@ POSES = {
     "Idle": (0.0, 0.5),
     "Walk": (0.0, 0.25, 0.5, 0.75),
     "Run": (0.0, 0.2, 0.4, 0.6, 0.8),
+    "Sprint": (0.0, 0.2, 0.4, 0.6, 0.8),
     "Duel": (0.0, 0.5),
     "Sit": (0.5,),
     "Talk": (0.10, 0.37, 0.62, 0.80),
@@ -561,13 +562,15 @@ def _fit_report(ids=None, takes=None, log=print, dense=False):
         arm, obj = M.build_model(cid, e, B.key_name, log=lambda *a: None)
         poses = pose_frames(arm, takes, log, dense=dense)
         res, holes = audit(obj, arm, poses, log)
-        out[cid] = dict(poses=res, holes=holes)
+        out[cid] = dict(poses=res, holes=holes, layers=sorted(g for g in _groups(obj) if g != "skin"))
         log(summary_line(cid, out[cid]))
     return out
 
 
 def over_budget(rep):
-    bad = []
+    """The poses over budget. A character none of whose materials is a known garment was not measured at all: that is
+    no pass (the wardrobe's outfits share one _Cloth slot, which LAYER does not know)."""
+    bad = [] if rep.get("layers", True) else ["no garment recognised, nothing measured"]
     for pose, r in rep["poses"].items():
         n = max(r["poke"].values()) if r["poke"] else 0
         # folds are reported (elbow / knee creases are what skinned cloth does); tears across the legs fail

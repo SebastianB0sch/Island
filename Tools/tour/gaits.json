@@ -1,0 +1,56 @@
+{
+ "warmup": 200,
+ "shots": [
+  {
+   "name": "walk",
+   "pos": [
+    0,
+    4000,
+    3700
+   ],
+   "yaw": 90,
+   "pitch": -2,
+   "hour": 11,
+   "gait": "walk",
+   "move_yaw": 0,
+   "settle": 75,
+   "burst": 12,
+   "interval": 3,
+   "follow": 380
+  },
+  {
+   "name": "jog",
+   "pos": [
+    0,
+    4000,
+    3700
+   ],
+   "yaw": 90,
+   "pitch": -2,
+   "hour": 11,
+   "gait": "jog",
+   "move_yaw": 0,
+   "settle": 75,
+   "burst": 12,
+   "interval": 3,
+   "follow": 380
+  },
+  {
+   "name": "sprint",
+   "pos": [
+    0,
+    4000,
+    3700
+   ],
+   "yaw": 90,
+   "pitch": -2,
+   "hour": 11,
+   "gait": "sprint",
+   "move_yaw": 0,
+   "settle": 75,
+   "burst": 12,
+   "interval": 3,
+   "follow": 380
+  }
+ ]
+}

@@ -29,6 +29,10 @@ namespace
 		return nullptr;
 	}
 
+	/** Degrees off the way to go that are turned on the spot, and how few are left when the walk begins. */
+	constexpr float TurnOnTheSpot = 40.f;
+	constexpr float TurnedEnough = 12.f;
+
 	FString DuelistIdFromName(const FString& Name)
 	{
 		if (Name.Contains(TEXT("Sheppard"), ESearchCase::IgnoreCase)) return TEXT("sheppard");
@@ -60,6 +64,8 @@ ADAStudentNPC::ADAStudentNPC()
 	Move->MaxWalkSpeed = StrollSpeed;
 	Move->MaxAcceleration = 450.f;
 	Move->BrakingDecelerationWalking = 450.f;
+	Move->bUseSeparateBrakingFriction = true;     // (the ground friction would halve that third of a second again)
+	Move->BrakingFriction = 0.f;
 	Move->GroundFriction = 6.f;
 	Move->SetWalkableFloorAngle(40.f);
 
@@ -99,6 +105,19 @@ void ADAStudentNPC::BeginPlay()
 			? HairColor
 			: Hair[Rng.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(Hair)) - 1)];
 		Avatar->bShowDuelDisk = Rng.FRand() < 0.6f;
+		// The generic students share one body and one idle per group: each stands like one of the named characters built
+		// on the same skeleton, the same one every time.
+		if (bDormTint && Avatar->CastMesh.Contains(TEXT("Student")))
+		{
+			static const TMap<FString, TArray<FString>> Stances = {
+				{ TEXT("VroidC"), TArray<FString>{ TEXT("StudentM1"), TEXT("Jaden"), TEXT("Zane"), TEXT("Bastion"), TEXT("Syrus"), TEXT("Chumley"), TEXT("Hero") } },
+				{ TEXT("VroidA"), TArray<FString>{ TEXT("StudentF1"), TEXT("Alexis"), TEXT("Jasmine"), TEXT("Heroine") } },
+				{ TEXT("VroidB"), TArray<FString>{ TEXT("StudentF2"), TEXT("Mindy") } } };
+			if (const TArray<FString>* Known = Stances.Find(Avatar->AnimGroup))
+			{
+				Avatar->IdleOverride = (*Known)[PersonalSeed() % static_cast<uint32>(Known->Num())];
+			}
+		}
 	}
 	Super::BeginPlay();
 
@@ -146,11 +165,22 @@ void ADAStudentNPC::BeginPlay()
 	Target = Home;
 	IdleTime = Rng.FRandRange(0.5f, 4.f);
 	LineIndex = Rng.RandRange(0, 100);
-	GetCharacterMovement()->MaxWalkSpeed = StrollSpeed;
+	// Nobody walks at quite the same pace; short legs are slower, and nobody strolls faster than the walk take is
+	// authored (150 cm/s at full size), so the pose stays a pure walk.
+	const float Size = Avatar ? Avatar->BodyScale : 1.f;
+	const float Personal = 0.86f + 0.20f * static_cast<float>((PersonalSeed() >> 8) % 1000u) / 999.f;
+	GetCharacterMovement()->MaxWalkSpeed = FMath::Min(StrollSpeed * Personal, 150.f) * Size;
 	if (UDAIslandSubsystem* Sub = UDAIslandSubsystem::Get(this))
 	{
 		Sub->RegisterInteractable(this);
 	}
+}
+
+uint32 ADAStudentNPC::PersonalSeed() const
+{
+	// from what the build gave this student, not from the object id: the same person on every visit
+	const FVector At = GetActorLocation();
+	return HashCombine(GetTypeHash(DisplayName), GetTypeHash(FIntVector(FMath::RoundToInt32(At.X / 10.0), FMath::RoundToInt32(At.Y / 10.0), 0)));
 }
 
 void ADAStudentNPC::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -257,10 +287,30 @@ void ADAStudentNPC::Interact(ADAStudentCharacter* By)
 	}
 }
 
+bool ADAStudentNPC::WalkTowards(const FVector& Dir, float DeltaSeconds)
+{
+	// Setting off: turn on the spot first, stepping round, and then walk the way the body faces. (Walking at once, a
+	// student turned away from the spot would travel most of a metre sideways and backwards.)
+	const float Heading = static_cast<float>(Dir.Rotation().Yaw);
+	const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(static_cast<float>(GetActorRotation().Yaw), Heading));
+	if (Off > (bTurning ? TurnedEnough : TurnOnTheSpot))
+	{
+		bTurning = true;
+		// (eased at the end, like the turn towards the player)
+		const FRotator Eased = FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Heading, 0.f), DeltaSeconds, 5.f);
+		SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Eased, DeltaSeconds, 150.f));
+		return false;
+	}
+	bTurning = false;
+	AddMovementInput(Dir, FMath::Max(0.3f, FMath::Cos(FMath::DegreesToRadians(Off))));
+	return true;
+}
+
 void ADAStudentNPC::PickNewTarget()
 {
 	IdleTime = 0.f;
 	StuckTime = 0.f;
+	bTurning = false;
 	if (bWanderPointsOnly || WanderPoints.Num() > 0)
 	{
 		// precomputed clear routes: out to one spot, then back home before the next
@@ -422,7 +472,11 @@ void ADAStudentNPC::Tick(float DeltaSeconds)
 		IdleTime = Rng.FRandRange(0.5f, 2.f);
 		return;
 	}
-	AddMovementInput(Dir, 1.f);
+	if (!WalkTowards(Dir, DeltaSeconds))
+	{
+		StuckTime = 0.f;
+		return;
+	}
 
 	// Got stuck against something? Pick another spot.
 	if (GetVelocity().Size2D() < 20.f)

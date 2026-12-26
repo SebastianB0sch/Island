@@ -39,8 +39,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	bool bWanderPointsOnly = false;
 
-	/** Strolling speed (cm/s). 1.4 m/s is an unhurried adult walk; the avatar's cadence and
-	 *  step length follow whatever speed this is, so the feet never skate. */
+	/** Strolling speed (cm/s). 1.4 m/s is an unhurried adult walk; every student varies it a little (BeginPlay). The
+	 *  avatar's cadence and step length follow whatever speed this is, so the feet never skate. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	float StrollSpeed = 140.f;
 
@@ -119,5 +119,11 @@ private:
 	float GreetTime = -100.f;
 	int32 LineIndex = 0;
 	bool bHasTalked = false;
+	/** Turning on the spot before the next stroll. */
+	bool bTurning = false;
+	/** One frame of walking along Dir, or of turning towards it first; false while still turning. */
+	bool WalkTowards(const FVector& Dir, float DeltaSeconds);
+	/** A number that belongs to this student (name and place): pace and stance. */
+	uint32 PersonalSeed() const;
 	FRandomStream Rng;
 };

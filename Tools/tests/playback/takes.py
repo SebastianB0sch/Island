@@ -10,7 +10,7 @@ import bpy
 from mathutils import Matrix
 
 ANIME = Path(__file__).resolve().parents[3] / "DuelAcademyIsland" / "SourceAssets" / "Meshes" / "Characters" / "Anime"
-STATES = ("Idle", "Walk", "Run", "Jump", "Fall", "Land", "Swim", "Tread", "Talk", "Duel", "Wave", "Yes", "No", "Clap", "Interact",
+STATES = ("Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Swim", "Tread", "Talk", "Duel", "Wave", "Yes", "No", "Clap", "Interact",
           "Fidget1", "Fidget2", "Sit", "Ride")
 FLIP = Matrix.Diagonal((1, -1, 1, 1))
 
@@ -53,7 +53,7 @@ def main(group, mesh, out):
         for n in bones:
             f.write("%s %d %s\n" % (n, bones.index(parent[n]) if parent[n] else -1, text(local(rest, n))))
         for state in STATES:
-            fps = 60 if state in ("Walk", "Run") else 30
+            fps = 60 if state in ("Walk", "Run", "Sprint") else 30
             arm = load(ANIME / ("A_Anime_%s_%s.fbx" % (group, state)), fps)
             first, last = (int(round(v)) for v in arm.animation_data.action.frame_range)
             f.write("%s %d %d\n" % (state, fps, last - first + 1))

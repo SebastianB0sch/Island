@@ -1,39 +1,42 @@
 # Fab nature and prop packs (local-only)
 
-The island can use the same stylized Fab assets as the reference UE5 project:
+The island can use stylized Fab assets that are installed on this machine:
 
 - **StyleHex FREE Stylized Forest Sample** - trees, bushes, flowers, grass and
   stones;
 - **Stylized PBR Nature** - foliage and rocks;
-- **Tropical Garden Lounge** - palms, cypress, undergrowth, rocks and potted
-  plants;
-- **College Raimon** - campus/street props (bollard, vending machine, street
-  light, parasol, beach chair, trash bin).
+- **Tropical Garden Lounge** - palms, cypress, tulips, monstera and beach grass;
+- **Stylized Vegetation Pack by LuxArt Studios** - trees, bushes, ferns,
+  flowers, grass and cattails;
+- **College Raimon** - the street lamp and the beach parasol.
 
-They replace the native procedural trees, palms, bushes, ferns, flowers and
-grass clumps, the remaining procedural street furniture, and the simple
-rocks/outdoor props. Interior furniture and most outdoor props already use
-curated CC0 assets from Poly Haven / Sketchfab (see
-[Docs/FAB_ASSET_AUDIT.md](FAB_ASSET_AUDIT.md)); those are left as-is.
+They replace the native trees, palms, bushes, ferns, flowers, grass clumps and
+rocks, and those two props. Everything else is native: procedural, or curated
+CC0 / CC BY assets from Poly Haven and Sketchfab (see
+[Docs/FAB_ASSET_AUDIT.md](FAB_ASSET_AUDIT.md)).
 
 These are licensed marketplace packs. They are **not committed** and must never
-be redistributed. The game falls back to the native procedural vegetation, the
-curated CC0 props and the procedural street furniture when the folders are
-absent, so a fresh checkout still builds and runs.
+be redistributed. Every pack is optional, and so is every mesh: what is not
+installed is left out of the draw, and a group none of whose variants is
+installed keeps its native mesh. A fresh checkout builds and runs without any.
 
 ## Install
 
-Close Unreal, then copy the nature/prop folders from the donor project:
+Close Unreal, then copy the packs from the projects they were added to:
 
 ```powershell
-python Tools/import_fab_nature.py
-# or
-python Tools/import_fab_nature.py --source "D:\Fab\Content"
-# replace an existing copy
-python Tools/import_fab_nature.py --force
+python Tools/import_fab_nature.py --dry-run      # what would be copied, and how big it is
+python Tools/import_fab_nature.py                # every pack this machine has
+python Tools/import_fab_nature.py --pack luxart  # only this one
+python Tools/import_fab_nature.py --donor main="D:\Fab\Content"
+python Tools/import_fab_nature.py --force        # replace existing copies
 ```
 
-The destinations are gitignored:
+There are two donor projects, `main` and `authority`; `--help` prints where they
+are expected. A pack is copied as a folder, or, if its entry in `PACKS` lists
+`meshes`, as those meshes and everything they import. The script refuses a
+destination git would track and a copy that would fill the disk. The
+destinations are gitignored:
 
 ```text
 DuelAcademyIsland/Content/StyleHex_Studio/
@@ -42,121 +45,171 @@ DuelAcademyIsland/Content/Stylized_PBR_Nature/Rocks/
 DuelAcademyIsland/Content/TropicalGardenLounge/Vegetation/
 DuelAcademyIsland/Content/TropicalGardenLounge/Misc/
 DuelAcademyIsland/Content/CollegeRaimon/
+DuelAcademyIsland/Content/Vegetation_Stylized_Pack_ByLuxArtStudios/
 ```
 
-`DefaultGame.ini` lists them under `DirectoriesToAlwaysCook`; remove those lines
-if you do not install the packs.
+`DefaultGame.ini` does not list them for cooking. The map refers to every mesh it
+uses and the cooker follows those references; nothing loads a Fab asset by a
+path at run time. Whole-folder entries shipped the packs' demo content as well.
 
 ## Rebuild the island
 
-The swap happens in the **Unreal level build**, not in the Blender layout
-stage. `layout.json` keeps the native vegetation/prop groups; when the level is
-placed, `duel_academy/level.py` checks the local packs and swaps the render
-meshes. Installing the packs therefore only needs a level rebuild:
+The swap happens in the **Unreal level build**, not in the Blender layout stage.
+`layout.json` and `dressing.json` keep the native names; `duel_academy/level.py`
+looks at what is installed and swaps the meshes as it places them. Installing a
+pack or editing a table therefore only needs a level rebuild:
 
 ```powershell
 UnrealEditor-Cmd DuelAcademyIsland.uproject -ExecutePythonScript="C:/dev/GX/DuelAcademyIsland/Content/Python/rebuild_level_cli.py" `
   -unattended -nosplash -nullrhi -NoSourceControl
 ```
 
-A full **Duel Academy > Build Island** run also picks up the packs. If the
-packs are absent, the same build keeps the native procedural trees/grass, the
-curated CC0 props and the procedural street furniture; `layout.json` does not
-need to be regenerated for either case.
-
-Regenerate `layout.json` with Blender only when the island layout itself
-changes:
-
-```powershell
-"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup `
-  --python Tools\build_island_blender.py -- layout
-```
+A full **Duel Academy > Build Island** run does the same. The packaging script's
+freshness gate treats the map as stale when one of the tables is newer.
 
 ## What is replaced
 
-`Tools/dai/fab_nature.py` maps each native catalog name to one or more Fab
-variants and a native target height:
+`Tools/dai/fab_nature.py` maps each native name to Fab variants and a target
+height. The weights and the relative sizes are in the table there:
 
 | Native asset | Target height | Fab variants |
 | --- | ---: | --- |
 | `SM_PalmTree_A/B` | 11 / 8 m | Tropical `SM_PlamTree` |
-| `SM_BroadTree_A` | 12 m | StyleHex broadleaf/birch, PBR common |
-| `SM_BroadTree_B` | 16 m | StyleHex broadleaf 1/2 |
-| `SM_BroadTree_C` | 6 m | StyleHex birch 1/2, PBR common 03 |
+| `SM_BroadTree_A` | 12 m | StyleHex broadleaf 2 and birch 2, PBR common 01, 02, 04-11, LuxArt tree G, H, J |
+| `SM_BroadTree_B` | 16 m | StyleHex broadleaf 1/2, PBR common 05, LuxArt tree J |
+| `SM_BroadTree_C` | 6 m | StyleHex birch 1/2, PBR common 03, LuxArt tree A, B, D, E, F and a few autumn-coloured I |
 | `SM_PineTree_A` | 14 m | PBR pine 1/2 |
 | `SM_DeadTree_A` | 9 m | Tropical `SM_Cypress02` (dark; the packs have no leafless tree) |
-| `SM_Bush_A/B` | 1.6 / 1.0 m | StyleHex bushes 1/2, PBR bush |
-| `SM_FlowerBush_*` | 0.5 m | StyleHex flower clumps 1–3 |
-| `SM_Fern_A` | 0.45 m | PBR fern |
-| `SM_GrassClump_A` | 0.6 m | StyleHex grass clumps 1–5, PBR grass/clover |
+| `SM_Bush_A/B` | 1.6 / 1.0 m | StyleHex bushes, PBR bush, LuxArt bushes; palm plants on the coast, pine saplings inland |
+| `SM_FlowerBush_*` | 0.45 m | StyleHex flower clumps over a tuft of leaves (golden, cream, violet; the red ones are the cream ones dyed); tulips and LuxArt flowers in red and yellow beds |
+| `SM_Fern_A` | 0.45 m | PBR fern, LuxArt ferns, monstera |
+| `SM_GrassClump_A` | 0.6 m | StyleHex grass, PBR grass/clover, LuxArt grass; beach grass on the coast, cattails on river and lake banks |
 
-`Tools/dai/fab_props.py` covers the remaining procedural / simple instance
-groups:
+`Tools/dai/fab_props.py` covers rocks and props:
 
 | Native asset | Target height | Fab variants |
 | --- | ---: | --- |
-| `SM_Rock_A/B/C/D` | 1.4 / 1.05 / 5.2 / 3.5 m | StyleHex stones, PBR rocks |
-| `SM_CliffRock_A` | 12.6 m | PBR rock 04/03 |
-| `SM_VolcanicRock_A` | 3.6 m | PBR rock 04/01 |
-| `SM_Pebbles_A` | 0.3 m | StyleHex stone 1 |
-| `SM_Bollard` | 0.7 m | College Raimon `SM_ao336_lv1` |
-| `SM_Planter` | 1.2 m | Tropical `SM_PlamPlant02/01` |
-| `SM_VendingMachine` | 1.9 m | College Raimon `SM_ao127_01` |
-| `SM_LampPost` | 5.0 m | College Raimon `SM_ao017_polelight_1_lv1` (rolled upright) |
-| `SM_TrashBin` | 1.0 m | College Raimon `SM_ao059_nosdw_lv1` |
+| `SM_Rock_A/B` | 1.4 / 1.05 m | StyleHex stones, PBR rock R04 |
+| `SM_Rock_C` | 5.2 m | PBR rocks R05, S04, S05, S08 (slender ones: the place cleared for it is 3 m wide) |
+| `SM_Rock_D` | 3.5 m | StyleHex boulder and stone 3, PBR rocks R01, S03 |
+| `SM_CliffRock_A` | 12.6 m | PBR rocks S02, S05, S06, S08, S09 at 1.3-2.2 times their size |
+| `SM_VolcanicRock_A` | 3.6 m | PBR rocks R01, R04, R05, S03 in the colour of lava |
+| `SM_Pebbles_A` | 0.3 m | StyleHex stones |
+| `SM_LampPost` | 4.2 m | College Raimon `SM_ao017_polelight_1_lv1` |
 | `SM_BeachUmbrella` | 2.6 m | College Raimon `SM_ao130_nosdw_parasol_lv1` |
-| `SM_BeachChair` | 0.9 m | College Raimon `SM_chair01` |
 
-The native names stay in `layout.json`. Placement, NPC clearance, collision
-proxies and the footprint checker keep using the procedural proportions they
-were tuned for; only the render mesh changes, at level-build time. Each
-instance is scaled from the native target height to the Fab mesh's measured
-height, and its pivot is moved so the mesh's lowest point sits on the same
-ground line as the native mesh. Variants are assigned round-robin per native
-group, deterministically. The prop swapper preserves the native group's
-collision/cull/shadow flags and supports a per-asset pitch/yaw/roll offset (the
-street-light mesh is authored lying along -Y and is rolled upright). Instances
-the scatter bedded into a slope (boulders, logs, plants leaning a little with
-the ground) carry their pitch and roll in `layout.json`; both swappers keep it.
+How the draw works (`Tools/dai/fab_swap.py`):
 
-The four instance groups that still have no suitable Fab mesh are the three
-`SM_Flagpole_*` groups and `SM_DuelDummy`; they stay procedural. See
-[Docs/FAB_ASSET_AUDIT.md](FAB_ASSET_AUDIT.md) for the full audit and free
-downloadable alternatives.
+- **Which variant** is decided by the position of the plant, with the weights of
+  the table. It looks random, a rebuild repeats it, and adding a plant does not
+  change the others. A variant can be limited to the `coast` (below 6 m),
+  `inland` or a `bank` (the edge of `water.json`'s rivers and of the lake).
+- **Flags**: collision, draw distance and shadow are the native group's. A mesh
+  that serves groups with different flags gets one scatter actor for each, so
+  the pebbles do not take the boulders' collision away.
+- **Hand-dressed groups** (`dressing.json`) such as `SM_Fern_A__harbour`, whose
+  `mesh` names the native asset, are swapped like the group of that name.
+- **Ground**: plants stand with their pivot on the ground, because what the packs
+  model below it is root. Rocks end as deep below the native ground line as the
+  native rock did (`sink`). The pitch and roll of anything bedded into a slope
+  are kept.
+- **Collision** is that of the Fab mesh. Placement, NPC clearance and the
+  footprint checker still use the native proportions, so a Fab rock should have
+  about the footprint of the native one.
+
+### College Raimon
+
+Its meshes are authored with -Y up and need a roll of **+90** degrees; -90 hangs
+them below the ground. Five earlier swaps are gone and the native props are
+back, because the meshes are something else: `SM_ao336_lv1` (bollard) is a stone
+lantern, `SM_ao059_nosdw_lv1` (trash bin) a standing ashtray, `SM_chair01` (beach
+chair) a folding steel chair, `SM_ao127_01` (vending machine) a table, and the
+Tropical palms used for `SM_Planter` have no pot.
+
+**The provenance of this pack is unclear.** Its file names look like they come
+out of a game's data, and its `Documentation` folder is the draft of a Fab
+listing. Do not add more of it, and clear up where it comes from before anything
+is published with it. Deleting its two lines from `REPLACE` brings back the
+native CC lamp (which has more detail) and parasol.
+
+## Colours
+
+The packs' files are never edited. `duel_academy/fab_materials.py` makes
+instances in `/Game/DuelAcademy/Materials/Fab` and sets them on the scatter
+components:
+
+- StyleHex grass sampled a runtime virtual texture of the ground, which this
+  level does not have, and was black. It now uses its own colours, matched to
+  the mean of the terrain's grass texture. So does the other grass.
+- The Stylized PBR rocks' master lacks **Used with Instanced Static Meshes**. The
+  editor sets that flag in memory only, so outside it instanced rocks would fall
+  back to the default material. They use this project's `M_DA_PBR` with the
+  pack's textures instead. No manual step is needed any more.
+- Palms, pines and ferns are lifted out of near-black (the "old" leaves, over half
+  of a palm's crown, are green on the palms and straw-coloured in the beach
+  grass), the teal broadleaf trees and bushes are green, and the blue-grey stones
+  are warmed towards the terrain's rock.
+- StyleHex' tree leaves are one colour. The pack's gradient runs over the height of
+  the whole component, and a scatter actor spans the island from beach to summit:
+  nine trees in ten had the dark bottom colour.
+- LuxArt's plants no longer glow at night, and their colour gradient, which covers
+  a fixed height above the ground whatever the size of the plant, is off.
+
+If a pack changes and a parameter is missing, the build says so and keeps the
+pack's own material.
 
 ## Tuning
 
-- **A tree/rock/prop is too big/small:** edit the `target` height for that
-  native name in `Tools/dai/fab_nature.py` or `Tools/dai/fab_props.py`, then
-  rebuild the level (the swap is applied there).
-- **A different Fab mesh:** add it to `ASSETS` and to the variant list in
-  `REPLACE`. Use its Unreal object path (`/Game/.../SM_Foo.SM_Foo`).
-- **Source mesh measurements:** run
+- **Too big / too small:** the `target` height in `REPLACE`, or the third value
+  of a `Use(...)` for one variant (0.5-1.5 is sensible).
+- **More or less of a variant:** the second value of its `Use(...)`.
+- **A different Fab mesh:** add a row to `ASSETS` and a `Use(...)` to `REPLACE`,
+  then run the measuring script. It names every table value that does not match
+  the mesh and writes `Saved/fab_nature_bounds.json` and
+  `Saved/fab_props_bounds.json`:
 
   ```powershell
-  UnrealEditor-Cmd DuelAcademyIsland.uproject -run=pythonscript `
-    -script=Tools/measure_fab_nature.py -unattended -nosplash -nullrhi
+  UnrealEditor-Cmd DuelAcademyIsland.uproject -ExecutePythonScript="C:/dev/GX/Tools/measure_fab_nature.py" `
+    -unattended -nosplash -nullrhi -NoSourceControl
   ```
 
-  and copy the reported height/bottom values into `ASSETS`. The script writes
-  `Saved/fab_nature_bounds.json` and `Saved/fab_props_bounds.json`.
+- **Colour:** `LAWN`, `ROCK` and `LAVA_ROCK`, or one entry of `OVERRIDES`, in
+  `fab_materials.py`.
 
-## Notes
+Keep an eye on cost: LuxArt's plants have one level of detail and no Nanite, so
+they are a minority in the groups with thousands of instances
+(`test_the_undergrowth_stays_cheap`). `S_Tree_C` is left out because its trunk
+has no collision, `S_Flowers_A-D` because they have more than 9,600 triangles.
 
-- The packs' materials are kept as authored (stylized PBR with the packs' own
-  foliage shading); the project does not force the character cel material onto
-  them.
-- The terrain ground texture is unchanged. Only the vegetation, rock and
-  selected prop meshes are swapped.
-- The abandoned dorm's dead trees use a dark cypress because none of the
-  installed packs contains a leafless tree.
-- `Tools/import_fab_nature.py` copies only the vegetation subset of the Tropical
-  Garden Lounge pack, not its 5 GB interior/prop library. It copies the full
-  College Raimon content folder for the street-prop swap.
-- Interior furniture and most outdoor props already use curated CC0 assets from
-  Poly Haven / Sketchfab; they are not procedural and are left as-is.
-- The Stylized PBR Nature rock material logs a one-time
-  `needed to set usage flag InstancedStaticMeshes` reminder because the level
-  uses a HISM scatter. If you cook a build, enable **Used with Instanced Static
-  Meshes** on `MI_R_Rock_1-5` (or its parent material) so the Fab rocks render
-  in the packaged build.
+## Looked at and left out
+
+- **Asian_Village** (on this machine): lanterns, banners and fences from the
+  Unreal Engine 4 days. There is no native group they could replace, so they
+  would need new placements, and the onsen already has its own stone lanterns.
+- **Tropical bamboo**: bare poles without leaves; `SM_BambooGrass` looks like a
+  bundle of dead sticks.
+- **PBR pine 3** and the use of the small pines as trees: they are 1.7-2.8 m
+  saplings and would have to be blown up five times and more.
+- The four groups without a suitable mesh are `SM_Flagpole_*` and
+  `SM_DuelDummy`; they stay procedural.
+
+## Free on Fab, worth claiming
+
+**None of these has been downloaded.** Prices are what the listing showed on
+2026-12-25. The licence field could not be read by the check, and "From Free" is
+the price of the lowest tier: read the licence and the tier before claiming.
+Several listings are marked as not to be used with generative AI.
+
+| Listing | Price seen | What it would improve |
+| --- | --- | --- |
+| [Game Animation Sample](https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016) (Epic Games) | Free | starts, stops and turns to time the cast's own takes against |
+| [Fantasy Professions & Locomotion, 116 clips](https://www.fab.com/listings/aab373d1-6b57-46a8-930c-6d5db72d044e) (Kalungis_Arcana) | 0.00 EUR | villagers, stallholders and fishers at work (no AI use) |
+| [Smuggler's Cove](https://www.fab.com/listings/a0935013-5959-47c2-97d9-75478ded0e6b) (Poly Haven) | Free | real beach-cliff shapes and a pier; realistic textures, very dense meshes |
+| [FREE Stylized Rocks](https://www.fab.com/listings/3edeea52-d490-4ffd-8b51-70376f5ec82d) (StyleHex Studio) | 0.00 EUR | more boulders in the style of the ones here (no AI use) |
+| [FREE Stylized Foliage](https://www.fab.com/listings/b494d1c5-8d02-48c4-9038-54bb8970a26f) (StyleHex Studio) | 0.00 EUR | more grass and flowers in the same style; needs the same colour fix (no AI use) |
+| [Tropical Palm Trees](https://www.fab.com/listings/4d8330f8-f559-4bf0-b762-faacc7f0f3a2) (ProngeR) | 0.00 EUR | both palm groups share one mesh today; five models, FBX/glTF |
+| [Fishing Harbor Essentials](https://www.fab.com/listings/9d59365c-c397-4ba8-9b21-fafa742f7681) and [Modular Dock Kit](https://www.fab.com/listings/ca028968-bc45-4893-bf3f-f4f4e89e22d0) (Whale Development Studios) | 0.00 EUR | pots, buoys and mooring gear for the harbour and Fishers' Cove |
+| [Stylized Highmeadow Village](https://www.fab.com/listings/5d47a534-3fb9-4fd9-a1e5-5f1b2cc2be85) (NevyXTech) | 0.00 EUR | stalls, awnings and goods for the village market |
+| [ANIMAL VARIETY PACK](https://www.fab.com/listings/2dd7964c-a601-4264-a53d-465dcae1644c) (PROTOFACTOR INC) | 0.00 EUR | a crow, foxes and deer; realistic, needs new actor code (no AI use) |
+
+No good free stylized ocean was found; the island keeps its own water.

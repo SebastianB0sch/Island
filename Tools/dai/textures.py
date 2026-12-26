@@ -5,7 +5,7 @@ Procedural, tileable textures (numpy + Pillow).
                    the palette tint by 2*D, so 0.5 = unchanged colour)
   T_<Name>_N.png   tangent-space normal map, DirectX (green-down) convention
   T_WaterNormal, T_Noise, T_WaterStreaks, T_Lava, T_CardBack     special purpose textures
-  T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples             water set (dai/water.py)
+  T_WaterRippleL_N / M_N / S_N, T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples     water set (dai/water.py)
 
 Everything is periodic so it tiles seamlessly.
 """
@@ -639,6 +639,12 @@ def build_layer_heights(log=print):
     log(f"  terrain layer heights: {len(TERRAIN_LAYER_NAMES)} written")
 
 
+def photo_water_normal(spec):
+    """T_WaterNormal from its registry entry."""
+    arr = _dx_normal(_load_img(spec["normal"], 1024), spec.get("normal_gl", True))
+    return close_seams(arr, arr, **spec.get("patch", {}))[1]
+
+
 def build_photo_textures(log=print):
     """Overrides detail / normal textures with registered photo sets and writes the terrain layer sets."""
     reg = _tp().registry()
@@ -646,9 +652,7 @@ def build_photo_textures(log=print):
     for name, spec in reg.get("textures", {}).items():
         try:
             if name == "WaterNormal":
-                arr = _dx_normal(_load_img(spec["normal"], 1024), spec.get("normal_gl", True))
-                arr = close_seams(arr, arr, **spec.get("patch", {}))[1]
-                save_rgb(arr, os.path.join(C.OUT_TEXTURES, "T_WaterNormal.png"))
+                save_rgb(photo_water_normal(spec), os.path.join(C.OUT_TEXTURES, "T_WaterNormal.png"))
                 n_detail += 1
                 continue
             size = spec.get("size", 1024)

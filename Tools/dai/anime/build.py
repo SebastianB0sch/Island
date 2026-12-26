@@ -4,12 +4,13 @@ SK_Anime_<Name> mesh per cast member (+ the duel disk attachment), the face text
 Data/cast.json for the Unreal importer. Also annotates layout.json's NPC markers with who stands
 where (cast.assign_npcs).
 
-Idle / Walk / Run come from the biomechanical gait solver (gait.py, foot-planting IK and a build-
+Idle / Walk / Run / Sprint come from the biomechanical gait solver (gait.py, foot-planting IK and a build-
 time contact check); every other take is performed on the character's own skeleton (performance.py). Every member
 of a skeleton group is exported on one union armature (all hair / outfit helper bones merged), so
 Unreal's shared Skeleton imports without a "regenerate skeleton" merge.
 
     python Tools/build_island.py cast             # build + export the cast
+    blender -b --factory-startup -P Tools/build_takes.py -- Sprint   # only the named takes, no mesh is touched
     python Tools/preview_anime.py [ids...]          # Cycles lineup render
 """
 
@@ -34,11 +35,15 @@ OUT_REL = "Meshes/Characters/Anime"
 TEX_REL = "Characters"
 OUTLINE_COLOR = (0.09, 0.06, 0.07)
 
+# The takes that carry the body over the ground: keyed at the higher rate, contact-checked, published with a speed.
+GAITS = {g.name: g for g in (GAIT.WALK, GAIT.RUN, GAIT.SPRINT)}
+
 # state -> (key generator, loop, authored ground speed in cm/s or None)
 AUTHORED = {
     "Idle": (GAIT.idle_keys, True, 0.0),
     "Walk": (GAIT.walk_keys, True, GAIT.WALK.speed * 100.0),
     "Run": (GAIT.run_keys, True, GAIT.RUN.speed * 100.0),
+    "Sprint": (GAIT.sprint_keys, True, GAIT.SPRINT.speed * 100.0),
     "Jump": (ACT.jump_keys, False, None),
     "Fall": (ACT.fall_keys, True, None),
     "Land": (ACT.land_keys, False, None),
@@ -62,7 +67,7 @@ STANDING = ("Idle", "Duel", "Talk", "Wave", "Yes", "No", "Clap", "Interact", "Fi
 
 def frame_rate(state):
     """Keys per second of a take: the gaits need more of them to keep a planted foot planted between keys."""
-    return GAIT.LOCO_FPS if state in ("Walk", "Run") else GAIT.FPS
+    return GAIT.LOCO_FPS if state in GAITS else GAIT.FPS
 
 
 def key_name(cid):
@@ -354,13 +359,15 @@ def build_disk(arm, name="SK_Anime_DuelDisk"):
     return asm.build(arm, material_fn=preview_material)
 
 
-def bake_takes(arm, log=print):
-    """All animation takes onto `arm`. Returns {state: (action, loop, speed)}."""
+def bake_takes(arm, log=print, states=None):
+    """The animation takes onto `arm`, all of them or only `states`. Returns {state: (action, loop, speed)}."""
     out = {}
     for state, (fn, loop, speed) in AUTHORED.items():
+        if states is not None and state not in states:
+            continue
         act = RT.pose_action(arm, f"A_Anime_{state}", fn(arm))
-        if state in ("Walk", "Run"):
-            metrics = GAIT.validate(arm, act, GAIT.WALK if state == "Walk" else GAIT.RUN, log)
+        if state in GAITS:
+            metrics = GAIT.validate(arm, act, GAITS[state], log)
             speed = metrics["speed"] * 100.0
         elif state in STANDING:
             GAIT.validate_standing(arm, act, state, log, loop=loop)
@@ -384,10 +391,11 @@ def stance_state(cid):
     return f"Idle_{key_name(cid)}"
 
 
-def _export_takes(arm, group, out_dir, log, stances=None):
-    """stances: {cid: gait.STANCES name} of the group's members that stand their own way."""
+def _export_takes(arm, group, out_dir, log, stances=None, states=None):
+    """stances: {cid: gait.STANCES name} of the group's members that stand their own way.
+    states: only these shared takes (build_takes); None exports all of them."""
     scene = bpy.context.scene
-    takes = bake_takes(arm, log)
+    takes = bake_takes(arm, log, states)
     names = {}
     for cid, stance in sorted((stances or {}).items()):
         act = RT.pose_action(arm, f"A_Anime_{stance_state(cid)}", GAIT.idle_keys(arm, stance))
@@ -405,14 +413,43 @@ def _export_takes(arm, group, out_dir, log, stances=None):
                         deform_only=False)
         entry = dict(name=name, file=f"{OUT_REL}/{name}.fbx", loop=loop,
                      seconds=round((f1 - f0) / scene.render.fps, 3))
-        if state in ("Walk", "Run"):
+        if state in GAITS:
             entry["speed"] = round(speed, 1)
         anims[state] = entry
     scene.render.fps = GAIT.FPS
     RT._assign(arm, None)
-    log(f"  anime: {group}: {len(takes)} takes, walk {anims.get('Walk', {}).get('speed')} cm/s, "
-        f"run {anims.get('Run', {}).get('speed')} cm/s")
+    speeds = ", ".join(f"{s.lower()} {anims[s]['speed']} cm/s" for s in GAITS if s in anims)
+    log(f"  anime: {group}: {len(takes)} takes" + (f", {speeds}" if speeds else ""))
     return anims
+
+
+def build_takes(states, log=print, out_dir=None, publish=True):
+    """Bake and export only the named shared takes, for every skeleton group in cast.json, and add them to it.
+
+    The full stage builds every character first, because the shared skeleton is the union of their bones. The duel
+    disk of a group is exported on that same union armature, so its file already holds the skeleton the takes need
+    and no mesh has to be rebuilt or re-exported. Returns {group: anims}."""
+    from .. import blend, thirdparty as TP
+    unknown = [s for s in states if s not in AUTHORED]
+    if unknown:
+        raise ValueError(f"unknown take(s) {unknown}; known: {sorted(AUTHORED)}")
+    cast_path = os.path.join(C.OUT_DATA, "cast.json")
+    out_dir = out_dir or os.path.join(C.OUT_DIR, OUT_REL)
+    made = {}
+    for group, g in jsonio.read_json(cast_path)["groups"].items():
+        blend.reset_scene()
+        objs = TP.import_file(os.path.join(C.OUT_DIR, *g["duel_disk"]["file"].split("/")))
+        arm = next(o for o in objs if o.type == "ARMATURE")
+        made[group] = _export_takes(arm, group, out_dir, log, states=states)
+    if publish:
+        # read again: the export takes a while and another stage may have rewritten the manifest meanwhile
+        info = jsonio.read_json(cast_path)
+        for group, anims in made.items():
+            merged = {**info["groups"][group]["anims"], **anims}
+            shared = [s for s in AUTHORED if s in merged]        # the order the full stage writes
+            info["groups"][group]["anims"] = {s: merged[s] for s in shared + [s for s in merged if s not in AUTHORED]}
+        jsonio.write_json(cast_path, info, indent=1)
+    return made
 
 
 def _disk_bones(arm):

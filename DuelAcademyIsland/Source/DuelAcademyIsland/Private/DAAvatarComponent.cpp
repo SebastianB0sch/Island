@@ -109,7 +109,7 @@ bool UDAAvatarComponent::SetupCast()
 	{
 		return false;
 	}
-	for (const TCHAR* State : { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Jump"), TEXT("Fall"), TEXT("Land"), TEXT("Swim"),
+	for (const TCHAR* State : { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Sprint"), TEXT("Jump"), TEXT("Fall"), TEXT("Land"), TEXT("Swim"),
 		TEXT("Tread"), TEXT("Wave"), TEXT("Duel"), TEXT("Sit"), TEXT("Yes"), TEXT("No"), TEXT("Clap"), TEXT("Interact"), TEXT("Talk"),
 		TEXT("Fidget1"), TEXT("Fidget2"), TEXT("Ride") })
 	{
@@ -122,6 +122,10 @@ bool UDAAvatarComponent::SetupCast()
 	FString CastName = Mesh->GetName();
 	if (CastName.RemoveFromStart(TEXT("SK_Anime_")))
 	{
+		if (!IdleOverride.IsEmpty() && LoadCharacterAsset<UAnimSequence>(FString::Printf(TEXT("A_Anime_%s_Idle"), *IdleOverride)))
+		{
+			CastName = IdleOverride;
+		}
 		if (UAnimSequence* Stance = LoadCharacterAsset<UAnimSequence>(FString::Printf(TEXT("A_Anime_%s_Idle"), *CastName)))
 		{
 			Anims.Add(FName(TEXT("Idle")), Stance);
@@ -134,7 +138,7 @@ bool UDAAvatarComponent::SetupCast()
 	}
 	FinishSkeletal(Mesh);
 	bAnimeCast = true;
-	// Native phase-synced locomotion graph (Idle/Walk/Run + crossfaded actions) on the cast skeleton.
+	// Native phase-synced locomotion graph (Idle/Walk/Run/Sprint + crossfaded actions) on the cast skeleton.
 	SkelComp->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	SkelComp->SetAnimInstanceClass(UDAAvatarAnimInstance::StaticClass());
 	if (!SkelComp->GetAnimInstance())
@@ -144,7 +148,7 @@ bool UDAAvatarComponent::SetupCast()
 	if (UDAAvatarAnimInstance* Inst = Cast<UDAAvatarAnimInstance>(SkelComp->GetAnimInstance()))
 	{
 		// Reference ground speeds of the gait takes (cm/s, before BodyScale).
-		Inst->Configure(Anims, WalkAnimSpeed * BodyScale, RunAnimSpeed * BodyScale);
+		Inst->Configure(Anims, WalkAnimSpeed * BodyScale, RunAnimSpeed * BodyScale, SprintAnimSpeed * BodyScale);
 	}
 	else
 	{
@@ -197,7 +201,7 @@ bool UDAAvatarComponent::SetupSkeletal()
 	RunAnimSpeed = 600.f;
 	if (RunThreshold <= 0.f)
 	{
-		RunThreshold = 300.f;   // the player walks at 150, sprints at 420
+		RunThreshold = 300.f;   // the player walks at 150, jogs at 400
 	}
 	return true;
 }
@@ -484,7 +488,18 @@ void UDAAvatarComponent::TickSkeletal(float DeltaTime, float GroundSpeed, bool b
 	float StairLift = 0.f;
 	if (bAnimeCast)
 	{
-		StairLift = StairEase.Update(GetComponentLocation().Z, GroundSpeed, !bInAir && Land01 > 0.9f, DeltaTime)
+		// (how steep the floor is tells a hill from a stair: at a sprint a frame covers as much ground as a tread)
+		float FloorTan = 1.f;
+		const ACharacter* Walker = Cast<ACharacter>(GetOwner());
+		if (const UCharacterMovementComponent* Move = Walker ? Walker->GetCharacterMovement() : nullptr)
+		{
+			const double Up = Move->CurrentFloor.HitResult.ImpactNormal.Z;
+			if (Move->CurrentFloor.bBlockingHit && Up > 0.5)
+			{
+				FloorTan = static_cast<float>(FMath::Sqrt(FMath::Max(0.0, 1.0 - Up * Up)) / Up);
+			}
+		}
+		StairLift = StairEase.Update(GetComponentLocation().Z, GroundSpeed, !bInAir && Land01 > 0.9f, DeltaTime, FloorTan)
 			/ FMath::Max(static_cast<float>(GetComponentScale().Z), 0.05f);
 	}
 	const bool bStands = !bInAir && Land01 > 0.9f;

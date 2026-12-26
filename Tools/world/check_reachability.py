@@ -4,6 +4,7 @@
 Pure Python + numpy (no Blender, no Unreal).  It reads what the editor build imports:
 
   * SourceAssets/Data/layout.json + assets.json   placements, collision flags, doors, NPCs, zones
+    with SourceAssets/Data/dressing.json merged in  (duel_academy/dressing.py, as the editor build does)
   * SourceAssets/Meshes/**/*.fbx                   the exported collision geometry itself
         - location / terrain / road meshes: every triangle (Unreal uses complex-as-simple for them)
         - furniture blocker meshes (hidden, collision only)
@@ -24,6 +25,9 @@ member).  Checked per location:
              reach is an unreachable room (FAIL unless listed in reachability_accept.json)
   marks      NPC markers and their wander points, fast-travel arrivals, interactables, story anchors,
              schedule spawns and portal triggers stand on reachable floor
+
+A location without collision geometry of its own (the lake) has no doors or storeys; its marks are checked on the
+open terrain round them.
 
     python Tools/world/check_reachability.py                # everything
     python Tools/world/check_reachability.py slifer ra      # selected locations / cells
@@ -52,9 +56,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "DuelAcademyIsland" / "Content" / "Python"))
 
 import fbx_lite  # noqa: E402
 import navgrid  # noqa: E402
+from duel_academy import dressing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "DuelAcademyIsland" / "SourceAssets"
@@ -67,6 +73,8 @@ NPC_RADIUS = 0.36
 DOOR_MARGIN = 0.02            # clear width / height a door must leave beyond the capsule (m)
 OUTDOOR_GROUPS = {"terrain", "roads", "water", "paths"}
 MARGIN = 4.0                  # metres of surroundings kept round a location
+OPEN_MARGIN = 15.0            # ... and round the marks of one without buildings (the lake): room for the way round
+OPEN_HEIGHT = 30.0            # ... and above / below them: the ground between two marks may dip and climb
 MIN_ROOM_AREA = 4.0           # m2 of standable floor before an unreached space counts as a room (2 x 2 m)
 MIN_ROOM_WIDTH = 0.5          # m: mean width of the capsule-centre area (area / longest side); under it: a strip
 ROOM_WALLED = 0.7             # ... and this share of its rim must be wall (the rest: drops) to be a room
@@ -100,10 +108,13 @@ def rot_z(points, yaw_deg):
 
 # --------------------------------------------------------------------------- world model
 class World:
-    def __init__(self, src=SRC, world=WORLD):
+    def __init__(self, src=SRC, world=WORLD, dressed=True):
+        """dressed: with the overlay of Tools/dress_island.py (which itself places it on the bare layout)."""
         self.src = Path(src)
         self.layout = json.loads((self.src / "Data" / "layout.json").read_text(encoding="utf-8"))
         self.assets = {a["name"]: a for a in json.loads((self.src / "Data" / "assets.json").read_text(encoding="utf-8"))}
+        if dressed:
+            self.layout = dressing.merge(self.layout, dressing.load(self.src / "Data"), self.assets)
         self.world = {}
         for name in ("interiors", "portals", "anchors", "spawns"):
             path = Path(world) / f"{name}.json"
@@ -498,13 +509,43 @@ def storeys(field, mask):
     return out
 
 
+def location_groups(world):
+    """Every location to audit: the groups with collision geometry, then the zones without any (the lake is
+    lily pads and water: its marks stand on the open terrain)."""
+    groups = [e.get("group") for e in world.statics]
+    groups += [z["id"] for z in world.layout["zones"] if not z.get("parent")]
+    return [g for g in dict.fromkeys(groups) if g and g not in OUTDOOR_GROUPS and g != "interiors"]
+
+
+def mark_positions(world, group):
+    """Pipeline positions of the marks of a location: arrivals, NPCs with their walks, interactables, anchors and
+    portal entrances."""
+    zones = [z for z in world.layout["zones"] if group in (z["id"], z.get("parent"))]
+    npcs = [n for n in world.layout["npcs"] if n.get("group") == group]
+    out = [z["spawn"]["loc"] for z in zones]
+    out += [p for n in npcs for p in [n["loc"]] + (n.get("points") or [])]
+    out += [i["loc"] for i in world.layout["interacts"] if i.get("group") == group]
+    out += [a["position_ue"] for a in world.world["anchors"].get("anchors", [])
+            if a.get("zone_id") == group and not a.get("interior_id") and a.get("kind") not in ("camera", "prop")]
+    out += [p["location_ue"] for p in world.world["portals"].get("portals", [])
+            if p.get("zone_id") == group and p.get("role") == "entrance"]
+    return np.array([from_ue(p) for p in out])
+
+
 def audit_location(world, group, cell, log, accept):
     statics = [e for e in world.statics if e.get("group") == group]
-    if not statics:
-        return None
-    lo = np.min([world.static_bounds(e)[0] for e in statics], axis=0) - MARGIN
-    hi = np.max([world.static_bounds(e)[1] for e in statics], axis=0) + MARGIN
     zone = next((z for z in world.layout["zones"] if z["id"] == group), None)
+    if statics:
+        origin_e = statics[0]
+        lo = np.min([world.static_bounds(e)[0] for e in statics], axis=0) - MARGIN
+        hi = np.max([world.static_bounds(e)[1] for e in statics], axis=0) + MARGIN
+    elif zone:
+        origin_e = dict(pos=from_ue(zone["center"]), yaw_b=-float(zone.get("yaw", 0.0)))
+        marks = mark_positions(world, group)
+        lo = marks.min(0) - [OPEN_MARGIN, OPEN_MARGIN, OPEN_HEIGHT]
+        hi = marks.max(0) + [OPEN_MARGIN, OPEN_MARGIN, OPEN_HEIGHT]
+    else:
+        return None
     spawn = from_ue(zone["spawn"]["loc"]) if zone else None
     if spawn is not None:
         lo[:2] = np.minimum(lo[:2], spawn[:2] - MARGIN)
@@ -532,7 +573,6 @@ def audit_location(world, group, cell, log, accept):
     n_fine = refine(reg)
     if n_fine:
         line(f"info  {n_fine} narrow spots decided on the {FINE_CELL * 100:.1f} cm grid")
-    origin_e = statics[0]
 
     def loc_local(p):
         return rot_z(np.asarray(p) - origin_e["pos"], -origin_e["yaw_b"])
@@ -813,11 +853,7 @@ def main(argv=None):
         print(f"check_reachability: {e}", file=sys.stderr)
         return 2
     accept = json.loads(ACCEPT.read_text(encoding="utf-8")) if ACCEPT.exists() else {}
-    groups = []
-    for e in world.statics:
-        g = e.get("group")
-        if g and g not in OUTDOOR_GROUPS and g != "interiors" and g not in groups:
-            groups.append(g)
+    groups = location_groups(world)
     cells = [] if args.no_cells else world.world["interiors"].get("cells", [])
     known = set(groups) | {c["id"] for c in cells}
     unknown = [n for n in args.names if n not in known]

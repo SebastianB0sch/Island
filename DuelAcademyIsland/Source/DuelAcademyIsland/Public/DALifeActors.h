@@ -54,7 +54,9 @@ enum class EDABirdKind : uint8
 	/** Sea gulls: big, white, long glides between a few lazy wing beats. */
 	Gull,
 	/** Small brown songbirds: quick wing beats, tight restless loops. */
-	Songbird
+	Songbird,
+	/** Butterflies: broad wings, a fluttering knee-high flight over a flower bed, gone at night. */
+	Butterfly
 };
 
 /**
@@ -88,7 +90,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	float Height = 2500.f;
 
-	/** Flight speed in cm/s; <= 0 = the kind's own (gulls 900, songbirds 700). */
+	/** Flight speed in cm/s; <= 0 = the kind's own (gulls 900, songbirds 700, butterflies 120). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	float Speed = 0.f;
 
@@ -129,4 +131,9 @@ private:
 	float WingSpan = 55.f;
 	float FlapRate = 3.f;
 	float GlideShare = 0.6f;
+	/** Half the arc of a wing beat (degrees) and the wing's width front to back, in body lengths. */
+	float FlapAngle = 36.f;
+	float WingChord = 0.42f;
+	/** Height (cm) of the quick up and down of a fluttering flight; 0 = a steady bird. */
+	float Flutter = 0.f;
 };

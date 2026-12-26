@@ -155,6 +155,17 @@ class FreshnessTests(unittest.TestCase):
                                                  "DuelAcademyIsland.umap").resolve())
             self.assertIn("layout.json", map_issue.reason)
 
+    def test_new_fab_tables_make_the_map_stale(self) -> None:
+        # the swap happens while the level is placed: an edited table with the old map is an old island
+        for relative in ("Tools/dai/fab_props.py", "DuelAcademyIsland/Content/Python/duel_academy/fab_materials.py"):
+            with tempfile.TemporaryDirectory() as tmp:
+                project = make_project(Path(tmp))
+                set_times(project, 1_700_000_000, 1_700_001_000)
+                table = write_file(Path(tmp) / relative)
+                os.utime(table, (1_700_002_000, 1_700_002_000))
+                issues = build_freshness.check_content(project)
+                self.assertEqual([issue.output.name for issue in issues], ["DuelAcademyIsland.umap"], relative)
+
     def test_cli_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = make_project(Path(tmp))

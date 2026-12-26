@@ -228,15 +228,16 @@ void ADAEmitter::BeginPlay()
 	switch (Kind)
 	{
 	case EDAEmitterKind::Smoke:
-		Count = 26; Lifetime = 13.f; Rise = 1150.f * S; Spread = 260.f * S; BaseSize = 1.1f * S; MaxOpacity = 0.55f;
+		Count = 26; Lifetime = 13.f; Rise = 1150.f * S; Spread = 260.f * S; BaseSize = 1.1f * S; MaxOpacity = 0.85f;
 		Color = FLinearColor(0.22f, 0.21f, 0.21f);
 		break;
 	case EDAEmitterKind::Mist:
-		Count = 14; Lifetime = 5.5f; Rise = 70.f * S; Spread = 240.f * S; BaseSize = 1.0f * S; MaxOpacity = 0.22f;
+		Count = 14; Lifetime = 5.5f; Rise = 70.f * S; Spread = 240.f * S; BaseSize = 1.0f * S; MaxOpacity = 0.38f;
 		break;
 	case EDAEmitterKind::Sparks:
 		Count = 20; Lifetime = 1.6f; Rise = 500.f * S; Spread = 120.f * S; BaseSize = 0.08f * S; MaxOpacity = 1.f;
 		Color = FLinearColor(1.f, 0.45f, 0.1f);
+		Glow = 25.f;   // embers: less than a firefly, enough to read against the hearth at dusk
 		break;
 	case EDAEmitterKind::Spray:
 		// Rise = hop height, Spread = how far a droplet flies out; Lifetime is only the scale of the
@@ -275,11 +276,13 @@ void ADAEmitter::BeginPlay()
 		break;
 	case EDAEmitterKind::Steam:
 	default:
-		Count = 12; Lifetime = 3.5f; Rise = 360.f * S; Spread = 55.f * S; BaseSize = 0.45f * S; MaxOpacity = 0.33f;
+		Count = 12; Lifetime = 3.5f; Rise = 360.f * S; Spread = 55.f * S; BaseSize = 0.45f * S; MaxOpacity = 0.6f;
 		break;
 	}
 	UMaterialInterface* Base = Material.Get();
-	if (!Base && (Kind == EDAEmitterKind::Spray || Kind == EDAEmitterKind::Jet || Kind == EDAEmitterKind::Fireflies))
+	// Sparks too: the smoke material barely glows, and its depth fade of 3 m would wipe out embers over a hearth.
+	if (!Base && (Kind == EDAEmitterKind::Spray || Kind == EDAEmitterKind::Jet || Kind == EDAEmitterKind::Fireflies
+		|| Kind == EDAEmitterKind::Sparks))
 	{
 		Base = LoadObject<UMaterialInterface>(nullptr, DuelAcademy::SprayMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
@@ -476,13 +479,14 @@ void ADAEmitter::Tick(float DeltaSeconds)
 	{
 		CheckTimer = 0.5f;
 		bVisibleToPlayer = true;
-		if (Kind != EDAEmitterKind::Smoke)
+		// The volcano's plumes (scale > 1) are landmarks and never pause; a chimney or a campfire may.
+		if (Kind != EDAEmitterKind::Smoke || EffectScale < 1.f)
 		{
 			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 			const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 			// droplets and fireflies are specks: nobody sees them past ~80 m (a jet's stream a little further)
 			const float Range = Kind == EDAEmitterKind::Spray || Kind == EDAEmitterKind::Fireflies ? 8000.f
-				: Kind == EDAEmitterKind::Jet ? 12000.f : 25000.f;
+				: Kind == EDAEmitterKind::Jet || Kind == EDAEmitterKind::Sparks ? 12000.f : 25000.f;
 			bVisibleToPlayer = !Pawn || FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) < Range * FMath::Max(EffectScale, 1.f);
 		}
 	}

@@ -22,7 +22,7 @@ struct FDARiderIKTargets;
  *  2. the curated CC0 student (SK_Student + A_Student_* sequences);
  *  3. the procedural SM_Avatar_* part meshes animated in code - no assets required.
  * Skeletal avatars are driven from the owner's velocity. The anime cast uses the native
- * DAAvatarAnimInstance (phase-synced idle/walk/run blend + crossfaded actions); SK_Student uses
+ * DAAvatarAnimInstance (phase-synced idle/walk/run/sprint blend + crossfaded actions); SK_Student uses
  * single-node playback.
  *
  * Attach it at the bottom of the capsule; it faces the owner's +X.
@@ -102,13 +102,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	FString AnimGroup = TEXT("VroidC");
 
+	/** Stand like another member of the same skeleton group: the <Name> of its A_Anime_<Name>_Idle. Generic students have
+	 *  no stance of their own and would otherwise all breathe the one idle of their group. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
+	FString IdleOverride;
+
 	/** Recolour the cast mesh's "JacketTint" slots by dorm and "HairTint" slots with HairColor (generic
 	 *  students); named characters keep their own colours. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	bool bDormTint = true;
 
-	/** Ground speed (cm/s) at which the walk / run takes play at rate 1 (no foot sliding). The defaults fit
-	 *  the procedural gait takes (1.50 m/s walk, 4.20 m/s run). The
+	/** Ground speed (cm/s) at which the walk / run / sprint takes play at rate 1 (no foot sliding). The
+	 *  defaults fit the procedural gait takes (1.50 m/s walk, 4.20 m/s run, 6.50 m/s sprint). The
 	 *  SK_Student fallback switches to the speeds its import normalises its clips to (RateScale, measured
 	 *  per rig by Tools/dai/character.py). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
@@ -117,8 +122,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	float RunAnimSpeed = 420.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
+	float SprintAnimSpeed = 650.f;
+
 	/** Above this ground speed (cm/s) the single-node SK_Student fallback runs instead of walking; 0 =
-	 *  halfway between WalkAnimSpeed and RunAnimSpeed plus 60. The anime cast blends Walk and Run by
+	 *  halfway between WalkAnimSpeed and RunAnimSpeed plus 60. The anime cast blends its gaits by
 	 *  speed and ignores this. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy")
 	float RunThreshold = 0.f;

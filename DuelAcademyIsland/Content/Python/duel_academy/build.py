@@ -7,12 +7,13 @@ Duel Academy Island - one-click editor build.
     Command line:    UnrealEditor-Cmd DuelAcademyIsland.uproject -ExecutePythonScript="<project>/Content/Python/build_island_cli.py"
 """
 
+import os
 import time
 
 import unreal
 
 from . import common as C
-from . import importer, level, materials
+from . import dressing, importer, level, materials
 
 
 def _axis_check(layout, meshes):
@@ -48,6 +49,13 @@ def build_island(import_assets=True, interactive=True, prune_cast=True):
                                              "SourceAssets/Data/layout.json was not found.\n"
                                              "Run  python Tools/build_island.py  first (see README).",
                                              unreal.AppMsgType.OK)
+        return False
+    try:
+        # everything placed on top of the generated layout (Tools/dress_island.py); no file = nothing extra
+        extra = dressing.load(os.path.dirname(C.data_path(dressing.FILE)))
+        layout = dressing.merge(layout, extra, {e["name"] for e in manifest})
+    except Exception as e:  # noqa: BLE001
+        C.error(f"SourceAssets/Data/{dressing.FILE} does not fit the layout - run Tools/dress_island.py ({e})")
         return False
 
     if C.native_class("DAIslandManager") is None:

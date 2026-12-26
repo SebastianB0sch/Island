@@ -1,4 +1,4 @@
-"""Apply layout.json / spawns.json NPC data to the existing island level.
+"""Apply layout.json / dressing.json / spawns.json NPC data to the existing island level.
 
 This is a fast alternative to a full Build Island pass when only NPC appearance,
 names, dialogue or count changed.  Run it with the editor:
@@ -14,11 +14,18 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 
 import unreal
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYOUT = os.path.join(REPO, "DuelAcademyIsland", "SourceAssets", "Data", "layout.json")
+sys.path.insert(0, os.path.join(REPO, "DuelAcademyIsland", "Content", "Python"))
+
+from duel_academy import dressing  # noqa: E402
+
+DATA = os.path.join(REPO, "DuelAcademyIsland", "SourceAssets", "Data")
+LAYOUT = os.path.join(DATA, "layout.json")
+ASSETS = os.path.join(DATA, "assets.json")
 CAST = os.path.join(REPO, "DuelAcademyIsland", "SourceAssets", "Data", "cast.json")
 SPAWNS = os.path.join(REPO, "DuelAcademyIsland", "Content", "Data", "World", "spawns.json")
 MAP = "/Game/DuelAcademy/Maps/DuelAcademyIsland"
@@ -61,9 +68,10 @@ def apply_npc(actor, entry, cast):
         set_if(actor, "override_hair_color", True)
     else:
         set_if(actor, "override_hair_color", False)
+    # the same rule as level.py: an empty list means "stands still", only a missing one lets the NPC roam
     points = entry.get("points") or []
     set_if(actor, "wander_points", [unreal.Vector(*p) for p in points])
-    set_if(actor, "wander_points_only", bool(points))
+    set_if(actor, "wander_points_only", "points" in entry)
 
 
 def apply_spawn_point(actor, spawn, cast):
@@ -90,7 +98,8 @@ def main() -> int:
         unreal.log_error(f"apply_world_npc_data: FAIL could not load {MAP}")
         return 1
 
-    layout = load(LAYOUT)
+    # with the people the dressing overlay adds: anyone not listed here is removed as stale below
+    layout = dressing.merge(load(LAYOUT), dressing.load(DATA), {a["name"] for a in load(ASSETS)})
     cast = load(CAST).get("meshes", {})
     spawns = load(SPAWNS).get("spawns", [])
     by_label = {label_for(n["name"]): n for n in layout.get("npcs", []) if n.get("name")}

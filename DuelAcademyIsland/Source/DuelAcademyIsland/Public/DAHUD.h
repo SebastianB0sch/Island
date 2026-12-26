@@ -208,7 +208,7 @@ private:
 	bool bHelpOpen = false;
 	bool bTitleWasShown = false;
 	bool bLocomotionTest = false;
-	bool bLocomotionSprint = false;
+	FString LocomotionGait;
 	float LocomotionTestStart = 0.f;
 	TWeakObjectPtr<ADALocationVolume> MapSelected;
 	float UIScale = 1.f;

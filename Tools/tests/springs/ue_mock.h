@@ -58,6 +58,9 @@ struct FVector {
   FVector& operator+=(const FVector& o) { X += o.X; Y += o.Y; Z += o.Z; return *this; }
   double Size() const { return std::sqrt(X * X + Y * Y + Z * Z); }
   double SizeSquared() const { return X * X + Y * Y + Z * Z; }
+  double SizeSquared2D() const { return X * X + Y * Y; }
+  double Size2D() const { return std::sqrt(X * X + Y * Y); }
+  struct FRotator Rotation() const;      // (only where engine.h defines FRotator)
   FVector GetSafeNormal() const { double s = Size(); return s < 1e-8 ? FVector() : *this / s; }
   bool IsNearlyZero() const { return SizeSquared() < 1e-8; }
   bool IsZero() const { return X == 0 && Y == 0 && Z == 0; }

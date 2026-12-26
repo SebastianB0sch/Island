@@ -1111,6 +1111,16 @@ class Terrain:
         save_npy(os.path.join(C.CACHE_DIR, "forest.npy"), self.forest)
         save_npy(os.path.join(C.CACHE_DIR, "slope.npy"), self.slope)
         occ = np.clip(self.path_paved_lr + self.path_dirt_lr, 0, 1)
+        # ... and the last stretches to a door (config.PATH_EXTENSIONS), which no path sample covers: a boulder
+        # stood in the middle of the Academy's east road
+        from . import strips
+        for p in self.paths:
+            ext = p.get("extend") or {}
+            if ext.get("start") or ext.get("end"):
+                line = [tuple(q[:2]) for q in p["samples"]]
+                line = strips.round_joints(*strips.extended_line(line, ext), strips.ROAD_JOINT_RADIUS)
+                dist, _ = polyline_distance(self.X, self.Y, line, p["width"] / 2.0 + 4.0)
+                occ = np.maximum(occ, (np.where(np.isfinite(dist), dist, 1e9) < p["width"] / 2.0 + 1.5).astype(occ.dtype))
         occ = ndimage.maximum_filter(occ, size=3)
         for key, (w, inner) in self.pad_masks.items():
             occ = np.maximum(occ, inner)

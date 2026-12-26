@@ -580,7 +580,8 @@ FDAWaterInfo ADAIslandManager::QueryWater(const FVector& WorldLocation, bool bWi
 		Info.StillZ = Info.SurfaceZ = static_cast<float>(Hit.SurfaceZ);
 		return Info;
 	}
-	const bool bLake = IsInLake(WorldLocation, 1.1f);
+	// the terrain's shoreline noise (terrain.py) carries the lake up to about 1.2 radii out
+	const bool bLake = IsInLake(WorldLocation, 1.2f);
 	Info.Body = bLake ? EDAWaterBody::Lake : EDAWaterBody::Sea;
 	Info.StillZ = Info.SurfaceZ = bLake ? LakeLevel : SeaLevel;
 	if (!bWithWaves)

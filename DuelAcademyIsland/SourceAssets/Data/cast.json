@@ -25,6 +25,13 @@
      "seconds": 0.733,
      "speed": 420.2
     },
+    "Sprint": {
+     "name": "A_Anime_VroidC_Sprint",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidC_Sprint.fbx",
+     "loop": true,
+     "seconds": 0.617,
+     "speed": 650.3
+    },
     "Jump": {
      "name": "A_Anime_VroidC_Jump",
      "file": "Meshes/Characters/Anime/A_Anime_VroidC_Jump.fbx",
@@ -210,6 +217,13 @@
      "seconds": 0.7,
      "speed": 420.3
     },
+    "Sprint": {
+     "name": "A_Anime_VroidA_Sprint",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidA_Sprint.fbx",
+     "loop": true,
+     "seconds": 0.583,
+     "speed": 650.3
+    },
     "Jump": {
      "name": "A_Anime_VroidA_Jump",
      "file": "Meshes/Characters/Anime/A_Anime_VroidA_Jump.fbx",
@@ -364,6 +378,13 @@
      "loop": true,
      "seconds": 0.683,
      "speed": 420.2
+    },
+    "Sprint": {
+     "name": "A_Anime_VroidB_Sprint",
+     "file": "Meshes/Characters/Anime/A_Anime_VroidB_Sprint.fbx",
+     "loop": true,
+     "seconds": 0.567,
+     "speed": 650.2
     },
     "Jump": {
      "name": "A_Anime_VroidB_Jump",

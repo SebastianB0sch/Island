@@ -107,7 +107,7 @@
   "WaterNormal": {
    "patch": {"axes": "xy"},
    "normal": "3dtextures/Water_001/Water_001_NORM.jpg",
-   "normal_gl": true
+   "normal_gl": false
   },
   "Leaves": {
    "albedo": "sweethome3d/hedge/original/hedge-displacement-texture.jpg",

@@ -35,7 +35,7 @@ struct FDAMovementAudioParams
 {
 	/** Horizontal ground speed, cm/s. */
 	float Speed = 0.f;
-	/** Speed normalised against a sprint, 0..1. */
+	/** Effort of the speed, 0..1 (EffortFor; 1 = a full sprint). */
 	float Speed01 = 0.f;
 	/** Locomotion contact phase, 0..1 (0 and 0.5 are the foot plants). */
 	float Phase = 0.f;
@@ -101,6 +101,9 @@ public:
 
 	/** Human cadence model used when the avatar cannot report a phase (cycles/s). */
 	static float EstimateCadence(float Speed);
+
+	/** How hard a ground speed is on the body, 0..1 (1 = a full sprint): drives footfall weight, cloth and breath. */
+	static float EffortFor(float Speed);
 
 	/** Surface of the last footstep (debug / harnesses). */
 	UFUNCTION(BlueprintPure, Category = "Duel Academy|Audio")

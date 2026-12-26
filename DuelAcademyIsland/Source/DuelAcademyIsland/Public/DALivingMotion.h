@@ -87,6 +87,7 @@ namespace DALiving
 		struct FFoot
 		{
 			EFoot State = EFoot::Free;
+			bool bTorn = false;                   // let go before the take lifts it: not planted again in this contact
 			FVector At = FVector::ZeroVector;     // shown ball position (world, XY)
 			double Yaw = 0.0;                     // shown heading (world, degrees)
 			FVector Speed = FVector::ZeroVector;  // of the shown ball (world, cm/s)
@@ -176,7 +177,7 @@ namespace DALiving
 			}
 			const float Rate = static_cast<float>(DeltaDeg(LastYaw, BodyYaw)) / Dt;
 			const double BodySpeed = (Origin - LastOrigin).Size() / Dt;
-			TurnRate += (FMath::Clamp(Rate, -400.f, 400.f) - TurnRate) * Ease(18.f, Dt);
+			TurnRate += (FMath::Clamp(Rate, -540.f, 540.f) - TurnRate) * Ease(18.f, Dt);
 			LastYaw = BodyYaw;
 			LastOrigin = Origin;
 			SettleTimer = FMath::Max(0.f, SettleTimer - Dt);
@@ -212,12 +213,15 @@ namespace DALiving
 				}
 				else if (F.State == EFoot::Stepping || !bDown)
 				{
+					// (a turn sweeps the take's foot away while it is still on the floor)
+					F.bTorn = F.bTorn || (F.State == EFoot::Planted && In.bContact[i]);
 					F.State = EFoot::Free;
 				}
-				else if (F.State == EFoot::Free)
+				else if (F.State == EFoot::Free && !F.bTorn)
 				{
 					F.State = EFoot::Planted;
 				}
+				F.bTorn = F.bTorn && In.bContact[i] && !In.bStanding;
 			}
 			bWasGrounded = In.bGrounded;
 			if (In.bGrounded && In.bStanding && !IsStepping())
@@ -288,7 +292,7 @@ namespace DALiving
 					{
 						Want = Clearance((To - F.At).Size() / Dt, In.Ball[i].Z, Unit);
 					}
-					Damp(F.Lift, F.LiftSpeed, Want, 0.028f, Dt);
+					Damp(F.Lift, F.LiftSpeed, Want, F.bTorn ? 0.012f : 0.028f, Dt);
 					F.At = To;
 					F.Yaw = Yaw[i] + RestTurn;
 				}
@@ -303,7 +307,10 @@ namespace DALiving
 					const double Size = Shift.Size();
 					// a limit the shown foot already exceeds (a stop in mid-turn) is eased back, never snapped
 					const double Allowed = FMath::Max(MaxShift, F.Shift.Size() - 60.0 * Unit * Dt);
-					if (Size > Allowed)
+					// Turning about at a run, the body leaves the shoe behind faster than any stride: it comes off the floor
+					// from where it stands and is set down anew, instead of being dragged along at the end of the leg.
+					F.bTorn = !In.bStanding && BodySpeed > 240.0 * Unit && Size > MaxShift;
+					if (Size > Allowed && !F.bTorn)
 					{
 						Shift = Shift * (Allowed / Size);
 					}
@@ -315,10 +322,15 @@ namespace DALiving
 					F.ShiftSpeed = (Shift - F.Shift) / Dt;
 					F.TurnSpeed = FMath::Clamp(DeltaDeg(F.Turn, Turn) / Dt, -400.0, 400.0);
 					const double Fast = F.ShiftSpeed.Size();
-					if (Fast > 500.0 * Unit)
+					const double Limit = FMath::Max(500.0 * Unit, 1.6 * BodySpeed);
+					if (Fast > Limit)
 					{
-						F.ShiftSpeed = F.ShiftSpeed * (500.0 * Unit / Fast);
+						F.ShiftSpeed = F.ShiftSpeed * (Limit / Fast);
 					}
+				}
+				if (F.State == EFoot::Planted && F.bTorn)
+				{
+					F.State = EFoot::Free;
 				}
 				F.At = Ball[i] + Shift;
 				F.Speed = (F.At - Was) / Dt;
@@ -355,31 +367,41 @@ namespace DALiving
 	{
 		float Offset = 0.f;           // cm added to the avatar's height
 		float Speed = 0.f;            // cm/s: a flight of stairs becomes one steady climb
+		float Climb = 0.f;            // cm/s: how fast the last few steps went up or down
 		double LastZ = 0.0;
 		bool bHave = false;
 
-		float Update(double Z, float GroundSpeed, bool bGrounded, float Dt)
+		/** FloorTan: steepness of the ground under the capsule (rise over run). Without it a stair can only be told from a
+		 *  slope by being steeper than any walkable one, and a runner covers so much ground in a frame that none is. */
+		float Update(double Z, float GroundSpeed, bool bGrounded, float Dt, float FloorTan = 1.f)
 		{
+			float Risen = 0.f;
 			if (bHave && bGrounded && Dt > 0.f)
 			{
 				const float Step = static_cast<float>(Z - LastZ);
-				// a walkable slope (up to 45 degrees) is no stair
-				const float Slope = GroundSpeed * Dt * 1.05f + 1.f;
+				// what the slope underfoot accounts for is no stair (nor is anything a walkable slope of 45 degrees could)
+				const float Slope = GroundSpeed * Dt * (FMath::Clamp(FloorTan, 0.f, 1.f) + 0.05f) + 1.f;
 				if (FMath::Abs(Step) > Slope && FMath::Abs(Step) < 55.f)
 				{
 					Offset = FMath::Clamp(Offset - Step, -45.f, 45.f);
+					Risen = Step;
 				}
 			}
 			LastZ = Z;
 			bHave = bGrounded;
 			if (Dt > 0.f)
 			{
-				Damp(Offset, Speed, 0.f, bGrounded ? FMath::Lerp(0.14f, 0.09f, FMath::Clamp(GroundSpeed / 420.f, 0.f, 1.f)) : 0.07f, Dt);
+				// The easing trails a steady climb by its time times the climb: a hand's breadth at a walk, a runner would
+				// go up a flight waist-deep in it. So it aims ahead by most of that while the steps keep coming.
+				Climb = bGrounded ? Climb + (Risen / Dt - Climb) * (1.f - FMath::Exp(-Dt / 0.12f)) : 0.f;
+				const float Time = bGrounded ? FMath::Lerp(0.14f, 0.07f, FMath::Clamp(GroundSpeed / 620.f, 0.f, 1.f)) : 0.07f;
+				Damp(Offset, Speed, 0.6f * Time * Climb, Time, Dt);
 			}
-			if (FMath::Abs(Offset) < 0.02f && FMath::Abs(Speed) < 1.f)
+			if (FMath::Abs(Offset) < 0.02f && FMath::Abs(Speed) < 1.f && FMath::Abs(Climb) < 1.f)
 			{
 				Offset = 0.f;
 				Speed = 0.f;
+				Climb = 0.f;
 			}
 			return Offset;
 		}
@@ -631,13 +653,17 @@ namespace DALiving
 	/** Running makes a character breathe harder; it takes a while to calm down again. */
 	struct FExertion
 	{
+		/** Share of the run's speed that is still easy when there is a sprint above it: a jog at its own pace leaves the
+		 *  breath a little deeper, only sprinting takes it away. */
+		static constexpr float JogShare = 0.65f;
+
 		float Level = 0.f;            // 0 rested .. 1 out of breath
 		float Phase = 0.f;
 
 		/** Extra chest expansion, 0 .. Level, on top of the quiet breathing of the takes. */
-		float Update(float Dt, float Speed, float WalkSpeed, float RunSpeed)
+		float Update(float Dt, float Speed, float EasySpeed, float HardSpeed)
 		{
-			const float Work = Smooth01((Speed - WalkSpeed * 1.2f) / FMath::Max(1.f, RunSpeed - WalkSpeed * 1.2f));
+			const float Work = Smooth01((Speed - EasySpeed * 1.2f) / FMath::Max(1.f, HardSpeed - EasySpeed * 1.2f));
 			Level += (Work - Level) * Ease(Work > Level ? 1.f / 9.f : 1.f / 14.f, Dt);
 			Phase += Dt * FMath::Lerp(0.3f, 0.72f, Level);
 			while (Phase >= 1.f)

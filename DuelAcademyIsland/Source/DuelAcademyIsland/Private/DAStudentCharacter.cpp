@@ -31,12 +31,21 @@ namespace
 {
 	// On-foot movement profile; ApplyMovementProfile swaps these for the bike's and back.
 	const float FootAcceleration = 1000.f;
-	const float FootBrakingDeceleration = 1400.f;
+	// Beyond the jog the last bit of speed builds up more slowly, and the faster the run, the harder the brakes: a walk
+	// ends within a step (about 11 cm), a jog in two (67 cm), a sprint in three (1.35 m).
+	const float FootSprintAcceleration = 650.f;
+	const float FootBrakingDeceleration = 900.f;
+	const float FootSprintBraking = 1800.f;
+	const float FootTurnRate = 540.f;          // (the shoes can follow no faster, DALiving::FFootPlant)
+	const float SwimSprintScale = 1.27f;       // the crawl take speeds up to 1.6x and no further
 	const float FootStepHeight = 45.f;
 	const float FootWalkableSlope = 46.f;
-	const float FootJumpZVelocity = 560.f;
+	const float FootJumpZVelocity = 430.f;     // 94 cm; every route is walkable (Tools/world/check_reachability.py)
 	const float FootAirControl = 0.4f;
 	const float BaseFieldOfView = 75.f;
+	const float SprintFieldOfView = 5.f;       // added at a full sprint, with a little more boom
+	const float SprintBoomShare = 0.06f;
+	const float IndoorPaceDelay = 0.6f;        // s under a roof before the pace drops to a walk
 	const FVector AvatarOnFoot(0.0, 0.0, -92.0);
 }
 
@@ -52,13 +61,17 @@ ADAStudentCharacter::ADAStudentCharacter()
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
-	Move->RotationRate = FRotator(0.f, 420.f, 0.f);
-	Move->MaxWalkSpeed = WalkSpeed;
+	Move->RotationRate = FRotator(0.f, FootTurnRate, 0.f);
+	Move->MaxWalkSpeed = JogSpeed;
 	Move->MinAnalogWalkSpeed = 40.f;
 	Move->MaxAcceleration = FootAcceleration;
 	Move->JumpZVelocity = FootJumpZVelocity;
 	Move->AirControl = FootAirControl;
 	Move->BrakingDecelerationWalking = FootBrakingDeceleration;
+	// The ground friction (which carries the turns) would stop a run dead within a tenth of a second: braking is the
+	// deceleration alone, so a halt takes the steps it takes.
+	Move->bUseSeparateBrakingFriction = true;
+	Move->BrakingFriction = 0.f;
 	Move->BrakingDecelerationFalling = 600.f;
 	Move->MaxStepHeight = FootStepHeight;
 	Move->SetWalkableFloorAngle(FootWalkableSlope);
@@ -144,6 +157,7 @@ void ADAStudentCharacter::PawnClientRestart()
 	// A respawn/possession must not inherit a sprint held by the previous pawn,
 	// and the interaction target belongs to the old view.
 	bSprinting = false;
+	bWalkToggle = false;
 	FocusedInteractable.Reset();
 	// W5: a mid-deck-select restart (possession change, slot reload) must not
 	// walk out with the duel disk raised; CloseDuel clears it normally, but
@@ -200,6 +214,8 @@ void ADAStudentCharacter::CreateInput()
 	UInputAction* SprintAction = MakeAction(TEXT("Sprint"), VT::Boolean);
 	Map(SprintAction, EKeys::LeftShift);
 	Map(SprintAction, EKeys::Gamepad_LeftThumbstick);
+	// (no pad button: a half-deflected stick already walks)
+	Map(MakeAction(TEXT("WalkToggle"), VT::Boolean), EKeys::LeftControl);
 
 	UInputAction* InteractAction = MakeAction(TEXT("Interact"), VT::Boolean);
 	Map(InteractAction, EKeys::E);
@@ -275,6 +291,7 @@ void ADAStudentCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	EIC->BindAction(A(TEXT("Jump")), ETriggerEvent::Completed, this, &ThisClass::OnJumpReleased);
 	EIC->BindAction(A(TEXT("Sprint")), ETriggerEvent::Started, this, &ThisClass::OnSprintStart);
 	EIC->BindAction(A(TEXT("Sprint")), ETriggerEvent::Completed, this, &ThisClass::OnSprintStop);
+	EIC->BindAction(A(TEXT("WalkToggle")), ETriggerEvent::Started, this, &ThisClass::OnWalkToggle);
 	EIC->BindAction(A(TEXT("Interact")), ETriggerEvent::Started, this, &ThisClass::OnInteract);
 	EIC->BindAction(A(TEXT("Map")), ETriggerEvent::Started, this, &ThisClass::OnMap);
 	// Map navigation and travel are polled by ADAHUD::Tick while the map is open: Enhanced Input can swallow
@@ -409,6 +426,55 @@ void ADAStudentCharacter::OnSprintStart(const FInputActionValue& V)
 void ADAStudentCharacter::OnSprintStop(const FInputActionValue& V)
 {
 	bSprinting = false;
+}
+
+void ADAStudentCharacter::OnWalkToggle(const FInputActionValue& V)
+{
+	(void)V;
+	// Left Ctrl also skips dialogue (DADialogueUI): it only changes the pace while the world owns the keys.
+	if (IsWorldInputAllowed() && !bRiding)
+	{
+		bWalkToggle = !bWalkToggle;
+	}
+}
+
+int32 ADAStudentCharacter::FootGaitFor(bool bInside, bool bSprintHeld, bool bWalkToggled)
+{
+	if (bInside)
+	{
+		return bSprintHeld ? 1 : 0;
+	}
+	return bSprintHeld ? 2 : (bWalkToggled ? 0 : 1);
+}
+
+float ADAStudentCharacter::TurnSpeedScale(float YawError)
+{
+	return FMath::Lerp(1.f, 0.35f, FMath::Clamp((FMath::Abs(YawError) - 45.f) / 75.f, 0.f, 1.f));
+}
+
+void ADAStudentCharacter::UpdateFootPace(UCharacterMovementComponent& Move, float DeltaSeconds)
+{
+	IndoorTime = bIndoors ? IndoorTime + DeltaSeconds : 0.f;
+	int32 Gait = FootGaitFor(bInInterior || IndoorTime > IndoorPaceDelay, bSprinting, bWalkToggle);
+	if (!TourGait.IsEmpty())
+	{
+		Gait = TourGait == TEXT("walk") ? 0 : (TourGait == TEXT("jog") ? 1 : 2);
+	}
+	float Speed = Gait == 0 ? WalkSpeed : (Gait == 1 ? JogSpeed : SprintSpeed);
+	// (the movement component ticks before its owner: it has already taken this frame's input, and what is set here
+	// holds for the next)
+	const FVector Wish = GetLastMovementInputVector();
+	if (Wish.SizeSquared2D() > 0.01)
+	{
+		Speed *= TurnSpeedScale(FMath::FindDeltaAngleDegrees(static_cast<float>(GetActorRotation().Yaw),
+			static_cast<float>(Wish.Rotation().Yaw)));
+	}
+	Move.MaxWalkSpeed = Speed;
+	const float Now = static_cast<float>(Move.Velocity.Size2D());
+	Move.MaxAcceleration = FMath::GetMappedRangeValueClamped(FVector2f(JogSpeed, SprintSpeed),
+		FVector2f(FootAcceleration, FootSprintAcceleration), Now);
+	Move.BrakingDecelerationWalking = FMath::GetMappedRangeValueClamped(FVector2f(WalkSpeed, SprintSpeed),
+		FVector2f(FootBrakingDeceleration, FootSprintBraking), Now);
 }
 
 // ------------------------------------------------------------------------ interaction / UI
@@ -783,9 +849,60 @@ void ADAStudentCharacter::UpdateSwimming(float DeltaSeconds)
 		const float Bob = (bWaves ? 2.f : 6.f) * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.f);
 		const float TargetZ = WaterZ - 48.f + Bob;
 		Move->Velocity.Z = FMath::Clamp((TargetZ - Loc.Z) * 3.5f, -250.f, 250.f);
-		Move->MaxFlySpeed = SwimSpeed * (bSprinting ? 1.45f : 1.f);
+		Move->MaxFlySpeed = SwimSpeed * (bSprinting ? SwimSprintScale : 1.f);
 	}
 	SwimAlpha = FMath::FInterpTo(SwimAlpha, bSwimming ? 1.f : 0.f, DeltaSeconds, 5.f);
+}
+
+void ADAStudentCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (bInInterior || GFrameCounter > LastCameraFrame + 1)
+	{
+		CameraWaterLift = 0.f;
+	}
+	LastCameraFrame = GFrameCounter;
+
+	float Need = 0.f;
+	double DryZ = 0.0;
+	if (!bInInterior)
+	{
+		const UDAIslandSubsystem* Sub = UDAIslandSubsystem::Get(this);
+		if (const ADAIslandManager* Manager = Sub ? Sub->GetManager() : nullptr)
+		{
+			// the boom only collides with solid things: looking up from the water or the beach would dip it under
+			constexpr float Clearance = 22.f;
+			constexpr float Deepest = 1500.f;     // further below it is no dipped camera but another place
+			DryZ = Manager->QueryWater(OutResult.Location, true).SurfaceZ + Clearance;
+			const float Under = static_cast<float>(DryZ - OutResult.Location.Z);
+			Need = Under > 0.f && Under < Deepest ? Under : 0.f;
+		}
+	}
+	// up at once, back down softly; never more than MaxEase above what is needed, or a quick look down would throw
+	// the view metres into the air
+	constexpr float MaxEase = 40.f;
+	CameraWaterLift = FMath::Max(Need, FMath::Min(FMath::FInterpTo(CameraWaterLift, 0.f, DeltaTime, 4.f), Need + MaxEase));
+	if (CameraWaterLift < 0.01f)
+	{
+		return;
+	}
+	OutResult.Location.Z += CameraWaterLift;
+	// the boom was swept to the place below: sweep again to the lifted one (jetties, hulls, the undersides of bridges)
+	if (CameraBoom && GetWorld())
+	{
+		FVector From = CameraBoom->GetComponentLocation();
+		if (Need > 0.f)
+		{
+			From.Z = FMath::Max(From.Z, DryZ);
+		}
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(DACameraWaterLift), false, this);
+		if (GetWorld()->SweepSingleByChannel(Hit, From, OutResult.Location, FQuat::Identity, ECC_Camera,
+			FCollisionShape::MakeSphere(CameraBoom->ProbeSize), Params) && !Hit.bStartPenetrating)
+		{
+			OutResult.Location = Hit.Location;
+		}
+	}
 }
 
 void ADAStudentCharacter::Tick(float DeltaSeconds)
@@ -803,7 +920,14 @@ void ADAStudentCharacter::Tick(float DeltaSeconds)
 	{
 		bSprinting = false;
 	}
-	Move->MaxWalkSpeed = bRiding ? (bSprinting ? BikeBoostSpeed : BikeSpeed) : (bSprinting ? SprintSpeed : WalkSpeed);
+	if (bRiding)
+	{
+		Move->MaxWalkSpeed = bSprinting ? BikeBoostSpeed : BikeSpeed;
+	}
+	else
+	{
+		UpdateFootPace(*Move, DeltaSeconds);
+	}
 
 	UpdateSwimming(DeltaSeconds);
 	if (bRiding && bSwimming)
@@ -822,11 +946,14 @@ void ADAStudentCharacter::Tick(float DeltaSeconds)
 		Avatar->SwimAlpha = SwimAlpha;
 		Avatar->DuelPoseAlpha = FMath::FInterpTo(Avatar->DuelPoseAlpha, (bDuelPose || bManualDuelPose) && !bSwimming && !bRiding ? 1.f : 0.f, DeltaSeconds, 6.f);
 	}
+	// 0 at a jog, 1 at a full sprint on foot
+	const float GroundSpeed = static_cast<float>(FVector(Move->Velocity.X, Move->Velocity.Y, 0.0).Size());
+	const float Sprint01 = bRiding || bSwimming ? 0.f : FMath::Clamp((GroundSpeed - JogSpeed) / FMath::Max(SprintSpeed - JogSpeed, 1.f), 0.f, 1.f);
 	if (FollowCamera)
 	{
-		// A touch of extra field of view sells the speed on the bike.
-		const float GroundSpeed = static_cast<float>(FVector(Move->Velocity.X, Move->Velocity.Y, 0.0).Size());
-		const float SpeedFov = bRiding ? 13.f * FMath::Clamp((GroundSpeed - 300.f) / FMath::Max(BikeBoostSpeed - 300.f, 1.f), 0.f, 1.f) : 0.f;
+		// A touch of extra field of view sells the speed on the bike, and a smaller one a sprint.
+		const float SpeedFov = bRiding ? 13.f * FMath::Clamp((GroundSpeed - 300.f) / FMath::Max(BikeBoostSpeed - 300.f, 1.f), 0.f, 1.f)
+			: SprintFieldOfView * Sprint01;
 		FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, BaseFieldOfView + SpeedFov, DeltaSeconds, 3.f));
 	}
 
@@ -864,7 +991,7 @@ void ADAStudentCharacter::Tick(float DeltaSeconds)
 	// Camera zoom easing (pulled in indoors, the player's own zoom outside)
 	if (CameraBoom)
 	{
-		const float Want = bIndoors ? FMath::Min(TargetZoom, IndoorZoom) : TargetZoom;
+		const float Want = bIndoors ? FMath::Min(TargetZoom, IndoorZoom) : TargetZoom * (1.f + SprintBoomShare * Sprint01);
 		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, Want, DeltaSeconds, bIndoors ? 5.f : 3.f);
 	}
 
@@ -946,7 +1073,7 @@ void ADAStudentCharacter::ApplyMovementProfile(bool bRide)
 	Move->bOrientRotationToMovement = !bRide;
 	Move->MaxAcceleration = bRide ? BikeAcceleration : FootAcceleration;
 	Move->BrakingDecelerationWalking = bRide ? 650.f : FootBrakingDeceleration;
-	Move->bUseSeparateBrakingFriction = bRide;
+	Move->bUseSeparateBrakingFriction = true;
 	Move->BrakingFriction = bRide ? 0.35f : 0.f;
 	Move->MaxStepHeight = bRide ? BikeStepHeight : FootStepHeight;
 	Move->SetWalkableFloorAngle(bRide ? BikeWalkableSlope : FootWalkableSlope);

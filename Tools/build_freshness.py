@@ -96,7 +96,13 @@ def expected_outputs(project: Path = DEFAULT_PROJECT) -> dict[Path, list[Path]]:
     # The map depends on every data manifest: layout, water, materials, cast,
     # assets and the character definition all feed the level build.
     _add(outputs, project / MAP_REL, data_files)
-    _add(outputs, project / MPC_REL, data_files)
+    # So do the tables that swap its scatter meshes for the Fab packs' at that moment; they live in code.
+    swap = [project.parent / "Tools" / "dai" / f"{name}.py" for name in ("fab_swap", "fab_nature", "fab_props")]
+    swap.append(project / "Content" / "Python" / "duel_academy" / "fab_materials.py")
+    _add(outputs, project / MAP_REL, [path for path in swap if path.is_file()])
+    # The material collection is only written by a full content build and never reads the dressing overlay;
+    # listing it would make every level-only rebuild leave the collection "stale".
+    _add(outputs, project / MPC_REL, [path for path in data_files if path.name != "dressing.json"])
 
     # Static meshes: SourceAssets/Data/assets.json -> /Game/DuelAcademy/Meshes/<folder>/<name>
     assets = _load_json(data_dir / "assets.json")

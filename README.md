@@ -213,10 +213,10 @@ Story portraits for speakers without ported art are rendered from the cast model
 Tools/portrait_check.py --strict` verifies the base busts and every declared expression frame.
 
 The skeleton uses the **UE5 Mannequin** naming (`pelvis`, `spine_01`, `upperarm_l` …). Locomotion is
-solved rather than lifted from a stock clip: `Tools/dai/anime/gait.py` generates the **idle, walk and run**
+solved rather than lifted from a stock clip: `Tools/dai/anime/gait.py` generates the **idle, walk, run and sprint**
 cycles for each skeleton from joint curves measured on people (hip, knee and ankle over the gait cycle). The walk
-is 1.5 m/s, the run 4.2 m/s; step length and cadence follow the leg length, so the boys walk at 120 steps/min in
-0.75 m steps and the shorter girls at 129-133 in 0.70 m steps (run: 171 and 180-185 steps/min). The walking shoe
+is 1.5 m/s, the run 4.2 m/s, the sprint 6.5 m/s; step length and cadence follow the leg length, so the boys walk at
+114 steps/min and the shorter girls at 120-126 (run: 164 and 171-176; sprint: 195 and 206-212 steps/min). The walking shoe
 rolls heel → flat → ball → toe, the run lands on the midfoot and picks the heel up behind; the pelvis bobs, sways,
 drops and yaws under a counter-rotating spine, the head stays level, and the arms swing from the shoulder with the
 forearm, wrist and fingers trailing. The 12 s idle breathes, sighs, shifts its weight from leg to leg and looks
@@ -229,10 +229,10 @@ All other takes come from `Tools/dai/anime/performance.py`: keyed poses on smoot
 fingers arrive a moment after the arm (`hands.py`), over legs that are solved again for every frame, so both shoes
 stay planted to a fraction of a millimetre. None of the anime cast's takes is a third-party clip.
 
-At runtime a native animation instance (`DAAvatarAnimInstance`) blends **idle → walk → run** following a
+At runtime a native animation instance (`DAAvatarAnimInstance`) blends **idle → walk → run → sprint** following a
 human cadence model: below the walk speed the step rate *and* the step length drop together (~√speed, no
 fast little shuffle steps when starting, stopping or strolling slowly), and between walk and run the cadence
-rises steadily. Both locomotion clips are driven from one contact phase whose rate is solved from the stride
+rises steadily. Only neighbouring gaits mix, and every locomotion clip is driven from one contact phase whose rate is solved from the stride
 of the pose actually shown and the (lightly filtered) real ground speed, so the planted foot moves backwards at
 exactly the speed the capsule travels — the legs never cycle faster or slower than the body moves. The body
 leans into turns (a fraction of the centripetal angle, capped) and briefly into acceleration and braking.
@@ -246,7 +246,7 @@ Jump, Fall, Land, Swim, Tread, Duel and gestures are crossfaded action layers wi
 * **Swim** is a front crawl with ~40° body roll, high-elbow catch and pull, breathing every second stroke and a
   six-beat flutter kick; its stroke rate follows the swim speed (one cycle ≈ 2 m). Below a slow drift the
   avatar rights itself and **treads water** (sculling hands, eggbeater kick). The player swims 1.5 m/s
-  (2.2 m/s with Shift) — the old 3.3 m/s outpaced any human swimmer and left the stroke behind the body.
+  (1.9 m/s with Shift) — the old 3.3 m/s outpaced any human swimmer and left the stroke behind the body.
 * **Duel** stance has IK-planted feet, soft knees, the disk forearm level across the body and the card hand by
   the chest, breathing and shifting its weight through an 8 s loop.
 * **Gestures** (wave, yes / no, clap, interact) and **Talk**, a 9.6 s loop of conversational hands, nods and weight
@@ -259,7 +259,8 @@ Jump, Fall, Land, Swim, Tread, Duel and gestures are crossfaded action layers wi
 What depends on the moment is solved in the game, on top of the takes (`DALivingMotion.h`, `DABodyIK` in
 `DAAvatarAnimInstance.cpp`). `Tools/tests/test_animation_playback.py` compiles the complete avatar component and anim
 instance against small engine stand-ins and plays the exported takes through them (stairs up and down, a slope, a curve,
-a sprint, a stop, a turn on the spot, a chat, the gestures, a jump, the duel stance, swimming, the motorcycle) for all
+walk, jog and sprint held, the changes between them, a stop from each, reversals, stairs at a run, a turn on the spot,
+a student turning before walking off, a chat, the gestures, a jump, the duel stance, swimming, the motorcycle) for all
 three skeletons at 30, 60 and 120 fps; it fails when a planted shoe slides, a shoe sinks into the ground or a joint
 jumps:
 
@@ -272,10 +273,10 @@ jumps:
   25 m of the camera), the pelvis sinks until both legs reach (going downstairs over the standing leg, before the
   next foot lands), the foot left behind on a stair rolls up onto its ball, a swinging leg never snaps straight, and the body rises over a stair instead of jumping
   up with the capsule.
-* **Breath**: running raises the exertion; chest and shoulders keep heaving after a sprint until it has worn off.
+* **Breath**: a jog only deepens it a little, sprinting raises the exertion; chest and shoulders keep heaving after a sprint until it has worn off.
 
-The player moves at a human-scale 1.5 m/s walk and 4.2 m/s sprint; NPCs stroll at 1.4 m/s and take a step or
-two to get going and to stop. The single-node `SK_Student` and procedural fallback avatars use the same rules
+The player walks at 1.5 m/s, jogs at 4.0 m/s (the default outdoors) and sprints at 6.2 m/s; NPCs stroll at about
+1.2-1.5 m/s times their size, turn on the spot before setting off, and vary in pace and stance. The single-node `SK_Student` and procedural fallback avatars use the same rules
 (play rate = speed ratio; the procedural figure solves its stride and cadence from the ground speed).
 Unreal's IK Retargeter auto-maps the skeletons to Manny/Quinn if you want the engine's own animations.
 
@@ -416,8 +417,8 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
 * Third-person anime student (the cast's generic boy) — switch your **dorm jacket**
   (Slifer Red / Ra Yellow / Obelisk Blue / Society of Light white) with **J**; NPC students wear theirs. The
   older CC0 low-poly student and a procedural avatar remain as fallbacks when no cast is imported.
-* **Human-scale locomotion**: a 1.5 m/s walk (WASD) and 4.2 m/s sprint (Shift) at human cadence (120 and
-  ~171 steps/min), with phase-matched idle/walk/run blending whose step rate and length follow real ground
+* **Human-scale locomotion**: a 4.0 m/s jog (WASD), 6.2 m/s sprint (Shift) and 1.5 m/s walk (Left Ctrl, and the
+  default indoors) at human cadence, with phase-matched idle/walk/run/sprint blending whose step rate and length follow real ground
   speed, feet planted on the real ground (slopes, stairs, turning on the spot), lean into turns, and jump/fall/land/swim/tread transitions timed to physics.
   The old 450/950 cm/s arcade speeds were retired because they made any authored stride skate.
 * Location banners + "**New location discovered**" tracking (20 named locations and 19 rooms), compass, minimap.
@@ -450,6 +451,8 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
   inside the breakwater, with shoreline foam, whitecaps, depth colour and caustics on the sea bed; a rippling
   lake; rivers that flow, foam in their rapids and can be waded; fountains whose jets break into droplets and
   ring the basins. The ferry, the boats and the buoys ride the real wave under them, and so does a swimmer.
+* **Lived-in places** ([Docs/DRESSING.md](Docs/DRESSING.md)): benches, stalls, picnics, training corners, plants
+  and people laid over the finished island as small scenes, without touching the generated layout.
 * Volcano smoke, hot-spring steam, waterfall mist, gulls over the coast and songbirds inland, fireflies along
   the banks at night, synthesized ambience (surf, wind, birds, volcano rumble, waterfall, crowd).
 * **Roads you can actually walk**: every road and trail is graded between its fixed ends (paved 9 %, trails
@@ -471,9 +474,10 @@ are the gym's 60 x 40 m court and the ferry's 1 m wide corridor seen end-on):
 
 | Key | Action |
 |---|---|
-| WASD / left stick | Move (Z/Q also work on AZERTY) |
+| WASD / left stick | Move: a jog, indoors a walk (Z/Q also work on AZERTY) |
 | Mouse / right stick | Look, mouse wheel = zoom |
-| Shift | Sprint (boost while riding) |
+| Shift / L3 | Sprint, indoors a jog (boost while riding) |
+| Left Ctrl | Walk on / off |
 | Space | Jump |
 | E | Interact (signs, card shop, duel fields, students) / close message |
 | M or Tab | Island map & fast travel |
@@ -581,7 +585,7 @@ Tools/                      procedural asset pipeline (Python + Blender 5.2 "bpy
   dai/textures.py           detail/normal maps from the photo sets (procedural fallback), terrain layers
   dai/thirdparty.py         third-party ingestion: registry, glTF/FBX/OBJ import, PBR texture extraction
   dai/character.py          rigged third-party student -> SK_Student + A_Student_<State> FBX
-  dai/anime/                anime cast on UE5-Mannequin-named skeletons; idle/walk/run solver from measured
+  dai/anime/                anime cast on UE5-Mannequin-named skeletons; idle/walk/run/sprint solver from measured
                             joint curves (gait.py, with validation), every other take (performance.py),
                             arms / wrists / fingers (hands.py), cast.json
                             (cast.py = who is who; roster.py = named ambient NPC identities; expressions.py =
@@ -639,15 +643,18 @@ DAI_EXPORT_ONLY="Meshes/Water/*,Meshes/Roads/*" .venv/bin/python Tools/build_isl
 .venv/bin/python Tools/preview_anime.py jaden alexis --state Walk --frame 10   # cast preview render (slot ids)
 python Tools/apply_npc_roster.py                  # re-apply the unique ambient NPC identities to layout.json
 python Tools/import_fab_nature.py                 # optional licensed Fab nature/prop packs (local-only, gitignored)
+blender -b --factory-startup -P Tools/build_takes.py -- Sprint     # re-export only the named takes of the cast
+UnrealEditor-Cmd ... -ExecutePythonScript="<abs>/import_takes_cli.py Sprint"  # ... and import them
+UnrealEditor-Cmd ... -ExecutePythonScript="<abs>/import_props_cli.py"         # import catalog meshes not imported yet
+UnrealEditor-Cmd ... -ExecutePythonScript="<abs>/import_cast_meshes_cli.py"   # import the models of the cast again
 UnrealEditor-Cmd ... -run=pythonscript -script=Tools/apply_world_npc_data.py   # refresh NPCs in the saved level
 UnrealEditor-Cmd ... -run=pythonscript -script=Tools/apply_fab_locomotion.py   # install the retargeted takes
 UnrealEditor-Cmd ... -run=pythonscript -script=Tools/test_fab_locomotion.py    # verify the installed retargeted takes
 ```
 
 The optional Fab nature / prop packs replace the native procedural trees, palms,
-bushes, ferns, flowers and grass clumps, the remaining procedural street
-furniture (bollard, planter, vending machine) and the simple rocks/outdoor props
-with the same stylized assets as the reference UE5 project. The swap is applied
+bushes, ferns, flowers, grass clumps and rocks, the street lamp and the beach
+parasol with stylized Fab assets. The swap is applied
 when the Unreal level is built; see [Docs/FAB_NATURE.md](Docs/FAB_NATURE.md) for
 the install and mapping and [Docs/FAB_ASSET_AUDIT.md](Docs/FAB_ASSET_AUDIT.md)
 for what is still procedural. Without the packs the native vegetation, curated
@@ -660,15 +667,15 @@ percentage, distance from the measured joint curves, loop closure). To check the
 UnrealEditor-Cmd DuelAcademyIsland.uproject /Game/DuelAcademy/Maps/DuelAcademyIsland -game -windowed -DALocomotionTest
 ```
 
+It teleports to the plaza, stands, walks, jogs, sprints and stops from a side camera, saves
+`DAWalk*/DARun*/DASprint*/DAStop` screenshots and logs the planted ball-joint speed (below 1 cm/s in every gait; 0
+would be a perfectly locked foot). Add `-benchmark -fps=60` on a busy machine: dropped frames spoil the measurement.
+
 `-DACastLifeTest` checks the cast's runtime layer the same way: the player's mesh must carry the face
 morph targets and use `M_DA_Cel*` on its slots with custom-depth stencil 1, `PP_DA_Cel` must load, the
 visemes must move while it talks, the spring chains must deflect while it sprints and stops, and the head
 must turn to a look-at target. It logs `DACastLifeTest: PASS|FAIL <check>`, saves `DACastLife*.png` and
 exits with status 0 only if every check passed.
-
-It teleports to the plaza, walks, sprints and stops from a side camera, saves `DAWalk*/DARun*/DAStop`
-screenshots and logs the planted ball-joint speed (about 7 cm/s at the 1.5 m/s walk and 13 cm/s at
-the 4.2 m/s run; 0 would be a perfectly locked foot).
 
 Edit `Tools/dai/config.py` (positions, heights, paths), a location module in `Tools/dai/assets/`, or
 `Tools/dai/palette.py` (colours), regenerate, then *Duel Academy → Build Island* in the editor.
@@ -704,12 +711,8 @@ them with the required CC BY attribution text (also shown in-game on the F1 cont
 
 ## Notes & limitations
 
-* The C++ module and editor scripts target the UE 5.8 API. They were written and smoke-tested outside
-  the engine (the editor scripts against a mocked `unreal` module), so if your engine build reports an
-  API difference, the error will point at a single, isolated call — please open an issue.
-* The water upgrade's Unreal half (the `M_DA_Water` / `M_DA_PoolWater` / `M_DA_River` material graphs, wave
-  buoyancy, fountain jets, the water wheel and the bird flocks) has not been compiled or run in the engine
-  yet; [Docs/WATER.md](Docs/WATER.md) lists what to check first.
+* The C++ module and editor scripts target the UE 5.8 API and are built and run with it; other engine versions
+  are untested.
 * Performance: the island uses Nanite foliage, MegaLights for ~300 small lights and Lumen; on low-end
   GPUs lower *Settings → Engine Scalability*.
 * Non-commercial fan project. *Yu-Gi-Oh! GX* and its characters, names and settings belong to their

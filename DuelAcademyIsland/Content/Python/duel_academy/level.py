@@ -8,6 +8,7 @@ import sys
 import unreal
 
 from . import common as C
+from . import fab_materials
 
 EAS = None
 
@@ -118,7 +119,7 @@ class Placer:
         sc.set_mobility(unreal.ComponentMobility.MOVABLE)
         C.set_props(sc, intensity=10.0, atmosphere_sun_light=True, atmosphere_sun_light_index=0,
                     light_color=unreal.Color(r=255, g=244, b=228, a=255), dynamic_shadow_distance_movable_light=60000.0,
-                    light_source_angle=0.55)
+                    light_source_angle=0.55, cast_cloud_shadows=True)
         env["sun"] = sun
         moon = self.spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), 140.0, "Moon", "Environment", pitch=-40.0)
         mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
@@ -198,9 +199,10 @@ class Placer:
     @staticmethod
     def pack_waves(waves, ysign=1.0):
         """water.json wave list -> the flat float list ADAIslandManager.SetWaveSet takes (7 per wave:
-        dir x, dir y, wavelength, amplitude, steepness, speed, phase); at most 6 waves, bad entries skipped."""
+        dir x, dir y, wavelength, amplitude, steepness, speed, phase); at most 12 waves (DAWater::MaxWaves),
+        bad entries skipped."""
         out = []
-        for w in list(waves or [])[:6]:
+        for w in list(waves or [])[:12]:
             try:
                 out += [float(w["dir"][0]), float(w["dir"][1]) * ysign, float(w["wavelength"]), float(w["amplitude"]),
                         float(w.get("steepness", 0.0)), float(w.get("speed", 0.0)), float(w.get("phase", 0.0))]
@@ -326,43 +328,41 @@ class Placer:
                         sway=float(e.get("sway", 1.0)))
 
     # ------------------------------------------------------------------ instances
+    @staticmethod
+    def _fab_groups(groups):
+        """The layout's scatter groups with every mesh a local Fab pack has a better version of swapped for it
+        (Tools/dai/fab_nature.py, fab_props.py). A group none of whose variants is installed stays native."""
+        root = os.path.dirname(C.project_dir())
+        layers = [(what, m) for what, m in (("nature", fab_nature()), ("props/rocks", fab_props())) if m is not None]
+        # Drop any Fab groups left by an older translated layout, so a rebuild cannot place the same asset twice.
+        for stale in [k for k, v in groups.items() if str(v.get("mesh", "")).startswith("/Game/")]:
+            groups.pop(stale)
+        native = dict(groups)
+        banks = None
+        for what, fab in layers:
+            have = fab.installed(root)
+            if not have:
+                C.log(f"Fab {what} packs not installed; using the native meshes")
+                continue
+            if banks is None:
+                banks = fab.fab_swap.Banks.load(root)
+            missing = sorted(set(fab.ASSETS) - have)
+            if missing:
+                C.log(f"Fab {what}: {len(missing)} meshes not installed, drawing without them ({', '.join(missing[:6])} ...)")
+            fab_groups, stats = fab.translate(native, have, banks)
+            for name in stats:
+                groups.pop(name)
+            groups.update(fab_groups)
+            C.log(f"Fab {what}: {sum(s['count'] for s in stats.values())} native instances -> {len(fab_groups)} groups of "
+                  f"{len({g['mesh'] for g in fab_groups.values()})} Fab meshes")
+        return groups
+
     def instances(self, slow=None):
         cls = C.native_class("DAInstancedScatter")
-        groups = dict(self.layout["instances"])
-        fab_n = fab_nature()
-        fab_p = fab_props()
-        root = os.path.dirname(C.project_dir())
-        use_nature = fab_n is not None and fab_n.available(root)
-        use_props = fab_p is not None and fab_p.available(root)
-        if use_nature or use_props:
-            # Drop any Fab groups left by an older translated layout, so a
-            # rebuild cannot place the same asset twice.
-            fab_prefixes = ("/Game/StyleHex_Studio", "/Game/Stylized_PBR_Nature", "/Game/TropicalGardenLounge",
-                            "/Game/CollegeRaimon")
-            for stale in [k for k, v in groups.items() if str(v.get("mesh", "")).startswith(fab_prefixes)]:
-                groups.pop(stale, None)
-        if use_nature:
-            native = {k: v["items"] for k, v in groups.items() if fab_n.is_replaced(k)}
-            fab_groups, fab_stats = fab_n.translate(native)
-            for name in native:
-                groups.pop(name, None)
-            groups.update(fab_groups)
-            if fab_stats:
-                C.log(f"Fab nature: {sum(s['count'] for s in fab_stats.values())} native instances -> "
-                      f"{len(fab_groups)} Fab meshes")
-        elif fab_n is not None:
-            C.log("Fab nature packs not installed; using the native procedural vegetation")
-        if use_props:
-            native = {k: v for k, v in groups.items() if fab_p.is_replaced(k)}
-            fab_groups, fab_stats = fab_p.translate(native)
-            for name in native:
-                groups.pop(name, None)
-            groups.update(fab_groups)
-            if fab_stats:
-                C.log(f"Fab props/rocks: {sum(s['count'] for s in fab_stats.values())} native instances -> "
-                      f"{len(fab_groups)} Fab meshes")
-        elif fab_p is not None:
-            C.log("Fab prop/rock packs not installed; using the native/third-party props")
+        groups = self._fab_groups(dict(self.layout["instances"]))
+        dresser = fab_materials.Dresser()
+        # the caller set aside this many frames, for the layout's groups and the split-up Fab ones (build.py)
+        step = (len(self.layout["instances"]) + 32.0) / max(1, len(groups))
         for name, g in groups.items():
             mesh_name = g.get("mesh", name)
             mesh = self.mesh(mesh_name)
@@ -372,7 +372,7 @@ class Placer:
             items = g["items"]
             label = g.get("label") or f"Scatter_{self.mesh_label(mesh_name)}"
             if slow:
-                slow.enter_progress_frame(1, f"Scattering {label} ({len(items)})")
+                slow.enter_progress_frame(step, f"Scattering {label} ({len(items)})")
             rot = g.get("rot") or (0.0, 0.0, 0.0)
             xforms = []
             for it in items:
@@ -393,6 +393,9 @@ class Placer:
             if cls is not None:
                 a = self.spawn(cls, unreal.Vector(0, 0, 0), 0.0, label, folder)
                 a.set_instances(mesh, xforms, int(g["cull"][0]), int(g["cull"][1]), bool(g["collision"]), bool(g["shadow"]))
+                if mesh_name.startswith("/Game/"):
+                    dresser.dress(a.get_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent), mesh,
+                                  g.get("look", ""))
             else:
                 # fallback without the C++ module: individual actors (slow, props only)
                 if len(xforms) > 600:
@@ -401,6 +404,8 @@ class Placer:
                     a = self.spawn(unreal.StaticMeshActor, t.translation, 0.0, None, folder)
                     a.set_actor_transform(t, False, False)
                     a.static_mesh_component.set_static_mesh(mesh)
+        dresser.prune()
+        C.log(f"Fab materials: {sum(mi is not None for mi in dresser.done.values())} of {len(dresser.done)} instances in use")
 
     # ------------------------------------------------------------------ lights
     def lights(self):

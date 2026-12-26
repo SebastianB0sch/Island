@@ -27,8 +27,10 @@ namespace
 	constexpr float FootTraceReach = 48.f;
 	/** How far ahead (s) a swinging foot looks. */
 	constexpr float FootTraceAhead = 0.12f;
-	/** How quickly (s) a shoe follows the height of the ground below it. */
+	/** How quickly (s) a shoe follows the height of the ground below it: at a walk, and at a sprint, where a swinging
+	 *  foot crosses a stair in a frame or two. */
 	constexpr float FootGroundTime = 0.05f;
+	constexpr float FootGroundTimeFast = 0.02f;
 	/** How far ahead (s, at most cm) the body looks for a stair down: about where the next foot will land. */
 	constexpr float StepDownAhead = 0.3f;
 	constexpr double StepDownReach = 55.0;
@@ -175,13 +177,13 @@ namespace
 	}
 	const TCHAR* EmotionNames[5] = { TEXT("Joy"), TEXT("Angry"), TEXT("Sorrow"), TEXT("Surprised"), TEXT("Fun") };
 
-	/** Weight interpolation rate of the idle / walk / run blend (1/s). */
+	/** Weight interpolation rate of the idle / walk / run / sprint blend (1/s). */
 	constexpr float LocomotionBlendSpeed = 14.f;
 	/** Ground-speed filter (1/s): only hides velocity jitter, ~50 ms lag. */
 	constexpr float SpeedFilterRate = 20.f;
 	/** Below this ground speed (cm/s) the character stands; no micro-steps. */
 	constexpr float MinStepSpeed = 6.f;
-	/** Upper limit of the solved cadence, relative to the run clip's own cadence. */
+	/** Upper limit of the solved cadence, relative to the fastest clip's own cadence. */
 	constexpr float MaxCadenceScale = 1.35f;
 }
 
@@ -604,6 +606,8 @@ namespace DABodyIK
 		float Above[2] = { 0.f, 0.f };
 		/** Floor of the stair the next foot will land on, relative to the character's floor (cm, <= 0). */
 		float StepDown = 0.f;
+		/** 0 at a walk, 1 from a jog on: a runner lands on a bent knee, his hips do not reach down for the next stair. */
+		float Running = 0.f;
 		/** The body has sunk by this much on purpose (a landing, cm, <= 0): the pelvis does not make up for it. */
 		float Dip = 0.f;
 	};
@@ -623,6 +627,9 @@ namespace DABodyIK
 		float LongSpeed[2] = { 0.f, 0.f };
 		float Carry[2] = { 0.f, 0.f };
 		float CarrySpeed[2] = { 0.f, 0.f };
+		/** The hips over the standing leg while the other one steps (cm, component space). */
+		float Sway[2] = { 0.f, 0.f };
+		float SwaySpeed[2] = { 0.f, 0.f };
 		/** Heel raised over the ball of the foot (radians) because the body has climbed away from it. */
 		float Heel[2] = { 0.f, 0.f };
 		float HeelSpeed[2] = { 0.f, 0.f };
@@ -643,6 +650,10 @@ namespace DABodyIK
 	constexpr double HeelUpReach = 0.98;
 	constexpr float HeelTime = 0.04f;
 	constexpr double MaxHeelUp = 0.75;
+	/** Hip to ankle of a leg folded as far as a knee goes (about 145 degrees), as a share of the leg's length. */
+	constexpr double FoldedLeg = 0.3;
+	/** Room above the ground (cm) that a foot in the air keeps on stairs. */
+	constexpr double SwingClearance = 8.0;
 	/** Where the back of the heel touches down, behind the ankle joint (cm). */
 	constexpr double HeelBehindAnkle = 4.0;
 
@@ -709,7 +720,12 @@ namespace DABodyIK
 			const FVector Heel = Bone[Side][2].GetLocation() + (Bone[Side][2].GetRotation() * Rig.Leg[Side].RestRot[2].Inverse())
 				.RotateVector(Up * -(Rig.AnkleFromBall[Side].Z) - Forward * HeelBehindAnkle);
 			const double Out = In.bGrounded ? FMath::Max(0.0, -FMath::Min(Sole[Side].Z, Heel.Z)) : 0.0;
-			Shown[Side] = Sole[Side] + Shift + Up * (In.Ground[Side] + F.Lift / Scale + Out);
+			// A foot swinging high gives way to a higher stair below it and to hips on their way down, as far as it has
+			// room above the ground: the heel a runner tucks up behind him would otherwise fold the leg flat downstairs.
+			const double Higher = FMath::Max(0.0, static_cast<double>(In.Ground[Side])) + FMath::Max(0.0, static_cast<double>(State.Reach - State.PelvisDrop));
+			const double Spare = 0.9 * FMath::Max(0.0, Sole[Side].Z - SwingClearance);
+			const double Cleared = Higher > 0.01 ? Higher * (1.0 - FMath::Exp(static_cast<float>(-Spare / Higher))) : 0.0;
+			Shown[Side] = Sole[Side] + Shift + Up * (In.Ground[Side] - Cleared + F.Lift / Scale + Out);
 			Ankle[Side] = Shown[Side] + Delta.RotateVector(Bone[Side][2].GetLocation() - Sole[Side]);
 			Foot[Side] = (Delta * Bone[Side][2].GetRotation()).GetNormalized();
 			MeanTurn += 0.5 * F.Turn;
@@ -728,10 +744,19 @@ namespace DABodyIK
 			State.SoleWorld[Side] = ToWorld.TransformPosition(Shown[Side]);
 		}
 		State.bHave = true;
+		if (Dt > 0.f)
+		{
+			// (a step is broken off when the body sets off again in the middle of it, in every about turn at a run)
+			DALiving::Damp(State.Sway[0], State.SwaySpeed[0], static_cast<float>(HipShift.X), 0.05f, Dt);
+			DALiving::Damp(State.Sway[1], State.SwaySpeed[1], static_cast<float>(HipShift.Y), 0.05f, Dt);
+		}
+		HipShift = FVector(State.Sway[0], State.Sway[1], 0.0);
+		Off += HipShift.Size();
 
 		// ---- the pelvis follows the lower foot (going downstairs before that foot is down: the standing leg lets the
 		// body sink towards the next stair), and the turn of the feet
-		const float Drop = FMath::Clamp(FMath::Min3(In.Ground[0], In.Ground[1], In.StepDown) + In.Dip, -28.f, 20.f);
+		const float Drop = FMath::Clamp(FMath::Min3(In.Ground[0], In.Ground[1], In.StepDown) + In.Dip,
+			FMath::Lerp(-28.f, -8.f, In.Running), 20.f);
 		if (Dt > 0.f)
 		{
 			DALiving::Damp(State.PelvisDrop, State.PelvisSpeed, Drop, 0.13f, Dt);
@@ -786,7 +811,7 @@ namespace DABodyIK
 				const double Side2 = D.X * D.X + D.Y * D.Y;
 				const double Need = FMath::Min(Hip[Side].Z - (Ankle[Side].Z + FMath::Sqrt(FMath::Max(0.0, Reach * Reach - Side2))), 14.0);
 				Sink = FMath::Max(Sink, Need);
-				Must = State.bContact[Side] && In.Above[Side] < 2.f ? FMath::Max(Must, Need) : Must;
+				Must = State.bContact[Side] && !State.Plant.Foot[Side].bTorn && In.Above[Side] < 2.f ? FMath::Max(Must, Need) : Must;
 			}
 		}
 		// A foot still in the air on its way to a lower stair does not drag the hips after it: the standing leg lets
@@ -857,6 +882,14 @@ namespace DABodyIK
 				DALiving::Damp(State.Carry[Side], State.CarrySpeed[Side], 0.f, LegTime, Dt);
 			}
 			Long = FMath::Min(static_cast<double>(Length + FMath::Max(0.f, State.Carry[Side])), FMath::Max(Full, Long));
+			// ... nor does it fold flat: with the foot at the hip the knee could point anywhere, and would from one frame
+			// to the next. The take's own fold is always allowed.
+			const double Folded = FMath::Min(FoldedLeg * Full, (A0 - H0).Size());
+			if (Long < Folded * 1.25)
+			{
+				const double Near = FMath::Max(0.0, Long) / (Folded * 1.25);
+				Long = Folded * (1.0 + 0.25 * Near * Near * Near * Near * Near);
+			}
 			if (Far > 1.0)
 			{
 				Reached = H1 + (Reached - H1) * (Long / Far);
@@ -1025,6 +1058,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 	FAnimNode_SequencePlayer_Standalone IdleNode;
 	FAnimNode_SequencePlayer_Standalone WalkNode;
 	FAnimNode_SequencePlayer_Standalone RunNode;
+	FAnimNode_SequencePlayer_Standalone SprintNode;
 	FAnimNode_SequencePlayer_Standalone ActionNodeA;
 	FAnimNode_SequencePlayer_Standalone ActionNodeB;
 
@@ -1032,6 +1066,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 	UAnimSequence* IdleSeq = nullptr;
 	UAnimSequence* WalkSeq = nullptr;
 	UAnimSequence* RunSeq = nullptr;
+	UAnimSequence* SprintSeq = nullptr;
 	UAnimSequence* ActionSeqA = nullptr;
 	UAnimSequence* ActionSeqB = nullptr;
 	float IdleTime = 0.f;
@@ -1039,6 +1074,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 	float IdleW = 1.f;
 	float WalkW = 0.f;
 	float RunW = 0.f;
+	float SprintW = 0.f;
 	float ActionWA = 0.f;
 	float ActionWB = 0.f;
 	float ActionTimeA = 0.f;
@@ -1576,6 +1612,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		IdleNode.Initialize_AnyThread(InitContext);
 		WalkNode.Initialize_AnyThread(InitContext);
 		RunNode.Initialize_AnyThread(InitContext);
+		SprintNode.Initialize_AnyThread(InitContext);
 		ActionNodeA.Initialize_AnyThread(InitContext);
 		ActionNodeB.Initialize_AnyThread(InitContext);
 	}
@@ -1587,6 +1624,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		IdleNode.CacheBones_AnyThread(Context);
 		WalkNode.CacheBones_AnyThread(Context);
 		RunNode.CacheBones_AnyThread(Context);
+		SprintNode.CacheBones_AnyThread(Context);
 		ActionNodeA.CacheBones_AnyThread(Context);
 		ActionNodeB.CacheBones_AnyThread(Context);
 		ResolveBones();
@@ -1594,8 +1632,8 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 
 	virtual void UpdateAnimationNode(const FAnimationUpdateContext& InContext) override
 	{
-		// All players are driven manually: the gait phase is solved on the game thread so Walk and
-		// Run share one contact phase, and the action players own their own clocks.
+		// All players are driven manually: the gait phase is solved on the game thread so Walk, Run
+		// and Sprint share one contact phase, and the action players own their own clocks.
 		auto Setup = [](FAnimNode_SequencePlayer_Standalone& Node, UAnimSequence* Seq, bool bLoop)
 		{
 			if (Node.GetSequence() != Seq)
@@ -1608,12 +1646,14 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		Setup(IdleNode, IdleSeq, true);
 		Setup(WalkNode, WalkSeq, true);
 		Setup(RunNode, RunSeq, true);
+		Setup(SprintNode, SprintSeq, true);
 		Setup(ActionNodeA, ActionSeqA, bLoopA);
 		Setup(ActionNodeB, ActionSeqB, bLoopB);
 
 		IdleNode.Update_AnyThread(InContext);
 		WalkNode.Update_AnyThread(InContext);
 		RunNode.Update_AnyThread(InContext);
+		SprintNode.Update_AnyThread(InContext);
 		ActionNodeA.Update_AnyThread(InContext);
 		ActionNodeB.Update_AnyThread(InContext);
 
@@ -1628,6 +1668,10 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		if (RunSeq && RunSeq->GetPlayLength() > 0.f)
 		{
 			RunNode.SetAccumulatedTime(FMath::Fmod(FMath::Max(0.f, Phase), 1.f) * RunSeq->GetPlayLength());
+		}
+		if (SprintSeq && SprintSeq->GetPlayLength() > 0.f)
+		{
+			SprintNode.SetAccumulatedTime(FMath::Fmod(FMath::Max(0.f, Phase), 1.f) * SprintSeq->GetPlayLength());
 		}
 		if (ActionSeqA && ActionSeqA->GetPlayLength() > 0.f)
 		{
@@ -1646,10 +1690,12 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		const float ActionTotal = ActionWA + ActionWB;
 		const float BaseScale = FMath::Max(0.f, 1.f - FMath::Min(1.f, ActionTotal));
 
-		float Weights[5] = {
+		constexpr int32 NumPlayers = 6;
+		float Weights[NumPlayers] = {
 			(IdleSeq ? IdleW : 0.f) * BaseScale,
 			(WalkSeq ? WalkW : 0.f) * BaseScale,
 			(RunSeq ? RunW : 0.f) * BaseScale,
+			(SprintSeq ? SprintW : 0.f) * BaseScale,
 			(ActionSeqA ? ActionWA : 0.f),
 			(ActionSeqB ? ActionWB : 0.f),
 		};
@@ -1668,10 +1714,10 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 			W = FMath::Max(0.f, W) / Total;
 		}
 
-		FAnimNode_SequencePlayer_Standalone* Nodes[5] = { &IdleNode, &WalkNode, &RunNode, &ActionNodeA, &ActionNodeB };
+		FAnimNode_SequencePlayer_Standalone* Nodes[NumPlayers] = { &IdleNode, &WalkNode, &RunNode, &SprintNode, &ActionNodeA, &ActionNodeB };
 		int32 ActiveCount = 0;
 		int32 SingleIndex = INDEX_NONE;
-		for (int32 Index = 0; Index < 5; ++Index)
+		for (int32 Index = 0; Index < NumPlayers; ++Index)
 		{
 			if (Weights[Index] > 0.001f)
 			{
@@ -1697,7 +1743,8 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		FPoseContext C2(this);
 		FPoseContext C3(this);
 		FPoseContext C4(this);
-		FPoseContext* Contexts[5] = { &C0, &C1, &C2, &C3, &C4 };
+		FPoseContext C5(this);
+		FPoseContext* Contexts[NumPlayers] = { &C0, &C1, &C2, &C3, &C4, &C5 };
 
 		TArray<const FCompactPose*> Poses;
 		TArray<const FBlendedCurve*> Curves;
@@ -1707,7 +1754,7 @@ struct FDAAnimInstanceProxy : public FAnimInstanceProxy
 		Curves.Reserve(ActiveCount);
 		Attributes.Reserve(ActiveCount);
 		ActiveWeights.Reserve(ActiveCount);
-		for (int32 Index = 0; Index < 5; ++Index)
+		for (int32 Index = 0; Index < NumPlayers; ++Index)
 		{
 			if (Weights[Index] <= 0.001f)
 			{
@@ -1802,8 +1849,8 @@ void UDAAvatarAnimInstance::NativeInitializeAnimation()
 	Phase = 0.f;
 	IdleTime = 0.f;
 	IdleBlend = 1.f;
-	WalkBlendValue = RunBlendValue = 0.f;
-	WalkBlend = RunBlend = 0.f;
+	WalkBlendValue = RunBlendValue = SprintBlendValue = 0.f;
+	WalkBlend = RunBlend = SprintBlend = 0.f;
 	ActionSequenceA = nullptr;
 	ActionSequenceB = nullptr;
 	ActionTimeA = ActionTimeB = 0.f;
@@ -1966,13 +2013,16 @@ void UDAAvatarAnimInstance::UpdateFace(float Dt)
 	}
 }
 
-void UDAAvatarAnimInstance::Configure(const TMap<FName, TObjectPtr<UAnimSequence>>& InAnims, float InWalkSpeed, float InRunSpeed)
+void UDAAvatarAnimInstance::Configure(const TMap<FName, TObjectPtr<UAnimSequence>>& InAnims, float InWalkSpeed, float InRunSpeed, float InSprintSpeed)
 {
 	IdleSequence = InAnims.FindRef(FName(TEXT("Idle")));
 	WalkSequence = InAnims.FindRef(FName(TEXT("Walk")));
 	RunSequence = InAnims.FindRef(FName(TEXT("Run")));
+	// (a sprint without a run below it would be blended straight out of the walk)
+	SprintSequence = RunSequence ? InAnims.FindRef(FName(TEXT("Sprint"))) : nullptr;
 	WalkGroundSpeed = FMath::Max(1.f, InWalkSpeed);
 	RunGroundSpeed = FMath::Max(WalkGroundSpeed + 1.f, InRunSpeed);
+	SprintGroundSpeed = FMath::Max(RunGroundSpeed + 1.f, InSprintSpeed);
 	if (const USkeletalMeshComponent* Comp = GetSkelMeshComponent())
 	{
 		const USkeletalMesh* Mesh = Comp->GetSkeletalMeshAsset();
@@ -1987,10 +2037,10 @@ void UDAAvatarAnimInstance::Configure(const TMap<FName, TObjectPtr<UAnimSequence
 		// shift its weight and glance aside in unison.
 		IdleTime = FaceRng.FRandRange(0.f, IdleSequence->GetPlayLength());
 	}
-	UE_LOG(LogTemp, Log, TEXT("DAAvatarAnim: configured %s idle=%s walk=%s run=%s walkSpeed=%.0f runSpeed=%.0f"),
+	UE_LOG(LogTemp, Log, TEXT("DAAvatarAnim: configured %s idle=%s walk=%s run=%s sprint=%s walkSpeed=%.0f runSpeed=%.0f sprintSpeed=%.0f"),
 		*GetName(), IdleSequence ? *IdleSequence->GetName() : TEXT("none"),
 		WalkSequence ? *WalkSequence->GetName() : TEXT("none"), RunSequence ? *RunSequence->GetName() : TEXT("none"),
-		WalkGroundSpeed, RunGroundSpeed);
+		SprintSequence ? *SprintSequence->GetName() : TEXT("none"), WalkGroundSpeed, RunGroundSpeed, SprintGroundSpeed);
 }
 
 void UDAAvatarAnimInstance::SetLocomotion(float InGroundSpeed, float InSwimAlpha, float InDuelAlpha)
@@ -2168,6 +2218,8 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 	FVector Walk = (Root - LastRoot) * (StepDownAhead / FMath::Max(Dt, 1e-3f));
 	Walk.Z = 0.0;
 	const double Stride = Walk.Size();
+	const float GroundTime = FMath::Lerp(FootGroundTime, FootGroundTimeFast,
+		FMath::Clamp((static_cast<float>(Stride) / StepDownAhead / Scale - 150.f) / 450.f, 0.f, 1.f));
 	if (bTrace && bHaveSole && !bJustLanded && Stride > 8.0)
 	{
 		const FVector At = Root + Walk * (FMath::Min(Stride, StepDownReach * Scale) / Stride);
@@ -2189,7 +2241,7 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 		if (bTrace)
 		{
 			// the sole was shown last frame; a foot in the air also looks a moment ahead, so it clears the next stair
-			FVector At[3] = { Sole[Side], Sole[Side], Sole[Side] };
+			FVector At[4] = { Sole[Side], Sole[Side], Sole[Side], Sole[Side] };
 			int32 Count = 1;
 			if (!bContact[Side] && bHaveSole)
 			{
@@ -2199,8 +2251,15 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 				if (Far > 1.0)
 				{
 					At[1] += Move * (FMath::Clamp(Far, 11.0 * Scale, 30.0 * Scale) / Far);
+					Count = 2;
+					// at a run that is less than the way it goes until the next frame and while the easing below catches up
+					const double Next = Far * ((Dt + GroundTime) / FootTraceAhead) + 10.0 * Scale;
+					if (Next > 36.0 * Scale)
+					{
+						At[2] += Move * (Next / Far);
+						Count = 3;
+					}
 				}
-				Count = 2;
 			}
 			else if (bContact[Side])
 			{
@@ -2234,7 +2293,7 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 			{
 				// The closing step of a halt on a hill: the take's shoe is down, the shown one still glides uphill. Aim
 				// for the ground it is about to reach, or the easing below lags behind and the hill eats its clearance.
-				const FVector Move = (Sole[Side] - LastSole[Side]) * ((FootGroundTime + Dt) / FMath::Max(Dt, 1e-3f));
+				const FVector Move = (Sole[Side] - LastSole[Side]) * ((GroundTime + Dt) / FMath::Max(Dt, 1e-3f));
 				const double Rise = -(Slope.X * Move.X + Slope.Y * Move.Y) / Slope.Z;
 				Target += static_cast<float>(FMath::Clamp(Rise, 0.0, 4.0 * Scale));
 			}
@@ -2247,7 +2306,7 @@ void UDAAvatarAnimInstance::TraceFeet(const USkeletalMeshComponent& Comp, const 
 				FootGroundWorld[Side] = Target;       // the feet hit the ground, they do not ease onto it
 				FootGroundSpeed[Side] = 0.f;
 			}
-			DALiving::Damp(FootGroundWorld[Side], FootGroundSpeed[Side], Target, FootGroundTime, Dt);
+			DALiving::Damp(FootGroundWorld[Side], FootGroundSpeed[Side], Target, GroundTime, Dt);
 			FootAbove[Side] = FMath::Max(0.f, FootGroundWorld[Side] - Target) / Scale;
 			FootGround[Side] = FMath::Clamp((FootGroundWorld[Side] - Floor) / Scale, -FootTraceReach, FootTraceReach);
 		}
@@ -2288,16 +2347,28 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	const float RunStride = RunGroundSpeed * RunLen;
 	const float WalkCadence = 1.f / WalkLen;              // cycles per second at rate 1
 	const float RunCadence = 1.f / RunLen;
+	const bool bCanSprint = SprintSequence && SprintSequence->GetPlayLength() > 0.f;
+	const float SprintLen = bCanSprint ? SprintSequence->GetPlayLength() : RunLen;
+	const float SprintStride = SprintGroundSpeed * SprintLen;
+	const float SprintCadence = 1.f / SprintLen;
 
 	// ---- target blend from a human cadence model ---------------------------------------------
 	// People do not slow down by keeping their step rate and shuffling: both the step length
-	// and the step rate drop (step length ~ sqrt(speed) for a slow walk), and between a walk and
-	// a run the cadence rises steadily. The blend weights are derived from the stride that
+	// and the step rate drop (step length ~ sqrt(speed) for a slow walk), and from a walk to a
+	// run to a sprint the cadence rises steadily. The blend weights are derived from the stride that
 	// cadence implies, so the cadence actually played below is the realistic one *and* the
 	// planted foot keeps moving at exactly the ground speed.
 	float TargetIdle = 1.f;
 	float TargetWalk = 0.f;
 	float TargetRun = 0.f;
+	float TargetSprint = 0.f;
+	// share of the faster of two neighbouring gaits at a speed between theirs
+	auto Between = [Speed](float SlowSpeed, float SlowCadence, float SlowStride, float FastSpeed, float FastCadence, float FastStride)
+	{
+		const float T = (Speed - SlowSpeed) / FMath::Max(1.f, FastSpeed - SlowSpeed);
+		const float Stride = Speed / FMath::Max(FMath::Lerp(SlowCadence, FastCadence, T), KINDA_SMALL_NUMBER);
+		return FMath::Clamp((Stride - SlowStride) / FMath::Max(1.f, FastStride - SlowStride), 0.f, 1.f);
+	};
 	if (Speed > 0.f)
 	{
 		if (Speed <= WalkGroundSpeed || !RunSequence)
@@ -2309,24 +2380,22 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		}
 		else if (Speed < RunGroundSpeed)
 		{
-			const float T = (Speed - WalkGroundSpeed) / FMath::Max(1.f, RunGroundSpeed - WalkGroundSpeed);
-			const float Cadence = FMath::Lerp(WalkCadence, RunCadence, T);
-			const float Stride = Speed / FMath::Max(Cadence, KINDA_SMALL_NUMBER);
-			TargetRun = FMath::Clamp((Stride - WalkStride) / FMath::Max(1.f, RunStride - WalkStride), 0.f, 1.f);
+			TargetRun = Between(WalkGroundSpeed, WalkCadence, WalkStride, RunGroundSpeed, RunCadence, RunStride);
 			TargetWalk = 1.f - TargetRun;
 			TargetIdle = 0.f;
 		}
 		else
 		{
-			TargetRun = 1.f;
-			TargetWalk = 0.f;
+			TargetSprint = bCanSprint ? Between(RunGroundSpeed, RunCadence, RunStride, SprintGroundSpeed, SprintCadence, SprintStride) : 0.f;
+			TargetSprint = bCanSprint && Speed >= SprintGroundSpeed ? 1.f : TargetSprint;
+			TargetRun = 1.f - TargetSprint;
 			TargetIdle = 0.f;
 		}
 	}
 
 	// Start every walk with the feet passing, the pose nearest to standing: one leg carries the body
 	// while the other swings into the first step. (From a contact pose both feet would slide apart.)
-	if (PreviousSpeed < MinStepSpeed && SmoothedSpeed >= MinStepSpeed && WalkBlendValue + RunBlendValue < 0.05f)
+	if (PreviousSpeed < MinStepSpeed && SmoothedSpeed >= MinStepSpeed && WalkBlendValue + RunBlendValue + SprintBlendValue < 0.05f)
 	{
 		Phase = StartPhase(GetSkelMeshComponent());
 	}
@@ -2334,31 +2403,34 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	IdleBlend = FMath::FInterpTo(IdleBlend, TargetIdle, Dt, LocomotionBlendSpeed);
 	WalkBlendValue = FMath::FInterpTo(WalkBlendValue, TargetWalk, Dt, LocomotionBlendSpeed);
 	RunBlendValue = FMath::FInterpTo(RunBlendValue, TargetRun, Dt, LocomotionBlendSpeed);
-	const float WeightSum = IdleBlend + WalkBlendValue + RunBlendValue;
+	SprintBlendValue = FMath::FInterpTo(SprintBlendValue, TargetSprint, Dt, LocomotionBlendSpeed);
+	const float WeightSum = IdleBlend + WalkBlendValue + RunBlendValue + SprintBlendValue;
 	if (WeightSum > KINDA_SMALL_NUMBER)
 	{
 		IdleBlend /= WeightSum;
 		WalkBlendValue /= WeightSum;
 		RunBlendValue /= WeightSum;
+		SprintBlendValue /= WeightSum;
 	}
 	else
 	{
 		IdleBlend = 1.f;
-		WalkBlendValue = RunBlendValue = 0.f;
+		WalkBlendValue = RunBlendValue = SprintBlendValue = 0.f;
 	}
 	WalkBlend = WalkBlendValue;
 	RunBlend = RunBlendValue;
+	SprintBlend = SprintBlendValue;
 
 	// ---- cadence -----------------------------------------------------------------------------
-	// One gait phase drives both clips. The cadence is solved from the stride of the pose that
+	// One gait phase drives every clip. The cadence is solved from the stride of the pose that
 	// is actually shown (the blended weights, idle contributing no stride), so the planted
 	// contact travels backwards at exactly the current speed. While the weights are still
 	// catching up the solved cadence is limited to a human range instead of spinning the legs.
-	const float ShownStride = WalkBlendValue * WalkStride + RunBlendValue * RunStride;
+	const float ShownStride = WalkBlendValue * WalkStride + RunBlendValue * RunStride + SprintBlendValue * SprintStride;
 	float Cadence = 0.f;
 	if (Speed > 0.f && ShownStride > 1.f)
 	{
-		Cadence = FMath::Min(Speed / ShownStride, MaxCadenceScale * RunCadence);
+		Cadence = FMath::Min(Speed / ShownStride, MaxCadenceScale * (bCanSprint ? SprintCadence : RunCadence));
 	}
 	BlendedCadence = Cadence;
 	Phase = FMath::Fmod(Phase + Cadence * Dt, 1.f);
@@ -2395,6 +2467,7 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.IdleSeq = IdleSequence;
 	Proxy.WalkSeq = WalkSequence;
 	Proxy.RunSeq = RunSequence;
+	Proxy.SprintSeq = SprintSequence;
 	Proxy.ActionSeqA = ActionSequenceA;
 	Proxy.ActionSeqB = ActionSequenceB;
 	Proxy.IdleTime = IdleTime;
@@ -2402,6 +2475,7 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.IdleW = IdleBlend;
 	Proxy.WalkW = WalkBlendValue;
 	Proxy.RunW = RunBlendValue;
+	Proxy.SprintW = SprintBlendValue;
 	Proxy.ActionWA = ActionWeightA;
 	Proxy.ActionWB = ActionWeightB;
 	Proxy.ActionTimeA = ActionTimeA;
@@ -2422,7 +2496,10 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Proxy.Upper.HeadWeight = Gaze.HeadWeight * LookScale * (1.f - RiderAlpha);
 		Proxy.Upper.EyeYaw = Gaze.EyeYaw;
 		Proxy.Upper.EyePitch = Gaze.EyePitch;
-		Proxy.Upper.Breath = Exertion.Update(Dt, bFeetOnGround ? SmoothedSpeed : 0.f, WalkGroundSpeed, RunGroundSpeed)
+		// what tires is the fastest gait: with a sprint to go to, the run below it is an easy jog
+		const float EasySpeed = bCanSprint ? RunGroundSpeed * DALiving::FExertion::JogShare : WalkGroundSpeed;
+		const float HardSpeed = bCanSprint ? SprintGroundSpeed : RunGroundSpeed;
+		Proxy.Upper.Breath = Exertion.Update(Dt, bFeetOnGround ? SmoothedSpeed : 0.f, EasySpeed, HardSpeed)
 			* (1.f - RiderAlpha) * (bFeetOnGround ? 1.f : 0.f);
 
 		if (Proxy.FeetState.bHave)
@@ -2432,9 +2509,10 @@ void UDAAvatarAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Proxy.Feet.bGrounded = bFeetOnGround;
 		Proxy.Feet.Dip = BodyDip;
 		Proxy.Feet.StepDown = StepDown;
+		Proxy.Feet.Running = FMath::Clamp((GroundSpeed - WalkGroundSpeed) / FMath::Max(RunGroundSpeed - WalkGroundSpeed, 1.f), 0.f, 1.f);
 		// coming to a halt: the last foot takes its closing step while the body still rolls out
 		Proxy.Feet.bStanding = Speed <= 0.f || (GroundSpeed < 45.f && SmoothedSpeed < PreviousSpeed - 0.5f);
-		Proxy.Feet.Moving = FMath::Clamp(WalkBlendValue + RunBlendValue, 0.f, 1.f);
+		Proxy.Feet.Moving = FMath::Clamp(WalkBlendValue + RunBlendValue + SprintBlendValue, 0.f, 1.f);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			Proxy.Feet.Ground[Side] = FootGround[Side];

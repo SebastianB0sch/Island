@@ -7,7 +7,8 @@ tileable water textures. Pure numpy / scipy / Pillow (no bpy), so the tests and 
                               material (M_DA_Water) and the C++ sampler (DAWaterWaves.h) implement the same one
   wave_mask                   T_WaveMask   - wave amplitude scale (shallows, sheltered water, domain edge)
   shore_map                   T_WaterShore - depth / distance from the shore / submerged / wet band
-  build_textures              T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples
+  ripple_normal               T_WaterRipple<L|M|S>_N: the waves between the meshes and the roughness, one tile per band
+  build_textures              the ripple tiles, T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples
   water_json                  Data/water.json (wave sets, the wave mask bytes, the rivers) for the engine
 
 Wave i: unit direction D, wavelength L, amplitude A, choppiness s, phase speed c, phase phi.
@@ -16,7 +17,8 @@ Wave i: unit direction D, wavelength L, amplitude A, choppiness s, phase speed c
     offset.xy = sum D (s A m) cos(theta)        offset.z = sum A m sin(theta)        (m = wave mask)
 
 Only waves the water meshes can carry are in the sets (wavelength >= 4 grid cells: 5 m cells at sea, 1.5 m on
-the lake); everything shorter is in the normal maps, where it belongs.
+the lake). Shorter ones, down to 15 cm, are in the ripple tiles (RIPPLE_BANDS); what is shorter still, and whatever
+is too far away to see, is the roughness of the surface.
 """
 
 import base64
@@ -33,7 +35,8 @@ except ImportError:                     # pragma: no cover - CI runs the wave te
     ndimage = None
 
 G = 9.81
-MAX_WAVES = 6          # wave slots of M_DA_Water
+MAX_WAVES = 12         # wave slots of M_DA_Water = DAWater::MaxWaves (DAWaterWaves.h) = level.py pack_waves
+TRAIL_WAVES = 6        # M_DA_Water looks back in time at the first (steepest) slots for the foam a crest leaves behind
 OCEAN_CELL = 5.0       # m, inner ocean grid (terrain_mesh.build_water)
 LAKE_CELL = 1.5        # m, lake grid
 
@@ -45,15 +48,26 @@ def _wave(direction_deg, wavelength, amplitude, steepness, phase):
                 steepness=float(steepness), speed=math.sqrt(G * wavelength / (2.0 * math.pi)), phase=float(phase))
 
 
-# A moderate trade-wind sea running up from the south-south-east onto the harbour and the beach: significant
-# wave height ~1.3 m in open water (the wave mask calms it towards the shore and inside the breakwater).
+# A trade-wind sea running up from the south-south-east onto the harbour and the beach, significant wave height ~1.3 m
+# in open water (the wave mask calms it towards the shore and inside the breakwater):
+#   * wind sea: JONSWAP, Hs 1.05 m, peak period 5 s (39 m), eight waves log-spaced over 66 - 21 m that fan out from the
+#     wind the shorter they are;
+#   * swell: Hs 0.8 m, peak period 8.5 s, four long waves within 12 degrees of the wind. They are what gives the sea
+#     its sets: near-equal wavelengths beat, so a few big ones follow a few small ones.
+# Steepest first: the material looks for whitecaps of the last seconds in the first TRAIL_WAVES slots only.
 OCEAN_WAVES = [
-    _wave(100.0, 78.0, 0.30, 0.70, 0.0),
-    _wave(70.0, 55.0, 0.24, 0.75, 1.7),
-    _wave(124.0, 41.0, 0.19, 0.80, 3.9),
-    _wave(52.0, 33.0, 0.15, 0.85, 0.6),
-    _wave(142.0, 27.0, 0.12, 0.85, 5.1),
-    _wave(86.0, 24.0, 0.10, 0.85, 2.4),
+    _wave(107.0, 33.4, 0.166, 1.00, 0.6),
+    _wave(84.0, 39.3, 0.179, 1.00, 3.9),
+    _wave(126.0, 28.4, 0.133, 1.00, 5.1),
+    _wave(70.0, 24.2, 0.105, 1.00, 2.4),
+    _wave(141.0, 21.0, 0.084, 1.00, 4.6),
+    _wave(113.0, 46.2, 0.147, 0.95, 1.7),
+    _wave(92.0, 54.8, 0.097, 0.90, 5.8),
+    _wave(105.0, 79.0, 0.095, 0.90, 2.9),
+    _wave(96.0, 100.0, 0.171, 0.90, 0.9),
+    _wave(110.0, 119.0, 0.183, 0.90, 4.2),
+    _wave(77.0, 66.0, 0.052, 0.90, 3.3),
+    _wave(89.0, 148.0, 0.086, 0.90, 0.0),
 ]
 # The lake: a light breeze off the volcano, wavelets a hand high.
 LAKE_WAVES = [
@@ -115,6 +129,19 @@ def max_fold(waves):
     return sum(2.0 * math.pi / w["wavelength"] * w["steepness"] * w["amplitude"] for w in waves)
 
 
+def fold(waves, x, y, t):
+    """sum(k s A sin(theta)), how far the surface is squeezed together: high on the crests."""
+    return sum(k * w["steepness"] * w["amplitude"] * np.sin(th) for w, k, th in _terms(waves, x, y, t))
+
+
+def fold_reference(waves, quantile=0.98, n=200000, seed=5):
+    """The fold that only 1 - quantile of open water exceeds at any moment: whitecaps start here. The bound max_fold
+    is no use as a yardstick - the more waves a set has, the more rarely they all crest at one spot."""
+    rng = np.random.default_rng(seed)
+    x, y, t = rng.uniform(-5e4, 5e4, n), rng.uniform(-5e4, 5e4, n), rng.uniform(0.0, 5e3, n)
+    return float(np.quantile(fold(waves, x, y, t), quantile))
+
+
 def ue_waves(waves):
     """Wave set in Unreal units and axes (cm, y mirrored) for water.json."""
     return [dict(dir=[round(w["dir"][0], 6), round(-w["dir"][1], 6)], wavelength=round(w["wavelength"] * 100.0, 2),
@@ -132,6 +159,7 @@ WET_DEPTH_M = 1.2          # ... and at this depth under the water
 EDGE_FADE_M = 220.0        # waves die away towards the edge of the fine ocean grid (flat, coarse sea beyond)
 JOIN_CALM_M = (18.0, 60.0)              # no waves / full waves this far from where a river joins the lake or the sea
 LAKE_MASK_MARGIN_M = 30.0               # two texels of the wave mask: the lake's own shore reads 1
+SWASH_OPENNESS = (0.16, 0.42)           # share of sea within ~130 m: no wash on the beach / the full run-up
 
 
 def _smoothstep(e0, e1, x):
@@ -188,6 +216,13 @@ def wave_mask(h, sp, level=None, joins=()):
     return m.astype(np.float32)
 
 
+def swash_map(h, sp):
+    """How far the waves run up the shore, 0..1 on the heightfield grid: full on an open coast (half of what lies
+    around it is sea), nothing at the back of a cove or in the harbour basin."""
+    openness = ndimage.gaussian_filter((h < 0.0).astype(np.float32), 65.0 / sp, mode="nearest")
+    return _smoothstep(SWASH_OPENNESS[0], SWASH_OPENNESS[1], openness).astype(np.float32)
+
+
 def shore_map(h, level, sp):
     """T_WaterShore channels on the heightfield grid. `level`: water surface height per cell, NaN where dry."""
     wet = np.isfinite(level)
@@ -211,6 +246,14 @@ def shore_map(h, level, sp):
     return r, g, b, a
 
 
+def save_wave_mask(mask_u8, swash_u8, out_textures):
+    """T_WaveMask.png: R = wave amplitude (the bytes of water.json), G = run-up on the beach, B = R."""
+    from PIL import Image
+    from . import atomic
+    atomic.save_image(Image.fromarray(np.stack([mask_u8, swash_u8, mask_u8], -1), "RGB"),
+                      os.path.join(out_textures, "T_WaveMask.png"), optimize=True)
+
+
 def save_maps(h, level, sp, out_textures, rivers=()):
     """Writes T_WaveMask.png / T_WaterShore.png and returns the wave mask bytes (row 0 = north)."""
     from PIL import Image
@@ -220,8 +263,7 @@ def save_maps(h, level, sp, out_textures, rivers=()):
         return (np.clip(x, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
 
     m = u8(_resize(wave_mask(h, sp, level, river_joins(rivers)), WAVE_MASK_SIZE))
-    atomic.save_image(Image.fromarray(np.stack([m, m, m], -1), "RGB"), os.path.join(out_textures, "T_WaveMask.png"),
-                      optimize=True)
+    save_wave_mask(m, u8(_resize(swash_map(h, sp), WAVE_MASK_SIZE)), out_textures)
     chans = [u8(_resize(c, SHORE_SIZE)) for c in shore_map(h, level, sp)]
     atomic.save_image(Image.fromarray(np.stack(chans, -1), "RGBA"), os.path.join(out_textures, "T_WaterShore.png"),
                       optimize=True)
@@ -245,6 +287,13 @@ def sample_mask(mask_u8, x, y):
             + a[r1, c0] * (1 - fu) * fv + a[r1, c1] * fu * fv)
 
 
+def body_json(waves):
+    """What water.json says about a wave set. fold_ref / fold_ref_trail: fold_reference of the whole set and of the
+    slots the foam trails look back at."""
+    return dict(waves=ue_waves(waves), max_fold=round(max_fold(waves), 5), fold_ref=round(fold_reference(waves), 5),
+                fold_ref_trail=round(fold_reference(waves[:TRAIL_WAVES]), 5))
+
+
 def water_json(mask_u8, rivers, inlets=()):
     """Data/water.json. rivers: [(id, name, [(x, y, z, half_width)] in metres, Blender axes)]. inlets: the lake's
     arms in the same form (level = the lake's): still water outside the lake's ellipse, which the engine's
@@ -252,8 +301,7 @@ def water_json(mask_u8, rivers, inlets=()):
     hx = C.HALF * 100.0
     return dict(
         version=1, sea_level=C.SEA_LEVEL * 100.0,
-        ocean=dict(waves=ue_waves(OCEAN_WAVES), max_fold=round(max_fold(OCEAN_WAVES), 5)),
-        lake=dict(level=C.LAKE_LEVEL * 100.0, waves=ue_waves(LAKE_WAVES), max_fold=round(max_fold(LAKE_WAVES), 5)),
+        ocean=body_json(OCEAN_WAVES), lake=dict(level=C.LAKE_LEVEL * 100.0, **body_json(LAKE_WAVES)),
         wave_mask=dict(texture="T_WaveMask", size=int(mask_u8.shape[0]), min=[-hx, -hx], max=[hx, hx],
                        data=base64.b64encode(np.ascontiguousarray(mask_u8).tobytes()).decode("ascii")),
         rivers=[dict(id=rid, name=name,
@@ -307,8 +355,85 @@ def detail_normal(n=1024):
     sx = (ax * 0.75 + bx * 0.55) * 0.34
     sy = (ay * 0.75 + by * 0.55) * 0.34
     nz = 1.0 / np.sqrt(sx * sx + sy * sy + 1.0)
-    # image row runs down, so +y of the field is -row: DirectX green = +slope along the row axis
-    return np.stack([-sx * nz * 0.5 + 0.5, sy * nz * 0.5 + 0.5, nz * 0.5 + 0.5], -1).astype(np.float32)
+    # the field's second axis is the image row, which runs down: DirectX green = -slope along it
+    return np.stack([-sx * nz * 0.5 + 0.5, -sy * nz * 0.5 + 0.5, nz * 0.5 + 0.5], -1).astype(np.float32)
+
+
+# The waves too short for the meshes, in three tiles: (texture, tile in m, shortest and longest wave in m). A tile
+# holds a narrow band because it is scrolled as one piece, at the phase speed of the wavelength in its middle - the
+# 40 m tile must overtake the 3.5 m one for the surface to move like water and not like a sheet.
+RIPPLE_BANDS = (("T_WaterRippleL_N", 40.0, 3.0, 9.0), ("T_WaterRippleM_N", 13.0, 0.9, 3.0),
+                ("T_WaterRippleS_N", 3.5, 0.15, 0.9))
+RIPPLE_LONG = (9.0, 27.0)    # the first tile laid three times as large: chop the 5 m grid of the sea cannot carry
+RIPPLE_SLOPE = 0.25          # rms slope stored in every tile; the material scales it to the band's (ripple_slopes)
+RIPPLE_CHOP = 0.32           # how much the crests are sharpened (rms of the horizontal squeeze)
+MICRO_BAND = (0.01, 0.15)    # shorter than any tile: roughness only
+
+
+def band_wavelength(shortest, longest):
+    """The wavelength that carries a band: the middle of it on a log scale, where half the slope lies either side."""
+    return math.sqrt(shortest * longest)
+
+
+def slope_variance(wind_speed):
+    """Mean-square slope of a wind-blown sea (Cox and Munk 1954, clean surface), wind in m/s at 12 m height."""
+    return 0.003 + 0.00512 * wind_speed
+
+
+def ripple_slopes(wind_speed, waves=(), long=False):
+    """rms slope of each ripple band and, last, of what is shorter than any of them, for a wind speed. The slope a
+    sea has beyond its Gerstner waves is spread evenly over log wavelength (the k^-4 tail of a wind sea), from the
+    longest tile wave down to a centimetre. long: also a value for RIPPLE_LONG, at the end (a wind sea has such waves,
+    a lake in a light breeze has not)."""
+    carried = sum(0.5 * (2.0 * math.pi / w["wavelength"] * w["amplitude"]) ** 2 for w in waves)
+    rest = max(slope_variance(wind_speed) - carried, 0.0)
+    octaves = [math.log(b / a) for _n, _t, a, b in RIPPLE_BANDS] + [math.log(MICRO_BAND[1] / MICRO_BAND[0])] \
+        + ([math.log(RIPPLE_LONG[1] / RIPPLE_LONG[0])] if long else [])
+    return [math.sqrt(rest * o / sum(octaves)) for o in octaves]
+
+
+def ripple_slope_field(tile_m, shortest, longest, n=1024, seed=0, wind=True):
+    """(d height / d column, d height / d row) of a tileable band of waves: wind waves that all travel towards +u, or
+    (wind=False) waves from every side."""
+    rng = np.random.default_rng(seed)
+    k1 = np.fft.fftfreq(n, d=tile_m / n) * 2.0 * math.pi
+    kx, ky = np.meshgrid(k1, k1)
+    k = np.hypot(kx, ky)
+    k[0, 0] = 1.0
+    # k^-4 tail inside the band with soft ends; cos^4 spread about the wind, nothing against it
+    lk = np.log(k)
+    lo, hi = math.log(2.0 * math.pi / longest), math.log(2.0 * math.pi / shortest)
+    soft = 0.12 * (hi - lo)
+    window = _smoothstep(lo - soft, lo + soft, lk) * (1.0 - _smoothstep(hi - soft, hi + soft, lk))
+    psi = window * (np.clip(kx / k, 0.0, 1.0) ** 4 if wind else 1.0) / k ** 4
+    psi[0, 0] = 0.0
+    spec = (rng.standard_normal((n, n)) + 1j * rng.standard_normal((n, n))) * np.sqrt(psi)
+    # Real waves have narrow crests and wide troughs: move the points of the sheet towards the crests (Tessendorf's
+    # horizontal displacement), read the height at fixed places again and differentiate that, so the result is the
+    # slope of one real surface.
+    h = np.real(np.fft.ifft2(spec))
+    squeeze = np.real(np.fft.ifft2(spec * k))
+    f = RIPPLE_CHOP / (squeeze.std() + 1e-12)
+    to_px = n / tile_m
+    dx = np.real(np.fft.ifft2(-1j * kx / k * spec)) * f * to_px
+    dy = np.real(np.fft.ifft2(-1j * ky / k * spec)) * f * to_px
+    row, col = np.mgrid[0:n, 0:n].astype(np.float64)
+    qx, qy = col, row
+    for _ in range(12):
+        qx, qy = (col + ndimage.map_coordinates(dx, [qy, qx], order=1, mode="grid-wrap"),
+                  row + ndimage.map_coordinates(dy, [qy, qx], order=1, mode="grid-wrap"))
+    h = ndimage.map_coordinates(h, [qy, qx], order=3, mode="grid-wrap")
+    H = np.fft.fft2(h) * np.exp(-(k * tile_m / n * 0.8) ** 2)
+    sx, sy = np.real(np.fft.ifft2(1j * kx * H)), np.real(np.fft.ifft2(1j * ky * H))
+    s = RIPPLE_SLOPE / math.sqrt(float((sx * sx + sy * sy).mean()))
+    return sx * s, sy * s
+
+
+def ripple_normal(tile_m, shortest, longest, n=1024, seed=0):
+    """Normal map (DirectX) of ripple_slope_field: -rg / b is the slope along the columns and the rows."""
+    sx, sy = ripple_slope_field(tile_m, shortest, longest, n, seed)
+    nz = 1.0 / np.sqrt(sx * sx + sy * sy + 1.0)
+    return np.stack([-sx * nz * 0.5 + 0.5, -sy * nz * 0.5 + 0.5, nz * 0.5 + 0.5], -1).astype(np.float32)
 
 
 def _worley(n, cells, seed, k=2):
@@ -332,32 +457,58 @@ def _warp(n, a, amount, seed):
     return ndimage.map_coordinates(a, [(v + dv) % n, (u + du) % n], order=1, mode="wrap")
 
 
+def _even(a):
+    """`a` with its values spread evenly over 0..1 (rank transform): a threshold at 1 - c then covers a share c."""
+    order = np.argsort(a, axis=None, kind="stable")
+    out = np.empty(a.size, np.float32)
+    out[order] = np.linspace(0.0, 1.0, a.size, dtype=np.float32)
+    return out.reshape(a.shape)
+
+
 def foam(n=1024):
-    """T_WaterFoam: R thick foam blobs, G lacy foam network (the cell walls between bubbles), B fine bubbles."""
+    """T_WaterFoam: R foam as a relief to be flooded (a threshold at 1 - c leaves foam on a share c of the surface:
+    islands with holes in them that break up into threads), G lacy foam network (the cell walls between bubbles),
+    B fine bubbles."""
     from .textures import norm01, spectral
     d1, _i, _p = _worley(n, 14, 21)
     d2, _i, _p = _worley(n, 34, 22)
     lace = np.clip(1.0 - (d1[..., 1] - d1[..., 0]) * 3.2, 0, 1) ** 1.6 * 0.75 \
         + np.clip(1.0 - (d2[..., 1] - d2[..., 0]) * 3.6, 0, 1) ** 2.0 * 0.45
     lace = _warp(n, np.clip(lace, 0, 1), 0.012, 23)
-    cloud = norm01(spectral(n, 2.4, 24))
-    blobs = np.clip((cloud - 0.42) * 3.2, 0, 1)
-    thick = np.clip(blobs * (0.55 + 0.45 * lace) + np.clip(blobs - 0.6, 0, 1) * 0.8, 0, 1)
     d3, _i, _p = _worley(n, 90, 25)
     bubbles = np.clip(1.0 - d3[..., 0] * 2.6, 0, 1) ** 2.0
     bubbles = np.clip(bubbles * 0.9 + norm01(spectral(n, 0.8, 26)) * 0.25, 0, 1)
+    # patches a third of the tile wide, carved by the network and pitted by the bubbles
+    cloud = ndimage.gaussian_filter(spectral(n, 2.6, 24), n / 512.0, mode="wrap")
+    thick = _even(_even(cloud) * 1.0 + np.clip(lace, 0, 1) * 0.55 + bubbles * 0.22)
     return np.stack([thick, np.clip(lace, 0, 1), bubbles], -1).astype(np.float32)
 
 
-def caustics(n=512):
-    """T_Caustics: the bright net sunlight draws on a shallow bed - thin warped cell walls, two scales."""
-    d1, _i, _p = _worley(n, 7, 31)
-    d2, _i, _p = _worley(n, 12, 32)
-    a = np.clip(1.0 - (d1[..., 1] - d1[..., 0]) * 2.4, 0, 1) ** 3.0
-    b = np.clip(1.0 - (d2[..., 1] - d2[..., 0]) * 2.6, 0, 1) ** 3.0
-    c = _warp(n, a, 0.03, 33) * 0.8 + _warp(n, b, 0.02, 35) * 0.45
-    c = ndimage.gaussian_filter(c, 0.8, mode="wrap")
-    c = np.clip(c / (np.percentile(c, 99.5) + 1e-9), 0, 1)
+CAUSTIC_TILE_M = 3.5         # what CausticScale of M_DA_Terrain maps one T_Caustics tile to
+CAUSTIC_DEPTH_M = 0.9
+
+
+def caustics(n=512, rays=2560):
+    """T_Caustics: the net sunlight draws on a shallow bed. Sunlight is sent down through a small rippled surface onto
+    a bed CAUSTIC_DEPTH_M below and counted where it lands. The ripples come from all sides here: in the shallows
+    they are reflected and turned about, and the net has no direction."""
+    sx, sy = ripple_slope_field(CAUSTIC_TILE_M, 0.22, 1.1, n, seed=31, wind=False)
+    # refraction bends a ray by a quarter of the slope it meets, towards the crests; the slope of a light breeze
+    shift = CAUSTIC_DEPTH_M * 0.25 * (0.115 / RIPPLE_SLOPE) * n / CAUSTIC_TILE_M
+    step = n / rays
+    p = (np.arange(rays) + 0.5) * step - 0.5
+    row, col = np.meshgrid(p, p, indexing="ij")
+    x = (col + shift * ndimage.map_coordinates(sx, [row, col], order=1, mode="grid-wrap")) % n
+    y = (row + shift * ndimage.map_coordinates(sy, [row, col], order=1, mode="grid-wrap")) % n
+    x0, y0 = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    fx, fy = x - x0, y - y0
+    light = np.zeros(n * n)
+    for ox, oy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+        light += np.bincount((((y0 + oy) % n) * n + (x0 + ox) % n).ravel(), w.ravel(), n * n)
+    light = ndimage.gaussian_filter(light.reshape(n, n) / (rays / n) ** 2, 0.7, mode="wrap")     # mean 1
+    # The material adds this to the light that is there anyway and takes the smaller of two nets drifting across
+    # each other, so the lines are drawn wider than they are: hair-thin ones would hardly ever meet.
+    c = np.clip((light - 0.6) / (np.percentile(light, 99.0) - 0.6), 0, 1) ** 0.6
     return np.repeat(c[..., None], 3, -1).astype(np.float32)
 
 
@@ -388,8 +539,10 @@ def ripples(n=512, cells=6, seed=41):
 def build_textures(out_textures=None, log=print):
     out = out_textures or C.OUT_TEXTURES
     os.makedirs(out, exist_ok=True)
+    for i, (name, tile_m, shortest, longest) in enumerate(RIPPLE_BANDS):
+        _save(ripple_normal(tile_m, shortest, longest, seed=11 + i), os.path.join(out, name + ".png"), "RGB")
     _save(detail_normal(), os.path.join(out, "T_WaterDetailN.png"), "RGB")
     _save(foam(), os.path.join(out, "T_WaterFoam.png"), "RGB")
     _save(caustics(), os.path.join(out, "T_Caustics.png"), "RGB")
     _save(ripples(), os.path.join(out, "T_Ripples.png"), "RGBA")
-    log("  water textures: T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples")
+    log("  water textures: T_WaterRippleL_N / M_N / S_N, T_WaterDetailN, T_WaterFoam, T_Caustics, T_Ripples")

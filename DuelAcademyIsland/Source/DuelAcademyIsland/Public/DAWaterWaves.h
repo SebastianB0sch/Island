@@ -11,6 +11,8 @@
 //     offset.z  = sum(A * m * sin(theta))
 //     normal    = normalize(-sum(D.x k A m cos), -sum(D.y k A m cos), 1 - sum(k s A m sin))
 //     fold      = sum(k s A m sin(theta))                  (whitecaps where this is large)
+// (The material leaves waves out of the normal and the fold where they are smaller than a pixel, and keeps them there
+// beyond the fine mesh, where m is 0; the displaced surface, all that floats on it needs, is the one below.)
 // p = undisplaced world position (cm), t = game time (s), m = amplitude scale at p: the wave mask (R channel
 // of T_WaveMask, bilinear + clamp) times a fade that flattens the sea towards the coarse far rings of SM_Ocean.
 
@@ -45,7 +47,8 @@ struct FDAWaveSample
 
 namespace DAWater
 {
-	inline constexpr int32 MaxWaves = 6;
+	/** Wave slots of M_DA_Water (WAVE_SLOTS in materials.py, MAX_WAVES in Tools/dai/water.py). */
+	inline constexpr int32 MaxWaves = 12;
 	inline constexpr double TwoPi = 6.283185307179586476925;
 	/** cm/s^2 */
 	inline constexpr double Gravity = 981.0;

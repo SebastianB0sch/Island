@@ -205,5 +205,48 @@ class HullTests(unittest.TestCase):
         self.assertFalse(buried[outside])
 
 
+class OpenAirLocationTests(unittest.TestCase):
+    """A zone without collision geometry of its own (the lake) is audited, not skipped."""
+
+    def world(self, wall=False):
+        w = CR.World.__new__(CR.World)
+        ground = quad(-60, -60, 60, 60, 0.0)
+        if wall:                                                         # between the arrival and the sign
+            ground = ground + box(-0.5, -60, -1.0, 0.5, 60, 4.0)
+        w.props, w.assets = [], {}
+        w._mesh = {("SM_Ground", False): np.asarray(ground, np.float64), ("SM_Hut", False): np.zeros((0, 3, 3))}
+        w.statics = [dict(mesh=m, group=g, cls=NG.SRC_TERRAIN, pos=np.zeros(3), yaw_b=0.0, bounds=None)
+                     for m, g in (("SM_Ground", "terrain"), ("SM_Hut", "village"))]
+        spawn = {"loc": [-1000.0, 0.0, 100.0], "yaw": 0.0}
+        w.layout = {"zones": [dict(id=i, parent=p, center=[0.0, 0.0, 0.0], yaw=0.0, spawn=spawn)
+                              for i, p in (("village", ""), ("lake", ""), ("village_hall", "village"))],
+                    "npcs": [dict(group="lake", name="Angler", loc=[-800.0, 300.0, 95.0], points=[])],
+                    "interacts": [dict(group="lake", title="Lake sign", loc=[1000.0, 0.0, 50.0], radius=300.0)],
+                    "doors": []}
+        w.world = {"anchors": {}, "portals": {}}
+        return w
+
+    def test_zone_without_statics_is_listed(self):
+        self.assertEqual(CR.location_groups(self.world()), ["village", "lake"])
+
+    def test_its_marks_are_checked(self):
+        r = CR.audit_location(self.world(), "lake", 0.2, print, {})
+        self.assertIsNotNone(r)
+        self.assertEqual(r["failures"], [])
+        self.assertTrue(any("marks: 2/2" in ln for ln in r["lines"]), r["lines"])
+
+    def test_an_unreachable_mark_fails(self):
+        r = CR.audit_location(self.world(wall=True), "lake", 0.2, print, {})
+        self.assertEqual(len(r["failures"]), 1, r["failures"])
+        self.assertIn("Lake sign", r["failures"][0])
+
+    def test_every_shipped_zone_is_a_location(self):
+        layout = json.loads((CR.SRC / "Data" / "layout.json").read_text(encoding="utf-8"))
+        w = self.world()
+        w.layout = layout
+        zones = {z["id"] for z in layout["zones"] if not z.get("parent")}
+        self.assertLessEqual(zones, set(CR.location_groups(w)))
+
+
 if __name__ == "__main__":
     unittest.main()

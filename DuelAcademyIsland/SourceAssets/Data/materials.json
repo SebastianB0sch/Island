@@ -1309,6 +1309,8 @@
   "ripple": 0.35,
   "ripple_scale": 0.6,
   "ripple_speed": 0.7,
+  "turbidity": 4.0,
+  "caustics": 0.3,
   "color_linear": [
    0.17064493581555268,
    0.5225215539683921,
@@ -1712,8 +1714,32 @@
   "mask": true,
   "shore": true,
   "foam": 0.9,
-  "crest": 0.7,
-  "wave_strength": 0.5,
+  "crest": 0.75,
+  "crest_start": 1.06,
+  "gusts": 2.2,
+  "trail": 1.0,
+  "crest_glow": 1.5,
+  "wind": 100.0,
+  "scatter": [
+   0.0013,
+   0.0327,
+   0.0547
+  ],
+  "absorb": [
+   0.4187,
+   0.1023,
+   0.0503
+  ],
+  "shallow_absorb": 0.95,
+  "ripples": [
+   0.076,
+   0.08,
+   0.097,
+   0.119,
+   0.076
+  ],
+  "shore_bands": 3.0,
+  "shore_reach": 0.65,
   "color_linear": [
    0.003935939504088967,
    0.10048150993772331,
@@ -1738,8 +1764,29 @@
   "shore": true,
   "foam": 0.25,
   "crest": 0.0,
-  "wave_scale": 0.0022,
-  "wave_strength": 0.3,
+  "trail": 0.0,
+  "crest_glow": 0.0,
+  "wind": 205.0,
+  "scatter": [
+   0.005,
+   0.052,
+   0.068
+  ],
+  "absorb": [
+   0.543,
+   0.138,
+   0.14
+  ],
+  "ripples": [
+   0.049,
+   0.052,
+   0.063,
+   0.077,
+   0.0
+  ],
+  "rough_max": 0.3,
+  "shore_reach": 0.15,
+  "shore_rim": 0.02,
   "color_linear": [
    0.010022825574869039,
    0.17064493581555268,
@@ -1761,7 +1808,18 @@
   "detail": null,
   "flow": 0.9,
   "foam": 0.8,
-  "wave_strength": 0.45,
+  "wave_strength": 0.55,
+  "turbidity": 1.8,
+  "scatter": [
+   0.008,
+   0.048,
+   0.053
+  ],
+  "absorb": [
+   0.392,
+   0.112,
+   0.137
+  ],
   "color_linear": [
    0.01341174889765847,
    0.147318999244498,
@@ -1798,7 +1856,8 @@
    0.95,
    1.0
   ],
-  "opacity": 0.8,
+  "opacity": 0.92,
+  "base": 0.5,
   "color_linear": [
    0.692071056865372,
    0.8900054069935289,
@@ -1819,6 +1878,7 @@
   ],
   "rough": 0.03,
   "detail": null,
+  "turbidity": 2.5,
   "wave_scale": 0.0045,
   "wave_speed": 6.0,
   "wave_strength": 0.5,
@@ -3673,6 +3733,7 @@
   "rough": 0.05,
   "ripple": 0.3,
   "wave_strength": 0.3,
+  "caustics": 0.0,
   "color_linear": [
    0.17064493581555268,
    0.5704815954749093,
@@ -5459,6 +5520,8 @@
   "rough": 0.1,
   "ripple": 0.15,
   "wave_strength": 0.2,
+  "turbidity": 40.0,
+  "caustics": 0.0,
   "color_linear": [
    0.033104766570885055,
    0.04696420068912289,

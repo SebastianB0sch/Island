@@ -1,0 +1,109 @@
+{
+ "warmup": 8,
+ "shots": [
+  {
+   "name": "sea_open",
+   "pos": [
+    86000,
+    90000,
+    300.0
+   ],
+   "yaw": 60,
+   "pitch": -4,
+   "hour": 11,
+   "interval": 15,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "plaza",
+   "pos": [
+    0,
+    5500,
+    300
+   ],
+   "yaw": -90,
+   "pitch": -3,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "main_road",
+   "pos": [
+    1000,
+    34000,
+    180.0
+   ],
+   "yaw": -80,
+   "pitch": -2,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "gym",
+   "pos": [
+    62000,
+    66000,
+    300
+   ],
+   "yaw": 40,
+   "pitch": -4,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "forest",
+   "pos": [
+    45000,
+    -1000,
+    180.0
+   ],
+   "yaw": -60,
+   "pitch": -2,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "aerial_south",
+   "pos": [
+    0,
+    170000,
+    26000
+   ],
+   "yaw": -90,
+   "pitch": -14,
+   "hour": 11,
+   "settle": 90
+  },
+  {
+   "name": "w_beach_out",
+   "pos": [
+    88507,
+    61775,
+    250.0
+   ],
+   "yaw": 14,
+   "pitch": -14,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  },
+  {
+   "name": "w_lake",
+   "pos": [
+    16,
+    -66034,
+    170.0
+   ],
+   "yaw": -9,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true,
+   "settle": 90
+  }
+ ]
+}

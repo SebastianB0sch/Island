@@ -594,6 +594,426 @@ def duel_dummy():
     return mb, [cyl_col((0, 0, 0), 0.3, 1.4)]
 
 
+# --------------------------------------------------------------------------- outdoor scenes
+# Things people leave standing about outdoors, placed by the dressing overlay (Tools/dress_island.py). They
+# only use materials the island already has, so adding one never needs a new material build. The market stall,
+# the boat and the net rack are the villages' own, made placeable; village.py imports this module, hence the
+# late imports.
+def market_stall(goods, awning, seed):
+    from . import village
+    mb = MeshBuilder("stall")
+    village.stall(mb, mb, (0, 0, 0), 0.0, awning, goods, seed)
+    cols = [box_col((-1.3, -0.55, 0.0), (1.3, 0.55, 0.95)), box_col((1.47, -0.08, 0.0), (2.03, 0.48, 0.5)),
+            cyl_col((-1.75, -0.1, 0.0), 0.34, 0.45)]
+    cols += [box_col((sx * 1.3 - 0.05, y - 0.05, 0.0), (sx * 1.3 + 0.05, y + 0.05, 2.2)) for sx in (-1, 1) for y in (-0.6, 0.6)]
+    return mb, cols
+
+
+def beached_boat():
+    from . import village
+    mb = MeshBuilder("beached")
+    village.boat(mb, (0, 0, 0.02), 0.0, 15.0, "M_VillageBlue", 3)
+    for y in (0.12, 0.3):                                   # oars left across the thwarts
+        tube(mb, [(-1.5, y, 0.52), (1.1, y + 0.05, 0.56)], [0.028, 0.028], "M_Wood", seg=6)
+        mb.box((1.3, y + 0.05, 0.56), (0.5, 0.14, 0.03), "M_Wood")
+    tube(mb, [(0.2, -1.05, 0.09), (0.2, -0.35, 0.09)], [0.1, 0.09], "M_Bark", seg=8)     # a log under the bilge
+    mb.cylinder((-2.75, 0.2, -0.2), 0.05, 0.75, "M_VillageTimber", seg=7)                # made fast to a stake
+    tube(mb, bezier((-2.05, 0.0, 0.62), (-2.4, 0.1, 0.1), (-2.75, 0.2, 0.42), 7), [0.018] * 8, "M_Rope", seg=5)
+    return mb, [box_col((-2.05, -0.75, 0.0), (2.05, 0.7, 0.75)), cyl_col((-2.75, 0.2, 0.0), 0.08, 0.55)]
+
+
+def net_rack():
+    from . import village
+    mb = MeshBuilder("netrack")
+    village.net_rack(mb, mb, (0, 0, 0), 0.0, 3.6, 1)
+    return mb, [box_col((-2.0, -0.5, 0.0), (2.0, 0.5, 1.95))]
+
+
+def veg_bed():
+    mb = MeshBuilder("vegbed")
+    for y in (-0.62, 0.62):
+        mb.box((0, y, 0.16), (3.1, 0.06, 0.36), "M_VillagePlank")
+    for x in (-1.52, 1.52):
+        mb.box((x, 0, 0.16), (0.06, 1.2, 0.36), "M_VillagePlank")
+        for y in (-0.62, 0.62):
+            mb.box((x, y, 0.2), (0.1, 0.1, 0.5), "M_VillageTimber")
+    mb.box((0, 0, 0.13), (3.0, 1.2, 0.34), "M_Soil", skip=("-z",))
+    rnd = random.Random(5)
+    for i in range(7):                                      # a row of cabbages, one of pumpkins, beans behind
+        x = -1.28 + 0.43 * i
+        mb.sphere((x, -0.38, 0.38), 0.13, "M_GoodsGreen", seg=8, rings=6, scale=(1, 1, 0.8))
+        for k in range(5):
+            a = TAU * k / 5 + i
+            mb.sphere((x + math.cos(a) * 0.12, -0.38 + math.sin(a) * 0.12, 0.34), 0.08, "M_LeavesBush", seg=6, rings=4, scale=(1.2, 1.2, 0.4))
+        if i % 2:
+            mb.sphere((x, 0.02 + rnd.uniform(-0.05, 0.05), 0.4), 0.15, "M_GoodsOrange", seg=9, rings=6, scale=(1, 1, 0.75))
+            mb.cylinder((x, 0.02, 0.5), 0.015, 0.06, "M_VillageGreen", seg=5)
+        else:
+            mb.sphere((x, 0.02, 0.33), 0.12, "M_LeavesBush", seg=6, rings=4, scale=(1.7, 1.3, 0.4))
+    for i in range(4):
+        x = -1.2 + 0.8 * i
+        for dx in (-0.16, 0.16):
+            mb.beam((x + dx, 0.42, 0.25), (x, 0.42, 1.75), 0.025, 0.025, "M_VillageTimber")
+        tube(mb, [(x, 0.42, 0.28), (x + 0.03, 0.42, 0.9), (x, 0.42, 1.45)], [0.17, 0.13, 0.05], "M_LeavesBush", seg=7)
+        mb.sphere((x + 0.1, 0.34, 0.9), 0.035, "M_GoodsRed", seg=6, rings=4)
+        mb.sphere((x - 0.09, 0.35, 0.66), 0.035, "M_GoodsRed", seg=6, rings=4)
+    return mb, [box_col((-1.56, -0.66, 0.0), (1.56, 0.66, 0.42))]
+
+
+def _cloth(mb, x, z, w, h, mat, bow=0.06, sleeves=False):
+    """A cloth hung from (x +- w/2, z), blown a little to +Y; both sides are drawn."""
+    def panel(cx, top, ww, hh, tilt=0.0):
+        rows = []
+        for j in range(5):
+            t = j / 4
+            rows.append([(cx + ww * (i / 4 - 0.5) * (1.0 - 0.06 * t) + tilt * t, bow * math.sin(t * 2.2) * (1.0 + 0.5 * math.sin(i * 1.9 + cx * 5)),
+                          top - hh * t) for i in range(5)])
+        mb.grid_faces(rows, mat, smooth=True)
+        mb.grid_faces([[(p[0], p[1] + 0.012, p[2]) for p in r] for r in rows], mat, smooth=True, flip=True)
+    panel(x, z, w, h)
+    if sleeves:
+        panel(x - w * 0.62, z, w * 0.32, h * 0.45, -0.1)
+        panel(x + w * 0.62, z, w * 0.32, h * 0.45, 0.1)
+
+
+def laundry_line():
+    mb = MeshBuilder("laundry")
+    for s in (-1, 1):
+        mb.box((s * 2.3, 0, 0.95), (0.1, 0.1, 2.3), "M_VillageTimber")
+        mb.box((s * 2.3, 0, 2.02), (0.08, 0.7, 0.08), "M_VillageTimber")
+        mb.beam((s * 2.3, 0, 0.55), (s * 2.3 - s * 0.45, 0, -0.1), 0.06, 0.06, "M_VillageTimber")
+    def sag(x):
+        return 1.98 - 0.16 * (1.0 - (x / 2.3) ** 2)
+    for y in (0.0, 0.3):
+        tube(mb, [(-2.3 + 4.6 * i / 8, y, sag(-2.3 + 4.6 * i / 8)) for i in range(9)], [0.012] * 9, "M_Rope", seg=5)
+    wash = [(-1.75, 0.62, 0.85, "M_SliferLaundryWhite", False), (-0.95, 0.5, 0.66, "M_AwningRed", True),
+            (-0.05, 0.85, 1.05, "M_SliferLaundryBlue", False), (0.85, 0.5, 0.66, "M_VillageYellow", True),
+            (1.65, 0.6, 0.8, "M_SliferLaundryWhite", False)]
+    for x, w, h, mat, sleeves in wash:
+        _cloth(mb, x, sag(x), w, h, mat, 0.09, sleeves)
+        for dx in (-0.35, 0.35):
+            mb.box((x + dx * w, 0, sag(x) + 0.02), (0.02, 0.035, 0.08), "M_VillagePlank")
+    mb.cylinder((-0.6, -0.75, 0.0), 0.26, 0.3, "M_Hay", seg=12, radius_top=0.32)          # the basket
+    blob(mb, (-0.6, -0.75, 0.3), 0.22, "M_SliferLaundryWhite", 4, seg=8, rings=5, scale=(1.1, 1.0, 0.5))
+    return mb, [box_col((s * 2.3 - 0.07, -0.07, 0.0), (s * 2.3 + 0.07, 0.07, 2.1)) for s in (-1, 1)] + [
+        cyl_col((-0.6, -0.75, 0.0), 0.32, 0.4)]
+
+
+def campfire():
+    """Stone ring, ash and glowing embers; the flames are the emitters the overlay puts over it."""
+    mb = MeshBuilder("campfire")
+    rnd = random.Random(12)
+    for k in range(10):
+        a = TAU * k / 10 + rnd.uniform(-0.08, 0.08)
+        blob(mb, (math.cos(a) * 0.56, math.sin(a) * 0.56, 0.08), rnd.uniform(0.15, 0.2), "M_Rock", 60 + k, seg=8, rings=6,
+             scale=(1, 0.85, 0.75), rough=0.3)
+    mb.lathe([(0.5, 0.0), (0.42, 0.05), (0.0001, 0.08)], "M_VolcanicRock", seg=12)
+    for k in range(6):
+        a = TAU * k / 6 + 0.3
+        tube(mb, [(math.cos(a) * 0.4, math.sin(a) * 0.4, 0.05), (math.cos(a) * -0.05, math.sin(a) * -0.05, 0.46)],
+             [0.06, 0.045], "M_DeadBark", seg=7)
+    for k in range(9):
+        a, r = rnd.uniform(0, TAU), rnd.uniform(0.05, 0.3)
+        blob(mb, (math.cos(a) * r, math.sin(a) * r, 0.09), rnd.uniform(0.04, 0.07), "M_IntFire", 90 + k, seg=6, rings=4, rough=0.4)
+    return mb, [cyl_col((0, 0, 0), 0.7, 0.3)]
+
+
+def rope_coil():
+    mb = MeshBuilder("rope")
+    for j, (r, x) in enumerate(((0.4, 0.0), (0.39, 0.015), (0.37, -0.015), (0.33, 0.01))):
+        for q in range(2 if j < 2 else 1):
+            mb.torus((x, 0.01 * j, 0.045 + 0.075 * j), r - 0.09 * q, 0.045, "M_Rope", seg=18, tube_seg=6)
+    tube(mb, bezier((0.38, 0.1, 0.04), (0.75, 0.45, 0.03), (1.0, 0.1, 0.035), 8), [0.04] * 9, "M_Rope", seg=6)
+    return mb, [cyl_col((0, 0, 0), 0.44, 0.33)]
+
+
+def notice_board():
+    mb = MeshBuilder("notice")
+    mb.sign_board((0, 0, 1.4), 1.7, 1.0, "M_VillagePlank", "M_VillageTimber", posts=True, post_mat="M_VillageTimber")
+    mb.box((0, -0.07, 1.4), (1.56, 0.02, 0.88), "M_IntCork")
+    mb.gable_roof((0, 0, 2.02), 1.95, 0.34, 0.22, "M_VillageTile", overhang=0.1, thick=0.06)
+    rnd = random.Random(9)
+    sheets = [(-0.6, 1.56, 0.24, 0.32, "M_IntPoster2"), (-0.28, 1.6, 0.28, 0.2, "M_IntPaper"), (-0.27, 1.27, 0.24, 0.3, "M_IntPoster3"),
+              (0.08, 1.45, 0.3, 0.42, "M_IntPoster1"), (0.42, 1.6, 0.22, 0.26, "M_IntPaper"), (0.45, 1.24, 0.3, 0.22, "M_IntPaper"),
+              (-0.62, 1.16, 0.2, 0.26, "M_IntPaper"), (0.68, 1.45, 0.14, 0.34, "M_IntPoster4")]
+    for x, z, w, h, mat in sheets:
+        with mb.at((x, -0.085, z), rot_y=rnd.uniform(-5, 5)):
+            mb.box((0, 0, 0), (w, 0.008, h), mat)
+            mb.sphere((0, -0.01, h / 2 - 0.025), 0.013, "M_GoodsRed", seg=6, rings=4)
+            if mat == "M_IntPaper":
+                for k in range(4):
+                    mb.box((-0.01, -0.006, h / 2 - 0.07 - 0.035 * k), (w * 0.7, 0.003, 0.008), "M_DarkMetal")
+    return mb, [box_col((-0.95, -0.12, 0.0), (0.95, 0.12, 2.1))]
+
+
+def picnic_blanket():
+    mb = MeshBuilder("blanket")
+    nx, ny, w, d = 8, 6, 2.2, 1.7
+    def p(i, j):
+        x, y = w * (i / nx - 0.5), d * (j / ny - 0.5)
+        return x + 0.03 * math.sin(j * 1.7), y + 0.03 * math.sin(i * 1.3), 0.03 + 0.012 * math.sin(i * 2.1 + j * 1.4)
+    for i in range(nx):
+        for j in range(ny):
+            mb.poly([p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], "M_AwningRed" if (i + j) % 2 else "M_AwningCream", smooth=True)
+    rim = [p(i, 0) for i in range(nx + 1)] + [p(nx, j) for j in range(1, ny + 1)] + [p(i, ny) for i in range(nx - 1, -1, -1)] \
+        + [p(0, j) for j in range(ny - 1, 0, -1)]
+    for a, b in zip(rim, rim[1:] + rim[:1]):               # the hem reaches the ground on uneven grass
+        mb.quad((a[0], a[1], -0.08), (b[0], b[1], -0.08), b, a, "M_AwningCream")
+    for x, y, mat in ((-0.35, 0.2, "M_GoodsBread"), (0.2, 0.35, "M_GoodsRed"), (0.45, -0.25, "M_GoodsBread")):
+        mb.lathe([(0.09, 0.04), (0.14, 0.055), (0.13, 0.055), (0.0001, 0.045)], "M_VillageWhite", seg=12, center=(x, y, 0))
+        for k in range(3):
+            a = TAU * k / 3
+            mb.sphere((x + math.cos(a) * 0.05, y + math.sin(a) * 0.05, 0.085), 0.04, mat, seg=7, rings=4)
+    return mb, []
+
+
+def beach_towel():
+    mb = MeshBuilder("towel")
+    stripes = ["M_VillageWhite", "M_AwningBlue", "M_VillageYellow", "M_AwningBlue"]
+    n = 10
+    for i in range(n):
+        x0, x1 = -0.95 + 1.9 * i / n, -0.95 + 1.9 * (i + 1) / n
+        z0, z1 = 0.03 + 0.012 * math.sin(i * 1.9), 0.03 + 0.012 * math.sin((i + 1) * 1.9)
+        mb.quad((x0, -0.45, z0), (x1, -0.45, z1), (x1, 0.45, z1), (x0, 0.45, z0), stripes[i % 4], smooth=True)
+        for s in (-1, 1):
+            q = [(x0, s * 0.45, -0.06), (x1, s * 0.45, -0.06), (x1, s * 0.45, z1), (x0, s * 0.45, z0)]
+            mb.poly(q, stripes[i % 4], flip=s > 0)
+    for x, flip in ((-0.95, True), (0.95, False)):
+        z = 0.03 + 0.012 * math.sin((0 if x < 0 else n) * 1.9)
+        mb.poly([(x, -0.45, -0.06), (x, 0.45, -0.06), (x, 0.45, z), (x, -0.45, z)], "M_VillageWhite", flip=flip)
+    tube(mb, [(0.75, -0.3, 0.12), (0.75, 0.3, 0.12)], [0.09, 0.09], "M_AwningRed", seg=10)       # rolled up as a pillow
+    mb.poly([(0.75 + 0.09 * math.cos(TAU * k / 10), -0.3, 0.12 + 0.09 * math.sin(TAU * k / 10)) for k in range(10)], "M_AwningRed")
+    return mb, []
+
+
+def surfboards():
+    mb = MeshBuilder("surf")
+    for x, lean, turn, L, mats in ((-0.62, 5, 8, 2.1, ("M_VillageWhite", "M_NetFloat")), (0.02, -4, -5, 2.35, ("M_AwningBlue", "M_VillageWhite")),
+                                   (0.66, 7, 12, 1.95, ("M_VillageYellow", "M_GoodsRed"))):
+        with mb.at((x, 0, -0.25), rot=turn, rot_x=-8, rot_y=lean):
+            rows = []
+            for j in range(13):
+                t = j / 12
+                w = 0.27 * math.sin(math.pi * (0.04 + 0.93 * t)) ** 0.62
+                y = 0.10 * (2 * t - 1) ** 4                                      # nose and tail kick up
+                rows.append([(math.cos(a) * w, y + math.sin(a) * 0.035, t * L) for a in (TAU * k / 14 for k in range(14))])
+            mb.grid_faces(rows, mats[0], smooth=True, closed_u=True)
+            mb.poly(rows[-1], mats[0])
+            for s in (-1, 1):
+                mb.box((0, s * 0.036 + 0.004, L * 0.5), (0.05, 0.01, L * 0.62), mats[1])
+    return mb, [box_col((-0.95, -0.2, 0.0), (0.98, 0.35, 1.9))]
+
+
+def sandcastle():
+    mb = MeshBuilder("sandcastle")
+    mb.lathe([(0.75, 0.0), (0.62, 0.09), (0.55, 0.1)], "M_Sand", seg=14)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            mb.cylinder((sx * 0.33, sy * 0.33, 0.08), 0.13, 0.3, "M_Sand", seg=10, radius_top=0.105)
+            for k in range(5):
+                a = TAU * k / 5
+                mb.box((sx * 0.33 + math.cos(a) * 0.085, sy * 0.33 + math.sin(a) * 0.085, 0.405), (0.045, 0.045, 0.05), "M_Sand")
+    for s in (-1, 1):
+        mb.box((0, s * 0.33, 0.17), (0.5, 0.08, 0.18), "M_Sand")
+        mb.box((s * 0.33, 0, 0.17), (0.08, 0.5, 0.18), "M_Sand")
+    mb.cylinder((0, 0, 0.08), 0.17, 0.42, "M_Sand", seg=12, radius_top=0.13)
+    mb.cone((0, 0, 0.5), 0.17, 0.2, "M_Sand", seg=12)
+    mb.cylinder((0, 0, 0.66), 0.008, 0.2, "M_VillagePlank", seg=5)
+    for flip in (False, True):
+        mb.poly([(0.005, 0, 0.86), (0.005, 0, 0.76), (0.14, 0, 0.81)], "M_AwningRed", flip=flip)
+    mb.box((0, -0.375, 0.14), (0.12, 0.02, 0.12), "M_Soil")
+    mb.cylinder((0.75, -0.35, 0.0), 0.09, 0.17, "M_VillageRed", seg=10, radius_top=0.12, cap_top=False)      # bucket and spade
+    mb.cylinder((0.75, -0.35, 0.02), 0.085, 0.09, "M_Sand", seg=10)
+    mb.beam((0.45, -0.72, 0.05), (0.78, -0.72, 0.05), 0.025, 0.025, "M_VillageYellow")
+    mb.box((0.86, -0.72, 0.045), (0.14, 0.1, 0.02), "M_VillageYellow")
+    return mb, []
+
+
+def log_pile():
+    mb = MeshBuilder("logpile")
+    rnd = random.Random(21)
+    r = 0.13
+    for row, n in enumerate((6, 5, 6, 5, 4)):
+        for i in range(n):
+            y = (i - (n - 1) / 2) * r * 2.04
+            z = r + row * r * 1.78
+            x = rnd.uniform(-0.07, 0.07)
+            rr = r * rnd.uniform(0.88, 1.0)
+            tube(mb, [(x - 0.95, y, z), (x + 0.95, y, z)], [rr, rr], "M_Bark", seg=9, cap_top=False)
+            for s in (-1, 1):                                # pale sawn ends
+                ring = [(x + s * 0.951, y + math.cos(TAU * k / 9) * rr, z + math.sin(TAU * k / 9) * rr) for k in range(9)]
+                mb.poly(ring, "M_VillagePlank", flip=s < 0)
+    for sx in (-0.7, 0.7):
+        for sy in (-1, 1):
+            mb.box((sx, sy * 0.86, 0.6), (0.08, 0.08, 1.5), "M_VillageTimber")
+    return mb, [box_col((-1.02, -0.9, 0.0), (1.02, 0.9, 1.2))]
+
+
+def hay_bales():
+    mb = MeshBuilder("hay")
+    cols = []
+    for x, y, z, turn in ((-0.62, 0.0, 0.0, 4), (0.62, 0.05, 0.0, -6), (0.02, 0.02, 0.46, 12)):
+        with mb.at((x, y, z), rot=turn):
+            mb.box((0, 0, 0.23), (1.1, 0.62, 0.46), "M_Hay")
+            for dx in (-0.28, 0.28):
+                mb.box((dx, 0, 0.23), (0.025, 0.64, 0.48), "M_Rope")
+        cols.append(box_col((x - 0.58, y - 0.36, z), (x + 0.58, y + 0.36, z + 0.46)))
+    for k in range(7):                                       # loose straw round the foot
+        a = TAU * k / 7
+        blob(mb, (math.cos(a) * 1.05, math.sin(a) * 0.45, 0.02), 0.16, "M_Hay", 30 + k, seg=7, rings=4, scale=(1.3, 1, 0.3), rough=0.5)
+    return mb, cols
+
+
+def _sack(mb, pos, seed, turn=0.0, lying=False):
+    with mb.at(pos, rot=turn, rot_x=90 if lying else 0):
+        blob(mb, (0, 0, 0.27), 0.27, "M_Sack", seed, seg=10, rings=8, scale=(0.95, 0.68, 1.05), rough=0.12, flat_bottom=0.12)
+        mb.cylinder((0, 0, 0.5), 0.07, 0.1, "M_Sack", seg=8, radius_top=0.1)
+        mb.torus((0, 0, 0.52), 0.07, 0.014, "M_Rope", seg=10, tube_seg=4)
+
+
+def hand_cart():
+    mb = MeshBuilder("cart")
+    mb.box((0, 0, 0.62), (1.7, 0.95, 0.06), "M_VillagePlank")
+    for y in (-0.47, 0.47):
+        mb.box((0, y, 0.78), (1.7, 0.05, 0.28), "M_VillagePlank")
+        mb.beam((-1.6, y * 0.75, 0.66), (0.85, y * 0.75, 0.56), 0.06, 0.07, "M_VillageTimber")
+    mb.box((0.83, 0, 0.78), (0.05, 0.95, 0.28), "M_VillagePlank")
+    mb.box((-1.55, 0, 0.66), (0.05, 0.78, 0.05), "M_VillageTimber")
+    for s in (-1, 1):                                        # wheels on a common axle
+        with mb.at((0.25, s * 0.58, 0.42), rot_x=90):
+            mb.torus((0, 0, 0), 0.38, 0.04, "M_VillageTimber", seg=20, tube_seg=6)
+            mb.cylinder((0, 0, -0.06), 0.07, 0.12, "M_DarkMetal", seg=8)
+            for k in range(4):
+                a = math.pi * k / 4
+                mb.beam((-0.37 * math.cos(a), -0.37 * math.sin(a), 0), (0.37 * math.cos(a), 0.37 * math.sin(a), 0), 0.04, 0.04, "M_VillagePlank")
+    mb.box((-0.75, 0, 0.29), (0.07, 0.6, 0.6), "M_VillageTimber")       # the prop it rests on
+    _sack(mb, (0.5, -0.16, 0.64), 3, 20)
+    _sack(mb, (0.42, 0.2, 0.64), 4, -35)
+    _sack(mb, (-0.35, 0.24, 0.8), 5, 80, lying=True)
+    return mb, [box_col((-0.9, -0.64, 0.0), (0.9, 0.64, 1.1)), box_col((-1.6, -0.4, 0.55), (-0.9, 0.4, 0.75))]
+
+
+def pallet_sacks():
+    mb = MeshBuilder("pallet")
+    for y in (-0.5, 0.0, 0.5):
+        mb.box((0, y, 0.05), (1.3, 0.1, 0.1), "M_VillagePlankGrey")
+    for k in range(6):
+        mb.box((-0.56 + 0.225 * k, 0, 0.115), (0.16, 1.15, 0.03), "M_VillagePlankGrey")
+    for k, (x, y, turn) in enumerate(((-0.36, -0.28, 0), (0.3, -0.3, 40), (-0.3, 0.3, -20), (0.34, 0.28, 75))):
+        _sack(mb, (x, y, 0.13), 10 + k, turn)
+    _sack(mb, (0.02, 0.24, 0.72), 17, 15, lying=True)
+    return mb, [box_col((-0.68, -0.6, 0.0), (0.68, 0.6, 0.9))]
+
+
+def fishing_rod():
+    """A rod resting on a forked stick, line out to the front, tackle box and landing net beside it."""
+    mb = MeshBuilder("rod")
+    tube(mb, bezier((0.0, 0.9, 0.12), (0.0, -0.6, 0.95), (0.0, -1.9, 1.75), 8), [0.022 - 0.0022 * i for i in range(9)], "M_VillageRed", seg=6)
+    tube(mb, [(0, 0.95, 0.1), (0, 0.55, 0.32)], [0.03, 0.03], "M_IntCork", seg=7)
+    mb.cylinder((0.04, 0.5, 0.27), 0.05, 0.06, "M_DarkMetal", seg=8)
+    mb.beam((0, -0.05, -0.2), (0, -0.05, 0.62), 0.035, 0.035, "M_Bark")
+    for s in (-1, 1):
+        mb.beam((0, -0.05, 0.6), (s * 0.08, -0.05, 0.72), 0.025, 0.025, "M_Bark")
+    tube(mb, [(0, -1.9, 1.75), (0, -2.35, 0.05)], [0.004, 0.004], "M_VillageWhite", seg=4)
+    mb.box((0.5, 0.55, 0.13), (0.42, 0.26, 0.24), "M_VillageGreen")
+    mb.box((0.5, 0.55, 0.27), (0.44, 0.28, 0.04), "M_VillageTimber")
+    mb.torus((-0.55, 0.45, 0.05), 0.2, 0.014, "M_Metal", seg=14, tube_seg=5)
+    mb.lathe([(0.02, 0.0), (0.14, 0.015), (0.2, 0.045)], "M_FishNet", seg=12, center=(-0.55, 0.45, 0), cap_top=False)
+    mb.beam((-0.55, 0.65, 0.05), (-0.55, 1.25, 0.05), 0.03, 0.03, "M_VillagePlank")
+    return mb, []
+
+
+def telescope():
+    mb = MeshBuilder("telescope")
+    for k in range(3):
+        a = TAU * k / 3 + math.pi / 2
+        mb.beam((math.cos(a) * 0.5, math.sin(a) * 0.5, -0.03), (math.cos(a) * 0.05, math.sin(a) * 0.05, 1.15), 0.045, 0.045, "M_Wood")
+        mb.beam((math.cos(a) * 0.27, math.sin(a) * 0.27, 0.58), (0, 0, 0.55), 0.02, 0.02, "M_DarkMetal")
+    mb.cylinder((0, 0, 1.12), 0.07, 0.12, "M_DarkMetal", seg=10)
+    with mb.at((0, 0, 1.32), rot_x=-68):                    # tube along -Y and up; the eyepiece at the back
+        mb.cylinder((0, 0, -0.45), 0.065, 1.05, "M_VillageWhite", seg=14)
+        for z in (-0.46, 0.05, 0.52):
+            mb.cylinder((0, 0, z), 0.075, 0.05, "M_Gold", seg=14)
+        mb.cylinder((0, 0, 0.6), 0.082, 0.12, "M_DarkMetal", seg=14, cap_mat="M_Glass")
+        mb.cylinder((0, 0, -0.6), 0.03, 0.16, "M_DarkMetal", seg=10)
+    return mb, [cyl_col((0, 0, 0), 0.35, 1.5)]
+
+
+def barricade():
+    """Old planks nailed across two trestles: the way is closed."""
+    mb = MeshBuilder("barricade")
+    for x in (-0.95, 0.95):
+        for s in (-1, 1):
+            mb.beam((x, s * 0.38, -0.05), (x, s * -0.03, 1.12), 0.09, 0.07, "M_RottenWood")
+        mb.box((x, 0, 0.4), (0.06, 0.55, 0.07), "M_RottenWood")
+    for z, roll, mat, dx in ((0.98, 2, "M_VillagePlankGrey", 0.0), (0.62, -5, "M_VillagePlankGrey", 0.12)):
+        with mb.at((dx, -0.17 if z < 0.8 else -0.07, z), rot_y=roll):
+            mb.box((0, 0, 0), (2.5, 0.04, 0.2), mat)
+            for k in range(5):
+                mb.poly([(-1.1 + 0.5 * k, -0.022, -0.1), (-0.95 + 0.5 * k, -0.022, -0.1), (-0.83 + 0.5 * k, -0.022, 0.1), (-0.98 + 0.5 * k, -0.022, 0.1)],
+                        "M_VillageRed")
+    mb.beam((-0.2, -0.35, 0.02), (0.95, -0.7, 0.05), 0.17, 0.035, "M_VillagePlankGrey")       # one has come off
+    return mb, [box_col((-1.25, -0.35, 0.0), (1.25, 0.35, 1.1))]
+
+
+def cairn():
+    mb = MeshBuilder("cairn")
+    z = 0.0
+    for k, (r, h) in enumerate(((0.46, 0.34), (0.38, 0.27), (0.3, 0.22), (0.22, 0.18), (0.13, 0.15))):
+        blob(mb, (0.03 * math.sin(k * 2.3), 0.03 * math.cos(k * 1.9), z + h * 0.45), r, "M_Rock", 50 + k, seg=10, rings=7,
+             scale=(1.0, 0.85, h / r * 0.62), rough=0.25)
+        z += h * 0.86
+    for k in range(5):
+        a = TAU * k / 5 + 0.4
+        blob(mb, (math.cos(a) * 0.55, math.sin(a) * 0.5, 0.05), 0.13, "M_Rock", 70 + k, seg=7, rings=5, scale=(1, 0.9, 0.7), rough=0.3)
+    return mb, [cyl_col((0, 0, 0), 0.45, 1.0)]
+
+
+def towel_rack():
+    mb = MeshBuilder("towelrack")
+    for x in (-0.75, 0.75):
+        mb.cylinder((x, 0, -0.05), 0.035, 1.35, "M_Hay", seg=8)
+        mb.box((x, 0, 0.03), (0.08, 0.5, 0.06), "M_DarkWood")
+    for z in (0.78, 1.22):
+        tube(mb, [(-0.85, 0, z), (0.85, 0, z)], [0.025, 0.025], "M_Hay", seg=7)
+    for x, z, w, h, mat in ((-0.42, 1.245, 0.5, 0.62, "M_VillageWhite"), (0.3, 1.245, 0.6, 0.55, "M_SliferLaundryBlue"), (0.0, 0.805, 0.42, 0.42, "M_VillageWhite")):
+        for s in (-1, 1):
+            mb.box((x, s * 0.04, z - h / 2), (w, 0.012, h if s < 0 else h * 0.95), mat)
+        mb.box((x, 0, z + 0.006), (w, 0.09, 0.012), mat)
+    return mb, [box_col((-0.85, -0.1, 0.0), (0.85, 0.1, 1.28))]
+
+
+def card_spread():
+    """Two playmats face to face with decks and a few cards out: goes on a table, a crate or a blanket."""
+    mb = MeshBuilder("cards")
+    for s, mat in ((-1, "M_AwningBlue"), (1, "M_AwningRed")):
+        mb.box((0, s * 0.18, 0.004), (0.62, 0.32, 0.008), mat)
+        for x, y in ((0.25, 0.23), (0.25, 0.12)):
+            mb.box((x * -s, s * y, 0.022 if y > 0.2 else 0.014), (0.06, 0.088, 0.03 if y > 0.2 else 0.014), "M_CardPack")
+        for k, face in enumerate(("M_IntPoster3", "M_IntPaper", "M_CardPack", "M_IntPoster4")):
+            with mb.at((s * (0.13 - 0.085 * k), s * 0.12, 0.011), rot=90 if k == 1 else 0):
+                mb.box((0, 0, 0), (0.06, 0.088, 0.004), face)
+        for k in range(2):
+            mb.box((s * (0.09 - 0.085 * k), s * 0.24, 0.011), (0.06, 0.088, 0.004), "M_CardPack")
+    return mb, []
+
+
+def flower_tub():
+    """Half a barrel planted with flowers."""
+    mb = MeshBuilder("tub")
+    mb.lathe([(0.4, 0.0), (0.47, 0.22), (0.47, 0.46), (0.42, 0.46), (0.42, 0.4)], "M_VillagePlank", seg=14, cap_mat="M_Soil")
+    for z in (0.1, 0.36):
+        mb.torus((0, 0, z), 0.445 if z < 0.2 else 0.475, 0.016, "M_DarkMetal", seg=16, tube_seg=4)
+    rnd = random.Random(31)
+    blob(mb, (0, 0, 0.52), 0.4, "M_LeavesBush", 8, seg=12, rings=8, scale=(1.05, 1.05, 0.62), rough=0.3)
+    for k in range(26):
+        a, e = rnd.uniform(0, TAU), rnd.uniform(0.15, 1.45)
+        r = 0.42
+        mb.sphere((math.cos(a) * math.cos(e) * r, math.sin(a) * math.cos(e) * r, 0.53 + math.sin(e) * 0.27), rnd.uniform(0.04, 0.06),
+                  ("M_FlowerRed", "M_FlowerWhite", "M_FlowerYellow")[k % 3], seg=6, rings=4)
+    return mb, [cyl_col((0, 0, 0), 0.47, 0.7)]
+
+
 # --------------------------------------------------------------------------- registry
 def _registry():
     R = {
@@ -647,6 +1067,31 @@ def _registry():
         "SM_Driftwood_A": driftwood,
         "SM_Stump_A": stump,
         "SM_Pebbles_A": pebbles,
+        "SM_MarketStall_Fruit": lambda: market_stall("fruit", "M_AwningRed", 1),
+        "SM_MarketStall_Bread": lambda: market_stall("bread", "M_VillageYellow", 2),
+        "SM_MarketStall_Fish": lambda: market_stall("fish", "M_AwningBlue", 3),
+        "SM_BeachedBoat": beached_boat,
+        "SM_NetRack": net_rack,
+        "SM_VegBed": veg_bed,
+        "SM_LaundryLine": laundry_line,
+        "SM_Campfire": campfire,
+        "SM_RopeCoil": rope_coil,
+        "SM_NoticeBoard": notice_board,
+        "SM_PicnicBlanket": picnic_blanket,
+        "SM_BeachTowel": beach_towel,
+        "SM_Surfboards": surfboards,
+        "SM_Sandcastle": sandcastle,
+        "SM_LogPile": log_pile,
+        "SM_HayBales": hay_bales,
+        "SM_HandCart": hand_cart,
+        "SM_PalletSacks": pallet_sacks,
+        "SM_FishingRod": fishing_rod,
+        "SM_Telescope": telescope,
+        "SM_Barricade": barricade,
+        "SM_Cairn": cairn,
+        "SM_TowelRack": towel_rack,
+        "SM_CardSpread": card_spread,
+        "SM_FlowerTub": flower_tub,
     }
     from . import furniture
     for name, fn in furniture.BUILDERS.items():

@@ -26,7 +26,8 @@ project's own cel-shaded models, described below.
 ## Local-only licensed content
 
 The optional **Fab nature / prop packs** (StyleHex FREE Stylized Forest Sample, Stylized PBR Nature
-foliage and rocks, the Tropical Garden Lounge vegetation, and the College Raimon environment kit) are
+foliage and rocks, the Tropical Garden Lounge vegetation, the Stylized Vegetation Pack by LuxArt Studios, and the
+College Raimon environment kit) are
 licensed marketplace content. They are installed locally with `Tools/import_fab_nature.py`, excluded from
 git, and **not redistributed**. Without them the game uses the native procedural vegetation, the curated
 CC0 rocks/props and the remaining procedural street furniture. See

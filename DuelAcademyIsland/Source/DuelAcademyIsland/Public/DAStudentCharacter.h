@@ -15,6 +15,7 @@ class UDAMotorcycleComponent;
 class UDAMovementAudioComponent;
 class UInputAction;
 class UInputMappingContext;
+class UCharacterMovementComponent;
 class ADALocationVolume;
 class ADAHUD;
 
@@ -22,7 +23,8 @@ class ADAHUD;
  * Third-person student. All input actions and the mapping context are created
  * in code, so the project needs no input assets:
  *
- *   WASD / left stick      move            Shift / L3      sprint
+ *   WASD / left stick      move (a jog; indoors a walk)
+ *   Shift / L3             sprint (indoors a jog)          Left Ctrl   walk on / off
  *   Mouse / right stick    look            Space / A       jump
  *   Mouse wheel            zoom            E / X           interact
  *   M / Tab / Start        island map + fast travel (Up/Down/Enter or click)
@@ -40,6 +42,8 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	/** Keeps the view above the water: neither the water's shading nor the post process is made for a diver. */
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
 
@@ -86,6 +90,9 @@ public:
 	bool IsSwimming() const { return bSwimming; }
 	bool IsSprinting() const { return bSprinting; }
 
+	/** Developer harness (DATourSubsystem, -DALocomotionTest): hold "walk", "jog" or "sprint"; empty gives control back. */
+	void SetTourGait(const FString& Gait) { TourGait = Gait; }
+
 	/** True while the player is inside a generated interior cell (its Z is far below the island). */
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy")
 	void SetInInterior(bool bNewInInterior);
@@ -112,16 +119,30 @@ public:
 	 */
 	static float StepBikeYaw(float CurrentYaw, float DesiredYaw, float TurnRate, float DeltaSeconds);
 
+	/** Pure pace choice (headless-tested): 0 walk, 1 jog, 2 sprint. Rooms are walked through, with the sprint key
+	 *  jogged; outdoors a jog is the default, the walk toggle or the sprint key changes it. */
+	static int32 FootGaitFor(bool bInside, bool bSprintHeld, bool bWalkToggled);
+
+	/** Pure turning step (headless-tested): share of the speed kept while the wished direction lies YawError degrees off
+	 *  the body: all of it up to 45, down to a third from 120 on. The body turns first and then runs on, instead of
+	 *  travelling sideways on legs that step forwards. */
+	static float TurnSpeedScale(float YawError);
+
 	/** Turn rate (deg/s) of the bike at a ground speed: nimble when slow, wide arcs at full speed. */
 	static float BikeTurnRateFor(float Speed, float TopSpeed);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Movement")
 	float WalkSpeed = 150.f;
 
+	/** The default pace outdoors. Each of the three is the speed one take is authored at (Tools/dai/anime/gait.py), at
+	 *  the protagonist's size: a pace that is held plays one clip, never a mixture of two. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Movement")
-	float SprintSpeed = 420.f;
+	float JogSpeed = 400.f;
 
-	/** Front-crawl speed (cm/s); Shift swims 1.45x faster. 1.5 m/s is a strong swimmer (the old
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Movement")
+	float SprintSpeed = 620.f;
+
+	/** Front-crawl speed (cm/s); Shift swims 1.27x faster, as quick as the stroke still turns over. 1.5 m/s is a strong swimmer (the old
 	 *  3.3 m/s was faster than the world record and left the stroke far behind the body). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Movement")
 	float SwimSpeed = 150.f;
@@ -217,6 +238,8 @@ private:
 	bool IsMovementBlocked() const;
 	void UpdateFocus();
 	void UpdateSwimming(float DeltaSeconds);
+	/** Pace, acceleration and braking on foot for this frame's input. */
+	void UpdateFootPace(UCharacterMovementComponent& Move, float DeltaSeconds);
 	void UpdateRiding(float DeltaSeconds);
 	void ApplyMovementProfile(bool bRide);
 	void AttachAvatar(bool bToBike);
@@ -235,6 +258,7 @@ private:
 	void OnJumpReleased(const FInputActionValue& V);
 	void OnSprintStart(const FInputActionValue& V);
 	void OnSprintStop(const FInputActionValue& V);
+	void OnWalkToggle(const FInputActionValue& V);
 	void OnInteract(const FInputActionValue& V);
 	void OnMap(const FInputActionValue& V);
 	void OnJacket(const FInputActionValue& V);
@@ -264,7 +288,12 @@ private:
 	TWeakObjectPtr<AActor> FocusedInteractable;
 	TSet<FString> CardCollection;
 	bool bSprinting = false;
+	bool bWalkToggle = false;
 	bool bSwimming = false;
+	/** How far (cm) CalcCamera holds the view up so the boom never swings it under the water. */
+	float CameraWaterLift = 0.f;
+	/** GFrameCounter of the last CalcCamera: after a gap (a cutscene's camera, a pause) the old lift means nothing. */
+	uint64 LastCameraFrame = 0;
 	bool bInInterior = false;
 	bool bDuelPose = false;
 	bool bManualDuelPose = false;
@@ -280,8 +309,11 @@ private:
 	float TargetZoom = 520.f;
 	bool bIndoors = false;
 	float IndoorTimer = 0.f;
+	/** How long the roof has been overhead: a gateway is run through, a room is walked in. */
+	float IndoorTime = 0.f;
 	float SwimAlpha = 0.f;
 	float FocusTimer = 0.f;
 	FVector SafeLocation = FVector::ZeroVector;
 	float SafeTimer = 0.f;
+	FString TourGait;
 };

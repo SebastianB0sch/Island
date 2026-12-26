@@ -75,6 +75,120 @@ class WaveModelTests(unittest.TestCase):
         self.assertAlmostEqual(float(W.sample_mask(mask, -9e9, 9e9)), mask[0, 0] / 255.0)
 
 
+    def test_the_steepest_waves_come_first(self):
+        # M_DA_Water looks for the foam of the last seconds in the first TRAIL_WAVES slots only
+        steep = [w["steepness"] * w["amplitude"] / w["wavelength"] for w in W.OCEAN_WAVES]
+        self.assertGreater(min(steep[:W.TRAIL_WAVES]), max(steep[W.TRAIL_WAVES:]))
+
+    def test_whitecaps_start_where_the_sea_is_steepest(self):
+        for waves in (W.OCEAN_WAVES, W.OCEAN_WAVES[:W.TRAIL_WAVES], W.LAKE_WAVES):
+            ref = W.fold_reference(waves)
+            self.assertLess(ref, W.max_fold(waves))
+            rng = np.random.default_rng(99)                            # other points than the reference used
+            x, y, t = rng.uniform(-3e4, 3e4, 60000), rng.uniform(-3e4, 3e4, 60000), rng.uniform(0, 4e3, 60000)
+            self.assertAlmostEqual(float((W.fold(waves, x, y, t) > ref).mean()), 0.02, delta=0.004)
+
+    def test_the_whole_slope_is_that_of_the_wind(self):
+        for wind, waves in ((6.5, W.OCEAN_WAVES), (2.5, W.LAKE_WAVES)):
+            swell = sum(0.5 * (2 * math.pi * w["amplitude"] / w["wavelength"]) ** 2 for w in waves)
+            ripples = W.ripple_slopes(wind, waves)
+            self.assertEqual(len(ripples), len(W.RIPPLE_BANDS) + 1)
+            self.assertAlmostEqual(swell + sum(s * s for s in ripples), 0.003 + 0.00512 * wind, places=9)
+            chop = W.ripple_slopes(wind, waves, long=True)             # one more band to share the same slope
+            self.assertEqual(len(chop), len(ripples) + 1)
+            self.assertAlmostEqual(sum(s * s for s in chop), sum(s * s for s in ripples), places=9)
+
+    def test_the_long_chop_joins_on_to_the_tiles(self):
+        _name, tile, shortest, longest = W.RIPPLE_BANDS[0]
+        self.assertEqual(W.RIPPLE_LONG[0], longest)
+        self.assertAlmostEqual(W.RIPPLE_LONG[1] / longest, W.RIPPLE_LONG[0] / shortest)        # the same tile, enlarged
+
+
+class WaterTextureTests(unittest.TestCase):
+    """The pictures as they are committed (numpy only)."""
+
+    @staticmethod
+    def picture(name):
+        from PIL import Image
+        with Image.open(TEXTURES / f"{name}.png") as img:
+            return np.asarray(img.convert("RGB")).astype(np.float64) / 255.0
+
+    def slopes(self, name):
+        """(d height / d column, d height / d row) a normal map holds when read the DirectX way."""
+        n = self.picture(name) * 2.0 - 1.0
+        z = np.sqrt(np.maximum(1.0 - n[..., 0] ** 2 - n[..., 1] ** 2, 0.04))
+        return -n[..., 0] / z, -n[..., 1] / z
+
+    def test_water_normals_are_directx_like_all_others(self):
+        # The slopes of a real surface have no curl. Read with green the wrong way round they have, and a lot.
+        for name in ("T_WaterNormal", "T_WaterDetailN", "T_WaterRippleL_N", "T_WaterRippleM_N", "T_WaterRippleS_N"):
+            sx, sy = self.slopes(name)
+            curl = [float(np.sqrt(np.mean(((np.roll(sx, -1, 0) - np.roll(sx, 1, 0))
+                                           - g * (np.roll(sy, -1, 1) - np.roll(sy, 1, 1))) ** 2))) for g in (1.0, -1.0)]
+            self.assertLess(curl[0], 0.6 * curl[1], name)
+
+    def test_ripple_tiles_hold_their_band_and_no_seam(self):
+        for name, tile, shortest, longest in W.RIPPLE_BANDS:
+            sx, sy = self.slopes(name)
+            n = sx.shape[0]
+            self.assertAlmostEqual(math.sqrt(float((sx ** 2 + sy ** 2).mean())), W.RIPPLE_SLOPE, delta=0.01, msg=name)
+            self.assertLess(abs(float(sx.mean())) + abs(float(sy.mean())), 0.01, f"{name} is level on the whole")
+            for axis in (0, 1):
+                inside = float(np.abs(np.diff(sx, axis=axis)).mean())
+                seam = float(np.abs(np.take(sx, 0, axis) - np.take(sx, -1, axis)).mean())
+                self.assertLess(seam, 1.6 * inside, f"{name} wraps")
+            k = np.hypot(*np.meshgrid(np.fft.fftfreq(n, tile / n), np.fft.fftfreq(n, tile / n)))
+            power = np.abs(np.fft.fft2(sx)) ** 2 + np.abs(np.fft.fft2(sy)) ** 2
+            # sharp crests need shorter waves on top; nothing is longer than the band
+            self.assertLess(float(power[k < 0.8 / longest].sum() / power.sum()), 0.02, name)
+            self.assertGreater(float(power[(k >= 0.8 / longest) & (k <= 1.4 / shortest)].sum() / power.sum()), 0.8, name)
+            self.assertGreater(float((sx ** 2).mean()), 2.0 * float((sy ** 2).mean()), f"{name}: the wind blows along +u")
+
+    def test_foam_covers_as_much_as_it_is_asked_to(self):
+        thick = self.picture("T_WaterFoam")[..., 0]
+        for cover in (0.1, 0.3, 0.6, 0.9):
+            self.assertAlmostEqual(float((thick > 1.0 - cover).mean()), cover, delta=0.02)
+
+    def test_caustic_mean_is_the_one_the_pool_takes_off(self):
+        # M_DA_PoolWater scales the light on the floor by 1 + amount * (net - CAUSTIC_MEAN): it must not change the
+        # brightness of a pool as a whole
+        source = (REPO / "DuelAcademyIsland/Content/Python/duel_academy/materials.py").read_text(encoding="utf-8")
+        mean = float(source.split("CAUSTIC_MEAN = ")[1].split()[0])
+        c = self.picture("T_Caustics")[..., 0]
+        other = np.roll(c[::-1, ::-1], (137, 211), (0, 1))             # stands for the second, drifting copy
+        low, high = np.minimum(c, other), np.maximum(c, other)
+        self.assertAlmostEqual(float((low + 0.4 * (high - low)).mean()), mean, delta=0.03)
+
+    def test_the_wash_runs_up_open_beaches(self):
+        m = self.picture("T_WaveMask")
+        self.assertGreater(float((m[..., 1] > 0.8).mean()), 0.2)       # the open coast and the sea
+        n = m.shape[0]
+        self.assertLess(float(m[n // 2, n // 2, 1]), 0.01)             # not on the academy lawn
+        cx, cy = C.LAKE_CENTER
+        col, row = int((cx + C.HALF) / C.WORLD_SIZE * n), int((C.HALF - cy) / C.WORLD_SIZE * n)
+        self.assertLess(float(m[row, col, 1]), 0.05)                   # nor on the lake
+
+    @unittest.skipUnless(HAVE_SCIPY, "the maps need scipy")
+    def test_the_run_up_follows_the_exported_terrain(self):
+        from PIL import Image
+        with Image.open(TEXTURES.parent / "Heightmap" / "T_IslandHeight16.png") as img:
+            h = np.asarray(img).astype(np.float32) / 65535.0 * (C.HEIGHT_MAX - C.HEIGHT_MIN) + C.HEIGHT_MIN
+        want = W._resize(W.swash_map(h, C.WORLD_SIZE / (h.shape[0] - 1)), W.WAVE_MASK_SIZE)
+        self.assertLess(float(np.abs(want - self.picture("T_WaveMask")[..., 1]).max()), 0.01)
+
+
+class RefreshTests(unittest.TestCase):
+    def test_the_palette_and_the_exported_materials_agree_on_the_water(self):
+        # Tools/refresh_water.py --look has been run since the palette changed
+        import refresh_water
+        table = json.loads((DATA / "materials.json").read_text(encoding="utf-8"))
+        from dai import palette
+        entries = refresh_water.palette_entries()
+        self.assertLessEqual({"M_Ocean", "M_LakeWater", "M_River", "M_IntWater", "M_MurkyWater", "M_Waterfall"}, set(entries))
+        for name, m in entries.items():
+            self.assertEqual(json.loads(json.dumps(palette.entry_json(m))), table[name], name)
+
+
 class WaterJsonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -86,6 +200,9 @@ class WaterJsonTests(unittest.TestCase):
         for src, ue in zip(W.OCEAN_WAVES, self.doc["ocean"]["waves"]):
             self.assertAlmostEqual(ue["dir"][1], -src["dir"][1], places=5)      # Unreal's Y points south
             self.assertAlmostEqual(ue["wavelength"], src["wavelength"] * 100.0, places=1)
+        for body, waves in (("ocean", W.OCEAN_WAVES), ("lake", W.LAKE_WAVES)):
+            for key, value in W.body_json(waves).items():
+                self.assertEqual(self.doc[body][key], value, f"{body}: {key}")
         self.assertEqual(self.doc["lake"]["level"], C.LAKE_LEVEL * 100.0)
 
     def test_wave_mask_bytes_are_the_texture(self):

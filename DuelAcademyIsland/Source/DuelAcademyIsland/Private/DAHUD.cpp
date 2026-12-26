@@ -211,7 +211,7 @@ void ADAHUD::BeginPlay()
 	}
 
 	// Locomotion screenshot harness: teleports the player to the plaza, runs a side camera,
-	// walks for a few strides, sprints, then stops. Used to eyeball the phase-matched blend in
+	// walks for a few strides, jogs, sprints, then stops. Used to eyeball the phase-matched blend in
 	// the engine: -DALocomotionTest.
 	if (FParse::Param(FCommandLine::Get(), TEXT("DALocomotionTest")))
 	{
@@ -245,10 +245,6 @@ void ADAHUD::BeginPlay()
 			Char->SetActorRotation(FRotator(0.f, 0.f, 0.f));
 			Char->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 			HUD->LocomotionTestChar = Char;
-			HUD->LocomotionTestStart = HUD->GetWorld()->GetTimeSeconds();
-			HUD->bLocomotionTest = true;
-			HUD->bLocomotionSprint = false;
-			HUD->LocomotionSamples.Reset();
 			PC->SetControlRotation(FRotator(-8.f, 45.f, 0.f));
 			if (USpringArmComponent* Boom = Char->FindComponentByClass<USpringArmComponent>())
 			{
@@ -257,19 +253,50 @@ void ADAHUD::BeginPlay()
 				Boom->bDoCollisionTest = false;
 			}
 		});
-		After(1.9f, [](ADAHUD* HUD) { HUD->LocomotionSamples.Reset(); });
-		After(2.1f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkA.png"), false, false); });
-		After(2.8f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkB.png"), false, false); });
-		After(3.5f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkC.png"), false, false); });
-		After(3.7f, [](ADAHUD* HUD) { HUD->LogFootPlantStats(TEXT("walk")); HUD->LocomotionSamples.Reset(); });
-		After(3.9f, [](ADAHUD* HUD) { HUD->bLocomotionSprint = true; });
-		After(4.8f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunA.png"), false, false); });
-		After(4.5f, [](ADAHUD* HUD) { HUD->LocomotionSamples.Reset(); });
-		After(5.1f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunB.png"), false, false); });
-		After(5.4f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunC.png"), false, false); });
-		After(6.0f, [](ADAHUD* HUD) { HUD->LogFootPlantStats(TEXT("run")); HUD->LocomotionSamples.Reset(); HUD->bLocomotionTest = false; });
-		After(6.8f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAStop.png"), false, false); });
-		After(7.8f, [](ADAHUD*) { FPlatformMisc::RequestExit(false); });
+		// he drops onto the plaza: let the landing pass, so that the walk starts from standing like a player's does
+		After(3.0f, [](ADAHUD* HUD)
+		{
+			HUD->LocomotionTestStart = HUD->GetWorld()->GetTimeSeconds();
+			HUD->bLocomotionTest = HUD->LocomotionTestChar.IsValid();
+			HUD->LocomotionGait = TEXT("walk");
+			HUD->LocomotionSamples.Reset();
+		});
+		After(3.9f, [](ADAHUD* HUD) { HUD->LogFootPlantStats(TEXT("start")); HUD->LocomotionSamples.Reset(); });
+		After(4.1f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkA.png"), false, false); });
+		After(4.8f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkB.png"), false, false); });
+		After(5.5f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAWalkC.png"), false, false); });
+		After(5.7f, [](ADAHUD* HUD) { HUD->LogFootPlantStats(TEXT("walk")); HUD->LocomotionSamples.Reset(); });
+		After(5.9f, [](ADAHUD* HUD) { HUD->LocomotionGait = TEXT("jog"); });
+		After(6.7f, [](ADAHUD* HUD) { HUD->LocomotionSamples.Reset(); });
+		After(6.8f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunA.png"), false, false); });
+		After(7.1f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunB.png"), false, false); });
+		After(7.4f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DARunC.png"), false, false); });
+		After(8.0f, [](ADAHUD* HUD)
+		{
+			HUD->LogFootPlantStats(TEXT("jog"));
+			// back to the start, still running: the sprint gets the same clear stretch of plaza
+			if (ADAStudentCharacter* Char = HUD->LocomotionTestChar.Get())
+			{
+				Char->SetActorLocation(FVector(0.f, 4000.f, Char->GetActorLocation().Z + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			HUD->LocomotionGait = TEXT("sprint");
+		});
+		After(9.0f, [](ADAHUD* HUD) { HUD->LocomotionSamples.Reset(); });
+		After(9.1f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DASprintA.png"), false, false); });
+		After(9.4f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DASprintB.png"), false, false); });
+		After(9.7f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DASprintC.png"), false, false); });
+		After(10.2f, [](ADAHUD* HUD)
+		{
+			HUD->LogFootPlantStats(TEXT("sprint"));
+			HUD->LocomotionSamples.Reset();
+			HUD->bLocomotionTest = false;
+			if (ADAStudentCharacter* Char = HUD->LocomotionTestChar.Get())
+			{
+				Char->SetTourGait(FString());
+			}
+		});
+		After(11.0f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DAStop.png"), false, false); });
+		After(12.0f, [](ADAHUD*) { FPlatformMisc::RequestExit(false); });
 	}
 
 	// Anime cast "life layer" self-test (-DACastLifeTest): checks the cel shading setup (M_DA_Cel materials,
@@ -336,10 +363,10 @@ void ADAHUD::BeginPlay()
 			Char->SetActorLocation(FVector(0.f, 4000.f, 3700.f), false, nullptr, ETeleportType::TeleportPhysics);
 			Char->SetActorRotation(FRotator(0.f, 0.f, 0.f));
 			Char->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-			// walk, then sprint and stop: the hair / cloth springs have to lag and swing
+			// sprint and stop: the hair / cloth springs have to lag and swing
 			HUD->LocomotionTestChar = Char;
 			HUD->bLocomotionTest = true;
-			HUD->bLocomotionSprint = true;
+			HUD->LocomotionGait = TEXT("sprint");
 			if (Avatar)
 			{
 				Avatar->SetTalking(true);
@@ -374,7 +401,14 @@ void ADAHUD::BeginPlay()
 				}
 			});
 		}
-		After(2.4f, [](ADAHUD* HUD) { HUD->bLocomotionTest = false; });      // stop: the springs settle
+		After(2.4f, [](ADAHUD* HUD)      // stop: the springs settle
+		{
+			HUD->bLocomotionTest = false;
+			if (ADAStudentCharacter* Char = HUD->LocomotionTestChar.Get())
+			{
+				Char->SetTourGait(FString());
+			}
+		});
 		After(2.6f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DACastLifeStop.png"), false, false); });
 		After(4.4f, [](ADAHUD*) { FScreenshotRequest::RequestScreenshot(TEXT("DACastLifeTalk.png"), false, false); });
 		After(4.6f, [Parts, State](ADAHUD* HUD)
@@ -410,9 +444,10 @@ void ADAHUD::BeginPlay()
 			{
 				UMaterialInterface* Mat = Mesh->GetMaterial(i);
 				const UMaterial* Base = Mat ? Mat->GetBaseMaterial() : nullptr;
-				Cel += (Base && Base->GetName().StartsWith(TEXT("M_DA_Cel"))) ? 1 : 0;
+				// (the drawn outlines are shells with an ink material of their own)
+				Cel += (Base && (Base->GetName().StartsWith(TEXT("M_DA_Cel")) || Base->GetName() == TEXT("M_DA_Outline"))) ? 1 : 0;
 			}
-			Check(TEXT("cel materials"), Cel > 0 && Cel >= Slots - 2, FString::Printf(TEXT("%d/%d slots on M_DA_Cel*"), Cel, Slots));
+			Check(TEXT("cel materials"), Cel > 0 && Cel >= Slots - 2, FString::Printf(TEXT("%d/%d slots on M_DA_Cel* / M_DA_Outline"), Cel, Slots));
 			const UMaterialInterface* PP = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DuelAcademy/Materials/PP_DA_Cel.PP_DA_Cel"),
 				nullptr, LOAD_NoWarn | LOAD_Quiet);
 			Check(TEXT("cel post process"), PP != nullptr, PP ? TEXT("PP_DA_Cel loaded") : TEXT("PP_DA_Cel missing"));
@@ -1517,7 +1552,8 @@ void ADAHUD::Tick(float DeltaSeconds)
 	{
 		if (ADAStudentCharacter* Char = LocomotionTestChar.Get())
 		{
-			Char->GetCharacterMovement()->MaxWalkSpeed = bLocomotionSprint ? 420.f : 150.f;
+			// (the character's own tick sets its speed from the gait: writing the speed here would race with it)
+			Char->SetTourGait(LocomotionGait);
 			Char->AddMovementInput(FVector(1.0, 0.0, 0.0), 1.0f);
 			if (APlayerController* PC = GetOwningPlayerController())
 			{
@@ -1531,6 +1567,9 @@ void ADAHUD::Tick(float DeltaSeconds)
 			{
 				if (Mesh && Mesh->GetSkeletalMeshAsset())
 				{
+					// always this frame's finished pose: now and then the last one would be read, a foot that jumps
+					AddTickPrerequisiteComponent(Mesh);
+					Mesh->HandleExistingParallelEvaluationTask(true, true);
 					FDALocoSample Sample;
 					Sample.Time = GetWorld()->GetTimeSeconds();
 					Sample.BallL = Mesh->GetBoneLocation(TEXT("ball_l"), EBoneSpaces::WorldSpace);
@@ -1974,6 +2013,14 @@ void ADAHUD::LogFootPlantStats(const FString& Label)
 		MinL = FMath::Min(MinL, static_cast<float>(Sample.BallL.Z));
 		MinR = FMath::Min(MinR, static_cast<float>(Sample.BallR.Z));
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("DALocoDump")))
+	{
+		for (const FDALocoSample& Sample : LocomotionSamples)
+		{
+			UE_LOG(LogTemp, Log, TEXT("DALocoDump %s %.4f %.2f %.2f %.2f %.2f %.2f"), *Label, Sample.Time, Sample.Actor.X,
+				Sample.BallL.X, Sample.BallL.Z, Sample.BallR.X, Sample.BallR.Z);
+		}
+	}
 	TArray<float> Speeds;
 	Speeds.Reserve(Num * 2);
 	for (int32 Index = 1; Index < Num; ++Index)
@@ -2011,7 +2058,8 @@ void ADAHUD::LogFootPlantStats(const FString& Label)
 	{
 		CadenceSum += Sample.Cadence;
 	}
-	// Two steps per gait cycle. A human walks 1.5 m/s at ~120 steps/min and runs 4.2 m/s at ~170.
+	// Two steps per gait cycle. A human walks 1.5 m/s at ~120 steps/min, jogs 4 m/s at ~165 and
+	// sprints 6 m/s at ~195.
 	const float StepsPerMinute = static_cast<float>(CadenceSum / Num) * 120.f;
 	UE_LOG(LogTemp, Log, TEXT("DALocoTest %s: actor %.0f cm/s, planted ball median %.1f cm/s (p90 %.1f), samples %d, cadence %.0f steps/min"),
 		*Label, ActorSpeed, Median, P90, Speeds.Num(), StepsPerMinute);
@@ -2375,10 +2423,11 @@ void ADAHUD::DrawMessage(UDAIslandSubsystem* Sub)
 void ADAHUD::DrawHelp()
 {
 	static const TCHAR* Lines[] = {
-		TEXT("WASD / Left stick ........ Move"),
+		TEXT("WASD / Left stick ........ Jog (indoors: walk)"),
 		TEXT("Mouse / Right stick ...... Look"),
 		TEXT("Mouse wheel .............. Camera zoom"),
-		TEXT("Shift / L3 ............... Sprint (boost on the motorcycle)"),
+		TEXT("Shift / L3 ............... Sprint (indoors: jog; boost on the motorcycle)"),
+		TEXT("Left Ctrl ................ Walk / jog"),
 		TEXT("Space / A ................ Jump"),
 		TEXT("E / X .................... Interact (signs, card shop, duel fields, students)"),
 		TEXT("M / Tab ................. Island map & fast travel"),

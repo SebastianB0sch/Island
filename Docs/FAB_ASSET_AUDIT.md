@@ -9,10 +9,10 @@ CC0 assets, and the remaining gaps are small and explicit.
 
 | Category | Groups | Current source | Notes |
 | --- | ---: | --- | --- |
-| Vegetation (trees, palms, bushes, ferns, flowers, grass) | 15 | **Fab** (`Tools/dai/fab_nature.py`) | StyleHex / PBR Nature / Tropical |
+| Vegetation (trees, palms, bushes, ferns, flowers, grass) | 15 | **Fab** (`Tools/dai/fab_nature.py`) | StyleHex / PBR Nature / Tropical / LuxArt |
 | Rocks and cliffs | 7 | **Fab** (`Tools/dai/fab_props.py`) | StyleHex stones, PBR rocks |
 | Driftwood, stump | 2 | CC0 Poly Haven | Already real; no suitable Fab mesh |
-| Outdoor props replaced with Fab | 7 | **Fab** (`Tools/dai/fab_props.py`) | bollard, planter, vending machine, lamp post, trash bin, beach chair/parasol |
+| Outdoor props replaced with Fab | 2 | **Fab** (`Tools/dai/fab_props.py`) | lamp post, beach parasol; the bollard, planter, vending machine, trash bin and beach chair are native again (see [FAB_NATURE.md](FAB_NATURE.md)) |
 | Other outdoor props | 12 | CC0 Poly Haven / Sketchfab | barrel, bench, containers, crate, fences, old lamp, picnic table, signpost, stone lantern |
 | Interior furniture / decor | 124 | CC0 Poly Haven (`Tools/thirdparty/registry/interiors.json`) | real size, cel-painted + ink outline |
 | **Still procedural** | **4** | native Blender meshes | 3 `SM_Flagpole_*`, `SM_DuelDummy` |
@@ -97,7 +97,8 @@ Unreal build imports it like the other curated CC0 assets.
 
 ## Verified build
 
-After installing the local packs and rebuilding the level:
+An earlier rebuild, before the LuxArt pack and before five wrong College Raimon
+props were taken out again; the current mapping is in [FAB_NATURE.md](FAB_NATURE.md):
 
 ```text
 Fab nature:     85,185 native instances -> 25 Fab meshes

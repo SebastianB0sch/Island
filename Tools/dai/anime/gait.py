@@ -1,7 +1,7 @@
 """
-Biomechanical walk / run / idle cycles for the anime cast skeleton (skeleton.py).
+Biomechanical walk / run / sprint / idle cycles for the anime cast skeleton (skeleton.py).
 
-The walk and run takes are not taken from a source clip: every frame is solved from a
+The walk, run and sprint takes are not taken from a source clip: every frame is solved from a
 gait model, so the foot plants exactly on the ground while the body travels at the authored
 speed, and the joints follow the curves measured on people in gait laboratories (NORM below):
 
@@ -106,6 +106,11 @@ class Gait:
         return self.stride * 0.5
 
     @property
+    def running(self):
+        """Less than half the cycle on each foot: there are moments with neither on the ground."""
+        return self.duty < 0.5
+
+    @property
     def fps(self):
         return LOCO_FPS
 
@@ -119,7 +124,7 @@ class Gait:
         return 120.0 / self.cycle if self.cycle > 0 else 0.0
 
 
-# Walk and run are sampled at 60 keys per second: a running foot is on the ground for only 0.2 s, and the arc a
+# The gaits are sampled at 60 keys per second: a running foot is on the ground for only 0.2 s, and the arc a
 # planted ankle describes between two keys is what the eye reads as skating.
 LOCO_FPS = 60
 
@@ -128,9 +133,11 @@ LOCO_FPS = 60
 #   * walk 1.50 m/s: 120 steps/min (1.00 s cycle), 0.75 m steps, 60 % stance, ~4 cm pelvis bob,
 #     heel rise at 30 % of the cycle, ~60 deg peak knee flexion in swing;
 #   * run 4.20 m/s: ~171 steps/min (0.70 s cycle), 1.47 m steps, ~0.20 s ground contact (28 %
-#     duty) and a real flight phase, foot strike a little ahead of the hips.
+#     duty) and a real flight phase, foot strike a little ahead of the hips;
+#   * sprint 6.50 m/s: ~203 steps/min (0.59 s cycle), 1.92 m steps, ~0.13 s ground contact (22 % duty):
+#     the extra speed comes from longer steps first and quicker ones second.
 # The runtime (DAAvatarAnimInstance) lowers step rate and step length together below the walk
-# speed and raises the cadence smoothly between walk and run, so these are the two anchors of a
+# speed and raises the cadence smoothly from one gait to the next, so these are the anchors of a
 # human cadence curve rather than speeds the clips get time-stretched to.
 WALK = Gait(
     name="Walk", speed=1.50, cycle=1.0, duty=0.60,
@@ -148,20 +155,32 @@ RUN = Gait(
     beat=0.27, arm=(-20.0, 34.0, 11.0), elbow=(92.0, 9.0), hand="loose_fist",
 )
 
+# The sprint lands nearly flat under a body that leans into it, leaves the ground early, folds the leg tight (the heel
+# comes up towards the seat) and drives the knee high; the arms work from the shoulder, bent at right angles.
+SPRINT = Gait(
+    name="Sprint", speed=6.50, cycle=0.59, duty=0.22,
+    heel_angle=3.0, heel_flat=0.025, heel_off=0.090, push_angle=66.0, push_power=1.35, toe_roll=18.0, clearance=0.075, base=0.46,
+    lean=19.0, pelvis_yaw=9.0, pelvis_roll=4.0, shoulder_yaw=15.0, trunk_roll=2.0,
+    sway=0.005, surge=0.005, toe_out=3.0,
+    beat=0.23, arm=(-19.0, 50.0, 10.0), elbow=(92.0, 15.0), hand="loose_fist",
+)
+
 REFERENCE_LEG = 0.85
 
 
 def fit(gait, rig):
     """The gait at this body's own size: the same ground speed, with the step length growing with the leg (and the
     cadence falling), a whole number of frames per cycle."""
-    k = (rig.leg / REFERENCE_LEG) ** (0.7 if gait.duty > 0.5 else 0.5)
+    k = (rig.leg / REFERENCE_LEG) ** (0.5 if gait.running else 0.7)
     cycle = round(gait.cycle * k * gait.fps) / gait.fps
     return replace(gait, cycle=cycle)
 
 
 # Sagittal joint curves of healthy adults over one cycle of the same leg (foot strike at 0), degrees. thigh: the
 # segment against the vertical, forward +; knee: flexion; ankle: dorsiflexion +. Walk: free cadence around 1.4-1.5 m/s
-# (Winter; Perry & Burnfield); run: ~4 m/s, rear / midfoot strike (Novacheck; Schache et al.). Rounded.
+# (Winter; Perry & Burnfield); run: ~4 m/s, rear / midfoot strike (Novacheck; Schache et al.); sprint: between the
+# ~5 and ~7 m/s stages of the running laboratories (Novacheck; Schache et al.; Dorn et al.): the thigh swings through
+# some 80 degrees, the knee folds to about 120 and the foot meets the ground nearly flat. Rounded.
 NORM = {
     "Walk": dict(
         thigh=((0.00, 24), (0.06, 23), (0.12, 19), (0.20, 11), (0.30, 1), (0.40, -8), (0.50, -15), (0.56, -14),
@@ -177,15 +196,22 @@ NORM = {
               (0.60, 107), (0.68, 95), (0.78, 58), (0.88, 23), (0.95, 13)),
         ankle=((0.00, 6), (0.05, 8), (0.13, 21), (0.20, 10), (0.28, -20), (0.33, -22), (0.45, -10), (0.60, -2),
                (0.75, 3), (0.90, 6))),
+    "Sprint": dict(
+        thigh=((0.00, 30), (0.05, 24), (0.11, 8), (0.17, -11), (0.22, -24), (0.27, -28), (0.34, -20), (0.45, 7),
+               (0.55, 34), (0.65, 52), (0.73, 56), (0.83, 50), (0.93, 38)),
+        knee=((0.00, 21), (0.05, 34), (0.10, 40), (0.16, 33), (0.22, 21), (0.27, 28), (0.36, 73), (0.46, 112),
+              (0.53, 120), (0.63, 107), (0.74, 70), (0.86, 30), (0.94, 16)),
+        ankle=((0.00, 2), (0.05, 10), (0.10, 19), (0.16, 8), (0.22, -23), (0.27, -25), (0.38, -12), (0.54, 0),
+               (0.72, 5), (0.90, 4))),
 }
 # Largest root-mean-square distance (deg) a baked take may keep from those curves.
-NORM_LIMIT = {"Walk": dict(thigh=6.0, knee=9.0), "Run": dict(thigh=9.0, knee=14.0)}
+NORM_LIMIT = {"Walk": dict(thigh=6.0, knee=9.0), "Run": dict(thigh=9.0, knee=14.0), "Sprint": dict(thigh=9.0, knee=14.0)}
 
 # Human gait-lab ranges the validator enforces on every baked locomotion take (steps/min and
 # step length relative to the leg). A cycle outside them reads as shuffling or as legs
 # spinning faster than the body moves, even when the planted foot does not slide.
-CADENCE_RANGE = {"Walk": (105.0, 138.0), "Run": (150.0, 190.0)}
-STEP_RANGE = {"Walk": (0.80, 1.05), "Run": (1.60, 2.10)}
+CADENCE_RANGE = {"Walk": (105.0, 138.0), "Run": (150.0, 190.0), "Sprint": (180.0, 215.0)}
+STEP_RANGE = {"Walk": (0.80, 1.05), "Run": (1.60, 2.10), "Sprint": (2.05, 2.60)}
 GRAVITY = 9.81
 
 # Relaxed standing: a 12 s loop with three breaths (~15 a minute, the last one deeper), one unhurried
@@ -366,7 +392,7 @@ def _stance_foot(rig, gait, p, side):
 
 
 # Share of the leg's length over which the swing leg eases into its longest reach as the foot comes down.
-SWING_END_SOFT = {"Walk": 0.0005, "Run": 0.007}
+SWING_END_SOFT = {"Walk": 0.0005, "Run": 0.007, "Sprint": 0.007}
 
 
 class Cycle:
@@ -391,8 +417,8 @@ class Cycle:
     def shift(self, phase):
         """Pelvis (x, y) offset: over the standing foot, and a touch ahead of the mean while both feet push."""
         g = self.gait
-        x = g.sway * math.sin(2.0 * math.pi * (phase - (0.0 if g.name == "Walk" else -0.11)))
-        lead = 0.05 if g.name == "Walk" else g.duty
+        x = g.sway * math.sin(2.0 * math.pi * (phase + (_over_stance(g) if g.running else 0.0)))
+        lead = g.duty if g.running else 0.05
         return x * self.rig.height_scale, -g.surge * math.sin(4.0 * math.pi * (phase - lead))
 
     def _hip0(self, phase, side):
@@ -413,7 +439,7 @@ class Cycle:
         """Least-squares harmonics through the heights the legs ask for, kept inside what a stance leg can reach."""
         g = self.gait
         n = self.SAMPLES
-        run = g.duty < 0.5
+        run = g.running
         knee = self.norm["knee"]
         want, limit = [], []
         for i in range(n):                                    # half a cycle: the left leg's stance
@@ -517,7 +543,7 @@ class Cycle:
         # a leg swung forward is never thrown out straight: keep a little flexion in the knee, softly
         lp = min(self.gait.duty + t * (1.0 - self.gait.duty), 1.0 - 1e-9)
         hip = self.hip(self._phase(lp, side), side)
-        r, k = self.rig, math.radians(3.0 if self.gait.duty > 0.5 else 11.0)
+        r, k = self.rig, math.radians(11.0 if self.gait.running else 3.0)
         top = math.sqrt(r.thigh ** 2 + r.calf ** 2 + 2.0 * r.thigh * r.calf * math.cos(k))
         # (tightening over the last part of the swing: at the heel strike the knee is as straight as the stance has it)
         d, soft = (a - hip).length, r.leg * _lerp(0.02, SWING_END_SOFT[self.gait.name], _smooth((t - 0.45) / 0.55))
@@ -563,13 +589,18 @@ class Cycle:
         return self._swing_ankle(t, side), pitch, self._swing_toe(t, pitch), False
 
 
+def _over_stance(gait):
+    """Phase shift that puts the peak of a sine over the middle of a runner's left stance."""
+    return 0.25 - 0.5 * gait.duty
+
+
 def _upper_body(gait, phase):
     """Absolute world-space Euler offsets (deg) for pelvis, spine, neck and head."""
-    run = gait.name == "Run"
+    run = gait.running
     # The pelvis turns with the legs and the shoulders with the arms. Walking: both peak as the heel strikes.
     # Running: as the foot leaves the ground, when the other knee and the opposite arm are furthest forward.
     c = math.cos(2.0 * math.pi * (phase - (gait.beat - 0.5)))
-    s = math.sin(2.0 * math.pi * (phase if not run else phase + 0.11))
+    s = math.sin(2.0 * math.pi * (phase if not run else phase + _over_stance(gait)))
     yaw_p = -gait.pelvis_yaw * (c if not run else -c)
     yaw_s = gait.shoulder_yaw * c
     roll_p = -gait.pelvis_roll * (s + 0.18 * math.sin(6.0 * math.pi * phase))
@@ -604,7 +635,7 @@ def _arm_swing(gait, phase, side):
     lag = math.cos(2.0 * math.pi * (p - 0.06))
     trail = math.sin(2.0 * math.pi * (p - 0.05))
     mean, amp, out = gait.arm
-    if gait.name == "Run":
+    if gait.running:
         forward = mean + amp * c
         elbow = gait.elbow[0] + gait.elbow[1] * lag - 7.0 * trail * trail
         return dict(swing=(forward, out - 3.0 * c, elbow, 0.20 + 0.10 * c), pron=22.0, flex=4.0 + 5.0 * trail, flare=0.3,
@@ -946,6 +977,10 @@ def run_keys(rig=None):
     return _keys(rig, RUN)
 
 
+def sprint_keys(rig=None):
+    return _keys(rig, SPRINT)
+
+
 def idle_keys(rig=None, stance=None):
     """The idle loop, standing the shared way or in one of the personal STANCES."""
     if stance is None:
@@ -1048,7 +1083,7 @@ def validate(arm, action, gait, log=print, raise_on_error=True):
     rms = {k: math.sqrt(sum(e * e for e in v) / len(v)) for k, v in err.items()}
     human = human and all(rms[k] <= NORM_LIMIT[gait.name][k] for k in rms)
     clamped = 0
-    if gait.name == "Run":
+    if gait.running:
         # A nearly straight exported knee usually means the IK target was unreachable and had to
         # be clamped; excessive flexion reads as a crouched shuffle rather than a running recovery.
         human = human and 5.0 <= knee_min <= 45.0 and 90.0 <= knee_max <= 145.0
@@ -1061,7 +1096,7 @@ def validate(arm, action, gait, log=print, raise_on_error=True):
     expected_contact = min(100.0, 200.0 * gait.duty)
     ok = (penetration > -9.0 and contact > expected_contact - 8.0 and
           measured > gait.speed * 0.95 and measured < gait.speed * 1.05 and loop < 0.002 and human)
-    log(f"  gait {gait.name:4s}: {gait.frames} frames, {cadence:.0f} steps/min, step {gait.step:.2f} m "
+    log(f"  gait {gait.name:6s}: {gait.frames} frames, {cadence:.0f} steps/min, step {gait.step:.2f} m "
         f"({step_rel:.2f} leg), authored {gait.speed:.2f} m/s, "
         f"measured {measured:.2f} m/s, contact {contact:.0f}%, lowest {penetration:.1f} mm, "
         f"knee {knee_min:.0f}-{knee_max:.0f} deg, elbow {elbow_min:.0f}-{elbow_max:.0f} deg, "

@@ -1,0 +1,323 @@
+{
+ "warmup": 240,
+ "shots": [
+  {
+   "name": "sea_open",
+   "pos": [
+    86000,
+    90000,
+    300.0
+   ],
+   "yaw": 60,
+   "pitch": -4,
+   "hour": 11,
+   "burst": 4,
+   "interval": 15,
+   "above_ground": true
+  },
+  {
+   "name": "sea_sunset",
+   "pos": [
+    -117500,
+    -15000,
+    600.0
+   ],
+   "yaw": 180,
+   "pitch": -6,
+   "hour": 17.6,
+   "above_ground": true
+  },
+  {
+   "name": "beach_shore",
+   "pos": [
+    83500,
+    59000,
+    180.0
+   ],
+   "yaw": 40,
+   "pitch": -10,
+   "hour": 11,
+   "burst": 4,
+   "interval": 20,
+   "above_ground": true
+  },
+  {
+   "name": "beach_wide",
+   "pos": [
+    78000,
+    52000,
+    800
+   ],
+   "yaw": 45,
+   "pitch": -10,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "harbor_wide",
+   "pos": [
+    6000,
+    96000,
+    2200
+   ],
+   "yaw": 90,
+   "pitch": -12,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "harbor_quay",
+   "pos": [
+    1000,
+    109000,
+    200.0
+   ],
+   "yaw": 75,
+   "pitch": -6,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "lake_shore",
+   "pos": [
+    -6000,
+    -65000,
+    200.0
+   ],
+   "yaw": -60,
+   "pitch": -6,
+   "hour": 11,
+   "burst": 2,
+   "interval": 20,
+   "above_ground": true
+  },
+  {
+   "name": "lake_falls",
+   "pos": [
+    28500,
+    -76500,
+    200.0
+   ],
+   "yaw": -65,
+   "pitch": 4,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "river_mill",
+   "pos": [
+    34500,
+    -2000,
+    300
+   ],
+   "yaw": 20,
+   "pitch": -10,
+   "hour": 11,
+   "burst": 2,
+   "interval": 20,
+   "above_ground": true
+  },
+  {
+   "name": "river_rapids",
+   "pos": [
+    13000,
+    47000,
+    300
+   ],
+   "yaw": 100,
+   "pitch": -14,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "willow_pond",
+   "pos": [
+    11000,
+    56000,
+    300
+   ],
+   "yaw": -30,
+   "pitch": -8,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "fishers_cove",
+   "pos": [
+    54000,
+    90200,
+    300
+   ],
+   "yaw": 30,
+   "pitch": -6,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "plaza",
+   "pos": [
+    0,
+    5500,
+    300
+   ],
+   "yaw": -90,
+   "pitch": -3,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "academy_front",
+   "pos": [
+    0,
+    9000,
+    1000
+   ],
+   "yaw": -90,
+   "pitch": 0,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "main_road",
+   "pos": [
+    1000,
+    34000,
+    180.0
+   ],
+   "yaw": -80,
+   "pitch": -2,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "slifer",
+   "pos": [
+    -100000,
+    26200,
+    250.0
+   ],
+   "yaw": 180,
+   "pitch": 0,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "ra",
+   "pos": [
+    -62500,
+    59500,
+    300
+   ],
+   "yaw": 130,
+   "pitch": -3,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "obelisk",
+   "pos": [
+    -49000,
+    -43000,
+    300
+   ],
+   "yaw": -140,
+   "pitch": -2,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "girls_dorm",
+   "pos": [
+    -12000,
+    -84000,
+    300
+   ],
+   "yaw": -150,
+   "pitch": -3,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "gym",
+   "pos": [
+    62000,
+    66000,
+    300
+   ],
+   "yaw": 40,
+   "pitch": -4,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "forest",
+   "pos": [
+    45000,
+    -1000,
+    180.0
+   ],
+   "yaw": -60,
+   "pitch": -2,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "abandoned",
+   "pos": [
+    85500,
+    6000,
+    250.0
+   ],
+   "yaw": 0,
+   "pitch": 0,
+   "hour": 18.6,
+   "above_ground": true
+  },
+  {
+   "name": "hotsprings",
+   "pos": [
+    103500,
+    -30000,
+    250.0
+   ],
+   "yaw": -35,
+   "pitch": -4,
+   "hour": 11,
+   "above_ground": true
+  },
+  {
+   "name": "cliffs",
+   "pos": [
+    -108000,
+    -12000,
+    200.0
+   ],
+   "yaw": 180,
+   "pitch": -3,
+   "hour": 16.5,
+   "above_ground": true
+  },
+  {
+   "name": "aerial_south",
+   "pos": [
+    0,
+    170000,
+    26000
+   ],
+   "yaw": -90,
+   "pitch": -14,
+   "hour": 11
+  },
+  {
+   "name": "aerial_lake",
+   "pos": [
+    -15000,
+    -43000,
+    13000
+   ],
+   "yaw": -60,
+   "pitch": -22,
+   "hour": 11
+  }
+ ]
+}

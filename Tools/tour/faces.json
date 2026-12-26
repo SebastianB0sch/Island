@@ -1,0 +1,41 @@
+{
+ "warmup": 120,
+ "shots": [
+  {
+   "name": "face",
+   "pos": [
+    0,
+    4000,
+    3700
+   ],
+   "yaw": 90,
+   "pitch": 0,
+   "hour": 11,
+   "gait": "talk",
+   "move_yaw": -90,
+   "settle": 40,
+   "burst": 32,
+   "interval": 3,
+   "follow": 75,
+   "fov": 45
+  },
+  {
+   "name": "face_lod",
+   "pos": [
+    0,
+    4000,
+    3700
+   ],
+   "yaw": 90,
+   "pitch": 0,
+   "hour": 11,
+   "gait": "talk",
+   "move_yaw": -90,
+   "settle": 40,
+   "burst": 8,
+   "interval": 6,
+   "follow": 420,
+   "fov": 20
+  }
+ ]
+}

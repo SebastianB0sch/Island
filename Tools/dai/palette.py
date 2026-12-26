@@ -24,7 +24,25 @@ kind:
   flow      - M_DA_WaterFlow (world-aligned flowing water: fountain sheets, jets, foam; no UVs needed).
               flow = m/s along world Z (> 0 falls, < 0 rises), streak = streaks per metre across,
               stretch = how much longer they are than wide, foam_scale / foam_speed = churn on flat faces,
-              base / contrast = opacity floor and streak contrast, sparkle = glints, wobble = surface wobble (cm)
+              base / contrast = opacity floor and streak contrast, sparkle = glints, wobble = surface wobble (cm),
+              breakup = how unevenly it falls. A waterfall takes the same keys
+
+Water keys (every one is a parameter of the material instance; the tables OPEN_LOOK, WATER_PARAMS, POOL_PARAMS,
+RIVER_PARAMS and TERRAIN_PARAMS in duel_academy/materials.py name it, Docs/WATER.md says what to turn when):
+  scatter, absorb  what a metre of water sends back / swallows, (r, g, b) per metre. scatter / (scatter + absorb) is the
+                   colour of deep water, the sum says how soon the bed is lost: dimmed by exp(-2 sum depth), seen from
+                   above. Without them both follow from `color`
+  turbidity        factor on both (1 = clear)
+  wind, ripples    where the wind blows to (degrees counter-clockwise from east) and the rms slope of the ripples: waves
+                   of 3 - 9 m, 0.9 - 3 m, 0.15 - 0.9 m, shorter and (optional) 9 - 27 m (dai.water.ripple_slopes works them out of a wind speed)
+  foam, crest, trail, crest_glow   foam on the shore, whitecaps, the foam they leave behind, light through a crest
+  gusts            how much the whitecaps gather where the wind is stronger (0 = evenly everywhere)
+  streaks          how much the wind tears a whitecap into streaks (0 = solid patches)
+  variety, surf    how much whitecaps differ in size; how steep the breakers on an open beach are (0 = foam only)
+  rapids_cover     (rivers) how much of a rapid is foam (1 = closed white)
+  trail_fade1, trail_fade2, foam_color   how much of that foam is left after 0.8 s and 2 s; the linear colour of foam
+  shore_speed, shore_wobble        the wash: per second, and how unevenly it arrives along the coast
+  swash_reach, swash_foam          (M_Terrain) the wash running up the beach
 
 detail: name of a tileable detail texture (T_<detail>_D / _N) or None.
 tiling: UV tiling multiplier (mesh UVs are 1 unit = 1 metre).
@@ -124,7 +142,7 @@ MATERIALS = {
     "M_CourtLine":      dict(kind="opaque", color=_c(0.95, 0.95, 0.95), rough=0.5, detail=None),
     "M_HotWater":       dict(kind="pool", color=_c(0.45, 0.75, 0.72), rough=0.05, detail=None,
                              wave_scale=0.003, wave_speed=2.0, wave_strength=0.35, ripple=0.35, ripple_scale=0.6,
-                             ripple_speed=0.7),
+                             ripple_speed=0.7, turbidity=4.0, caustics=0.3),     # milky with minerals
     "M_OnsenRock":      dict(kind="opaque", color=_c(0.40, 0.38, 0.36), rough=0.8, detail="Rock", tiling=0.5),
     "M_ShojiPaper":     dict(kind="opaque", color=_c(0.95, 0.92, 0.82), rough=0.9, detail=None),
 
@@ -150,19 +168,27 @@ MATERIALS = {
 
     # ------------------------------------------------------------ special effects / water
     # sea and lake (dai/water.py: Gerstner wave sets, T_WaveMask, T_WaterShore): `waves` = the wave set that
-    # displaces the surface, `mask` = calm it by the wave mask, `shore` = shoreline foam + depth tint,
-    # `foam` / `crest` = how much of each
+    # displaces the surface, `mask` = calm it by the wave mask, `shore` = shoreline foam + depth tint
+    # Clear tropical water over sand: of the light, 1.5 m of it leave (0.28, 0.67, 0.73), 4.5 m (0.02, 0.30, 0.39),
+    # 15 m almost nothing. ripples: a wind of 8 m/s
     "M_Ocean":          dict(kind="water", color=_c(0.05, 0.35, 0.50), rough=0.05, detail=None, waves="ocean",
-                             mask=True, shore=True, foam=0.9, crest=0.7, wave_strength=0.5),
+                             mask=True, shore=True, foam=0.9, crest=0.75, crest_start=1.06, gusts=2.2, trail=1.0, crest_glow=1.5, wind=100.0,
+                             scatter=(0.0013, 0.0327, 0.0547), absorb=(0.4187, 0.1023, 0.0503), shallow_absorb=0.95,
+                             ripples=(0.076, 0.080, 0.097, 0.119, 0.076),
+                             shore_bands=3.0, shore_reach=0.65),
+    # a little greener, and the bed is gone at 5 - 6 m; a light breeze (2.5 m/s)
     "M_LakeWater":      dict(kind="water", color=_c(0.10, 0.45, 0.45), rough=0.05, detail=None, waves="lake",
-                             mask=True, shore=True, foam=0.25, crest=0.0, wave_scale=0.0022, wave_strength=0.3),
-    # rivers, the creek and the ponds: flows along +V of UV0 (terrain_mesh.river_surface)
+                             mask=True, shore=True, foam=0.25, crest=0.0, trail=0.0, crest_glow=0.0, wind=205.0,
+                             scatter=(0.0050, 0.052, 0.068), absorb=(0.543, 0.138, 0.140),
+                             ripples=(0.049, 0.052, 0.063, 0.077, 0.0), rough_max=0.30, shore_reach=0.15, shore_rim=0.02),
+    # rivers, the creek and the ponds: flows along +V of UV0 (terrain_mesh.river_surface); clear over its bed
     "M_River":          dict(kind="river", color=_c(0.12, 0.42, 0.40), rough=0.05, detail=None, flow=0.9,
-                             foam=0.8, wave_strength=0.45),
+                             foam=0.8, wave_strength=0.55, turbidity=1.8, scatter=(0.008, 0.048, 0.053),
+                             absorb=(0.392, 0.112, 0.137)),
     "M_Lava":           dict(kind="lava", color=_c(1.00, 0.35, 0.05), strength=40.0),
-    "M_Waterfall":      dict(kind="waterfall", color=_c(0.85, 0.95, 1.00), opacity=0.8),
+    "M_Waterfall":      dict(kind="waterfall", color=_c(0.85, 0.95, 1.00), opacity=0.92, base=0.5),
     # fountains (assets/fountain.py): clear pools with small quick ripples, streaming sheets and jets, foam
-    "M_FountainWater":  dict(kind="pool", color=_c(0.16, 0.60, 0.68), rough=0.03, detail=None,
+    "M_FountainWater":  dict(kind="pool", color=_c(0.16, 0.60, 0.68), rough=0.03, detail=None, turbidity=2.5,
                              wave_scale=0.0045, wave_speed=6.0, wave_strength=0.5, ripple=0.8, ripple_scale=1.1,
                              ripple_speed=1.2),
     "M_FountainFall":   dict(kind="flow", color=_c(0.86, 0.95, 1.00), opacity=0.55, flow=2.4, streak=1.6,
@@ -217,20 +243,22 @@ def srgb_to_linear(c):
     return tuple(f(x) for x in c)
 
 
+def entry_json(m):
+    """One palette entry as materials.json holds it."""
+    d = dict(m)
+    d["color_linear"] = srgb_to_linear(m["color"])
+    d.setdefault("rough", 0.8)
+    d.setdefault("metallic", 0.0)
+    d.setdefault("detail", None)
+    d.setdefault("tiling", 1.0)
+    d.setdefault("strength", 1.0)
+    d.setdefault("opacity", 1.0)
+    return d
+
+
 def material_json():
     """Serializable material table with linear colours (consumed by the UE build script)."""
-    out = {}
-    for name, m in MATERIALS.items():
-        d = dict(m)
-        d["color_linear"] = srgb_to_linear(m["color"])
-        d.setdefault("rough", 0.8)
-        d.setdefault("metallic", 0.0)
-        d.setdefault("detail", None)
-        d.setdefault("tiling", 1.0)
-        d.setdefault("strength", 1.0)
-        d.setdefault("opacity", 1.0)
-        out[name] = d
-    return out
+    return {name: entry_json(m) for name, m in MATERIALS.items()}
 
 
 def register(materials):

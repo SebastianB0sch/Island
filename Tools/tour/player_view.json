@@ -1,0 +1,70 @@
+{
+ "warmup": 120,
+ "shots": [
+  {
+   "name": "v_lake_edge",
+   "pos": [
+    5050,
+    -92550,
+    3300
+   ],
+   "pitch": 0,
+   "hour": 11,
+   "gait": "view",
+   "move_yaw": 90,
+   "settle": 150
+  },
+  {
+   "name": "v_lake_edge_up",
+   "pos": [
+    5050,
+    -92550,
+    3300
+   ],
+   "pitch": 35,
+   "hour": 11,
+   "gait": "view",
+   "move_yaw": 90,
+   "settle": 150
+  },
+  {
+   "name": "v_lake_up",
+   "pos": [
+    13000,
+    -78000,
+    3300
+   ],
+   "pitch": 45,
+   "hour": 11,
+   "gait": "view",
+   "move_yaw": 90,
+   "settle": 150
+  },
+  {
+   "name": "v_sea",
+   "pos": [
+    86000,
+    90000,
+    3300
+   ],
+   "pitch": -5,
+   "hour": 11,
+   "gait": "view",
+   "move_yaw": 60,
+   "settle": 150
+  },
+  {
+   "name": "v_sea_up",
+   "pos": [
+    86000,
+    90000,
+    3300
+   ],
+   "pitch": 45,
+   "hour": 11,
+   "gait": "view",
+   "move_yaw": 60,
+   "settle": 150
+  }
+ ]
+}

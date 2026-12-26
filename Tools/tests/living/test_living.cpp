@@ -402,6 +402,13 @@ void Breath()
   Check(Peak > 0.7f, "still heaving after the stop", Peak);
   for (int f = 0; f < 45 * 60; ++f) E.Update(1 / 60.f, 0.f, 150.f, 420.f);
   Check(E.Level < 0.1f, "calm again within a minute", E.Level);
+  // with a sprint to go to, the run take (420 cm/s) is a jog: a minute of it shows, but nobody pants
+  DALiving::FExertion Jog, Dash;
+  const float Easy = 420.f * DALiving::FExertion::JogShare;
+  for (int f = 0; f < 60 * 60; ++f) Jog.Update(1 / 60.f, 400.f, Easy, 650.f);
+  for (int f = 0; f < 15 * 60; ++f) Dash.Update(1 / 60.f, 620.f, Easy, 650.f);
+  Check(Jog.Level > 0.05f && Jog.Level < 0.45f, "a minute of jogging", Jog.Level);
+  Check(Dash.Level > 0.7f && Dash.Level > 2 * Jog.Level, "15 s of sprinting", Dash.Level);
 
   DALiving::FStairEase Ease;
   double Z = 0, Shown = 0, Jump = 0;
@@ -417,6 +424,40 @@ void Breath()
   double Off = 0;
   for (int f = 0; f < 120; ++f) { Z += 200.0 / 60 * 0.6; Off = std::max(Off, (double)std::fabs(Ease.Update(Z, 200.f, true, 1 / 60.f))); }
   Check(Off < 0.1, "a slope is no stair (cm)", Off);
+
+  // a flight of 16 x 32 cm stairs at the player's jog and sprint: the capsule goes up a riser every few frames, on treads
+  // that are level (FloorTan 0); the body follows the flight, neither jerking nor staying behind in it
+  for (const float V : { 400.f, 620.f })
+  {
+    for (const int Fps : { 30, 60, 120 })
+    {
+      const float Dt = 1.f / Fps;
+      DALiving::FStairEase Run;
+      double Was = 0, Rate = 0, Snap = 0, Behind = 0, Ahead = 0, Last = 0;
+      for (int f = 0; f < 3 * Fps; ++f)
+      {
+        const double X = V * Dt * f;
+        const double Tread = X < 200 ? 0 : std::min(20.0, std::floor((X - 200) / 32) + 1) * 16, Line = X < 184 ? 0 : std::min(320.0, (X - 184) * 0.5);
+        const double Now = Tread + Run.Update(Tread, V, true, Dt, 0.f);
+        if (f > 1) Snap = std::max(Snap, std::fabs((Now - Was) / Dt - Rate));
+        Rate = f ? (Now - Was) / Dt : 0;
+        Was = Now;
+        Behind = std::max(Behind, Line - Now);
+        Ahead = std::max(Ahead, Now - Line);
+        Last = Now - Tread;
+      }
+      printf("  %g cm/s at %d fps:\n", V, Fps);
+      Check(Snap < 200, "a flight changes the body's rise within a frame by at most (cm/s)", Snap);
+      Check(Behind < 18, "the body stays below the flight by at most (cm)", Behind);
+      Check(Ahead < 9, "and overshoots it by at most (cm)", Ahead);
+      Check(std::fabs(Last) < 0.1, "and it arrives", Last);
+      // the same climb as a hill: the floor's own tangent says so, at any speed
+      DALiving::FStairEase Hill;
+      double H = 0, Worst = 0;
+      for (int f = 0; f < 2 * Fps; ++f) { H += V * Dt * 0.5; Worst = std::max(Worst, (double)std::fabs(Hill.Update(H, V, true, Dt, 0.5f))); }
+      Check(Worst < 0.1, "a hill of the same steepness is no stair (cm)", Worst);
+    }
+  }
 }
 }
 
