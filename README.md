@@ -87,7 +87,14 @@ Run the runtime suites from the editor/game command line:
 -DAMovementAudioTest      # procedural footsteps, surfaces, wading/swimming; writes Saved/MovementAudioTest.wav
 ```
 
-Data validators:
+Everything that can be checked without Unreal, the 3D island included, in one go ([Docs/TESTING.md](Docs/TESTING.md)):
+
+```text
+python Tools/tests/run.py                  # all tests and validators, in parallel
+python Tools/worldtest/changes.py          # what a change did to the island, with before/after pictures
+```
+
+One by one:
 
 ```text
 python Tools/validate/validate_all.py      # PASS, known gaps listed

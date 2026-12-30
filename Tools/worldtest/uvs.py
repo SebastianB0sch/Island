@@ -11,7 +11,7 @@ import sight
 
 
 def corners(world, mesh):
-    """(corners (T, 3, 3), slots (T,), uvs (T, 3, 2) or None) of a mesh, out of its memory block (Header in kernel.cpp)."""
+    """(corners (T, 3, 3), slots (T,), uvs (T, 3, 2) or None) of a mesh, out of its memory block (Header in kernel_mesh.h)."""
     block = world.meshes.block(mesh)
     tris = int(np.frombuffer(block[8:12], np.int32)[0])
     at = np.frombuffer(block[24:88], np.int64)                 # corners, nodes, ids, slots, normals, uvs, colours, size

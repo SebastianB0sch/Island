@@ -235,7 +235,7 @@ def _state(world):
     """Everything a picture depends on, as one hash."""
     if not hasattr(world, "_state"):
         here = island.HERE
-        world._state = cxx.digest(*[here / f for f in ("kernel.cpp", "kernel.py", "fbx.py", "island.py", "sight.py", "render.py", "golden.py")],
+        world._state = cxx.digest(*[here / f for f in ("kernel.cpp", "kernel_mesh.h", "kernel.py", "fbx.py", "island.py", "sight.py", "render.py", "golden.py")],
                                   world.mask.tobytes(), world.mesh_of.tobytes(), world.matrix.tobytes(), repr(world.mesh_names),
                                   repr(sorted(world.meshes.keys.items())), repr(world.materials))
     return world._state

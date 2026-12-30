@@ -247,7 +247,7 @@ def of(world):
     """measure() of every mesh of the manifest."""
     looks = {n: [m["kind"], island.material_flags(m)] for n, m in world.materials.items()}
     store = cxx.cache_dir("meshfacts")
-    mark = cxx.digest(Path(__file__), Path(kernel.__file__).with_name("kernel.cpp"), json.dumps(looks, sort_keys=True))[:16]
+    mark = cxx.digest(Path(__file__), *(Path(kernel.__file__).with_name(n) for n in ("kernel.cpp", "kernel_mesh.h")), json.dumps(looks, sort_keys=True))[:16]
     path = store / "facts.json"
     try:
         known = json.loads(path.read_text(encoding="utf-8"))

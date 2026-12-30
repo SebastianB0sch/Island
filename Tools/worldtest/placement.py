@@ -299,7 +299,7 @@ def bare_block(meshes, mesh):
 
 
 def triangles(block):
-    """Corners (T, 3, 3) and slot (T,) of a mesh block (Header of kernel.cpp)."""
+    """Corners (T, 3, 3) and slot (T,) of a mesh block (Header of kernel_mesh.h)."""
     tris = int(np.frombuffer(block[8:12].tobytes(), np.int32)[0])
     corner, _, _, slot = np.frombuffer(block[24:56].tobytes(), np.int64)
     return (np.frombuffer(block, np.float32, tris * 9, int(corner)).reshape(-1, 3, 3), np.frombuffer(block, np.uint16, tris, int(slot)))

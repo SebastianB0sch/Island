@@ -274,7 +274,7 @@ class Graph:
 
     def _load(self):
         game, w = self.game, self.game.world
-        self.base = cxx.digest(HERE / "walker.cpp", HERE / "kernel.cpp", game.body.tobytes(), f"{CELL}|{CELLS}")
+        self.base = cxx.digest(HERE / "walker.cpp", HERE / "kernel.cpp", HERE / "kernel_mesh.h", game.body.tobytes(), f"{CELL}|{CELLS}")
         keys = getattr(w.meshes, "keys", None)
         self.mesh_key = [f"{keys[m] if keys else m}{h}{[bool(w.firm[k]) if k >= 0 else None for k in s]}" for (m, h), s in zip(w.mesh_names, w.slots)]
         # (two keys: one over everything, which is quick to tell, and those of the tiles, which say what has to be built again)
@@ -561,9 +561,9 @@ def invisible(graph, reached, gap):
     goal = np.column_stack([(graph.cell[spot] + STEPS[way] + 0.5) * CELL, np.zeros(len(spot))])
     r = game.walk(graph.spots["at"][spot], goal, how=STOP_AT_FALL)
     r.end, r.stop = r.end[(r.state == BLOCKED) & (r.stop >= 0)], r.stop[(r.state == BLOCKED) & (r.stop >= 0)]
-    # (from the knees up: the floor is no answer)
     radius = float(game.body[0])
-    near = game.seen[1].closest(r.end + (0, 0, 70), r.end + (0, 0, 170), reach=400.0, mask=1)
+    low = radius + gap + 5.0                                   # (so high that the floor is no answer)
+    near = game.seen[1].closest(r.end + (0, 0, low), r.end + (0, 0, 170), reach=400.0, mask=1)
     free = np.where(near.hit, near.distance, 400.0) - radius
     return np.column_stack([r.stop, r.end, free])[free > gap]
 

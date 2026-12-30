@@ -74,7 +74,7 @@ _VERSION = "1"
 def _prepare(path):
     """Write the blocks of one FBX file: what is seen, and the convex hulls if there are any. Returns its record."""
     data = path.read_bytes()
-    key = cxx.digest(_VERSION, HERE / "kernel.cpp", HERE / "fbx.py", data)[:32]
+    key = cxx.digest(_VERSION, HERE / "kernel_mesh.h", HERE / "fbx.py", data)[:32]
     store = cxx.cache_dir("meshes")
     record = store / f"{key}.json"
     if not record.exists():
@@ -126,7 +126,7 @@ class Meshes:
             known = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             known = {}
-        mark = cxx.digest(_VERSION, HERE / "kernel.cpp", HERE / "fbx.py")[:16]
+        mark = cxx.digest(_VERSION, HERE / "kernel_mesh.h", HERE / "fbx.py")[:16]
         known = known if known.pop("mark", None) == mark else {}
         want, keys, todo = {}, {}, []
         for name, e in self.entry.items():
@@ -148,10 +148,10 @@ class Meshes:
             cxx.publish(path, lambda tmp: Path(tmp).write_text(json.dumps({"mark": mark, **files}), encoding="utf-8"))
             keep = set(keys.values())
             for old in self.store.iterdir():
-                # (another checkout may share the store: only what nobody opened for a month goes; and another process may
-                # finish a temporary file while this one looks at it)
-                with contextlib.suppress(FileNotFoundError):
-                    if old.stem not in keep and old.name != "files.json" and old.stat().st_mtime < path.stat().st_mtime - 30 * 86400:
+                # (another checkout may share the store: only what is some days old goes; and another process may
+                # finish a temporary file while this one looks at it, or hold a block open)
+                with contextlib.suppress(OSError):
+                    if old.stem not in keep and old.name != "files.json" and old.stat().st_mtime < path.stat().st_mtime - 3 * 86400:
                         old.unlink(missing_ok=True)
         self.keys = keys
         return {n: json.loads((self.store / f"{k}.json").read_text(encoding="utf-8")) for n, k in keys.items()}
