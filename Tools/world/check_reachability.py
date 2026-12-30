@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Walk-in reachability audit: can the player capsule reach every interior, storey, door and mark?
 
-Pure Python + numpy (no Blender, no Unreal).  It reads what the editor build imports:
+Python + numpy, with a C++ kernel where a compiler is found (no Blender, no Unreal).  It reads what the editor build
+imports:
 
   * SourceAssets/Data/layout.json + assets.json   placements, collision flags, doors, NPCs, zones
     with SourceAssets/Data/dressing.json merged in  (duel_academy/dressing.py, as the editor build does)
@@ -49,8 +50,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -59,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "DuelAcademyIsland" / "Content" / "Python"))
 
 import fbx_lite  # noqa: E402
+import native  # noqa: E402
 import navgrid  # noqa: E402
 from duel_academy import dressing  # noqa: E402
 
@@ -97,13 +101,7 @@ def to_ue(p):
     return [round(float(p[0]) * 100.0, 1), round(-float(p[1]) * 100.0, 1), round(float(p[2]) * 100.0, 1)]
 
 
-def rot_z(points, yaw_deg):
-    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
-    out = np.array(points, np.float64, copy=True)
-    x, y = out[..., 0].copy(), out[..., 1].copy()
-    out[..., 0] = x * c - y * s
-    out[..., 1] = x * s + y * c
-    return out
+rot_z = navgrid.rot_z
 
 
 # --------------------------------------------------------------------------- world model
@@ -144,23 +142,34 @@ class World:
             if len(items):
                 self.props.append((mesh, items))
 
+    def _parts(self, name, hulls):
+        """Triangles of the UCX_ hulls of a mesh asset, or of everything else in it, object by object."""
+        parts = fbx_lite.read_meshes(self.src / self.assets[name]["file"], lambda n: n.startswith("UCX_") == hulls)
+        return [v[t] for _, v, t in parts if len(t)]
+
     def mesh(self, name, hulls=False):
         """Collision triangles (T, 3, 3) of a mesh asset in its local frame (metres)."""
         key = (name, hulls)
         if key not in self._mesh:
-            entry = self.assets[name]
-            parts = fbx_lite.read_meshes(self.src / entry["file"])
-            tris = [v[t] for n, v, t in parts if n.startswith("UCX_") == hulls and len(t)]
+            tris = self._parts(name, hulls)
+            if hulls:
+                self.__dict__.setdefault("_hull_tris", {})[name] = tris          # hull_parts wants them apart
             self._mesh[key] = np.concatenate(tris) if tris else np.zeros((0, 3, 3))
         return self._mesh[key]
+
+    def load(self, pool):
+        """Read every mesh the audit needs, in the threads of pool."""
+        jobs = [pool.submit(self.mesh, m) for m in dict.fromkeys(e["mesh"] for e in self.statics)]
+        jobs += [pool.submit(self.hull_parts, m) for m in dict.fromkeys(m for m, _ in self.props)]
+        for job in jobs:
+            job.result()
 
     def hull_parts(self, name):
         """The UCX_ hulls of a mesh asset as hull_planes() of each part (local frame, convex parts only)."""
         cache = self.__dict__.setdefault("_hulls", {})
         if name not in cache:
-            parts = fbx_lite.read_meshes(self.src / self.assets[name]["file"])
-            cache[name] = [h for h in (hull_planes(v[t]) for n, v, t in parts if n.startswith("UCX_") and len(t))
-                           if h is not None]
+            self.mesh(name, hulls=True)
+            cache[name] = [h for h in map(hull_planes, self._hull_tris[name]) if h is not None]
         return cache[name]
 
     def buried_floors(self, field, origin):
@@ -177,6 +186,9 @@ class World:
             if not parts:
                 continue
             ext = max(float(np.abs(np.concatenate([h[2], h[3]])).max()) for h in parts)
+            if isinstance(field, navgrid.NativeField):
+                field.bury(parts, ext, items, origin, out)
+                continue
             for (ux, uy, uz, yaw, sc) in items:
                 use = [h for h in parts if (h[3][2] - h[2][2]) * sc >= PLAYER.height]
                 if not use:
@@ -205,31 +217,18 @@ class World:
 
     def static_bounds(self, e):
         if e["bounds"] is None:
-            t = self.static_tris(e)
-            e["bounds"] = (t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0)) if len(t) else (e["pos"], e["pos"])
+            t = self.mesh(e["mesh"])
+            e["bounds"] = navgrid.placed_bounds(t, e["yaw_b"], e["pos"]) if len(t) else (e["pos"], e["pos"])
         return e["bounds"]
 
-    def gather(self, lo, hi):
-        """Collision triangles and source classes inside the box lo .. hi (pipeline metres)."""
-        tris, cls, ids, names = [], [], [], []
-
-        def add(t, c, name):
-            if len(t) == 0:
-                return
-            mn, mx = t.min(1), t.max(1)
-            keep = np.all(mx >= lo, axis=1) & np.all(mn <= hi, axis=1)
-            if keep.any():
-                if not names or names[-1] != name:
-                    names.append(name)
-                tris.append(t[keep])
-                cls.append(np.full(int(keep.sum()), c, np.int8))
-                ids.append(np.full(int(keep.sum()), len(names) - 1, np.int32))
-
+    def soup(self, lo, hi):
+        """Everything that collides inside the box lo .. hi (pipeline metres), as a navgrid.Soup."""
+        soup = navgrid.soup(lo, hi)
         for e in self.statics:
             mn, mx = self.static_bounds(e)
             if np.any(mx < lo) or np.any(mn > hi):
                 continue
-            add(self.static_tris(e), e["cls"], e["mesh"])
+            soup.add(self.mesh(e["mesh"]), e["yaw_b"], e["pos"], e["cls"], e["mesh"])
         for mesh, items in self.props:
             hull = self.mesh(mesh, hulls=True)
             if len(hull) == 0:
@@ -237,11 +236,13 @@ class World:
             reach = float(np.abs(hull).max()) * float(items[:, 4].max()) * 1.5
             x, y = items[:, 0] / 100.0, -items[:, 1] / 100.0
             near = (x > lo[0] - reach) & (x < hi[0] + reach) & (y > lo[1] - reach) & (y < hi[1] + reach)
-            for (ux, uy, uz, yaw, sc) in items[near]:
-                add(rot_z(hull * sc, -yaw) + from_ue((ux, uy, uz)), navgrid.SRC_PROP, mesh)
-        if not tris:
-            return np.zeros((0, 3, 3)), np.zeros(0, np.int8), np.zeros(0, np.int32), names
-        return np.concatenate(tris), np.concatenate(cls), np.concatenate(ids), names
+            soup.add_props(hull, items[near], navgrid.SRC_PROP, mesh)
+        return soup.finish()
+
+    def gather(self, lo, hi):
+        """Collision triangles, source classes, mesh numbers and mesh names inside the box lo .. hi."""
+        soup = self.soup(lo, hi)
+        return soup.tris, soup.cls, soup.ids, soup.names
 
 
 def hull_planes(tris):
@@ -270,6 +271,10 @@ def ray_hits(orig, direction, tris, tmax):
     """Nearest hit distance of one ray against triangles (Moller-Trumbore, two-sided); tmax when clear."""
     if len(tris) == 0:
         return tmax
+    lib = native.load()
+    if lib is not None:
+        orig, direction, tris = (np.ascontiguousarray(a, np.float64) for a in (orig, direction, tris))
+        return lib.ray_hit(orig.ctypes.data, direction.ctypes.data, tris.ctypes.data, len(tris), tmax)
     v0, e1, e2 = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
     p = np.cross(direction, e2)
     det = np.einsum("ij,ij->i", e1, p)
@@ -314,15 +319,15 @@ class Region:
         self.world, self.name, self.cell, self.log = world, name, cell, log
         lo = np.asarray(lo, np.float64)
         hi = np.asarray(hi, np.float64)
-        self.tris, cls, self.tri_mesh, self.mesh_names = world.gather(lo, hi)
-        self.tri_cls = cls
+        self.soup = world.soup(lo, hi)
+        self.tris, self.tri_cls = self.soup.tris, self.soup.cls
         zmin = float(self.tris[:, :, 2].min()) if len(self.tris) else float(lo[2])
         self.origin = np.array([lo[0], lo[1], min(zmin, lo[2]) - 1.0])
-        self.field = navgrid.build_field(self.tris, cls, self.origin, hi - self.origin, cell, PLAYER)
+        self.field = navgrid.build_field(self.tris, self.tri_cls, self.origin, hi - self.origin, cell, PLAYER)
         self.buried = world.buried_floors(self.field, self.origin)       # inside a solid prop hull
         self.field.stand &= ~self.buried
         self.reached = np.zeros(self.field.n, bool)
-        self.loose = None
+        self._loose = None
         self._npc_stand = None
 
     @property
@@ -331,6 +336,13 @@ class Region:
         if self._npc_stand is None:
             self._npc_stand = self.field.stand_mask(NPC_RADIUS) & ~self.buried
         return self._npc_stand
+
+    @property
+    def loose(self):
+        """Floors where a much thinner body still fits."""
+        if self._loose is None:
+            self._loose = self.field.stand_mask(LOOSE_RADIUS)
+        return self._loose
 
     def local(self, p):
         return np.asarray(p, np.float64) - self.origin
@@ -353,13 +365,12 @@ class Region:
         # any reached floor nearby?  (snap returns the nearest only)
         q = self.local(p)
         f = self.field
-        d2 = ((f.fi + 0.5) * f.cs - q[0]) ** 2 + ((f.fj + 0.5) * f.cs - q[1]) ** 2
-        near = (d2 <= (reach + f.cs) ** 2) & (np.abs(f.fz - q[2]) <= dz)
-        if (near & self.reached).any():
+        near = f.window(q[0], q[1], q[2], (reach + f.cs) ** 2, dz)
+        if self.reached[near].any():
             return None
-        if (near & f.stand).any():
+        if f.stand[near].any():
             return "floor not connected to the entrance"
-        if near.any():
+        if len(near):
             return "no room for the capsule (wall / furniture / low ceiling within its radius)"
         return "no floor"
 
@@ -387,19 +398,18 @@ FINE_MAX_AREA = 150.0         # m2: larger detours are not re-tested (they are n
 
 def obstacles(reg, p, radius=0.5):
     """What reaches into the body band round the feet position p: [(mesh, bbox min, bbox max)]."""
-    t = reg.tris
-    mn, mx = t.min(1), t.max(1)
     lo = np.array([p[0] - radius, p[1] - radius, p[2] + PLAYER.step])
     hi = np.array([p[0] + radius, p[1] + radius, p[2] + PLAYER.height])
-    hit = np.all(mx >= lo, axis=1) & np.all(mn <= hi, axis=1)
+    hit = reg.soup.select(lo, hi)
+    mn, mx, mesh = reg.tris[hit].min(1), reg.tris[hit].max(1), reg.soup.ids[hit]
     out = []
-    for m in np.unique(reg.tri_mesh[hit]):
-        sel = hit & (reg.tri_mesh == m)
-        out.append((reg.mesh_names[m], np.maximum(mn[sel].min(0), lo - 0.5), np.minimum(mx[sel].max(0), hi + 0.5)))
+    for m in np.unique(mesh):
+        sel = mesh == m
+        out.append((reg.soup.names[m], np.maximum(mn[sel].min(0), lo - 0.5), np.minimum(mx[sel].max(0), hi + 0.5)))
     return out
 
 
-def find_bridges(reg):
+def find_bridges(reg, kinds=("narrow", "step")):
     """Standable sheets the strict flood did not reach although a relaxed envelope gets there.  One dict
     per sheet: kind ("narrow": a thinner body walks there, "step": it also needs a higher step), near /
     far (floor index where the relaxed route leaves the reached area / enters the sheet), path (floor
@@ -408,47 +418,31 @@ def find_bridges(reg):
     out = []
     if f.n == 0 or not reg.reached.any():
         return out
-    if reg.loose is None:
-        reg.loose = (f.stand_mask(LOOSE_RADIUS), f.neighbours(LOOSE_STEP))
-    loose, nb2 = reg.loose
     seen = reg.reached.copy()
-    for kind, stand, nb in (("narrow", loose, f.nb), ("step", loose, nb2)):
-        parent = np.full(f.n, -1, np.int64)
-        depth = np.zeros(f.n, np.int32)
-        before = seen.copy()
-        seen = f.flood(np.flatnonzero(before), stand=stand, nb=nb, parent=parent, seen=seen, depth=depth)
-        new = seen & ~before & f.stand
-        lab, n = f.components(new)
-        if n == 0:
-            continue
-        sizes = np.bincount(lab[lab >= 0], minlength=n) * f.cs * f.cs
-        idx = np.flatnonzero(lab >= 0)
-        order = idx[np.argsort(depth[idx], kind="stable")]
-        first = np.full(n, -1, np.int64)
-        first[lab[order[::-1]]] = order[::-1]          # shallowest floor of each sheet
+    for kind in kinds:
+        relaxed = f.relaxed(seen, reg.loose, LOOSE_STEP if kind == "step" else None)
+        sizes = relaxed.count * f.cs * f.cs
         for k in np.argsort(-sizes):
             if sizes[k] < 0.3:
                 break
-            cur, path, bad, rise = int(first[k]), [], [], 0.0
-            while cur >= 0 and not before[cur]:
-                prev = int(parent[cur])
-                dz = abs(f.fz[cur] - f.fz[prev]) if prev >= 0 else 0.0
-                if not f.stand[cur] or dz > PLAYER.step + 1e-3:
-                    bad.append(cur)
-                    rise = max(rise, dz)
-                path.append(cur)
-                cur = prev
-            if cur < 0 or not bad:
+            path = relaxed.route(relaxed.first[k])               # from the sheet back to the reached area
+            z = f.take(path)[2]
+            dz = np.abs(z[:-1] - z[1:])
+            path, near = path[:-1], int(path[-1])
+            wrong = ~f.stand[path] | (dz > PLAYER.step + 1e-3)
+            if not wrong.any():
                 continue
-            out.append(dict(kind=kind, near=cur, far=int(first[k]), path=np.asarray(path, np.int64),
-                            bad=np.asarray(bad, np.int64), rise=float(rise), area=float(sizes[k]),
-                            depth=int(depth[first[k]])))
+            out.append(dict(kind=kind, near=near, far=int(relaxed.first[k]), path=path, bad=path[wrong],
+                            rise=float(dz[wrong].max()), area=float(sizes[k]), depth=int(relaxed.depth[k])))
     return out
 
 
 def cell_pos(reg, i):
+    """Position of a floor, or (n, 3) of a list of floors."""
     f = reg.field
-    return np.array([(f.fi[i] + 0.5) * f.cs, (f.fj[i] + 0.5) * f.cs, f.fz[i]]) + reg.origin
+    fi, fj, fz = f.take(np.atleast_1d(i))
+    p = np.stack([(fi + 0.5) * f.cs, (fj + 0.5) * f.cs, fz], 1) + reg.origin
+    return p if np.ndim(i) else p[0]
 
 
 def refine(reg, max_rounds=8):
@@ -459,7 +453,7 @@ def refine(reg, max_rounds=8):
     opened = 0
     dead = set()
     for _ in range(max_rounds):
-        todo = [b for b in find_bridges(reg) if b["kind"] == "narrow" and (b["near"], b["far"]) not in dead]
+        todo = [b for b in find_bridges(reg, ("narrow",)) if (b["near"], b["far"]) not in dead]
         if not todo:
             break
         progress = False
@@ -468,20 +462,19 @@ def refine(reg, max_rounds=8):
                 continue
             if not reg.reached[b["near"]]:
                 continue
-            pts = np.array([cell_pos(reg, i) for i in np.concatenate((b["path"], [b["near"], b["far"]]))])
+            pts = cell_pos(reg, np.concatenate((b["path"], [b["near"], b["far"]])))
             lo = pts.min(0) - [FINE_PAD, FINE_PAD, 0.6]
             hi = pts.max(0) + [FINE_PAD, FINE_PAD, PLAYER.height + 0.6]
             ok = False
             if (hi[0] - lo[0]) * (hi[1] - lo[1]) <= FINE_MAX_AREA:
-                mn, mx = reg.tris.min(1), reg.tris.max(1)
-                sel = np.all(mx >= lo, axis=1) & np.all(mn <= hi, axis=1)
+                sel = reg.soup.select(lo, hi)
                 fine = navgrid.build_field(reg.tris[sel], reg.tri_cls[sel], lo, hi - lo, FINE_CELL, PLAYER)
                 pa, pb = cell_pos(reg, b["near"]) - lo, cell_pos(reg, b["far"]) - lo
                 ia = fine.snap(pa[0], pa[1], pa[2], reach=0.2, dz=0.25)
                 ib = fine.snap(pb[0], pb[1], pb[2], reach=0.2, dz=0.25)
                 ok = ia >= 0 and ib >= 0 and bool(fine.flood([ia])[ib])
             if ok:
-                reg.reached |= f.flood([b["far"]])
+                f.flood([b["far"]], seen=reg.reached)       # what is reached already leads nowhere new
                 opened += 1
                 progress = True
             else:
@@ -495,7 +488,7 @@ def storeys(field, mask):
     """[(z, area m2)] level floors among the masked ones: heights that carry at least MIN_STOREY_AREA."""
     if not mask.any():
         return []
-    zq = np.round(field.fz[mask] / 0.1).astype(np.int64)
+    zq = np.round(field.take(np.flatnonzero(mask))[2] / 0.1).astype(np.int64)
     base = int(zq.min())
     hist = np.bincount(zq - base) * field.cs * field.cs
     out = []
@@ -532,7 +525,8 @@ def mark_positions(world, group):
     return np.array([from_ue(p) for p in out])
 
 
-def audit_location(world, group, cell, log, accept):
+def location_box(world, group):
+    """(lo, hi, spawn, local frame) of the region to audit round a location, or None when nothing says where it is."""
     statics = [e for e in world.statics if e.get("group") == group]
     zone = next((z for z in world.layout["zones"] if z["id"] == group), None)
     if statics:
@@ -550,6 +544,14 @@ def audit_location(world, group, cell, log, accept):
     if spawn is not None:
         lo[:2] = np.minimum(lo[:2], spawn[:2] - MARGIN)
         hi[:2] = np.maximum(hi[:2], spawn[:2] + MARGIN)
+    return lo, hi, spawn, origin_e
+
+
+def audit_location(world, group, cell, log, accept):
+    box = location_box(world, group)
+    if box is None:
+        return None
+    lo, hi, spawn, origin_e = box
     t0 = time.time()
     reg = Region(world, group, lo, hi, cell, log)
     f = reg.field
@@ -560,14 +562,13 @@ def audit_location(world, group, cell, log, accept):
     # ---- entrance: the location's outdoor arrival point
     if spawn is None or reg.seed(spawn - [0, 0, ARRIVAL_Z], reach=1.0) < 0:
         # no zone spawn (or it is not standable): start from the largest outdoor sheet
-        lab, n = f.components(f.stand & (f.fsrc == navgrid.SRC_TERRAIN))
-        if n == 0:
-            lab, n = f.components(f.stand)
-        if n == 0:
+        big = f.largest(f.stand & (f.fsrc == navgrid.SRC_TERRAIN))
+        if big < 0:
+            big = f.largest(f.stand)
+        if big < 0:
             fail("no standable floor at all")
             return res
-        big = np.bincount(lab[lab >= 0]).argmax()
-        reg.reached |= f.flood([int(np.flatnonzero(lab == big)[0])])
+        reg.reached |= f.flood([big])
         if spawn is not None:
             warn(f"arrival point {to_ue(spawn)} is not standable; flooded from the largest outdoor area instead")
     n_fine = refine(reg)
@@ -589,7 +590,9 @@ def audit_location(world, group, cell, log, accept):
         yaw_b = -float(d["yaw"])
         w, h = d["width"] / 100.0, d["height"] / 100.0
         label = f"door {d['width']:.0f}x{d['height']:.0f} at {where(pos)}"
-        cw, chh = measure_door(pos, yaw_b, w, h, reg.tris)
+        box = np.array([w + 3.5, w + 3.5, h + 3.5])                         # what measure_door looks at, and a bit
+        near = reg.soup.select(pos + [0, 0, h / 2] - box, pos + [0, 0, h / 2] + box)
+        cw, chh = measure_door(pos, yaw_b, w, h, reg.tris[near])
         need_w, need_h = 2 * PLAYER.radius + DOOR_MARGIN, PLAYER.height + DOOR_MARGIN
         problems = []
         if cw < need_w:
@@ -609,34 +612,34 @@ def audit_location(world, group, cell, log, accept):
     line(f"doors: {len(doors) - bad_doors}/{len(doors)} passable from the entrance")
 
     # ---- storeys and rooms
-    indoor = np.isfinite(f.fceil) & (f.fceil - f.fz < 40.0) & (f.fsrc != navgrid.SRC_TERRAIN)
+    indoor = f.roofed(40.0, navgrid.SRC_TERRAIN)
     for z, area in storeys(f, reg.reached & indoor):
         zl = z + reg.origin[2] - origin_e["pos"][2]
         line(f"PASS storey at {zl:+6.2f} m: {area:8.1f} m2 of indoor floor reachable at that level")
-    lab, n = f.components(f.stand & ~reg.reached & (f.fsrc == navgrid.SRC_BUILDING))
+    own, lab, n = f.sheets(f.stand & ~reg.reached & (f.fsrc == navgrid.SRC_BUILDING))
     if n:
-        sizes = np.bincount(lab[lab >= 0], minlength=n) * f.cs * f.cs
+        sizes = np.bincount(lab, minlength=n) * f.cs * f.cs
         # how much of each sheet's rim is a wall (floor goes on but the capsule does not fit) rather than a
         # drop (no floor within a step): rooms are walled in, shelf / beam / counter tops end in drops
         walled = np.zeros(n)
         rim = np.zeros(n)
-        own = lab >= 0
-        for d in range(4):
-            nbd = f.nb[d]
-            drop = own & (nbd < 0)
-            wall = own & (nbd >= 0)
-            wall[wall] &= ~f.stand[nbd[wall]]
+        for nbd in f.links(own):
+            drop = nbd < 0
+            wall = ~drop
+            wall[wall] = ~f.stand[nbd[wall]]
             walled += np.bincount(lab[wall], minlength=n)
             rim += np.bincount(lab[wall | drop], minlength=n)
+        members = np.split(own[np.argsort(lab, kind="stable")], np.cumsum(np.bincount(lab, minlength=n))[:-1])
         for k in np.argsort(-sizes):
             if sizes[k] < 1.0:
                 break
-            m = lab == k
-            share = float((indoor & m).sum()) / float(m.sum())
+            m = members[k]
+            fi, fj, fz = f.take(m)
+            share = float(indoor[m].sum()) / float(len(m))
             enclosed = walled[k] / max(rim[k], 1.0)
-            ci = np.array([(f.fi[m].mean() + 0.5) * f.cs, (f.fj[m].mean() + 0.5) * f.cs, np.median(f.fz[m])]) + reg.origin
+            ci = np.array([(fi.mean() + 0.5) * f.cs, (fj.mean() + 0.5) * f.cs, np.median(fz)]) + reg.origin
             q = loc_local(ci)
-            ext = ((f.fi[m].max() - f.fi[m].min() + 1) * f.cs, (f.fj[m].max() - f.fj[m].min() + 1) * f.cs)
+            ext = ((fi.max() - fi.min() + 1) * f.cs, (fj.max() - fj.min() + 1) * f.cs)
             desc = (f"{sizes[k]:.1f} m2 at {where(ci)}, {ext[0]:.1f} x {ext[1]:.1f} m, "
                     f"{enclosed * 100:.0f} % walled")
             ok = accepted(accept, group, q)
@@ -652,7 +655,7 @@ def audit_location(world, group, cell, log, accept):
                 line(f"info  accepted closed space ({ok}): {desc}")
             else:
                 fail(f"unreachable room: {desc}")
-                want.append(cell_pos(reg, int(np.flatnonzero(m)[0])))
+                want.append(cell_pos(reg, int(m[0])))
 
     # ---- marks
     def mark(kind, name, p, reach=0.5, dz=0.6, talk=0.0):
@@ -677,18 +680,19 @@ def audit_location(world, group, cell, log, accept):
         n_all += 1
         n_ok += mark("npc", nm, home, talk=NPC_TALK)
         hi_ = reg.snap(home, stand=reg.npc_stand)
-        sheet = f.flood([hi_], stand=reg.npc_stand) if hi_ >= 0 else None
-        for k, pt in enumerate(npc.get("points") or []):
-            q = from_ue(pt) - [0, 0, NPC_Z]
-            if not inside(q):
-                continue
+        walk = [(k, from_ue(pt) - [0, 0, NPC_Z]) for k, pt in enumerate(npc.get("points") or [])]
+        walk = [(k, q, reg.snap(q, stand=reg.npc_stand))     # the NPC walks there with its own capsule
+                for k, q in walk if inside(q)]
+        sheet = [True] * len(walk)
+        if hi_ >= 0 and walk:
+            sheet = f.reaches(hi_, [qi for _, _, qi in walk], stand=reg.npc_stand)
+        for (k, q, qi), same in zip(walk, sheet):
             n_all += 1
-            qi = reg.snap(q, stand=reg.npc_stand)            # the NPC walks there with its own capsule
             if qi < 0:
                 fail(f"npc wander point {nm}#{k} at {where(q)}: {reg.status(q) or 'no room for the NPC capsule'}")
                 continue
             n_ok += 1
-            if sheet is not None and not sheet[qi]:
+            if not same:
                 warn(f"npc wander point {nm}#{k} at {where(q)}: not on the same walkable sheet as the NPC's home "
                      f"for the NPC capsule (the pipeline's straight-line check passed it)")
     for z in world.layout["zones"]:
@@ -739,16 +743,19 @@ def audit_location(world, group, cell, log, accept):
 def explain(reg, res, where, want):
     """Add the spots behind the failures: where a thinner body, or a higher step, would get through."""
     f = reg.field
-    lab, _ = f.components(f.stand & ~reg.reached)
+    own, lab, _ = f.sheets(f.stand & ~reg.reached)
+
+    def sheet_of(floors):
+        """Labels of those of the floors that are standable and not reached."""
+        return lab[np.searchsorted(own, floors[f.stand[floors] & ~reg.reached[floors]])]
+
     wanted = set()
     for p in want:
         q = reg.local(p)
-        d2 = ((f.fi + 0.5) * f.cs - q[0]) ** 2 + ((f.fj + 0.5) * f.cs - q[1]) ** 2
-        near = (d2 <= 0.7 ** 2) & (np.abs(f.fz - q[2]) <= 0.7) & (lab >= 0)
-        wanted.update(np.unique(lab[near]).tolist())
+        wanted.update(sheet_of(f.window(q[0], q[1], q[2], 0.7 ** 2, 0.7)).tolist())
     found = {}
     for b in find_bridges(reg):
-        if lab[b["far"]] not in wanted:
+        if sheet_of(np.array([b["far"]]))[0] not in wanted:
             continue
         p = cell_pos(reg, int(b["bad"][-1]))           # the bad floor nearest to the reached side
         item = found.setdefault(tuple(np.round(p / 0.6).astype(int)),
@@ -802,7 +809,7 @@ def audit_cell(world, cell, grid, log):
     if reg.seed(arrive, reach=0.4) < 0:
         fail(f"arrival point UE {entrance['target_location_ue']}: {reg.status(arrive) or 'not standable'}")
         return res
-    room = np.isfinite(f.fceil)                                           # not the top of the ceiling slab
+    room = f.roofed()                                           # not the top of the ceiling slab
     refine(reg)
     area = float((reg.reached & room).sum()) * f.cs * f.cs
     total = float((f.stand & room).sum()) * f.cs * f.cs
@@ -866,19 +873,26 @@ def main(argv=None):
           f"step {PLAYER.step * 100:.0f} cm, slope {PLAYER.slope:.0f} deg, grid {args.cell * 100:.0f} cm")
     results = []
     t0 = time.time()
-    for g in groups:
-        if args.names and g not in args.names:
-            continue
-        r = audit_location(world, g, args.cell, log, accept)
-        if r:
-            results.append(r)
-            report(r, args.quiet)
-    for c in cells:
-        if args.names and c["id"] not in args.names:
-            continue
-        r = audit_cell(world, c, args.cell, log)
-        results.append(r)
-        report(r, args.quiet)
+
+    def plan_area(g):
+        lo, hi, _, _ = location_box(world, g) or (np.zeros(3),) * 4
+        return float(np.prod((hi - lo)[:2]))
+
+    # Threads, not processes: the work is in navgrid.cpp, zlib and numpy, which all let go of the interpreter lock, and
+    # the meshes are shared.  The numpy version of the field needs several GB for the larger places: one at a time.
+    with ThreadPoolExecutor((os.cpu_count() or 1) if native.load() else 1) as pool:
+        chosen = [g for g in groups if not args.names or g in args.names]
+        world.load(pool)
+        jobs = {g: pool.submit(audit_location, world, g, args.cell, log, accept)       # the largest first
+                for g in sorted(chosen, key=plan_area, reverse=True)}
+        order = [jobs[g] for g in chosen]
+        order += [pool.submit(audit_cell, world, c, args.cell, log) for c in cells
+                  if not args.names or c["id"] in args.names]
+        for job in order:
+            r = job.result()
+            if r:
+                results.append(r)
+                report(r, args.quiet)
     failed = [r for r in results if r["failures"]]
     n_fail = sum(len(r["failures"]) for r in results)
     print(f"\n{len(results) - len(failed)}/{len(results)} locations pass, {n_fail} failures "

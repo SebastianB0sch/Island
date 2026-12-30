@@ -37,13 +37,32 @@ bool FPaths::DirectoryExists(const FString& P) { return IFileManager::Get().Dire
 bool IFileManager::MakeDirectory(const TCHAR* Path, bool) const { std::error_code Ec; fs::create_directories(Path, Ec); return !Ec; }
 bool IFileManager::DeleteDirectory(const TCHAR* Path, bool, bool) const { std::error_code Ec; fs::remove_all(Path, Ec); return !Ec; }
 bool IFileManager::DirectoryExists(const TCHAR* Path) const { std::error_code Ec; return fs::is_directory(Path, Ec); }
+bool IFileManager::IterateDirectoryStat(const TCHAR* Directory, TFunctionRef<bool(const TCHAR*, const FFileStatData&)> Visit) const
+{
+	std::error_code Ec;
+	for (const auto& Entry : fs::directory_iterator(Directory, Ec))
+	{
+		FFileStatData Stat;
+		Stat.bIsDirectory = Entry.is_directory(Ec);
+		Stat.ModificationTime.Ticks = Entry.last_write_time(Ec).time_since_epoch().count();
+		if (!Stat.bIsDirectory) Stat.FileSize = (int64)Entry.file_size(Ec);
+		if (!Visit(Entry.path().c_str(), Stat)) return false;
+	}
+	return !Ec;
+}
 
 bool FJsonSerializer::Str(const char*& P, const char* E, std::string& Out)
 {
 	if (P >= E || *P != '"') return false;
 	for (++P; P < E && *P != '"'; ++P)
 	{
-		if (*P != '\\') { Out += *P; continue; }
+		if (*P != '\\')
+		{
+			const char* const From = P;
+			while (P + 1 < E && P[1] != '"' && P[1] != '\\') ++P;
+			Out.append(From, P + 1);
+			continue;
+		}
 		if (++P >= E) return false;
 		switch (*P)
 		{

@@ -334,6 +334,9 @@ SAMPLE_PALETTE = {
     "M_RapidSpray": {"kind": "rapidspray", "color_linear": [0.85, 0.93, 1.0]},
 }
 
+# what the tests that evaluate a graph let every texture read unless they say otherwise: a flat normal / mid-grey data
+FLAT_TEXTURES = {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES}
+
 WATER_MASTERS = ("M_DA_Water", "M_DA_PoolWater", "M_DA_River", "M_DA_Waterfall", "M_DA_WaterFlow", "M_DA_Spray",
                  "M_DA_Terrain", "M_DA_SurfSpray", "M_DA_RapidSpray", "M_DA_WetStone", "M_DA_WetFalls")
 
@@ -342,21 +345,31 @@ class WaterMaterialTests(unittest.TestCase):
     """The water masters and instances built against the strict fake editor."""
 
     MASK_SIZE = 16
+    BUILDS = {}          # what once() was given -> (fake_unreal.Kept, what it made)
 
     def setUp(self):
         self.materials = load_editor_module("materials")
         self.importer = load_editor_module("importer")
         self.unreal = _EDITOR_MODULES["unreal"]
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(self.empty_data)
         self.mask = synthetic_mask(self.MASK_SIZE)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.addClassCleanup(cls.BUILDS.clear)
+        cls.data = Path(cls.tmp.name) / "SourceAssets" / "Data"
+        cls.data.mkdir(parents=True)
+
+    def empty_data(self):
+        for path in self.data.iterdir():
+            path.unlink()
 
     def project(self, with_water=True, textures=OLD_TEXTURES + NEW_TEXTURES):
         """A fresh fake project: textures registered the way importer.texture_kind would import them."""
         self.unreal.reset(self.tmp.name)
-        data_dir = Path(self.tmp.name) / "SourceAssets" / "Data"
-        data_dir.mkdir(parents=True, exist_ok=True)
-        water = data_dir / "water.json"
+        water = self.data / "water.json"
         if with_water:
             water.write_text(json.dumps({
                 "version": 1, "sea_level": 0.0, "ocean": {"waves": OCEAN_WAVES}, "lake": {"level": 3000.0, "waves": LAKE_WAVES},
@@ -368,7 +381,25 @@ class WaterMaterialTests(unittest.TestCase):
         for name in textures:
             self.unreal.register_texture(name, self.importer.texture_kind(name))
 
+    def once(self, make):
+        """make(), or what it made for an earlier test out of the same files and textures, with everything put back that
+        was changed since: a build takes longer than most of the checks of it."""
+        given = (make.__name__, tuple((path, a.name, getattr(a, "kind", None)) for path, a in self.unreal.ASSETS.items()),
+                 tuple((p.name, p.read_bytes()) for p in sorted(self.data.iterdir())))
+        kept, made = self.BUILDS.get(given, (None, None))
+        if kept is None or not kept.restore():
+            made = make()
+            kept = self.unreal.Kept()
+            if all(kind for _path, _name, kind in given[1]):            # (from textures alone, not on top of other assets)
+                self.BUILDS[given] = kept, made
+        return made
+
     def build(self):
+        """Every water master, and the instances of SAMPLE_PALETTE."""
+        masters, instances = self.once(self.build_water)
+        return dict(masters), dict(instances)
+
+    def build_water(self):
         m = self.materials
         mpc = m.build_mpc()
         masters = {"M_DA_Water": m.build_water(mpc), "M_DA_PoolWater": m.build_pool_water(mpc),
@@ -391,18 +422,14 @@ class WaterMaterialTests(unittest.TestCase):
         return (value, value, value, 1.0)
 
     def evaluate(self, asset, prop, position, time, **overrides):
-        flat = lambda u, v: (0.5, 0.5, 1.0, 1.0)     # noqa: E731 - a flat normal / mid-grey data texture
-        textures = {name: flat for name in OLD_TEXTURES + NEW_TEXTURES}
-        textures["T_WaveMask"] = self.mask_texture
-        textures.update(overrides.pop("textures", {}))
+        textures = {**FLAT_TEXTURES, "T_WaveMask": self.mask_texture, **overrides.pop("textures", {})}
         overrides.setdefault("packed_normals", True)
         return self.unreal.evaluate(asset, getattr(self.unreal.MaterialProperty, prop), world_position=position,
                                     time=time, textures=textures, **overrides)
 
     def evaluate_named(self, instance, output, position, time, **kw):
         """An output of the material that is not one of its properties."""
-        textures = {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES}
-        return self.unreal.evaluate(instance, output, world_position=position, time=time, textures=textures,
+        return self.unreal.evaluate(instance, output, world_position=position, time=time, textures=FLAT_TEXTURES,
                                     packed_normals=True, **kw)
 
     def look_of(self, name, **extra):
@@ -414,8 +441,7 @@ class WaterMaterialTests(unittest.TestCase):
         mat = instance.parent
         slw = next(e for e in mat.expressions if type(e).__name__.endswith("SingleLayerWaterMaterialOutput"))
         mat.outputs["probe"] = slw.inputs[pin]
-        textures = {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES}
-        textures.update(kw.pop("textures", {}))
+        textures = {**FLAT_TEXTURES, **kw.pop("textures", {})}
         try:
             return self.unreal.evaluate(instance, "probe", textures=textures, packed_normals=True, **kw)
         finally:
@@ -474,7 +500,7 @@ class WaterMaterialTests(unittest.TestCase):
         on_disk = sorted(p.stem for p in REAL_TEXTURES.glob("T_*.*") if p.suffix.lower() in (".png", ".jpg"))
         self.project(with_water=False, textures=on_disk)
         if REAL_WATER_JSON.exists():
-            shutil.copy(REAL_WATER_JSON, Path(self.tmp.name) / "SourceAssets" / "Data" / "water.json")
+            shutil.copy(REAL_WATER_JSON, self.data / "water.json")
         m = self.materials
         mpc = m.build_mpc()
         masters = {"M_DA_Water": m.build_water(mpc), "M_DA_PoolWater": m.build_pool_water(mpc),
@@ -725,9 +751,8 @@ class WaterMaterialTests(unittest.TestCase):
         for pin in ("Scattering Coefficients", "Absorption Coefficients"):
             mat.outputs["probe"] = slw.inputs[pin]
             try:
-                out += self.unreal.evaluate(instance, "probe", world_position=position, time=0.0, textures=dict(
-                    {name: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for name in OLD_TEXTURES + NEW_TEXTURES},
-                    T_WaterShore=shore))
+                out += self.unreal.evaluate(instance, "probe", world_position=position, time=0.0,
+                                            textures={**FLAT_TEXTURES, "T_WaterShore": shore})
             finally:
                 del mat.outputs["probe"]
         return out
@@ -1270,6 +1295,9 @@ class WaterMaterialTests(unittest.TestCase):
     def smoke(self):
         """M_DA_Smoke as the full build makes it, with the real parameter collection."""
         self.project()
+        return self.once(self.build_smoke)
+
+    def build_smoke(self):
         m = self.materials
         self.addCleanup(m.COMPILE_ERRORS.clear)
         with mock.patch.object(m, "build_instances", lambda *a, **k: {}):
@@ -1539,10 +1567,9 @@ class WaterMaterialTests(unittest.TestCase):
 
     def test_the_falls_stand_in_a_mirrored_level_too(self):
         self.project()
-        layout = Path(self.tmp.name) / "SourceAssets" / "Data" / "layout.json"
+        layout = self.data / "layout.json"
         layout.write_text(json.dumps({"specials": [{"kind": "waterfall", "loc": [30000.0, -88000.0, 3000.0], "yaw": 150.0,
                                                     "props": {"lip": [32000.0, -89000.0, 6500.0], "height": 3500.0}}]}), encoding="utf-8")
-        self.addCleanup(layout.unlink)
         _, instances = self.build()
 
         def seen(mirror):
@@ -1651,9 +1678,8 @@ class WaterMaterialTests(unittest.TestCase):
         mat.outputs["moved"] = next(e for e in mat.expressions if type(e).__name__.endswith("MotionVectorWorldOffsetOutput")).inputs["Input"]
 
         def run(depth_m):
-            textures = {n: (lambda u, v: (0.5, 0.5, 1.0, 1.0)) for n in OLD_TEXTURES + NEW_TEXTURES}
-            textures.update(T_WaterShore=lambda u, v: (depth_m / 8.0, 0.0, 1.0, 1.0), T_WaterFoam=lambda u, v: (0.0, 0.0, 0.0, 1.0),
-                            T_WaveMask=lambda u, v: (0.0, 0.0, 0.0, 1.0))
+            textures = dict(FLAT_TEXTURES, T_WaterShore=lambda u, v: (depth_m / 8.0, 0.0, 1.0, 1.0),
+                            T_WaterFoam=lambda u, v: (0.0, 0.0, 0.0, 1.0), T_WaveMask=lambda u, v: (0.0, 0.0, 0.0, 1.0))
             back = self.unreal.evaluate(ocean, "moved", world_position=(31234.5, -48987.6, 0.0), time=3.25, textures=textures,
                                         packed_normals=True)
             return math.hypot(back[0], back[1])
@@ -1852,7 +1878,7 @@ class WaterMaterialTests(unittest.TestCase):
 
     def test_the_rebuild_script_reports_success_and_failure(self):
         self.project()
-        palette = Path(self.tmp.name) / "SourceAssets" / "Data" / "materials.json"
+        palette = self.data / "materials.json"
         palette.write_text(json.dumps(SAMPLE_PALETTE), encoding="utf-8")
         self.run_rebuild_script()
         self.assertEqual(self.unreal.LOG["error"], [])
@@ -1870,7 +1896,7 @@ class WaterMaterialTests(unittest.TestCase):
         # the translator is content, the shader compiler is not: only the missing instruction count tells
         self.project()
         m = self.materials
-        palette = Path(self.tmp.name) / "SourceAssets" / "Data" / "materials.json"
+        palette = self.data / "materials.json"
         palette.write_text(json.dumps(SAMPLE_PALETTE), encoding="utf-8")
         self.addCleanup(m.COMPILE_ERRORS.clear)
         real = self.unreal.MaterialEditingLibrary.get_statistics

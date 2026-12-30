@@ -264,6 +264,24 @@ class AtomicFileTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"image")
             self.assertEqual(image.seen, (".jpg", {"quality": 92}))
 
+    def test_update_image_only_writes_a_changed_picture(self) -> None:
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "T_Foo.png"
+            image = Image.new("RGB", (8, 8), (10, 20, 30))
+            atomic.update_image(image, path, optimize=True)
+            loose = Path(tmp) / "loose.png"
+            image.save(loose, compress_level=0)                   # the same picture, packed differently: left alone
+            path.write_bytes(loose.read_bytes())
+            atomic.update_image(image, path, optimize=True)
+            self.assertEqual(path.read_bytes(), loose.read_bytes())
+            image.putpixel((3, 3), (10, 20, 31))
+            for old in (path.read_bytes(), b"version https://git-lfs", b"\x89PNG\r\n\x1a\n"):
+                path.write_bytes(old)
+                atomic.update_image(image, path, optimize=True)
+                with Image.open(path) as got:
+                    self.assertEqual(got.tobytes(), image.tobytes())
+
     def test_copy_file_is_atomic(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "source.glb"
@@ -496,7 +514,7 @@ class AtelierCastTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         # dai.anime.looks imports dai.thirdparty (which imports bpy at module level) to check for the VRoid
         # bases; without Blender the stubs below stand in, as for the other dai.thirdparty tests
-        _install_blender_stubs()
+        _install_blender_stubs(cls)
 
     GARMENTS = {"top", "skirt", "pants", "legwear", "shoes", "collar", "bow", "tie", "belt", "band", "gloves",
                 "cape", "scarf", "emblem", "buttons", "hairband", "glasses", "hairbow"}
@@ -667,6 +685,39 @@ class AtelierCastTests(unittest.TestCase):
                 right = sorted(round(2 * np.pi - a, 6) for a in r.az if a > np.pi + 1e-6)   # back centre line)
                 self.assertEqual(left, right)
 
+    @unittest.skipUnless(importlib.util.find_spec("scipy") is not None, "compares with scipy's own filters")
+    def test_the_terrains_shortcuts_are_exact(self) -> None:
+        import numpy as np
+        from scipy import ndimage
+        from dai import terrain
+        rng = np.random.default_rng(4)
+        rough = rng.normal(size=(101, 101)).astype(np.float32)
+        np.testing.assert_array_equal(terrain.enlarge(rough, 256), ndimage.zoom(rough, 256 / 101, order=1))
+        layer = np.zeros((512, 512), np.float32)                  # flat in places, as a splat layer is
+        layer[:, 300:] = 0.7
+        layer[90:150, 40:200] = rng.random((60, 160))
+        layer[-1, 0] = 1.0
+        np.testing.assert_array_equal(terrain.soften(layer, 1.1), ndimage.gaussian_filter(layer, 1.1, mode="nearest"))
+        field = terrain.Field(rng.normal(size=(terrain.C.FIELD_RES,) * 2).astype(np.float32))
+        x, y = np.linspace(-terrain.C.HALF, terrain.C.HALF, 300), np.linspace(terrain.C.HALF, -terrain.C.HALF, 280)
+        np.testing.assert_array_equal(field.grid(x, y), field(*np.meshgrid(x, y)).astype(np.float32))
+
+    def test_vertex_normals_add_up_the_faces_round_each_position(self) -> None:
+        import numpy as np
+        from dai.anime.atelier import mesh
+        rng = np.random.default_rng(3)
+        for _ in range(20):
+            v = rng.normal(size=(30, 3))
+            v[25:] = v[:5]                                        # a seam: other vertices in the same places
+            faces = [tuple(int(i) for i in rng.choice(30, rng.integers(3, 7), replace=False)) for _ in range(40)]
+            want = np.zeros((30, 3))
+            for f in faces:                                       # twice the area of each face, as a vector
+                area = sum(np.cross(v[b] - v[f[0]], v[c] - v[f[0]]) for b, c in zip(f[1:], f[2:]))
+                for i in f:
+                    want[(v == v[i]).all(axis=1)] += area
+            want /= np.maximum(np.linalg.norm(want, axis=1, keepdims=True), 1e-12)
+            np.testing.assert_allclose(mesh.vertex_normals(v, faces), want, atol=1e-9)
+
     @unittest.skipUnless(importlib.util.find_spec("scipy") is not None, "the coat shell's inner-layer clearance needs scipy")
     def test_coat_shell_drapes_vents_and_clears_inner_layers(self) -> None:
         import numpy as np
@@ -732,12 +783,17 @@ class AtelierCastTests(unittest.TestCase):
 # Blender-dependent modules are unit-tested with stub bpy / bmesh / mathutils:
 # dai.thirdparty only touches them inside function bodies, so an empty module
 # object suffices for import.  Nothing is stubbed when a real bpy wheel exists.
-def _install_blender_stubs() -> None:
+# They go again after the class: whoever is loaded next in this process asks importlib whether there is a bpy, which
+# is a ValueError for a module without a spec.
+def _install_blender_stubs(cls) -> None:
     import importlib.util
     import types
 
     if "bpy" in sys.modules or importlib.util.find_spec("bpy") is not None:
         return
+    for name in ("bpy", "bmesh", "mathutils"):
+        if name not in sys.modules:
+            cls.addClassCleanup(sys.modules.pop, name, None)
     for name in ("bpy", "bmesh"):
         sys.modules.setdefault(name, types.ModuleType(name))
     module = sys.modules.setdefault("mathutils", types.ModuleType("mathutils"))
@@ -770,7 +826,7 @@ class _StubbedThirdpartyMixin:
 
     @classmethod
     def setUpClass(cls) -> None:
-        _install_blender_stubs()
+        _install_blender_stubs(cls)
         from dai import thirdparty
         cls.tp = thirdparty
 

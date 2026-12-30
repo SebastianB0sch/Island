@@ -175,10 +175,10 @@ def build(source, exe, includes, flags=(), opt="O1"):
     return _msvc_build(source, exe, includes)
 
 
-def build_library(source, includes=(), opt="O3"):
+def build_library(source, includes=(), opt="O3", also=()):
     """Compile one file to a shared library and return its path, for ctypes. It is loaded from where it is cached, or,
-    with the cache off, from a directory that is left to the system's temporary files. Raises RuntimeError with the
-    compiler's messages, or when there is no compiler."""
+    with the cache off, from a directory that is left to the system's temporary files. also: files besides the headers
+    next to it that it includes. Raises RuntimeError with the compiler's messages, or when there is no compiler."""
     if compiler() is None:
         raise RuntimeError(NO_COMPILER)
     source = Path(source)
@@ -186,7 +186,7 @@ def build_library(source, includes=(), opt="O3"):
     headers = [p for r in roots for p in sorted(r.glob("*.h"))]
     store = cache_dir("lib") or Path(tempfile.mkdtemp(prefix="dai-lib-"))
     c = compiler()
-    key = digest(toolchain(c) if c != "cl" else _msvc()["DA_CL"], opt, source, *headers)[:24]
+    key = digest(toolchain(c) if c != "cl" else _msvc()["DA_CL"], opt, source, *headers, *also)[:24]
     lib = store / f"{source.stem}-{key}{'.dll' if os.name == 'nt' else '.so'}"
     if not lib.exists():
         with tempfile.TemporaryDirectory() as tmp:

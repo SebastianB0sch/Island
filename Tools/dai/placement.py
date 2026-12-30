@@ -134,8 +134,10 @@ class Space:
     def near(self, p, margin):
         if self.bounds is None:
             return True
-        mn, mx = self.bounds
-        return all(mn[i] - margin <= p[i] <= mx[i] + margin for i in range(3))
+        (x0, y0, z0), (x1, y1, z1) = self.bounds
+        x, y, z = p
+        return (x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin
+                and z0 - margin <= z <= z1 + margin)
 
     def ray(self, p, d, dist):
         lp, ld = self.to_local(p, d)

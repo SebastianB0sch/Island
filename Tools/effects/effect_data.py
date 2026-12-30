@@ -6,8 +6,10 @@ tools behave the same when run from any working directory.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -109,6 +111,17 @@ RITUAL_SPELL_TARGET_PATTERN = re.compile(
 def load_json(path: Path):
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+@functools.lru_cache(maxsize=None)
+def _folder(directory: Path, base: Path) -> str:
+    return directory.relative_to(base).as_posix()
+
+
+def relative_name(path: Path, base: Path) -> str:
+    """``path`` below ``base`` with forward slashes. The folder part is remembered: hundreds of files share it."""
+    folder = _folder(path.parent, base)
+    return path.name if folder == "." else f"{folder}/{path.name}"
 
 
 def write_json(path: Path, payload) -> None:
@@ -292,7 +305,7 @@ def usage_sources() -> dict[int, set[str]]:
                 continue
             found = set()
             _walk_card_keys(payload, found)
-            add(found, str(path.relative_to(DATA)).replace("\\", "/"))
+            add(found, relative_name(path, DATA))
 
     return sources
 
@@ -657,9 +670,9 @@ def script_files() -> dict[int, Path]:
 
 
 def script_path_for(card_id: int) -> str | None:
-    path = SCRIPTS_DIR / f"{card_id}.json"
-    if path.exists():
-        return str(path.relative_to(ROOT)).replace("\\", "/")
+    name = f"{card_id}.json"
+    if os.path.exists(os.path.join(SCRIPTS_DIR, name)):
+        return f"{_folder(SCRIPTS_DIR, ROOT)}/{name}"
     return None
 
 
@@ -683,6 +696,7 @@ def classify_card(
     """
     card_type = card.get("card_type", "")
     description = (card.get("description") or "").strip()
+    script_path = script_path_for(card_id)
     status = "pending"
     implementation = "none"
     covered_by = ""
@@ -693,7 +707,7 @@ def classify_card(
     if has_script:
         status = "scripted"
         implementation = "data_script"
-        covered_by = script_path_for(card_id) or f"Content/Data/Effects/scripts/{card_id}.json"
+        covered_by = script_path or f"Content/Data/Effects/scripts/{card_id}.json"
         reason = "hand-authored effect script"
     elif not description:
         status = "unsupported"
@@ -771,7 +785,7 @@ def classify_card(
         "implementation": implementation,
         "covered_by": covered_by,
         "source_text_hash": text_hash(description),
-        "script_path": script_path_for(card_id),
+        "script_path": script_path,
         "reason": reason,
     }
     if status == "pending":

@@ -193,6 +193,27 @@ ALL_INPUTS_REQUIRED = {
 _PROP_DEFAULTS = {"period": 1.0, "coordinate_index": 0, "speed_x": 0.0, "speed_y": 0.0, "r": 0.0}
 
 
+class _Wiring(dict):
+    """Properties or inputs of a node. A change of either makes what was worked out from the material's graph void."""
+
+    def __init__(self, material):
+        super().__init__()
+        self.material = material
+
+
+def _voids(name):
+    change = getattr(dict, name)
+
+    def changed(self, *args, **kwargs):
+        self.material.changes += 1
+        return change(self, *args, **kwargs)
+    return changed
+
+
+for _name in ("__setitem__", "__delitem__", "__ior__", "clear", "pop", "popitem", "setdefault", "update"):
+    setattr(_Wiring, _name, _voids(_name))
+
+
 class MaterialExpression:
     INPUTS = ()
     OUTPUTS = ()
@@ -200,8 +221,8 @@ class MaterialExpression:
 
     def __init__(self, material):
         self.material = material
-        self.props = {}
-        self.inputs = {}       # pin name -> (node, output name)
+        self.props = _Wiring(material)
+        self.inputs = _Wiring(material)       # pin name -> (node, output name)
 
     def set_editor_property(self, name, value):
         if name not in self.PROPS:
@@ -232,6 +253,8 @@ class Material:
     def __init__(self, name):
         self.name = name
         self.expressions = []
+        self.changes = 0       # of the graph, to tell whether it is still the one it was
+        self._derived, self._derived_at = {}, 0
         self.outputs = {}      # MaterialProperty -> (node, output name)
         self.props = {"tangent_space_normal": True, "blend_mode": BlendMode.BLEND_OPAQUE,
                       "shading_model": MaterialShadingModel.MSM_DEFAULT_LIT}
@@ -251,8 +274,17 @@ class Material:
     def get_editor_property(self, name):
         return self.props.get(name)
 
+    def derived(self, key, work):
+        """work(), kept until the graph changes."""
+        if self._derived_at != self.changes:
+            self._derived, self._derived_at = {}, self.changes
+        if key not in self._derived:
+            self._derived[key] = work()
+        return self._derived[key]
+
     def parameters(self, cls):
-        return {str(e.prop("parameter_name")): e for e in self.expressions if isinstance(e, cls)}
+        """name -> node (an instance asks for every value it sets)."""
+        return self.derived(cls, lambda: {str(e.prop("parameter_name")): e for e in self.expressions if isinstance(e, cls)})
 
 
 class MaterialInstanceConstant:
@@ -369,6 +401,7 @@ class MaterialEditingLibrary:
             raise TypeError(f"not a material expression class: {cls!r}")
         node = cls(material)
         material.expressions.append(node)
+        material.changes += 1
         return node
 
     @staticmethod
@@ -455,6 +488,40 @@ class MaterialEditingLibrary:
         return None
 
 
+# --------------------------------------------------------------------------- a finished build, to be used again
+class Kept:
+    """The editor's assets and log as they are now. Building the masters costs far more than most checks of them, and
+    those only read the graphs: what a check does change (parameters of instances and collections, outputs and settings
+    of a material, new assets) restore() puts back."""
+
+    def __init__(self):
+        self.assets, self.directories, self.problems = dict(ASSETS), set(DIRECTORIES), list(PROBLEMS)
+        self.log = {k: list(v) for k, v in LOG.items()}
+        self.changes = {a: a.changes for a in ASSETS.values() if isinstance(a, Material)}
+        self.state = []        # (object, attribute, copy of the dict it holds)
+        for a in ASSETS.values():
+            for name in ("outputs", "props", "scalars", "vectors", "textures"):
+                if hasattr(a, name):
+                    self.state.append((a, name, dict(getattr(a, name))))
+            if isinstance(a, MaterialParameterCollection):
+                self.state += [(q, "props", dict(q.props)) for group in a.props.values() for q in group]
+        self.parents = {a: a.parent for a in ASSETS.values() if isinstance(a, MaterialInstanceConstant)}
+
+    def restore(self):
+        """Whether everything is as it was; False if one of the graphs is no longer the one that was built."""
+        if any(a.changes != n for a, n in self.changes.items()):
+            return False
+        for a, name, value in self.state:
+            setattr(a, name, dict(value))
+        for a, parent in self.parents.items():
+            a.parent = parent
+        for held, kept in ((ASSETS, self.assets), (DIRECTORIES, self.directories), *((LOG[k], v) for k, v in self.log.items()),
+                           (PROBLEMS, self.problems)):
+            held.clear()
+            (held.extend if isinstance(held, list) else held.update)(kept)
+        return True
+
+
 # --------------------------------------------------------------------------- numeric evaluation of a graph
 def _broadcast(a, b):
     """UE rule: component counts must match, or one side is a scalar."""
@@ -467,9 +534,160 @@ def _broadcast(a, b):
     raise ValueError(f"cannot combine float{len(a)} with float{len(b)}")
 
 
-def _zip(fn, a, b):
-    a, b = _broadcast(a, b)
-    return tuple(fn(x, y) for x, y in zip(a, b))
+def _collection_value(node):
+    """Value of a CollectionParameter: whatever the collection holds at the moment."""
+    want = node.props["parameter_name"]
+    for group in node.props["collection"].props.values():
+        for q in group:
+            if str(q.get_editor_property("parameter_name")) == want:
+                d = q.get_editor_property("default_value")
+                return tuple(float(c) for c in d) if isinstance(d, (tuple, list)) else \
+                    tuple(float(getattr(d, c)) for c in "rgba") if hasattr(d, "r") else (float(d),)
+    raise NotImplementedError("evaluate: CollectionParameter")
+
+
+# what a node without inputs reads of evaluate()'s arguments: (number of components, expression)
+_GIVEN = {"WorldPosition": (3, "world_position"), "VertexColor": (4, "vertex_color"), "VertexNormalWS": (3, "vertex_normal"),
+          "PixelNormalWS": (3, "vertex_normal"), "CameraVectorWS": (3, "camera_vector"),
+          "CameraPositionWS": (3, "camera_position"), "ObjectPositionWS": (3, "object_position"),
+          "DeltaTime": (1, "(delta_time,)"), "EyeAdaptation": (1, "(exposure,)"), "Time": (1, "(time,)"),
+          "PixelDepth": (1, "(pixel_depth,)"),
+          "SceneDepthWithoutWater": (1, "(pixel_depth if depth_behind is None else depth_behind,)")}
+# expression of one component; max and min as Python's own answer them, equal and unordered values included
+_PAIRS = {"Multiply": "{0} * {1}", "Add": "{0} + {1}", "Subtract": "{0} - {1}", "Divide": "{0} / {1}",
+          "Max": "{1} if {1} > {0} else {0}", "Min": "{1} if {1} < {0} else {0}"}
+_SINGLES = {"Saturate": "0.0 if {0} < 0.0 else 1.0 if {0} > 1.0 else {0}", "SquareRoot": "sqrt({0})", "OneMinus": "1.0 - {0}",
+            "Abs": "abs({0})", "Frac": "{0} - floor({0})"}
+
+
+def _compile(material, target, packed_normals):
+    """A Python function of evaluate()'s arguments that computes `target`, a (node, output) of the material's graph.
+
+    The tests ask for the same few outputs thousands of times. The graph is walked once, here: every node becomes one
+    line per component, and nothing is left of the pins, the component counts and the node types when it runs. The
+    values a test may change in between (parameters, the collection) are read by the code, not written into it."""
+    lines, done = [], {}
+    names = {"sin": math.sin, "cos": math.cos, "sqrt": math.sqrt, "floor": math.floor, "collection_value": _collection_value}
+
+    def let(*expressions):
+        """New variables with these values."""
+        new = tuple(f"v{len(lines)}_{i}" for i in range(len(expressions)))
+        lines.append("; ".join(f"{v} = {e}" for v, e in zip(new, expressions)))
+        return new
+
+    def unpack(count, expression):
+        """New variables for the components of a tuple, which must have so many."""
+        new = tuple(f"v{len(lines)}_{i}" for i in range(count))
+        lines.append(f"{', '.join(new)}, = {expression}")
+        return new
+
+    def bind(value):
+        name = f"n{len(names)}"
+        names[name] = value
+        return name
+
+    def number(value):
+        value = float(value)
+        return f"({value!r})" if math.isfinite(value) else bind(value)
+
+    def value(node, out):
+        cls = type(node).__name__[len("MaterialExpression"):]
+        whole = done.get(node)
+        if whole is None:
+            whole = done[node] = compute(node, cls)
+        if cls not in ("VertexColor", "VectorParameter", "TextureSample", "TextureSampleParameter2D") or out == "RGBA":
+            return whole
+        return whole[:3] if out in ("", "RGB") else (whole["RGBA".index(out)],)
+
+    def pin(node, name):
+        if name not in node.inputs:
+            raise ValueError(f"{type(node).__name__}.{name} is not connected")
+        return value(*node.inputs[name])
+
+    def compute(node, cls):
+        if cls == "PixelNormalWS" and MaterialProperty.MP_NORMAL in material.outputs:
+            raise NotImplementedError("evaluate: PixelNormalWS of a material with a normal of its own")
+        if cls in _GIVEN:
+            return let(*(f"float({v})" for v in unpack(*_GIVEN[cls])))
+        if cls == "PerInstanceCustomData":
+            index = int(node.props.get("data_index", 0))
+            return let(f"float(custom_data[{index}]) if {index} < len(custom_data) else "
+                       + number(node.props.get("const_default_value", 0.0)))
+        if cls == "DepthFade":
+            return pin(node, "Opacity")
+        if cls == "SceneTexture":
+            return let(*(f"float({v})" for v in unpack(4, f"scene[{node.props['scene_texture_id'].split('.')[1]!r}]")))
+        if cls == "CrossProduct":
+            a, b = pin(node, "A"), pin(node, "B")
+            return let(*(f"{a[i]} * {b[j]} - {a[j]} * {b[i]}" for i, j in ((1, 2), (2, 0), (0, 1))))
+        if cls == "TextureCoordinate":
+            uv = unpack(2, f"uvs.get({int(node.prop('coordinate_index'))}, (0.0, 0.0))")
+            return let(*(f"float({v})" for v in uv))
+        if cls == "Constant":
+            return (number(node.prop("r")),)
+        if cls == "Constant3Vector":
+            return tuple(number(c) for c in node.props["constant"].rgba()[:3])
+        if cls in ("ScalarParameter", "VectorParameter"):
+            name, own = str(node.prop("parameter_name")), bind(node.props)
+            held = "scalars" if cls == "ScalarParameter" else "vectors"
+            read = f"({held}[{name!r}] if {name!r} in {held} else {own}['default_value'])"
+            return let(f"float{read}") if held == "scalars" else unpack(4, f"{read}.rgba()")
+        if cls in ("TextureSample", "TextureSampleParameter2D"):
+            u, v = pin(node, "UVs")[:2]
+            texel = unpack(4, f"textures[{node.props['texture'].name!r}]({u}, {v})")
+            if packed_normals and node.props.get("sampler_type") == MaterialSamplerType.SAMPLERTYPE_NORMAL:
+                # UnpackNormalMap: two channels, 0..1 -> -1..1, and the third worked out from them
+                x, y = let(f"{texel[0]} * 2.0 - 1.0", f"{texel[1]} * 2.0 - 1.0")
+                texel = (x, y, *let(f"sqrt(max(1.0 - {x} * {x} - {y} * {y}, 0.0))"), "1.0")
+            return texel
+        if cls == "Panner":
+            coord = pin(node, "Coordinate")
+            t = pin(node, "Time")[0] if "Time" in node.inputs else "float(time)"
+            return let(*(f"{c} + {number(node.prop(speed))} * {t}" for c, speed in zip(coord[:2], ("speed_x", "speed_y"))))
+        if cls == "ComponentMask":
+            src = pin(node, "Input")
+            return tuple(src[i] for i, c in enumerate("rgba") if node.props.get(c) and i < len(src))
+        if cls == "AppendVector":
+            return pin(node, "A") + pin(node, "B")
+        if cls in _PAIRS:
+            a, b = _broadcast(pin(node, "A"), pin(node, "B"))
+            return let(*(_PAIRS[cls].format(x, y) for x, y in zip(a, b)))
+        if cls == "DotProduct":
+            a, b = _broadcast(pin(node, "A"), pin(node, "B"))
+            return let("sum((" + "".join(f"{x} * {y}, " for x, y in zip(a, b)) + "))")
+        if cls == "LinearInterpolate":
+            a, b = _broadcast(pin(node, "A"), pin(node, "B"))
+            alpha = pin(node, "Alpha")
+            a, alpha = _broadcast(a, alpha)
+            b, alpha = _broadcast(b, alpha)
+            return let(*(f"{x} + ({y} - {x}) * {k}" for x, y, k in zip(a, b, alpha)))
+        if cls in ("Sine", "Cosine"):
+            period, fn = float(node.prop("period")), "sin" if cls == "Sine" else "cos"
+            # UMaterialExpressionSine: sin(Input * 2 pi / Period) for a positive period, else sin(Input)
+            turn = f" * 2.0 * {math.pi!r} / {period!r}" if period > 0.0 else ""
+            return let(*(f"{fn}({x}{turn})" for x in pin(node, "Input")))
+        if cls in _SINGLES:
+            return let(*(_SINGLES[cls].format(x) for x in pin(node, "Input")))
+        if cls == "Transform":
+            if (node.prop("transform_source_type"), node.prop("transform_type")) != (
+                    MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT, MaterialVectorCoordTransform.TRANSFORM_WORLD):
+                raise NotImplementedError("evaluate: Transform other than tangent to world")
+            v = pin(node, "Input")
+            t, b, n = (unpack(3, held) for held in ("tangents[0]", "tangents[1]", "vertex_normal"))
+            return let(*(f"{v[0]} * {t[i]} + {v[1]} * {b[i]} + {v[2]} * {n[i]}" for i in range(3)))
+        if cls == "Normalize":
+            v = pin(node, "VectorInput")
+            length, = let("sqrt(sum((" + "".join(f"{x} * {x}, " for x in v) + "))) or 1.0")
+            return let(*(f"{x} / {length}" for x in v))
+        if cls == "CollectionParameter":
+            return unpack(len(_collection_value(node)), f"collection_value({bind(node)})")
+        raise NotImplementedError(f"evaluate: {cls}")
+
+    result = value(*target)
+    exec("def run(scalars, vectors, world_position, time, textures, uvs, pixel_depth, vertex_color, vertex_normal, tangents, scene, "
+         "exposure, camera_vector, custom_data, camera_position, object_position, delta_time, depth_behind):\n "
+         + "\n ".join([*lines, f"return ({', '.join(result)},)"]), names)
+    return names["run"]
 
 
 def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=None, uvs=None, pixel_depth=1000.0,
@@ -480,153 +698,18 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
-    textures: texture name -> fn(u, v) -> (r, g, b, a); uvs: texture coordinate index -> (u, v).
+    textures: texture name -> fn(u, v) -> (r, g, b, a), called once per sample node; uvs: texture coordinate index -> (u, v).
     packed_normals: the functions of normal maps return texels (0..1), not the vector the sampler makes of them.
     custom_data: per-instance custom data floats. Nothing stands close behind the surface (DepthFade lets all through).
     scene: SceneTextureId member name -> (r, g, b, a), for post-process materials; exposure: EyeAdaptation.
     depth_behind: depth of what is seen through single layer water (None: right behind its surface).
     Only the node types the tested graphs use are implemented; anything else raises NotImplementedError.
     """
-    textures, uvs = textures or {}, uvs or {}
     instance = asset if isinstance(asset, MaterialInstanceConstant) else None
     material = asset.parent if instance else asset
-    cache = {}
-
-    def value(node, out):
-        key = (id(node), out)
-        if key not in cache:
-            cache[key] = compute(node, out)
-        return cache[key]
-
-    def pin(node, name):
-        if name not in node.inputs:
-            raise ValueError(f"{type(node).__name__}.{name} is not connected")
-        src, out = node.inputs[name]
-        return value(src, out)
-
-    def channel(rgba, out):
-        if out in ("", "RGB", "XYZ"):
-            return tuple(rgba[:3])
-        if out == "RGBA":
-            return tuple(rgba)
-        return (rgba["RGBA".index(out)],)
-
-    def compute(node, out):
-        cls = type(node).__name__[len("MaterialExpression"):]
-        if cls == "WorldPosition":
-            return tuple(float(c) for c in world_position)
-        if cls == "VertexColor":
-            return channel(tuple(float(c) for c in vertex_color), out)
-        if cls == "VertexNormalWS":
-            return tuple(float(c) for c in vertex_normal)
-        if cls == "PixelNormalWS":
-            if MaterialProperty.MP_NORMAL in material.outputs:
-                raise NotImplementedError("evaluate: PixelNormalWS of a material with a normal of its own")
-            return tuple(float(c) for c in vertex_normal)
-        if cls == "PerInstanceCustomData":
-            index = int(node.props.get("data_index", 0))
-            return (float(custom_data[index]) if index < len(custom_data) else float(node.props.get("const_default_value", 0.0)),)
-        if cls == "DepthFade":
-            return pin(node, "Opacity")
-        if cls == "CameraVectorWS":
-            return tuple(float(c) for c in camera_vector)
-        if cls == "CameraPositionWS":
-            return tuple(float(c) for c in camera_position)
-        if cls == "ObjectPositionWS":
-            return tuple(float(c) for c in object_position)
-        if cls == "DeltaTime":
-            return (float(delta_time),)
-        if cls == "SceneTexture":
-            return tuple(float(c) for c in scene[node.props["scene_texture_id"].split(".")[1]])
-        if cls == "EyeAdaptation":
-            return (float(exposure),)
-        if cls == "CrossProduct":
-            a, b = pin(node, "A"), pin(node, "B")
-            return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-        if cls == "Time":
-            return (float(time),)
-        if cls == "PixelDepth":
-            return (float(pixel_depth),)
-        if cls == "SceneDepthWithoutWater":
-            return (float(pixel_depth if depth_behind is None else depth_behind),)
-        if cls == "TextureCoordinate":
-            return tuple(float(c) for c in uvs.get(int(node.prop("coordinate_index")), (0.0, 0.0)))
-        if cls == "Constant":
-            return (float(node.prop("r")),)
-        if cls == "Constant3Vector":
-            return node.props["constant"].rgba()[:3]
-        if cls == "ScalarParameter":
-            name = str(node.prop("parameter_name"))
-            return (float(instance.scalars[name]) if instance and name in instance.scalars
-                    else float(node.props["default_value"]),)
-        if cls == "VectorParameter":
-            name = str(node.prop("parameter_name"))
-            color = instance.vectors[name] if instance and name in instance.vectors else node.props["default_value"]
-            return channel(color.rgba(), out)
-        if cls in ("TextureSample", "TextureSampleParameter2D"):
-            u, v = pin(node, "UVs")[:2]
-            texel = textures[node.props["texture"].name](u, v)
-            if packed_normals and node.props.get("sampler_type") == MaterialSamplerType.SAMPLERTYPE_NORMAL:
-                # UnpackNormalMap: two channels, 0..1 -> -1..1, and the third worked out from them
-                x, y = texel[0] * 2.0 - 1.0, texel[1] * 2.0 - 1.0
-                texel = (x, y, math.sqrt(max(1.0 - x * x - y * y, 0.0)), 1.0)
-            return channel(texel, out)
-        if cls == "Panner":
-            coord = pin(node, "Coordinate")
-            t = pin(node, "Time")[0] if "Time" in node.inputs else float(time)
-            return (coord[0] + node.prop("speed_x") * t, coord[1] + node.prop("speed_y") * t)
-        if cls == "ComponentMask":
-            src = pin(node, "Input")
-            return tuple(src[i] for i, c in enumerate("rgba") if node.props.get(c) and i < len(src))
-        if cls == "AppendVector":
-            return pin(node, "A") + pin(node, "B")
-        if cls in ("Multiply", "Add", "Subtract", "Divide", "Max", "Min"):
-            fn = {"Multiply": lambda x, y: x * y, "Add": lambda x, y: x + y, "Subtract": lambda x, y: x - y,
-                  "Divide": lambda x, y: x / y, "Max": max, "Min": min}[cls]
-            return _zip(fn, pin(node, "A"), pin(node, "B"))
-        if cls == "DotProduct":
-            a, b = _broadcast(pin(node, "A"), pin(node, "B"))
-            return (sum(x * y for x, y in zip(a, b)),)
-        if cls == "LinearInterpolate":
-            a, b = _broadcast(pin(node, "A"), pin(node, "B"))
-            alpha = pin(node, "Alpha")
-            a, alpha = _broadcast(a, alpha)
-            b, alpha = _broadcast(b, alpha)
-            return tuple(x + (y - x) * k for x, y, k in zip(a, b, alpha))
-        if cls in ("Sine", "Cosine"):
-            period = float(node.prop("period"))
-            fn = math.sin if cls == "Sine" else math.cos
-            # UMaterialExpressionSine: sin(Input * 2 pi / Period) for a positive period, else sin(Input)
-            return tuple(fn(x * 2.0 * math.pi / period) if period > 0.0 else fn(x) for x in pin(node, "Input"))
-        if cls == "Saturate":
-            return tuple(min(max(x, 0.0), 1.0) for x in pin(node, "Input"))
-        if cls == "SquareRoot":
-            return tuple(math.sqrt(x) for x in pin(node, "Input"))
-        if cls == "OneMinus":
-            return tuple(1.0 - x for x in pin(node, "Input"))
-        if cls == "Abs":
-            return tuple(abs(x) for x in pin(node, "Input"))
-        if cls == "Frac":
-            return tuple(x - math.floor(x) for x in pin(node, "Input"))
-        if cls == "Transform":
-            if (node.prop("transform_source_type"), node.prop("transform_type")) != (
-                    MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT, MaterialVectorCoordTransform.TRANSFORM_WORLD):
-                raise NotImplementedError("evaluate: Transform other than tangent to world")
-            v = pin(node, "Input")
-            return tuple(v[0] * t + v[1] * b + v[2] * n for t, b, n in zip(*tangents, vertex_normal))
-        if cls == "Normalize":
-            v = pin(node, "VectorInput")
-            length = math.sqrt(sum(x * x for x in v)) or 1.0
-            return tuple(x / length for x in v)
-        if cls == "CollectionParameter":
-            want = node.props["parameter_name"]
-            for group in node.props["collection"].props.values():
-                for q in group:
-                    if str(q.get_editor_property("parameter_name")) == want:
-                        d = q.get_editor_property("default_value")
-                        return tuple(float(c) for c in d) if isinstance(d, (tuple, list)) else \
-                            tuple(float(getattr(d, c)) for c in "rgba") if hasattr(d, "r") else (float(d),)
-        raise NotImplementedError(f"evaluate: {cls}")
-
-    node, out = material.outputs[prop]
-    return value(node, out)
+    target = material.outputs[prop]
+    run = material.derived((target, packed_normals, MaterialProperty.MP_NORMAL in material.outputs),
+                           lambda: _compile(material, target, packed_normals))
+    return run(instance.scalars if instance else {}, instance.vectors if instance else {}, world_position, time, textures or {},
+               uvs or {}, pixel_depth, vertex_color, vertex_normal, tangents, scene, exposure, camera_vector, custom_data,
+               camera_position, object_position, delta_time, depth_behind)

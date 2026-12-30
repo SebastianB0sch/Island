@@ -80,8 +80,11 @@ def _matches_type(value: Any, expected: str) -> bool:
     return bool(check(value))
 
 
+_is_identifier = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$").match
+
+
 def _join(path: str, key: str) -> str:
-    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", key):
+    if _is_identifier(key):
         return f"{path}.{key}"
     return f"{path}[{key!r}]"
 
@@ -116,7 +119,13 @@ def _resolve_ref(ref: str, root: Any) -> Any:
     raise SchemaError(f"external $ref is not supported: {ref}")
 
 
+# Types whose values have the same JSON text exactly when they are equal and of the same type. Not floats: NaN.
+_PLAIN = frozenset({str, int, bool, type(None)})
+
+
 def _json_equivalent(a: Any, b: Any) -> bool:
+    if type(a) in _PLAIN and type(b) in _PLAIN:
+        return type(a) is type(b) and a == b
     try:
         return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(
             b, sort_keys=True, ensure_ascii=False
@@ -297,10 +306,17 @@ def _validate_array(
 
     if schema.get("uniqueItems") is True:
         seen: list[Any] = []
+        plain: set[tuple[type, Any]] = set()
         for index, item in enumerate(value):
-            if any(_json_equivalent(item, other) for other in seen):
+            if type(item) in _PLAIN:
+                # no list, object or float has the JSON text of one of these
+                duplicate = (type(item), item) in plain
+                plain.add((type(item), item))
+            else:
+                duplicate = any(_json_equivalent(item, other) for other in seen)
+                seen.append(item)
+            if duplicate:
                 errors.append(f"{path}[{index}]: duplicate item")
-            seen.append(item)
 
     items = schema.get("items")
     if isinstance(items, dict):

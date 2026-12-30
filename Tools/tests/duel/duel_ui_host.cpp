@@ -18,10 +18,82 @@
 #undef private
 
 #include <map>
-#include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace
 {
+	std::string Upper(std::string Text)
+	{
+		for (char& C : Text) C = (char)std::toupper((unsigned char)C);
+		return Text;
+	}
+
+	/** Every card name in capitals, by number, and which of them a line of text contains. The screen is drawn a hundred
+	 *  thousand times with mostly the same lines, so the answer for a line is kept. */
+	class FCardNames
+	{
+		std::vector<std::string> Names;
+		std::unordered_map<std::string, int32> Numbers;
+		/** Card id -> the name it had last; a card can be renamed, so the text is compared. */
+		std::unordered_map<int32, std::pair<std::string, int32>> ByCard;
+		/** The names that begin with these two letters; there is a card called "7", so the second may be none. */
+		std::unordered_map<int32, std::vector<int32>> ByStart;
+		std::unordered_map<std::string, std::vector<int32>> Found;
+		static int32 Start(const char* Text) { return (uint8)Text[0] << 8 | (uint8)Text[1]; }
+	public:
+		int32 Num() const { return (int32)Names.size(); }
+		const std::string& operator[](int32 Number) const { return Names[Number]; }
+		int32 Of(int32 CardId, const std::string& Name)
+		{
+			auto& [Known, Number] = ByCard[CardId];
+			if (Known == Name && !Name.empty()) return Number;
+			Known = Name;
+			std::string Capitals = Upper(Name);
+			const auto [Entry, bNew] = Numbers.try_emplace(Capitals, Num());
+			if (bNew)
+			{
+				ByStart[Start(Capitals.c_str())].push_back(Num());
+				Names.push_back(std::move(Capitals));
+				Found.clear();
+			}
+			return Number = Entry->second;
+		}
+		const std::vector<int32>& In(const std::string& Line)
+		{
+			const auto [Entry, bNew] = Found.try_emplace(Line);
+			if (bNew)
+			{
+				const std::string Text = Upper(Line);
+				for (size_t At = 0; At < Text.size(); ++At) for (const int32 Key : { Start(Text.c_str() + At), (uint8)Text[At] << 8 })
+				{
+					const auto Bucket = ByStart.find(Key);
+					if (Bucket == ByStart.end()) continue;
+					for (const int32 Name : Bucket->second)
+					{
+						if (Text.compare(At, Names[Name].size(), Names[Name]) == 0 && std::find(Entry->second.begin(), Entry->second.end(), Name) == Entry->second.end()) Entry->second.push_back(Name);
+					}
+				}
+			}
+			return Entry->second;
+		}
+	};
+
+	/** A set of card names that is cheap to empty and to ask. */
+	struct FNameSet
+	{
+		std::vector<int32> List;
+		std::vector<bool> Has;
+		void Add(int32 Name)
+		{
+			if (Name >= (int32)Has.size()) Has.resize(Name + 256);
+			if (!Has[Name]) List.push_back(Name);
+			Has[Name] = true;
+		}
+		bool Contains(int32 Name) const { return Name < (int32)Has.size() && Has[Name]; }
+		void Clear() { for (const int32 Name : List) Has[Name] = false; List.clear(); }
+	};
+
 	struct FHost
 	{
 		ADAHUD Hud;
@@ -33,10 +105,28 @@ namespace
 		std::map<std::string, int> Clicks;
 		std::map<std::string, int> Frames;
 		int64 FrameCount = 0;
-		std::set<std::string> LastText;
+		/** The frame before this one. */
+		std::vector<FDrawCommand> LastCommands;
+		bool bChecked = false;
+		std::vector<const FDuelHitTarget*> Buttons;
+		FCardNames Names;
 		/** Card names the player has had a fair look at in this duel. */
-		std::set<std::string> Known;
+		FNameSet Known;
+		/** Names the player may not see now, and the cards that have them. */
+		FNameSet Secret;
+		std::vector<std::pair<int32, int32>> SecretCards;
 		std::string PublicLog;
+		/** The log as it was last read, and every line read in this duel. */
+		std::vector<std::pair<std::string, std::string>> LogShown;
+		std::unordered_set<std::string> LogRead;
+
+		void ForgetDuel()
+		{
+			Known.Clear();
+			PublicLog.clear();
+			LogShown.clear();
+			LogRead.clear();
+		}
 
 		void Problem(const std::string& Text) { ++Problems[Text]; }
 
@@ -72,43 +162,69 @@ namespace
 
 		void CheckFrame()
 		{
-			// Only text that stays where it was counts as laid out: banners and cut-ins slide in from the side.
-			std::set<std::string> Text;
 			// The board shakes on damage; allow for that and for the text outline.
 			const float Slack = 4.f + FMath::Abs(Ui.DuelShakeX) + FMath::Abs(Ui.DuelShakeY);
 			const auto Outside = [&](double X, double Y, double W, double H)
 			{
 				return X < -Slack || Y < -Slack || X + W > Canvas.ClipX + Slack || Y + H > Canvas.ClipY + Slack;
 			};
-			const std::string Mode = "mode " + std::to_string((int)Ui.DuelMode) + ": ";
+			// Only text that stays where it was counts as laid out: banners and cut-ins slide in from the side.
+			const auto Stayed = [&](const FDrawCommand& C)
+			{
+				return std::any_of(LastCommands.begin(), LastCommands.end(), [&C](const FDrawCommand& Last)
+				{
+					return Last.Kind == FDrawCommand::Text && !(Last.Color.A < 0.5f) && (int)Last.X == (int)C.X && (int)Last.Y == (int)C.Y && Last.Label == C.Label;
+				});
+			};
+			const auto Mode = [&] { return "mode " + std::to_string((int)Ui.DuelMode) + ": "; };
+			Buttons.clear();
 			for (const FDuelHitTarget& Hit : Ui.DuelHitTargets)
 			{
-				if (Hit.Action != "skipfx" && Outside(Hit.X, Hit.Y, Hit.W, Hit.H)) Problem(Mode + "button outside the window: " + Hit.Action.S);
-				if (Hit.W < 1.f || Hit.H < 1.f) Problem(Mode + "empty button: " + Hit.Action.S);
+				if (Outside(Hit.X, Hit.Y, Hit.W, Hit.H) && Hit.Action != "skipfx") Problem(Mode() + "button outside the window: " + Hit.Action.S);
+				if (Hit.W < 1.f || Hit.H < 1.f) Problem(Mode() + "empty button: " + Hit.Action.S);
+				// A button's label is centred on it; cards are taller than buttons.
+				if (Ui.DuelPileType == EDuelPileType::None && !(Hit.H > 60.f * Ui.DuelScale) && Hit.Action != "skipfx" && Hit.Action != "pile") Buttons.push_back(&Hit);
 			}
 			for (const FDrawCommand& C : Canvas.Commands)
 			{
-				if (!std::isfinite(C.X + C.Y + C.W + C.H + C.Color.A)) Problem(Mode + "draw call without a finite position");
+				if (!std::isfinite(C.X + C.Y + C.W + C.H + C.Color.A)) Problem(Mode() + "draw call without a finite position");
 				if (C.Kind != FDrawCommand::Text || C.Color.A < 0.5f) continue;
-				const std::string Key = C.Label + "@" + std::to_string((int)C.X) + "," + std::to_string((int)C.Y);
-				Text.insert(Key);
-				if (LastText.count(Key) && Outside(C.X, C.Y, C.W, C.H)) Problem(Mode + "text outside the window: " + C.Label.substr(0, 48));
-				if (Ui.DuelPileType != EDuelPileType::None) continue;
-				for (const FDuelHitTarget& Hit : Ui.DuelHitTargets)
+				if (Outside(C.X, C.Y, C.W, C.H) && Stayed(C)) Problem(Mode() + "text outside the window: " + C.Label.substr(0, 48));
+				const double MidX = C.X + C.W * 0.5, MidY = C.Y + C.H * 0.5;
+				for (const FDuelHitTarget* Button : Buttons)
 				{
-					// A button's label is centred on it; cards are taller than buttons.
-					const double MidX = C.X + C.W * 0.5, MidY = C.Y + C.H * 0.5;
-					if (Hit.Action == "skipfx" || Hit.Action == "pile" || Hit.H > 60.f * Ui.DuelScale || !Hit.Contains(FVector2D(MidX, MidY))) continue;
-					if (FMath::Abs(MidX - Hit.X - Hit.W * 0.5) < 3.0 && C.W > Hit.W) Problem(Mode + "label wider than its button (" + Hit.Action.S + "): " + C.Label.substr(0, 48));
+					const FDuelHitTarget& Hit = *Button;
+					if (C.W > Hit.W && FMath::Abs(MidX - Hit.X - Hit.W * 0.5) < 3.0 && Hit.Contains(FVector2D(MidX, MidY))) Problem(Mode() + "label wider than its button (" + Hit.Action.S + "): " + C.Label.substr(0, 48));
 				}
 			}
-			LastText = Text;
+			bChecked = true;
 		}
 
-		static std::string Upper(std::string Text)
+		/** The card whose picture this is (".../123.png"); 0 for any other picture. */
+		static int32 PicturedCard(const std::string& Path)
 		{
-			for (char& C : Text) C = (char)std::toupper((unsigned char)C);
-			return Text;
+			const size_t Slash = Path.rfind('/');
+			if (Slash == std::string::npos || Slash + 1 >= Path.size() || Path[Slash + 1] < '1' || Path[Slash + 1] > '9') return 0;
+			char* End = nullptr;
+			const long Id = std::strtol(Path.c_str() + Slash + 1, &End, 10);
+			return *End == '.' ? (int32)Id : 0;
+		}
+
+		/** What a card did in the open is public; what was drawn, Set or picked up face-down is not. */
+		void ReadLog(const TArray<FDuelLogEntry>& Log)
+		{
+			LogShown.resize(Log.Num());
+			for (int32 I = 0; I < Log.Num(); ++I)
+			{
+				const FDuelLogEntry& Entry = Log[I];
+				if (LogShown[I].second == Entry.Message.S && LogShown[I].first == Entry.Tone.S) continue;
+				LogShown[I] = { Entry.Tone.S, Entry.Message.S };
+				if (!LogRead.insert(Entry.Tone.S + "|" + Entry.Message.S).second) continue;
+				const std::string Line = Upper(Entry.Message.S);
+				bool bPrivate = Entry.Tone == "debug";
+				for (const char* Word : { " DRAWS ", " RETURNS ", " SETS ", " ATTACKS " }) bPrivate |= Line.find(Word) != std::string::npos;
+				if (!bPrivate && PublicLog.find(Line + "\n") == std::string::npos) PublicLog += Line + "\n";
+			}
 		}
 
 		/** The opponent's hand, Deck and face-down cards may not be named anywhere on the screen. */
@@ -116,8 +232,8 @@ namespace
 		{
 			if (Ui.DuelMode != EDuelUiMode::Duel || !Ui.DuelEngine) return;
 			const FDuelEngine& Engine = *Ui.DuelEngine;
-			std::set<std::string> Secret;
-			std::map<std::string, std::string> Scans;
+			Secret.Clear();
+			SecretCards.clear();
 			for (EDuelOwner Owner : { EDuelOwner::Player, EDuelOwner::Opponent })
 			{
 				const FDuelSide& Side = Engine.GetSide(Owner);
@@ -125,8 +241,9 @@ namespace
 				const auto Look = [&](const FDuelCard& Card, bool bHidden)
 				{
 					if (!Card.IsValid()) return;
-					(bHidden ? Secret : Known).insert(Upper(Card.Data.Name.S));
-					if (bHidden) Scans["/" + std::to_string(Card.Data.Id) + "."] = Upper(Card.Data.Name.S);
+					const int32 Name = Names.Of(Card.Data.Id, Card.Data.Name.S);
+					(bHidden ? Secret : Known).Add(Name);
+					if (bHidden) SecretCards.emplace_back(Card.Data.Id, Name);
 				};
 				for (const FDuelCard& C : Side.Hand) Look(C, bOpponent && !Engine.IsHandRevealed(Owner));
 				for (const FDuelCard& C : Side.Deck) if (bOpponent) Look(C, true);
@@ -142,44 +259,50 @@ namespace
 				for (const FDuelChoiceOption& Option : Request->Options)
 				{
 					const FDuelCard* Card = Option.CardUid ? Engine.FindCard(Option.CardUid) : nullptr;
-					if (Card && Card->Owner == EDuelOwner::Player && Card->Controller == EDuelOwner::Player) Known.insert(Upper(Card->Data.Name.S));
+					if (Card && Card->Owner == EDuelOwner::Player && Card->Controller == EDuelOwner::Player) Known.Add(Names.Of(Card->Data.Id, Card->Data.Name.S));
 				}
 			}
-			// What a card did in the open is public; what was drawn, Set or picked up face-down is not.
-			for (const FDuelLogEntry& Entry : Engine.GetLog())
-			{
-				const std::string Line = Upper(Entry.Message.S);
-				bool bPrivate = Entry.Tone == "debug";
-				for (const char* Word : { " DRAWS ", " RETURNS ", " SETS ", " ATTACKS " }) bPrivate |= Line.find(Word) != std::string::npos;
-				if (!bPrivate && PublicLog.find(Line + "\n") == std::string::npos) PublicLog += Line + "\n";
-			}
+			ReadLog(Engine.GetLog());
 			// Card text the player is allowed to read may mention other cards.
-			std::string Reading;
-			if (const FDuelCard* Card = Ui.GetDuelSelectedCard())
+			const auto IsBeingRead = [&](const std::string& Name)
 			{
-				if (Card->Controller == EDuelOwner::Player || Card->bFaceUp) Reading = Upper(Card->Data.Description.S + Card->Data.Name.S);
-			}
+				const FDuelCard* Card = Ui.GetDuelSelectedCard();
+				return Card && (Card->Controller == EDuelOwner::Player || Card->bFaceUp) && Upper(Card->Data.Description.S + Card->Data.Name.S).find(Name) != std::string::npos;
+			};
+			const FDrawCommand* LastLine = nullptr;
+			const std::vector<int32>* Named = nullptr;
 			for (const FDrawCommand& C : Canvas.Commands)
 			{
 				if (C.Kind != FDrawCommand::Text)
 				{
-					const size_t Slash = C.Label.rfind('/');
-					const auto Scan = Slash == std::string::npos ? Scans.end() : Scans.find(C.Label.substr(Slash, C.Label.find('.', Slash) + 1 - Slash));
-					if (Scan != Scans.end() && !Known.count(Scan->second) && PublicLog.find(Scan->second) == std::string::npos)
+					if (C.Label.empty()) continue;
+					const int32 Pictured = PicturedCard(C.Label);
+					if (Pictured == 0) continue;
+					const auto Card = std::find_if(SecretCards.begin(), SecretCards.end(), [Pictured](const auto& Hidden) { return Hidden.first == Pictured; });
+					if (Card != SecretCards.end() && !Known.Contains(Card->second) && PublicLog.find(Names[Card->second]) == std::string::npos)
 					{
-						Problem("the opponent's secret card is shown, turn " + std::to_string(Engine.GetTurnNumber()) + ": " + Scan->second);
+						Problem("the opponent's secret card is shown, turn " + std::to_string(Engine.GetTurnNumber()) + ": " + Names[Card->second]);
 						Save("secret");
 					}
 					continue;
 				}
 				// A few effects let the player look through the opponent's hand.
 				if (C.Label.size() < 4 || C.Label.rfind("Opponent's hand: ", 0) == 0) continue;
-				const std::string Text = Upper(C.Label);
-				for (const std::string& Name : Secret)
+				// A line is drawn several times in a row for its outline.
+				if (!LastLine || LastLine->Label != C.Label) Named = &Names.In(C.Label);
+				LastLine = &C;
+				for (const int32 Number : *Named)
 				{
-					if (Known.count(Name) || Text.find(Name) == std::string::npos || Reading.find(Name) != std::string::npos || PublicLog.find(Name) != std::string::npos) continue;
+					if (!Secret.Contains(Number) || Known.Contains(Number)) continue;
+					const std::string& Name = Names[Number];
+					if (IsBeingRead(Name) || PublicLog.find(Name) != std::string::npos) continue;
+					const std::string Text = Upper(C.Label);
 					bool bPartOfKnown = false;
-					for (const std::string& Other : Known) bPartOfKnown |= Other.find(Name) != std::string::npos && (Text.find(Other) != std::string::npos || Other.find(Text) != std::string::npos);
+					for (const int32 Seen : Known.List)
+					{
+						const std::string& Other = Names[Seen];
+						bPartOfKnown |= Other.find(Name) != std::string::npos && (Text.find(Other) != std::string::npos || Other.find(Text) != std::string::npos);
+					}
 					if (!bPartOfKnown) { Problem("the opponent's secret card is named, turn " + std::to_string(Engine.GetTurnNumber()) + " " + (Engine.GetPendingChoice() ? "(" + Engine.GetPendingChoice()->Prompt.S + ")" : "") + ": " + C.Label.substr(0, 90)); Save("secret"); }
 				}
 			}
@@ -190,6 +313,8 @@ namespace
 			Hud.World.Seconds += Delta;
 			Ui.Update(Delta);
 			Hud.Controller.Pressed.clear();
+			if (bChecked) std::swap(LastCommands, Canvas.Commands);
+			bChecked = false;
 			Canvas.Commands.clear();
 			Ui.Draw(&Canvas);
 			if (Ui.IsOpen()) { CheckFrame(); CheckSecrets(); }
@@ -425,8 +550,7 @@ namespace
 		/** Solves the open timed duel; the board must offer every step of the documented solution. */
 		bool SolveBoard(const FDAPuzzleDefinition& Puzzle)
 		{
-			Known.clear();
-			PublicLog.clear();
+			ForgetDuel();
 			Settle();
 			// Ending the only turn takes two clicks, and the first one says so.
 			const int32 Turn = Ui.DuelEngine->GetTurnNumber();
@@ -451,8 +575,7 @@ namespace
 		{
 			// The scripted player is no champion: a weakened opponent lets it see both result screens.
 			if (Random.RandHelper(2) == 0) Ui.DuelEngine->SideRef(EDuelOwner::Opponent).LP = 1000;
-			Known.clear();
-			PublicLog.clear();
+			ForgetDuel();
 			std::string Before;
 			int32 Idle = 0;
 			bool bPickedUp = false;
@@ -488,22 +611,38 @@ namespace
 	};
 }
 
-int RunDuelUi(int32 Games, const char* FrameDir)
+/** A share plays every Of-th duel from Share on: each is dealt by its own number, so all shares together play what one run plays. */
+int RunDuelUi(int32 Games, const char* FrameDir, int32 Share, int32 Of)
 {
 	static const FVector2D Windows[] = { { 1600, 900 }, { 1920, 1080 }, { 1280, 720 }, { 2560, 1080 }, { 1024, 768 }, { 3840, 2160 } };
 	FHost Host;
 	Host.FrameDir = FrameDir ? FrameDir : "";
+	for (const auto& Card : UGameInstance::Get()->GetSubsystem<UCardDatabaseSubsystem>()->GetCards()) Host.Names.Of(Card.Key, Card.Value.Name.S);
 	UDAProfileSubsystem* Profile = UGameInstance::Get()->GetSubsystem<UDAProfileSubsystem>();
 	UDAOpponentSubsystem* Opponents = UGameInstance::Get()->GetSubsystem<UDAOpponentSubsystem>();
 	UDAStorySubsystem* Story = UGameInstance::Get()->GetSubsystem<UDAStorySubsystem>();
-	int32 Finished = 0, Wins = 0;
-	for (int32 Game = 0; Game < Games; ++Game)
+	const char* const Asked = std::getenv("DUEL_SEED");
+	const uint32 Seed = Asked ? (uint32)std::strtoul(Asked, nullptr, 10) : FPlatformTime::Cycles();
+	int32 Number = 0;
+	const auto Mine = [&Number, Seed, Share, Of]
 	{
-		Host.Random.Initialize(Game * 7919 + 1);
-		std::srand((unsigned)Game);
-		const FVector2D Window = Host.FrameDir.empty() ? Windows[Game % UE_ARRAY_COUNT(Windows)] : Windows[0];
+		FPlatformTime::Fixed() = (Seed * 7907u + (uint32)Number * 7919u) | 1u;
+		return Number++ % Of == Share;
+	};
+	const auto SetWindow = [&Host](int32 Which)
+	{
+		const FVector2D Window = Host.FrameDir.empty() ? Windows[Which % UE_ARRAY_COUNT(Windows)] : Windows[0];
 		Host.Canvas.ClipX = (float)Window.X;
 		Host.Canvas.ClipY = (float)Window.Y;
+	};
+	int32 Finished = 0, Wins = 0, Duels = 0;
+	for (int32 Game = 0; Game < Games; ++Game)
+	{
+		if (!Mine()) continue;
+		++Duels;
+		Host.Random.Initialize(Game * 7919 + 1);
+		std::srand((unsigned)Game);
+		SetWindow(Game);
 		const FDAOpponentDef& Opponent = Opponents->GetOpponents()[Game % Opponents->GetOpponents().Num()];
 		const std::string Name = Opponent.Id.S + " (game " + std::to_string(Game) + ")";
 
@@ -561,7 +700,9 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 		{ "damage", "Inflict 3000 battle damage", 3000 }, { "fusion", "Perform 1 Fusion Summon", 1 }, { "ritual", "Perform 1 Ritual Summon", 1 }, { "special_summon", "Perform 2 Special Summons", 2 } };
 	for (int32 Game = 0; Game < Games / 2 && !Puzzles.IsEmpty(); ++Game)
 	{
+		if (!Mine()) continue;
 		Host.Random.Initialize(Game * 104729 + 5);
+		SetWindow(Games - 1);
 		const FDAPuzzleDefinition& Puzzle = Puzzles[Game * 7 % Puzzles.Num()];
 		const FDAOpponentDef& Opponent = Opponents->GetOpponents()[Game % Opponents->GetOpponents().Num()];
 		const bool bPuzzle = Game % 2 == 0;
@@ -585,10 +726,9 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 	int32 Solved = 0, Tried = 0;
 	for (int32 I = 0; I < Puzzles.Num(); I += Games >= 40 ? 1 : 10)
 	{
+		if (!Mine()) continue;
 		Host.Random.Initialize(I + 77);
-		const FVector2D Window = Host.FrameDir.empty() ? Windows[I % UE_ARRAY_COUNT(Windows)] : Windows[0];
-		Host.Canvas.ClipX = (float)Window.X;
-		Host.Canvas.ClipY = (float)Window.Y;
+		SetWindow(I);
 		FDuelScenario Scenario;
 		++Tried;
 		if (!FDAPuzzleRuntime::BuildScenario(Puzzles[I], Scenario, Error) || !Host.Ui.StartScenarioDuel(Scenario, TEXT("timed_puzzle"), true, Error))
@@ -604,7 +744,8 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 	}
 	// The clock runs while the player thinks, and running out of it loses.
 	FDuelScenario Clock;
-	if (!Puzzles.IsEmpty() && FDAPuzzleRuntime::BuildScenario(Puzzles[0], Clock, Error) && Host.Ui.StartScenarioDuel(Clock, TEXT("timed_puzzle"), true, Error))
+	SetWindow(FMath::Max(0, Puzzles.Num() - 1));
+	if (Mine() && !Puzzles.IsEmpty() && FDAPuzzleRuntime::BuildScenario(Puzzles[0], Clock, Error) && Host.Ui.StartScenarioDuel(Clock, TEXT("timed_puzzle"), true, Error))
 	{
 		Host.Settle();
 		float Waited = 0.f;
@@ -620,9 +761,11 @@ int RunDuelUi(int32 Games, const char* FrameDir)
 	std::printf("Timed duels: %d of %d solved with clicks on the board\n", Solved, Tried);
 
 	for (const auto& [Text, Count] : Host.Problems) std::printf("FAIL %s (%d frames)\n", Text.c_str(), Count);
+	const bool bPass = Host.Problems.empty() && Finished == Duels;
 	std::string Used;
 	for (const auto& [Action, Count] : Host.Clicks) Used += " " + Action + ":" + std::to_string(Count);
-	std::printf("Duel UI: %d of %d duels finished (%d won), %d exam duels, %lld frames, profile %d DP, clicks%s, RESULT %s\n", Finished, Games, Wins, ExamDuels,
-		Host.FrameCount, Profile->GetDP(), Used.c_str(), Host.Problems.empty() && Finished == Games ? "PASS" : "FAIL");
-	return Host.Problems.empty() && Finished == Games ? 0 : 1;
+	std::printf("Duel UI: %d of %d duels finished (%d won), %d exam duels, %lld frames, profile %d DP, clicks%s, RESULT %s\n", Finished, Duels, Wins, ExamDuels,
+		Host.FrameCount, Profile->GetDP(), Used.c_str(), bPass ? "PASS" : "FAIL");
+	if (!bPass) std::printf("The same duels again: DUEL_SEED=%u\n", Seed);
+	return bPass ? 0 : 1;
 }

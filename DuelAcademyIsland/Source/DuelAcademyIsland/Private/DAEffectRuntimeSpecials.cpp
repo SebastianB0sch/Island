@@ -36,7 +36,7 @@ namespace
 void FDAEffectRuntime::GetExtraAttributes(int32 CardId, TArray<FString>& OutAttributes) const
 {
 	OutAttributes.Reset();
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts) return;
 	for (const FDEffectScript& Script : *Scripts)
 	{
@@ -87,7 +87,7 @@ void FDAEffectRuntime::ApplyIdentityOverrides(bool bTrapsNegated)
 		auto Collect = [&](const FDuelCard& Card)
 		{
 			if (!Card.IsValid() || !Card.bFaceUp || (Card.IsSpell() && bSpellEffectsNegated) || (Card.IsTrap() && bTrapsNegated)) return;
-			const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+			const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 			if (!Scripts) return;
 			for (const FDEffectScript& Script : *Scripts)
 			{

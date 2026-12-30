@@ -156,7 +156,7 @@ class Layout:
 
     # ------------------------------------------------------------------ helpers
     def ground(self, x, y):
-        return float(self.hf(x, y))
+        return self.hf.at(x, y)
 
     def add_instance(self, asset, x, y, z, yaw, scale, rot=None):
         """rot: optional 3x3 rotation (Blender frame) of an instance bedded into a slope; the item then carries
@@ -1195,11 +1195,19 @@ class Layout:
             return x[o], y[o]
 
         def free(x, y, radius):
-            ok = np.ones(x.shape, bool)
-            for (cx, cy, r) in clear:
-                m = (np.abs(x - cx) < r + radius) & (np.abs(y - cy) < r + radius)
-                if m.any():
-                    ok[m] &= np.hypot(x[m] - cx, y[m] - cy) > (r + radius)
+            # by x, so that each of the thousands of clearings only looks at the strip of candidates it can reach
+            order = np.argsort(x)
+            sx, sy, good = x[order], y[order], np.ones(x.shape, bool)
+            reach = clear[:, 2] + radius
+            first = np.searchsorted(sx, clear[:, 0] - reach - 1e-6)
+            last = np.searchsorted(sx, clear[:, 0] + reach + 1e-6, side="right")
+            for (cx, cy, _r), rr, i, j in zip(clear, reach, first.tolist(), last.tolist()):
+                px, py = sx[i:j], sy[i:j]
+                m = np.flatnonzero((np.abs(px - cx) < rr) & (np.abs(py - cy) < rr))
+                if m.size:
+                    good[i + m] &= np.hypot(px[m] - cx, py[m] - cy) > rr
+            ok = np.empty(x.shape, bool)
+            ok[order] = good
             return ok
 
         def dry(x, y, r):

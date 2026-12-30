@@ -203,13 +203,14 @@ struct FAnimationPoseData { FPoseContext& C; FAnimationPoseData(FPoseContext& c)
 struct FAnimationInitializeContext { FAnimationInitializeContext(FAnimInstanceProxy*) {} };
 struct FAnimationCacheBonesContext { FAnimationCacheBonesContext(FAnimInstanceProxy*) {} };
 struct FAnimationUpdateContext {};
+struct FPackedTransform { float X, Y, Z, W, TX, TY, TZ; FTransform Get() const { return FTransform(FQuat(X, Y, Z, W), FVector(TX, TY, TZ)); } };
 struct UAnimSequence : UObject {
-  std::vector<std::vector<FTransform>> F; double Fps = 30;
-  float GetPlayLength() const { return (float)((F.size() - 1) / Fps); }
+  const FPackedTransform* F = nullptr; int Frames = 0, Bones = 0; double Fps = 30;      // (left as they are in the file: a scene samples a few of them)
+  float GetPlayLength() const { return (float)((Frames - 1) / Fps); }
   void Sample(double t, FCompactPose& P) const {
-    const double x = std::min(std::max(t * Fps, 0.0), (double)F.size() - 1); const size_t i = std::min((size_t)x, F.size() - 2); const double u = x - i;
-    P.L.resize(F[i].size());
-    for (size_t b = 0; b < F[i].size(); ++b) { P.L[b] = F[i][b]; P.L[b].R = FQuat::Slerp(F[i][b].R, F[i + 1][b].R, u); P.L[b].T = FMath::Lerp(F[i][b].T, F[i + 1][b].T, u); }
+    const double x = std::min(std::max(t * Fps, 0.0), (double)Frames - 1); const int i = std::min((int)x, Frames - 2); const double u = x - i;
+    P.L.resize(Bones);
+    for (int b = 0; b < Bones; ++b) { const FTransform A = F[(size_t)i * Bones + b].Get(), B = F[(size_t)(i + 1) * Bones + b].Get(); P.L[b] = FTransform(FQuat::Slerp(A.R, B.R, u), FMath::Lerp(A.T, B.T, u)); }
   }
 };
 struct FAnimNode_SequencePlayer_Standalone {
@@ -217,7 +218,7 @@ struct FAnimNode_SequencePlayer_Standalone {
   void Initialize_AnyThread(const FAnimationInitializeContext&) {} void CacheBones_AnyThread(const FAnimationCacheBonesContext&) {} void Update_AnyThread(const FAnimationUpdateContext&) {}
   UAnimSequence* GetSequence() const { return S; } bool SetSequence(UAnimSequence* s) { S = s; return true; }
   bool SetLoopAnimation(bool) { return true; } bool SetPlayRate(float) { return true; } void SetAccumulatedTime(float t) { T = t; }
-  void Evaluate_AnyThread(FPoseContext& O) { O.ResetToRefPose(); if (S) S->Sample(T, O.Pose); }
+  void Evaluate_AnyThread(FPoseContext& O) { if (S) { S->Sample(T, O.Pose); O.Pose.Parent = O.Ref->Parents; } else O.ResetToRefPose(); }
 };
 struct FAnimInstanceProxy {
   UAnimInstance* Inst; FBoneContainer Bones;
@@ -226,15 +227,15 @@ struct FAnimInstanceProxy {
   const FBoneContainer& GetRequiredBones() const { return Bones; }
   virtual void Initialize(UAnimInstance*) {} virtual void CacheBones() {} virtual void UpdateAnimationNode(const FAnimationUpdateContext&) {} virtual bool Evaluate(FPoseContext&) { return false; }
 };
-inline FPoseContext::FPoseContext(FAnimInstanceProxy* P) : Ref(P->Bones.Ref) { ResetToRefPose(); }
+inline FPoseContext::FPoseContext(FAnimInstanceProxy* P) : Ref(P->Bones.Ref) {}      // (without a pose until one is evaluated, as in the engine)
 struct FAnimationRuntime {
   static FTransform GetComponentSpaceTransformRefPose(const FReferenceSkeleton& R, int32 b) { FTransform t = R.Ref[b]; for (int32 p = R.Parents[b]; p >= 0; p = R.Parents[p]) t = t * R.Ref[p]; return t; }
   static void BlendPosesTogetherIndirect(TArrayView<const FCompactPose* const> P, TArrayView<const FBlendedCurve* const>, TArrayView<const UE::Anim::FStackAttributeContainer* const>, TArrayView<const float> W, FAnimationPoseData& O) {
-    auto& L = O.C.Pose.L; L = P[0]->L;
+    auto& L = O.C.Pose.L; L.resize(P[0]->L.size()); O.C.Pose.Parent = P[0]->Parent;
     for (size_t b = 0; b < L.size(); ++b) {
       const FQuat r = P[0]->L[b].R; double q[4] = {0, 0, 0, 0}; FVector t;
       for (int32 i = 0; i < P.Num(); ++i) { const FTransform& f = P[i]->L[b]; const double s = (f.R.X * r.X + f.R.Y * r.Y + f.R.Z * r.Z + f.R.W * r.W < 0 ? -1 : 1) * W[i]; q[0] += s * f.R.X; q[1] += s * f.R.Y; q[2] += s * f.R.Z; q[3] += s * f.R.W; t += f.T * W[i]; }
-      L[b].R = FQuat(q[0], q[1], q[2], q[3]).GetNormalized(); L[b].T = t;
+      L[b] = FTransform(FQuat(q[0], q[1], q[2], q[3]).GetNormalized(), t);
     }
   }
 };

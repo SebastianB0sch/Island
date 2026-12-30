@@ -151,13 +151,13 @@ namespace
 	};
 }
 
-int RunCoverage(UCardDatabaseSubsystem* Database, int32 Games, int32 OnlyCard)
+int RunCoverage(UCardDatabaseSubsystem* Database, int32 Games, int32 OnlyCard, int32 Share, int32 Of)
 {
 	FDealer Dealer(*Database);
-	int32 Cards = 0, Effects = 0, Missing = 0, Duels = 0, Broken = 0;
+	int32 Number = 0, Cards = 0, Effects = 0, Missing = 0, Duels = 0, Broken = 0;
 	for (auto& [CardId, Ids] : LoadActiveScripts())
 	{
-		if (!Database->FindCard(CardId) || (OnlyCard && CardId != OnlyCard)) continue;
+		if (!Database->FindCard(CardId) || (OnlyCard && CardId != OnlyCard) || Number++ % Of != Share) continue;
 		++Cards;
 		Effects += (int32)Ids.size();
 		Dealer.Study(CardId);

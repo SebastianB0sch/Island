@@ -90,7 +90,7 @@ def _terrain():
 
 
 def H(x, y):
-    return float(_terrain()[0](x, y))
+    return _terrain()[0].at(x, y)
 
 
 def _paths():
@@ -104,13 +104,31 @@ def _paths():
     return _cache["paths"]
 
 
+GAP_CELL = 16.0
+
+
+def _samples():
+    """(x, y, half width) of all paths' samples in one array."""
+    if "samples" not in _cache:
+        _cache["samples"] = np.array([(px, py, hw) for s, hw in _paths() for px, py in s]).reshape(-1, 3)
+    return _cache["samples"]
+
+
+def _nearest_somewhere(samples, cx, cy, diagonal):
+    """The samples whose edge can be the nearest one for a point of the rectangle round (cx, cy): from the centre to
+    any of its points a distance changes by half the diagonal at most, so by twice that against the best one."""
+    gap = np.hypot(samples[:, 0] - cx, samples[:, 1] - cy) - samples[:, 2]
+    return samples[gap <= gap.min(initial=1e9) + diagonal + 0.001]
+
+
 def path_gap(x, y):
     """Metres from (x, y) to the edge of the nearest path (negative on it)."""
-    best = 1e9
-    for s, hw in _paths():
-        d = float(np.min(np.hypot(s[:, 0] - x, s[:, 1] - y))) - hw
-        best = min(best, d)
-    return best
+    near, cell = _cache.setdefault("near", {}), (math.floor(x / GAP_CELL), math.floor(y / GAP_CELL))
+    if cell not in near:
+        near[cell] = _nearest_somewhere(_samples(), (cell[0] + 0.5) * GAP_CELL, (cell[1] + 0.5) * GAP_CELL,
+                                        GAP_CELL * math.sqrt(2.0)).T
+    px, py, hw = near[cell]
+    return float((np.hypot(px - x, py - y) - hw).min(initial=1e9))
 
 
 def nearest_path_point(x, y):
@@ -326,11 +344,17 @@ class Village:
         gy, gx = np.gradient(ground, cell)
         slope = np.hypot(gx, gy)
         wet = np.asarray(WW._edge_field()(WX, WY), np.float64)
+        smp = _samples()
         gap = np.full(X.shape, 1e9)
-        for smp, hw in _paths():
-            near = smp[(np.abs(smp[:, 0] - self.ox) < reach + 8.0) & (np.abs(smp[:, 1] - self.oy) < reach + 8.0)]
-            for sx, sy in near:
-                np.minimum(gap, np.hypot(WX - sx, WY - sy) - hw, out=gap)
+        smp = smp[(np.abs(smp[:, 0] - self.ox) < reach + 8.0) & (np.abs(smp[:, 1] - self.oy) < reach + 8.0)]
+        side = 24
+        for r in range(0, n, side):
+            for c in range(0, n, side):
+                part = np.s_[r:r + side, c:c + side]
+                x, y = WX[part], WY[part]
+                for sx, sy, hw in _nearest_somewhere(smp, (x[0, 0] + x[-1, -1]) / 2.0, (y[0, 0] + y[-1, -1]) / 2.0,
+                                                     math.hypot(x[-1, -1] - x[0, 0], y[-1, -1] - y[0, 0])):
+                    np.minimum(gap[part], np.hypot(x - sx, y - sy) - hw, out=gap[part])
         blocked = (wet < 1.2) | (ground < 0.7) | (slope > 0.5)
         for i, (tx, ty, tr) in enumerate(self.taken):
             if i not in self.loose:
@@ -366,23 +390,31 @@ class Village:
         def idx(x, y):
             return int(round((y + reach) / cell)), int(round((x + reach) / cell))
 
+        rough = (blocked | (slope > 0.4)).tolist()
+
         def clear(p, q):
             d = math.hypot(q[0] - p[0], q[1] - p[1])
             for k in range(1, int(d / 0.2) + 1):
                 t = k * 0.2 / d
                 r, c = idx(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-                if blocked[r, c] or slope[r, c] > 0.4:
+                if rough[r][c]:
                     return False
             return True
 
-        nbrs = [(dr_, dc_, math.hypot(dr_, dc_) * cell) for dr_ in (-1, 0, 1) for dc_ in (-1, 0, 1) if (dr_, dc_) != (0, 0)]
+        # the search runs on plain lists, cell (row, column) = row * n + column: numpy hands out single numbers slowly
+        nbrs = [(dr_ * n + dc_, dr_ * n, dc_, math.hypot(dr_, dc_) * cell * 0.5)
+                for dr_ in (-1, 0, 1) for dc_ in (-1, 0, 1) if (dr_, dc_) != (0, 0)]
+        shut = blocked.copy()
+        shut[:2] = shut[n - 2:] = shut[:, :2] = shut[:, n - 2:] = True
+        shut, walls, cost = shut.ravel().tolist(), blocked.ravel().tolist(), step_cost.ravel().tolist()
         mesh = self.a.mesh(f"{self.prefix}_Paths_NoCol")
         order = sorted(self.doors, key=lambda d_: (not d_.get("paved"), float(gap[idx(*d_["end"])])))
         for dr in order:
             paved = bool(dr.get("paved"))
             width = dr.get("width", self.FOOT_W)
-            target = on_road if paved else goal
-            start = idx(*dr["end"])
+            target = (on_road if paved else goal).ravel().tolist()
+            row, col = idx(*dr["end"])
+            start = row * n + col
             dist = {start: 0.0}
             prev = {}
             heap = [(0.0, start)]
@@ -396,24 +428,25 @@ class Village:
                     break
                 if c0 > 160.0:
                     break
-                for dr_, dc_, ln in nbrs:
-                    r, c = cur[0] + dr_, cur[1] + dc_
-                    if not (2 <= r < n - 2 and 2 <= c < n - 2) or blocked[r, c]:
+                here = cost[cur]
+                for off, down, side, half in nbrs:
+                    to = cur + off
+                    if shut[to]:
                         continue
-                    if dr_ and dc_ and (blocked[cur[0] + dr_, cur[1]] or blocked[cur[0], cur[1] + dc_]):
+                    if down and side and (walls[cur + down] or walls[cur + side]):
                         continue                                     # no squeezing through between two corners
-                    nc_ = c0 + ln * 0.5 * (step_cost[cur] + step_cost[r, c])
-                    if nc_ < dist.get((r, c), 1e18):
-                        dist[(r, c)] = nc_
-                        prev[(r, c)] = cur
-                        heapq.heappush(heap, (nc_, (r, c)))
+                    nc_ = c0 + half * (here + cost[to])
+                    if nc_ < dist.get(to, 1e18):
+                        dist[to] = nc_
+                        prev[to] = cur
+                        heapq.heappush(heap, (nc_, to))
             if found is None:
                 self.log.append(f"no way from the door of {dr['name']} to a path")
                 continue
             cells = [found]
             while cells[-1] in prev:
                 cells.append(prev[cells[-1]])
-            way = [(float(ax[c]), float(ax[r])) for r, c in reversed(cells)]
+            way = [(float(ax[at % n]), float(ax[at // n])) for at in reversed(cells)]
             # pull the way straight where nothing is in between, then round its corners
             pulled, i = [way[0]], 0
             while i < len(way) - 1:

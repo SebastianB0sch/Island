@@ -9,6 +9,7 @@ half-way through getting on. cxx.py finds the compiler; without one the tests ar
 """
 
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -30,8 +31,7 @@ class RiderIKTests(unittest.TestCase):
     def test_solver_compiles_and_poses_the_rider(self):
         with tempfile.TemporaryDirectory() as tmp:
             inc = os.path.join(tmp, "rider_extract.inc")
-            subprocess.run([sys.executable, str(HERE / "rider" / "extract.py"), str(HEADER), str(SOURCE), inc],
-                           check=True, capture_output=True, text=True)
+            runpy.run_path(str(HERE / "rider" / "extract.py"))["main"](HEADER, SOURCE, inc)
             exe = os.path.join(tmp, "test_rider")
             build = cxx.build(HERE / "rider" / "test_rider.cpp", exe, [tmp, HERE / "springs"], cxx.STRICT)
             self.assertEqual(build.returncode, 0, build.stderr)
@@ -41,9 +41,9 @@ class RiderIKTests(unittest.TestCase):
 
     def test_posture_through_a_ride(self):
         with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([sys.executable, str(HERE / "rider" / "style.py"), str(MODULE / "Public" / "DAMotorcycleComponent.h"),
-                            str(MODULE / "Private" / "DAMotorcycleComponent.cpp"), os.path.join(tmp, "style_extract.inc")],
-                           check=True, capture_output=True, text=True)
+            runpy.run_path(str(HERE / "rider" / "style.py"))["main"](
+                MODULE / "Public" / "DAMotorcycleComponent.h", MODULE / "Private" / "DAMotorcycleComponent.cpp",
+                os.path.join(tmp, "style_extract.inc"))
             Path(tmp, "CoreMinimal.h").write_text('#pragma once\n#include "ue_mock.h"\n', encoding="utf-8")
             exe = os.path.join(tmp, "test_style")
             build = cxx.build(HERE / "rider" / "test_style.cpp", exe, [tmp, HERE / "springs", MODULE / "Public"],

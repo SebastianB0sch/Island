@@ -8,6 +8,7 @@ finds the compiler; without one the test is skipped and says so.
 """
 
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -29,8 +30,7 @@ class LivingMotionTests(unittest.TestCase):
     def test_body_ik_and_state_machines(self):
         with tempfile.TemporaryDirectory() as tmp:
             inc = os.path.join(tmp, "body_extract.inc")
-            subprocess.run([sys.executable, str(HERE / "living" / "extract.py"), str(HEADER), str(SOURCE), inc],
-                           check=True, capture_output=True, text=True)
+            runpy.run_path(str(HERE / "living" / "extract.py"))["main"](HEADER, SOURCE, inc)
             exe = os.path.join(tmp, "test_living")
             build = cxx.build(HERE / "living" / "test_living.cpp", exe,
                               [tmp, HERE / "living", HERE / "springs", MODULE / "Public"], cxx.STRICT)

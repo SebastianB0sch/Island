@@ -9,6 +9,7 @@ finds the compiler; without one the test is skipped and says so.
 """
 
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -28,8 +29,7 @@ class HairSpringSolverTests(unittest.TestCase):
     def test_solver_compiles_and_behaves(self):
         with tempfile.TemporaryDirectory() as tmp:
             inc = os.path.join(tmp, "solver_extract.inc")
-            subprocess.run([sys.executable, str(HERE / "extract.py"), str(SOURCE), inc], check=True,
-                           capture_output=True, text=True)
+            runpy.run_path(str(HERE / "extract.py"))["main"](SOURCE, inc)
             exe = os.path.join(tmp, "test_springs")
             build = cxx.build(HERE / "test_springs.cpp", exe, [tmp, HERE], cxx.STRICT)
             self.assertEqual(build.returncode, 0, build.stderr)

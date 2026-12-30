@@ -202,14 +202,13 @@ template <class P> struct FCSPose {
   static void ConvertComponentPosesToLocalPoses(FCSPose&& In, P& Out) {
     const std::vector<char> Had = In.Done;
     const int32 N = (int32)In.Pose.L.size();
-    P Local = In.Pose;
+    Out = In.Pose;
     for (int32 b = 0; b < N; ++b) {
       if (b >= (int32)Had.size() || !Had[b] || In.Parent[b] < 0) continue;
       const FTransform Up = In.GetComponentSpaceTransform(FCompactPoseBoneIndex(In.Parent[b])), C = In.Pose.L[b];
-      Local.L[b].R = (Up.R.Inverse() * C.R).GetNormalized();
-      Local.L[b].T = Up.InverseTransformPosition(C.T);
+      Out.L[b].R = (Up.R.Inverse() * C.R).GetNormalized();
+      Out.L[b].T = Up.InverseTransformPosition(C.T);
     }
-    Out = Local;
   }
 };
 struct FReferenceSkeleton {

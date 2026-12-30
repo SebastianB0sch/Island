@@ -14,6 +14,7 @@ groups.  Pure Python, no Unreal or Blender.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import os
@@ -73,6 +74,13 @@ class Banks:
             for x, y, z, half in river["points"]:
                 self.cells.setdefault((int(x // self.CELL), int(y // self.CELL)), []).append((x, y, z, half))
         self.reach = 1 + int((max((p[3] for c in self.cells.values() for p in c), default=0.0) + BANK_REACH) // self.CELL)
+        # cell -> every river point within reach of it: most of the island is in none, and is asked about most
+        self.around: dict[tuple, list] = {}
+        span = range(-self.reach, self.reach + 1)
+        for (i, j), points in sorted(self.cells.items()):
+            for di in span:
+                for dj in span:
+                    self.around.setdefault((i + di, j + dj), []).extend(points)
 
     @classmethod
     def load(cls, root: str | None = None) -> "Banks":
@@ -92,48 +100,59 @@ class Banks:
 
     def __contains__(self, item) -> bool:
         x, y, z = item[:3]
-        if self.lake:
-            cx, cy, rx, ry, rot, level = self.lake
+        if self.lake and 0.0 <= z - self.lake[5] < BANK_RISE:
+            cx, cy, rx, ry, rot, _level = self.lake
             a = math.radians(rot)
             dx, dy = x - cx, -y - cy                    # the layout's Y points south
             q = math.hypot((dx * math.cos(a) + dy * math.sin(a)) / rx, (-dx * math.sin(a) + dy * math.cos(a)) / ry)
             # the shoreline wanders by a few per cent of the radius; the height tells the bank from the bed
-            if 0.9 < q < 1.12 and 0.0 <= z - level < BANK_RISE:
+            if 0.9 < q < 1.12:
                 return True
+        points = self.around.get((int(x // self.CELL), int(y // self.CELL)))
+        if points is None:
+            return False
         near, best = None, math.inf
-        gx, gy = int(x // self.CELL), int(y // self.CELL)
-        for i in range(gx - self.reach, gx + self.reach + 1):
-            for j in range(gy - self.reach, gy + self.reach + 1):
-                for p in self.cells.get((i, j), ()):
-                    d = math.hypot(p[0] - x, p[1] - y)
-                    if d < best:
-                        near, best = p, d
-        return near is not None and best - near[3] < BANK_REACH and 0.0 <= z - near[2] < BANK_RISE
+        for p in points:
+            d = math.hypot(p[0] - x, p[1] - y)
+            if d < best:
+                near, best = p, d
+        return best - near[3] < BANK_REACH and 0.0 <= z - near[2] < BANK_RISE
 
 
-def _fits(use: Use, item, banks) -> bool:
-    if use.where == "coast":
-        return item[2] < COAST_Z
-    if use.where == "inland":
-        return item[2] >= COAST_Z
-    if use.where == "bank":
-        return item in banks
-    return True
+class _Deal:
+    """The draw for one native mesh. Which variants fit depends on two questions only - on the beach? on a bank? - so
+    the four answers are kept instead of being worked out for every blade of grass."""
+
+    def __init__(self, native: str, uses, banks=()):
+        self.native, self.banks = native, banks
+        self.by_bank = any(u.where == "bank" for u in uses)
+        self.fitting = []                               # by 2 * on the beach + on a bank
+        for coast in (False, True):
+            for bank in (False, True):
+                fits = {"": True, "coast": coast, "inland": not coast, "bank": bank}
+                some = [u for u in uses if fits.get(u.where, True)] or list(uses)
+                self.fitting.append(([(u.weight, u) for u in some], sum(u.weight for u in some)))
+
+    def __call__(self, item) -> Use:
+        steps, total = self.fitting[2 * (item[2] < COAST_Z) + (self.by_bank and item in self.banks)]
+        at = _draw(self.native, item[0], item[1]) * total
+        for weight, use in steps:
+            at -= weight
+            if at < 0.0:
+                break
+        return use
+
+
+_deal = functools.lru_cache(maxsize=64)(_Deal)
 
 
 def choose(native: str, uses, item, banks=()) -> Use:
     """The variant for one plant or stone: always the same one for the same spot."""
-    fitting = [u for u in uses if _fits(u, item, banks)] or list(uses)
-    at = _draw(native, item[0], item[1]) * sum(u.weight for u in fitting)
-    for use in fitting:
-        at -= use.weight
-        if at < 0.0:
-            return use
-    return fitting[-1]
+    return _deal(native, tuple(uses), banks)(item)
 
 
 def _place(item, scale: float, z: float) -> list:
-    return [item[0], item[1], round(z, 1), item[3], round(scale, 3)] + list(item[5:7])
+    return [item[0], item[1], round(z, 1), item[3], round(scale, 3), *item[5:7]]
 
 
 def translate(groups: dict, assets: dict, replace: dict, categories: dict, have=None, banks=None) -> tuple[dict, dict]:
@@ -149,7 +168,7 @@ def translate(groups: dict, assets: dict, replace: dict, categories: dict, have=
     if banks is None:
         banks = Banks()
 
-    def output(name: str, key: str, group: dict, spec: dict) -> dict:
+    def output(name: str, key: str, group: dict, spec: dict) -> list:
         meta = categories[spec["category"]]
         flags = (bool(group.get("collision", meta["collision"])),
                  tuple(int(v) for v in group.get("cull", meta["cull"])),
@@ -165,7 +184,7 @@ def translate(groups: dict, assets: dict, replace: dict, categories: dict, have=
             if assets[name].get("rot"):
                 found["rot"] = [float(v) for v in assets[name]["rot"]]
             by_flags[(name,) + flags] = out[out_key] = found
-        return found
+        return found["items"]
 
     for key, group in sorted(groups.items()):
         native = native_name(key, group)
@@ -178,17 +197,24 @@ def translate(groups: dict, assets: dict, replace: dict, categories: dict, have=
         if not any(not u.where for u in uses):
             continue
         counts: dict[str, int] = {}
+        deal = _Deal(native, uses, banks)
+        target, sink = float(spec["target"]), spec.get("sink", 0.0)
+        into: dict[str, list] = {}                      # a mesh's items; its group is made when the first one falls to it
         for item in items:
-            use = choose(native, uses, item, banks)
-            asset, size = assets[use.mesh], float(item[4])
-            scale = float(spec["target"]) * use.size * size / asset["height"]
-            z = float(item[2]) - (asset["ground"] * scale + spec.get("sink", 0.0) * size) * 100.0
-            output(use.mesh, key, group, spec)["items"].append(_place(item, scale, z))
-            counts[use.mesh] = counts.get(use.mesh, 0) + 1
+            use = deal(item)
+            mesh, size = use.mesh, float(item[4])
+            asset = assets[mesh]
+            scale = target * use.size * size / asset["height"]
+            z = float(item[2]) - (asset["ground"] * scale + sink * size) * 100.0
+            if mesh not in into:
+                into[mesh] = output(mesh, key, group, spec)
+            into[mesh].append(_place(item, scale, z))
+            counts[mesh] = counts.get(mesh, 0) + 1
             if use.under and (have is None or use.under in have):
                 low = assets[use.under]
                 scale = use.under_height * size / low["height"]
-                output(use.under, key, group, spec)["items"].append(
-                    _place(item, scale, float(item[2]) - low["ground"] * scale * 100.0))
+                if use.under not in into:
+                    into[use.under] = output(use.under, key, group, spec)
+                into[use.under].append(_place(item, scale, float(item[2]) - low["ground"] * scale * 100.0))
         stats[key] = dict(target=spec["target"], count=len(items), variants=counts)
     return out, stats

@@ -6,6 +6,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "GenericPlatform/GenericPlatformFile.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -525,10 +526,26 @@ namespace
 	{
 		return Zone == TEXT("self_graveyard") || Zone == TEXT("opponent_graveyard");
 	}
+
+	/** Changes when a script is added, removed or saved.  Only the editor looks: the files of a packaged game never change. */
+	uint32 ScriptFolderStamp(const FString& Directory)
+	{
+		uint32 Stamp = 0;
+		if (GIsEditor)
+		{
+			IFileManager::Get().IterateDirectoryStat(*Directory, [&Stamp](const TCHAR* Name, const FFileStatData& File)
+			{
+				Stamp += HashCombine(GetTypeHash(FString(Name)), GetTypeHash(File.ModificationTime.GetTicks() ^ File.FileSize));
+				return true;
+			});
+		}
+		return Stamp;
+	}
 }
 
 FDAEffectRuntime::FDAEffectRuntime(FDuelEngine* InEngine)
 	: Engine(InEngine)
+	, ScriptsByCard(MakeShared<FDEffectScriptMap>())
 {
 }
 
@@ -536,41 +553,63 @@ FDAEffectRuntime::~FDAEffectRuntime() = default;
 
 bool FDAEffectRuntime::LoadDefaultScripts(FString& OutError)
 {
+	// Reading and checking several hundred files takes long enough to be seen when a duel starts, and they are the same
+	// for every duel: the first one loads them, the others share the result, which nothing changes afterwards.
+	struct FShippedScripts
+	{
+		FString Directory;
+		uint32 Stamp = 0;
+		TSharedPtr<const FDEffectScriptMap> Scripts;
+		FString Error;
+		bool bComplete = false;
+	};
+	static FShippedScripts Shipped;
+	check(IsInGameThread());
+
 	const FString Directory = FPaths::ProjectContentDir() / TEXT("Data/Effects/scripts");
-	if (!FPaths::DirectoryExists(Directory))
+	const uint32 Stamp = ScriptFolderStamp(Directory);
+	if (!Shipped.Scripts.IsValid() || Shipped.Stamp != Stamp || Shipped.Directory != Directory)
 	{
-		OutError = FString::Printf(TEXT("Effect script directory '%s' does not exist."), *Directory);
-		return false;
-	}
-	// In a running game one bad file must only cost that one card its effect, not
-	// every scripted card in the duel.
-	TArray<FString> Files;
-	IFileManager::Get().FindFiles(Files, *(Directory / TEXT("*.json")), true, false);
-	Files.Sort();
-	OutError.Empty();
-	int32 Loaded = 0;
-	int32 Skipped = 0;
-	for (const FString& File : Files)
-	{
-		FString JsonText;
-		FString FileError;
-		if (!FFileHelper::LoadFileToString(JsonText, *(Directory / File)))
+		if (!FPaths::DirectoryExists(Directory))
 		{
-			FileError = TEXT("could not be read");
+			OutError = FString::Printf(TEXT("Effect script directory '%s' does not exist."), *Directory);
+			return false;
 		}
-		else if (LoadScriptJsonText(JsonText, FileError))
+		// In a running game one bad file must only cost that one card its effect, not
+		// every scripted card in the duel.
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(Directory / TEXT("*.json")), true, false);
+		Files.Sort();
+		const TSharedRef<FDEffectScriptMap> Loaded = MakeShared<FDEffectScriptMap>();
+		FString Errors;
+		for (const FString& File : Files)
 		{
-			++Loaded;
-			continue;
+			FString JsonText;
+			FString FileError;
+			if (!FFileHelper::LoadFileToString(JsonText, *(Directory / File)))
+			{
+				FileError = TEXT("could not be read");
+			}
+			else if (ParseScripts(JsonText, *Loaded, FileError))
+			{
+				continue;
+			}
+			Errors += FString::Printf(TEXT("%s%s: %s"), Errors.IsEmpty() ? TEXT("") : TEXT("; "), *File, *FileError);
 		}
-		++Skipped;
-		OutError += FString::Printf(TEXT("%s%s: %s"), OutError.IsEmpty() ? TEXT("") : TEXT("; "), *File, *FileError);
+		if (Loaded->Num() == 0)
+		{
+			OutError = Files.Num() > 0 ? Errors : FString::Printf(TEXT("No effect scripts found in '%s'."), *Directory);
+			return false;
+		}
+		Shipped.Directory = Directory;
+		Shipped.Stamp = Stamp;
+		Shipped.Scripts = Loaded;
+		Shipped.Error = Errors;
+		Shipped.bComplete = Errors.IsEmpty();
 	}
-	if (Loaded == 0 && Skipped == 0)
-	{
-		OutError = FString::Printf(TEXT("No effect scripts found in '%s'."), *Directory);
-	}
-	return Loaded > 0 && Skipped == 0;
+	ScriptsByCard = Shipped.Scripts.ToSharedRef();
+	OutError = Shipped.Error;
+	return Shipped.bComplete;
 }
 
 bool FDAEffectRuntime::LoadScriptsFromDirectory(const FString& Directory, FString& OutError)
@@ -584,38 +623,40 @@ bool FDAEffectRuntime::LoadScriptsFromDirectory(const FString& Directory, FStrin
 		return false;
 	}
 
-	int32 Loaded = 0;
 	// A public reload must not leave a partially loaded directory behind when a
-	// later file fails validation.  The snapshot is only a few hundred scripts.
-	const TMap<int32, TArray<FDEffectScript>> OriginalScripts = ScriptsByCard;
+	// later file fails validation, so the copy only takes over at the end.
+	const TSharedRef<FDEffectScriptMap> Extended = MakeShared<FDEffectScriptMap>(*ScriptsByCard);
 	for (const FString& File : Files)
 	{
 		FString JsonText;
 		const FString Path = Directory / File;
 		if (!FFileHelper::LoadFileToString(JsonText, *Path))
 		{
-			ScriptsByCard = OriginalScripts;
 			OutError = FString::Printf(TEXT("Could not read effect script '%s'."), *Path);
 			return false;
 		}
-		if (!LoadScriptJsonText(JsonText, OutError))
+		if (!ParseScripts(JsonText, *Extended, OutError))
 		{
-			ScriptsByCard = OriginalScripts;
 			OutError = FString::Printf(TEXT("%s: %s"), *Path, *OutError);
 			return false;
 		}
-		++Loaded;
 	}
-	if (Loaded == 0)
-	{
-		ScriptsByCard = OriginalScripts;
-		OutError = TEXT("No effect scripts were loaded.");
-		return false;
-	}
+	ScriptsByCard = Extended;
 	return true;
 }
 
 bool FDAEffectRuntime::LoadScriptJsonText(const FString& JsonText, FString& OutError)
+{
+	const TSharedRef<FDEffectScriptMap> Extended = MakeShared<FDEffectScriptMap>(*ScriptsByCard);
+	if (!ParseScripts(JsonText, *Extended, OutError))
+	{
+		return false;
+	}
+	ScriptsByCard = Extended;
+	return true;
+}
+
+bool FDAEffectRuntime::ParseScripts(const FString& JsonText, FDEffectScriptMap& InOutScripts, FString& OutError) const
 {
 	TSharedPtr<FJsonValue> RootValue;
 	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonText);
@@ -812,7 +853,7 @@ bool FDAEffectRuntime::LoadScriptJsonText(const FString& JsonText, FString& OutE
 		OutError = FString::Printf(TEXT("Card %d has an empty scripts array."), CardId);
 		return false;
 	}
-	const TArray<FDEffectScript>* ExistingScripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* ExistingScripts = InOutScripts.Find(CardId);
 	TSet<FString> NewIds;
 	for (const FDEffectScript& Script : Parsed)
 	{
@@ -828,7 +869,7 @@ bool FDAEffectRuntime::LoadScriptJsonText(const FString& JsonText, FString& OutE
 		}
 		NewIds.Add(Script.Id);
 	}
-	ScriptsByCard.FindOrAdd(CardId).Append(Parsed);
+	InOutScripts.FindOrAdd(CardId).Append(MoveTemp(Parsed));
 	return true;
 }
 
@@ -962,7 +1003,7 @@ void FDAEffectRuntime::ResetTestStats()
 int32 FDAEffectRuntime::GetLoadedScriptCount() const
 {
 	int32 Count = 0;
-	for (const TPair<int32, TArray<FDEffectScript>>& Pair : ScriptsByCard)
+	for (const TPair<int32, TArray<FDEffectScript>>& Pair : *ScriptsByCard)
 	{
 		Count += Pair.Value.Num();
 	}
@@ -971,19 +1012,19 @@ int32 FDAEffectRuntime::GetLoadedScriptCount() const
 
 int32 FDAEffectRuntime::GetScriptCount(int32 CardId) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	return Scripts ? Scripts->Num() : 0;
 }
 
 FString FDAEffectRuntime::GetScriptId(int32 CardId, int32 ScriptIndex) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	return Scripts && Scripts->IsValidIndex(ScriptIndex) ? (*Scripts)[ScriptIndex].Id : FString();
 }
 
 EDEffectTrigger FDAEffectRuntime::GetScriptTrigger(int32 CardId, int32 ScriptIndex) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	return Scripts && Scripts->IsValidIndex(ScriptIndex) ? (*Scripts)[ScriptIndex].Trigger : EDEffectTrigger::None;
 }
 
@@ -1444,7 +1485,7 @@ void FDAEffectRuntime::OnRitualSummon(FDuelCard& Card)
 void FDAEffectRuntime::PayActivationCosts(const FDuelCard& Card, bool bKeep)
 {
 	if (PaidActivations.Remove(Card.Uid) > 0 && !bKeep) return;
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Engine || Engine->bWinnerSet || !Scripts) return;
 	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::OnActivate);
 	for (const FDEffectScript& Script : *Scripts)
@@ -1861,7 +1902,7 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 			return;
 		}
 
-		const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Source.Data.Id);
+		const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Source.Data.Id);
 		if (!Scripts || NegatedUids.Contains(Source.Uid))
 		{
 			return;
@@ -1981,7 +2022,7 @@ int32 FDAEffectRuntime::DispatchEvent(const FDEffectEvent& Event)
 		// Only scripts that ask for it work from the Graveyard (Marie the Fallen One).
 		for (const FDuelCard& Card : CollectCardsInZone(TEXT("graveyard"), EDuelOwner::Player))
 		{
-			const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+			const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 			if (Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
 				{
 					return Script.Trigger == EDEffectTrigger::OnStandby
@@ -6405,7 +6446,7 @@ void FDAEffectRuntime::RecomputeContinuous()
 			for (const FDuelCard& Card : *Zone)
 			{
 				if (!Card.IsValid() || !Card.bFaceUp || Card.IsSpell()) continue;
-				const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+				const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 				bSpellEffectsNegated |= Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
 				{
 					return Script.Trigger == EDEffectTrigger::Continuous && Script.Operations.Num() > 0
@@ -6428,7 +6469,7 @@ void FDAEffectRuntime::RecomputeContinuous()
 		{
 			return;
 		}
-		const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+		const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 		if (!Scripts || (bTrapsNegated && Card.IsTrap() && !Scripts->ContainsByPredicate(NegatesTraps)))
 		{
 			return;
@@ -6747,7 +6788,7 @@ int32 FDAEffectRuntime::GetDefModifier(int32 Uid) const
 
 int32 FDAEffectRuntime::GetSpellSpeedOverride(int32 CardId) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts)
 	{
 		return 0;
@@ -6980,7 +7021,7 @@ bool FDAEffectRuntime::ShouldStayOnFieldAfterActivation(const FDuelCard& Card) c
 		return true;
 	}
 
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts)
 	{
 		return false;
@@ -7018,7 +7059,7 @@ bool FDAEffectRuntime::HasFieldStatScript(int32 CardId) const
 
 bool FDAEffectRuntime::HasContinuousStatScript(int32 CardId, EDEffectTrigger Trigger) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts)
 	{
 		return false;
@@ -7047,7 +7088,7 @@ bool FDAEffectRuntime::HasLegalEquipTarget(const FDuelCard& Card) const
 	{
 		return false;
 	}
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts)
 	{
 		return false;
@@ -7108,7 +7149,7 @@ bool FDAEffectRuntime::CanActivateScriptNow(const FDuelCard& Card, bool bNoScrip
 	{
 		return false;
 	}
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts)
 	{
 		return bNoScript;
@@ -7139,7 +7180,7 @@ bool FDAEffectRuntime::CanActivateScriptNow(const FDuelCard& Card, bool bNoScrip
 
 bool FDAEffectRuntime::HasEventTrapTrigger(int32 CardId) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts)
 	{
 		return false;
@@ -7248,7 +7289,7 @@ bool FDAEffectRuntime::RunDeferredResponse(int32 Index)
 
 bool FDAEffectRuntime::HasScriptTrigger(int32 CardId, EDEffectTrigger Trigger) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts)
 	{
 		return false;
@@ -7472,7 +7513,7 @@ void FDAEffectRuntime::ExpireLingering(EDuelOwner EndingSide, bool bBattlePhaseO
 
 bool FDAEffectRuntime::HasInherentSummon(const FDuelCard& Card) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts)
 	{
 		return false;
@@ -7505,7 +7546,7 @@ bool FDAEffectRuntime::ActivateInherentSummon(int32 CardUid, FString& OutError)
 		OutError = TEXT("there is no empty Monster Zone for the inherent summon");
 		return false;
 	}
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card->Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card->Data.Id);
 	if (!Scripts)
 	{
 		OutError = TEXT("inherent summon source has no script");
@@ -7535,7 +7576,7 @@ bool FDAEffectRuntime::ActivateInherentSummon(int32 CardUid, FString& OutError)
 
 bool FDAEffectRuntime::HasManualEffect(const FDuelCard& Card) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts)
 	{
 		return false;
@@ -7553,7 +7594,7 @@ bool FDAEffectRuntime::HasManualEffect(const FDuelCard& Card) const
 TArray<int32> FDAEffectRuntime::GetAvailableManualScripts(const FDuelCard& Card) const
 {
 	TArray<int32> Available;
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::Manual);
 	for (int32 I = 0; Scripts && I < Scripts->Num(); ++I)
 	{
@@ -7569,7 +7610,7 @@ TArray<int32> FDAEffectRuntime::GetAvailableManualScripts(const FDuelCard& Card)
 
 FString FDAEffectRuntime::GetScriptLabel(int32 CardId, int32 ScriptIndex) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts || !Scripts->IsValidIndex(ScriptIndex)) return FString();
 	const FDEffectScript& Script = (*Scripts)[ScriptIndex];
 	return Script.SourceText.IsEmpty() ? FString::Printf(TEXT("Activate %s"), *Script.Id) : Script.SourceText;
@@ -7605,7 +7646,7 @@ bool FDAEffectRuntime::ActivateManualScript(int32 CardUid, int32 ScriptIndex, FS
 	// The script may move the card while it is still being read here.
 	const FDuelCard Source = *Found;
 	const FDuelCard* Card = &Source;
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card->Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card->Data.Id);
 	if (!Scripts || !Scripts->IsValidIndex(ScriptIndex))
 	{
 		OutError = TEXT("manual effect script index is invalid");

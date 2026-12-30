@@ -172,6 +172,13 @@ class BankTests(unittest.TestCase):
         self.assertNotIn([5000.0, 400.0, 2950.0], banks)       # under water
         self.assertNotIn([5000.0, 400.0, 3040.0], fab_swap.Banks())
 
+    def test_a_river_bank_reaches_into_the_cells_around_it(self) -> None:
+        for x, y in ((990.0, 990.0), (10.0, 10.0), (-10.0, -990.0)):       # beside a corner of the lookup's 10 m cells
+            banks = fab_swap.Banks([dict(points=[[x, y, 3000.0, 300.0]])])
+            for dx, dy in ((540.0, 0.0), (-540.0, 0.0), (0.0, 540.0), (0.0, -540.0), (380.0, 380.0), (-380.0, -380.0)):
+                self.assertIn([x + dx, y + dy, 3040.0], banks)
+                self.assertNotIn([x + 1.1 * dx, y + 1.1 * dy, 3040.0], banks)
+
     def test_lake_bank_uses_the_layouts_mirrored_y(self) -> None:
         banks = fab_swap.Banks(lake=(0.0, 100000.0, 19000.0, 15000.0, 0.0, 3000.0))
         self.assertIn([19300.0, -100000.0, 3050.0], banks)

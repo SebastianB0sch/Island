@@ -375,8 +375,108 @@ def builtin_validate(instance, schema: dict, root: dict, path: str = "$") -> lis
     return errors
 
 
-def validate_json_schema(instance, schema: dict) -> list[str]:
+class _Uncompilable(Exception):
+    """The schema uses something compile_schema does not know."""
+
+
+def compile_schema(schema: dict):
+    """Return ``accepts(instance) -> bool`` with the semantics of Draft202012Validator, or None.
+
+    Nearly every script is valid, and jsonschema takes most of the run to say so. This only answers yes or no;
+    whatever it rejects goes to jsonschema for the messages. It knows the keywords our schema uses: any other one
+    gives None, so that a new keyword is checked slowly instead of ignored.
+    """
+    compiled: dict[str, object] = {}
+
+    def is_number(value) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    types = {
+        "object": lambda value: isinstance(value, dict),
+        "array": lambda value: isinstance(value, list),
+        "string": lambda value: isinstance(value, str),
+        "boolean": lambda value: isinstance(value, bool),
+        "integer": lambda value: is_number(value) and (isinstance(value, int) or value.is_integer()),
+    }
+
+    def reference(ref: str):
+        if ref not in compiled:
+            if not ref.startswith("#/") or "~" in ref or "%" in ref:
+                raise _Uncompilable(ref)
+            compiled[ref] = None  # a definition may refer to itself: it is looked up when called
+            compiled[ref] = node(_resolve_ref({"$ref": ref}, schema))
+        return lambda value: compiled[ref](value)
+
+    def keyword(key: str, arg, owner: dict):
+        """The check of one keyword, or None for an annotation."""
+        if key in ("title", "description") or (key in ("$schema", "$id", "$defs") and owner is schema):
+            return None
+        if key == "$ref":
+            return reference(arg)
+        if key == "type" and isinstance(arg, str) and arg in types:
+            return types[arg]
+        if key == "enum" and all(isinstance(item, str) for item in arg):
+            allowed = frozenset(arg)
+            return lambda value: isinstance(value, str) and value in allowed
+        if key == "const" and isinstance(arg, str):
+            return lambda value: isinstance(value, str) and value == arg
+        if key == "const" and is_number(arg):
+            return lambda value: is_number(value) and value == arg
+        if key == "minimum":
+            return lambda value: not is_number(value) or not value < arg
+        if key == "maximum":
+            return lambda value: not is_number(value) or not value > arg
+        if key == "minLength":
+            return lambda value: not isinstance(value, str) or len(value) >= arg
+        if key == "pattern":
+            search = re.compile(arg).search
+            return lambda value: not isinstance(value, str) or search(value) is not None
+        if key == "minItems":
+            return lambda value: not isinstance(value, list) or len(value) >= arg
+        if key == "items":
+            item = node(arg)
+            return lambda value: not isinstance(value, list) or all(map(item, value))
+        if key == "required":
+            return lambda value: not isinstance(value, dict) or all(name in value for name in arg)
+        if key == "properties":
+            known = {name: node(sub) for name, sub in arg.items()}
+            return lambda value: not isinstance(value, dict) or all(
+                known[name](item) for name, item in value.items() if name in known
+            )
+        if key == "additionalProperties" and arg is False:
+            names = owner.get("properties", {}).keys()
+            return lambda value: not isinstance(value, dict) or value.keys() <= names
+        if key == "oneOf":
+            options = [node(option) for option in arg]
+            return lambda value: sum(option(value) for option in options) == 1
+        raise _Uncompilable(key)
+
+    def node(sub):
+        if not isinstance(sub, dict):
+            raise _Uncompilable(sub)
+        checks = [check for key, arg in sub.items() if (check := keyword(key, arg, sub)) is not None]
+        if len(checks) == 1:
+            return checks[0]
+
+        def accepts(value) -> bool:
+            for check in checks:
+                if not check(value):
+                    return False
+            return True
+
+        return accepts
+
+    try:
+        return node(schema)
+    except _Uncompilable:
+        return None
+
+
+def validate_json_schema(instance, schema: dict, accepts=None) -> list[str]:
+    """The schema errors of ``instance``; ``accepts`` is compile_schema(schema), for whoever checks many."""
     if Draft202012Validator is not None:
+        if accepts is not None and accepts(instance):
+            return []
         validator = Draft202012Validator(schema)
         errors = sorted(validator.iter_errors(instance), key=lambda err: list(err.path))
         formatted = []
@@ -541,9 +641,10 @@ def validate_script_payload(
     cards: dict[int, dict],
     manifest: dict[int, dict],
     schema: dict,
+    accepts=None,
 ) -> None:
-    location = str(path.relative_to(data.ROOT)).replace("\\", "/")
-    for error in validate_json_schema(payload, schema):
+    location = data.relative_name(path, data.ROOT)
+    for error in validate_json_schema(payload, schema, accepts):
         report.error(location, f"schema: {error}")
 
     card_id = payload.get("card_id")
@@ -997,11 +1098,14 @@ def validate(root: Path | None = None) -> tuple[Report, dict]:
         report.error("Content/Data/Effects/schema.json", f"cannot load: {exc}")
         return report, {"fusion": {}, "ritual": {}, "scripts": 0}
 
+    accepts = None
     if Draft202012Validator is not None:
         try:
             Draft202012Validator.check_schema(schema)
         except Exception as exc:  # noqa: BLE001 - surfaced as a data error
             report.error("Content/Data/Effects/schema.json", f"invalid JSON Schema: {exc}")
+        else:
+            accepts = compile_schema(schema)
 
     if not data.MANIFEST_PATH.exists():
         report.error(
@@ -1059,7 +1163,7 @@ def validate(root: Path | None = None) -> tuple[Report, dict]:
                 )
             else:
                 seen_script_ids[script_id] = path
-        validate_script_payload(report, path, payload, card_index, manifest_by_id, schema)
+        validate_script_payload(report, path, payload, card_index, manifest_by_id, schema, accepts)
         if path.stem != str(card_id):
             report.warning(str(path), f"file name should be {card_id}.json to match card_id")
 

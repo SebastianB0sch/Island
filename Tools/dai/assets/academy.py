@@ -570,14 +570,19 @@ class Late:
     def flush(self, aset, skip=()):
         import numpy as np
         solid, wall, way = self._obstacles(aset, skip)
-        cells, placed, left_out = {}, [], {}
+        cells, placed, left_out = {(): (solid, wall, way)}, [], {}
 
         def near(x, y, z):
-            k = (int(x // 5), int(y // 5), int(z // 4))
-            if k not in cells:
-                lo, hi = np.array(k) * (5.0, 5.0, 4.0) - (4.5, 4.5, 2.0), (np.array(k) + 1) * (5.0, 5.0, 4.0) + (4.5, 4.5, 4.0)
-                cells[k] = [B[((B[:, :3] < hi) & (B[:, 3:] > lo)).all(axis=1)] for B in (solid, wall, way)]
-            return cells[k]
+            """What reaches into the cell round a point; cut down axis by axis (a storey, a strip of it, the cell), so
+            that only the storeys go through everything in the building."""
+            k, at = (int(z // 4), int(y // 5), int(x // 5)), ()
+            for i, size, below, above in ((2, 4.0, 2.0, 4.0), (1, 5.0, 4.5, 4.5), (0, 5.0, 4.5, 4.5)):
+                n, whole = k[len(at)], cells[at]
+                at += (n,)
+                if at not in cells:
+                    lo, hi = n * size - below, (n + 1) * size + above
+                    cells[at] = [B[(B[:, i] < hi) & (B[:, i + 3] > lo)] for B in whole]
+            return cells[at]
 
         def hits(B, lo, hi):
             return len(B) and bool(((B[:, :3] < hi) & (B[:, 3:] > lo)).all(axis=1).any())
@@ -796,19 +801,10 @@ class Ctx:
         if len(xs) and len(ys):
             L = np.array([(x_, y_) for x_ in xs for y_ in ys])
             W = np.array([self.F.p(x_, y_) for x_, y_ in L])
-            free = np.ones(len(W), bool)
-            for k in range(0, len(B), 4000):
-                bb = B[k:k + 4000]
-                dx = np.maximum(np.maximum(bb[None, :, 0] - W[:, None, 0], W[:, None, 0] - bb[None, :, 2]), 0.0)
-                dy = np.maximum(np.maximum(bb[None, :, 1] - W[:, None, 1], W[:, None, 1] - bb[None, :, 3]), 0.0)
-                free &= ~((dx * dx + dy * dy) < r * r).any(axis=1)
-            roomy = np.ones(len(W), bool)        # ... preferably with room to stroll (wander) round it
-            rr2 = (r + max(0.6, wander)) ** 2
-            for k in range(0, len(B), 4000):
-                bb = B[k:k + 4000]
-                dx = np.maximum(np.maximum(bb[None, :, 0] - W[:, None, 0], W[:, None, 0] - bb[None, :, 2]), 0.0)
-                dy = np.maximum(np.maximum(bb[None, :, 1] - W[:, None, 1], W[:, None, 1] - bb[None, :, 3]), 0.0)
-                roomy &= ~((dx * dx + dy * dy) < rr2).any(axis=1)
+            stroll = r + max(0.6, wander)
+            gap2 = _gap2(W, np.unique(B, axis=0), stroll)
+            free = gap2 >= r * r
+            roomy = gap2 >= stroll ** 2          # ... preferably with room to stroll (wander) round it
             pick = free & roomy if (free & roomy).any() else free
             if pick.any():
                 dd = ((L[:, 0] - pref[0]) ** 2 + (L[:, 1] - pref[1]) ** 2)
@@ -2563,6 +2559,24 @@ def build_academy():
     _split_translucent(inc, aset.mesh("Academy_Glass_NoCol"))
     _settle_npcs(aset)
     return aset
+
+
+def _gap2(W, B, reach):
+    """Squared distance from each point of W (a grid, on the axes) to the nearest of the boxes B (x0, y0, x1, y1);
+    beyond `reach` it may be given as infinite."""
+    import numpy as np
+    xs, ix = np.unique(W[:, 0], return_inverse=True)
+    ys, iy = np.unique(W[:, 1], return_inverse=True)
+    out = np.full((len(xs), len(ys)), np.inf)
+    ends = [np.searchsorted(at, B[:, c] + d).tolist() for at, c, d in
+            ((xs, 0, -reach - 1e-6), (xs, 2, reach + 1e-6), (ys, 1, -reach - 1e-6), (ys, 3, reach + 1e-6))]
+    for (x0, y0, x1, y1), i, j, k, m in zip(B.tolist(), *ends):      # (each box only meets the points it can reach)
+        if i < j and k < m:
+            x, y, part = xs[i:j], ys[k:m], out[i:j, k:m]
+            dx = np.maximum(np.maximum(x0 - x, x - x1), 0.0)
+            dy = np.maximum(np.maximum(y0 - y, y - y1), 0.0)
+            np.minimum(part, (dx * dx)[:, None] + dy * dy, out=part)
+    return out[ix, iy]
 
 
 def _settle_npcs(aset, r=0.4, reach=2.5, log=None):

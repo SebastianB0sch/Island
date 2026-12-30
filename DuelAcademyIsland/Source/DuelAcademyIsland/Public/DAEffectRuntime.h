@@ -122,6 +122,9 @@ struct FDEffectScript
 	bool IsValid() const { return CardId > 0 && !Id.IsEmpty() && Operations.Num() > 0; }
 };
 
+/** Card id -> its scripts. */
+using FDEffectScriptMap = TMap<int32, TArray<FDEffectScript>>;
+
 /**
  * Runtime state and script execution.  The engine owns one instance; A09/A10
  * can inspect it through FDuelEngine::GetEffectRuntime().
@@ -137,9 +140,9 @@ public:
 	bool LoadScriptJsonText(const FString& JsonText, FString& OutError);
 	void ResetForNewDuel();
 
-	int32 GetLoadedCardCount() const { return ScriptsByCard.Num(); }
+	int32 GetLoadedCardCount() const { return ScriptsByCard->Num(); }
 	int32 GetLoadedScriptCount() const;
-	bool HasScript(int32 CardId) const { return ScriptsByCard.Contains(CardId); }
+	bool HasScript(int32 CardId) const { return ScriptsByCard->Contains(CardId); }
 	int32 GetScriptCount(int32 CardId) const;
 	FString GetScriptId(int32 CardId, int32 ScriptIndex) const;
 	EDEffectTrigger GetScriptTrigger(int32 CardId, int32 ScriptIndex) const;
@@ -428,7 +431,8 @@ private:
 	};
 
 	FDuelEngine* Engine = nullptr;
-	TMap<int32, TArray<FDEffectScript>> ScriptsByCard;
+	/** Usually the shipped scripts, which all duels share; loading others into this duel replaces it by a copy. */
+	TSharedRef<const FDEffectScriptMap> ScriptsByCard;
 	TMap<int32, TMap<FString, int32>> Counters;
 	/** What a card held when it left the field. */
 	TMap<int32, TMap<FString, int32>> DepartedCounters;
@@ -579,6 +583,8 @@ private:
 	int32 FailedScripts = 0;
 	TSet<FString> ExecutedScriptIds;
 
+	/** Checks one card's script file and adds it to InOutScripts, which stays as it was when the file is refused. */
+	bool ParseScripts(const FString& JsonText, FDEffectScriptMap& InOutScripts, FString& OutError) const;
 	FString ScriptKey(int32 SourceUid, const FDEffectScript& Script) const;
 	int32 FireEventInternal(const FDEffectEvent& Event, bool bRequireGraveyardDestination);
 	int32 DispatchEvent(const FDEffectEvent& Event);

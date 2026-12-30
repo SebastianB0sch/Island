@@ -153,7 +153,7 @@ class MeshBuilder:
             self._stack.pop()
 
     def _add_vert(self, p):
-        self.verts.append(self.matrix @ _v(p))
+        self.verts.append(self._stack[-1] @ (Vector(p) if len(p) == 3 else _v(p)))
         return len(self.verts) - 1
 
     # ------------------------------------------------------------------ low level
@@ -161,8 +161,9 @@ class MeshBuilder:
         """Add a single n-gon from local points (counter-clockwise seen from the front)."""
         if flip:
             pts = list(reversed(pts))
-        idx = [self._add_vert(p) for p in pts]
-        self.faces.append(tuple(idx))
+        m, first = self._stack[-1], len(self.verts)
+        self.verts.extend([m @ (Vector(p) if len(p) == 3 else _v(p)) for p in pts])
+        self.faces.append(tuple(range(first, len(self.verts))))
         self.face_mats.append(mat)
         self.face_smooth.append(smooth)
 

@@ -9,6 +9,8 @@ are lit as one soft volume, not as their small-scale geometry).
 Parts are built by lofting rings (loft), stitched into one skinned Blender mesh by assemble().
 """
 
+import itertools
+
 import numpy as np
 
 from .. import skeleton as S
@@ -239,19 +241,24 @@ def solidify(part, thickness):
 
 def vertex_normals(v, faces):
     """Area-weighted normals shared by coincident positions (parts keep UV seams as split vertices)."""
-    n = np.zeros_like(v)
-    for f in faces:
-        p = v[list(f)]
-        fn = np.zeros(3)
-        for i in range(1, len(f) - 1):
-            fn += np.cross(p[i] - p[0], p[i + 1] - p[0])
-        n[list(f)] += fn
+    size = np.array([len(f) for f in faces], np.int64)
+    corner = np.fromiter(itertools.chain.from_iterable(faces), np.int64, int(size.sum()))
+    first = np.concatenate([[0], np.cumsum(size)[:-1]]).astype(np.int64)
+    fn = np.zeros((len(size), 3))
+    for i in range(1, int(size.max(initial=0)) - 1):                      # a fan of triangles round the first corner
+        k = np.flatnonzero(size > i + 1)
+        p = v[corner[first[k]]]
+        fn[k] += np.cross(v[corner[first[k] + i]] - p, v[corner[first[k] + i + 1]] - p)
+    # (a face that names a vertex twice still counts once there)
+    face = np.repeat(np.arange(len(size)), size)
+    _, once = np.unique(face * max(len(v), 1) + corner, return_index=True)
+    once.sort()
+    corner, face = corner[once], face[once]
+    n = np.stack([np.bincount(corner, fn[face, c], len(v)) for c in range(3)], axis=1)
     key = np.round(v / 2e-5).astype(np.int64)
     _, inv = np.unique(key, axis=0, return_inverse=True)
     inv = inv.ravel()
-    acc = np.zeros((inv.max() + 1, 3))
-    np.add.at(acc, inv, n)
-    n = acc[inv]
+    n = np.stack([np.bincount(inv, n[:, c]) for c in range(3)], axis=1)[inv]
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 

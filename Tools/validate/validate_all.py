@@ -182,6 +182,7 @@ class Report:
     files_read: list[str] = field(default_factory=list)
     json_errors: list[str] = field(default_factory=list)
     schema_errors: int = 0
+    rel_names: dict[str, str] = field(default_factory=dict, repr=False)  # rel_path's answers
 
     def add(
         self,
@@ -329,10 +330,16 @@ class Context:
 
 
 def rel_path(report: Report, path: Path) -> str:
-    try:
-        return path.resolve().relative_to(report.root.resolve()).as_posix()
-    except ValueError:
-        return path.as_posix()
+    """The name of ``path`` in a report. Resolved once a run: the same few files are named thousands of times."""
+    key = str(path)
+    name = report.rel_names.get(key)
+    if name is None:
+        try:
+            name = path.resolve().relative_to(report.root.resolve()).as_posix()
+        except ValueError:
+            name = path.as_posix()
+        report.rel_names[key] = name
+    return name
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict:
