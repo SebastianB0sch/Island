@@ -1,15 +1,15 @@
 """Find a C++ compiler for the tests that build parts of the module outside the engine, and a Python with bpy.
 
 clang++ and g++ are taken from PATH. On Windows neither usually is, but the module itself cannot be built without
-Visual Studio, so its cl.exe is there: vswhere names the installation and vcvars64.bat the environment. The tests that
-read the exported takes back need bpy: this Python if it has the module, else an installed Blender in the background.
+Visual Studio, so its cl.exe is there: vswhere names the installation and vcvars64.bat the environment. Some tests
+need Blender's bpy: this Python if it has the module, else an installed Blender in the background.
 
 A build is kept in Tools/.cache/tests (DAI_TEST_CACHE moves it, DAI_TEST_CACHE=off disables it) and reused while the
 compiler, the flags, the source and every header it read have the same content: an unchanged test costs its run, not
 its compile.
 
 A test that cannot run says so on stderr as well as in the skip (announce): a skipped check reads like a pass in the
-summary line, and these are the only automatic checks on foot sliding.
+summary line.
 """
 
 import functools
@@ -175,10 +175,10 @@ def build(source, exe, includes, flags=(), opt="O1"):
     return _msvc_build(source, exe, includes)
 
 
-def build_library(source, includes=(), opt="O3", also=()):
+def build_library(source, includes=(), opt="O3", also=(), flags=()):
     """Compile one file to a shared library and return its path, for ctypes. It is loaded from where it is cached, or,
     with the cache off, from a directory that is left to the system's temporary files. also: files besides the headers
-    next to it that it includes. Raises RuntimeError with the compiler's messages, or when there is no compiler."""
+    next to it that it includes. flags: more options for clang and gcc. Raises RuntimeError with the compiler's messages, or when there is no compiler."""
     if compiler() is None:
         raise RuntimeError(NO_COMPILER)
     source = Path(source)
@@ -186,7 +186,7 @@ def build_library(source, includes=(), opt="O3", also=()):
     headers = [p for r in roots for p in sorted(r.glob("*.h"))]
     store = cache_dir("lib") or Path(tempfile.mkdtemp(prefix="dai-lib-"))
     c = compiler()
-    key = digest(toolchain(c) if c != "cl" else _msvc()["DA_CL"], opt, source, *headers, *also)[:24]
+    key = digest(toolchain(c) if c != "cl" else _msvc()["DA_CL"], opt, *flags, source, *headers, *also)[:24]
     lib = store / f"{source.stem}-{key}{'.dll' if os.name == 'nt' else '.so'}"
     if not lib.exists():
         with tempfile.TemporaryDirectory() as tmp:
@@ -194,7 +194,7 @@ def build_library(source, includes=(), opt="O3", also=()):
             if c == "cl":
                 run = _msvc_build(source, made, includes, library=True)
             else:
-                cmd = [c, "-std=c++20", f"-{opt}", "-shared", *([] if os.name == "nt" else ["-fPIC", "-pthread"])]
+                cmd = [c, "-std=c++20", f"-{opt}", *flags, "-shared", *([] if os.name == "nt" else ["-fPIC", "-pthread"])]
                 for i in includes:
                     cmd += ["-I", str(i)]
                 run = subprocess.run([*cmd, str(source), "-o", made], capture_output=True, text=True)

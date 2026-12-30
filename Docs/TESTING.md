@@ -53,7 +53,7 @@ so, accept it with a reason:
 |---|---|
 | findings (most suites) | `python Tools/worldtest/findings.py --accept placement "why it may stay"` |
 | reference pictures | `python Tools/worldtest/golden.py --accept` |
-| cost per view | `python Tools/worldtest/budget.py --accept` |
+| cost per view | `python Tools/worldtest/budget.py --accept "why"` |
 
 The accepted findings are in `Tools/worldtest/accepted/*.json`. Those whose reason begins with `Known defect:` are real
 faults of the island that wait for repair: a repaired one makes the suite ask for its entry to be removed.
