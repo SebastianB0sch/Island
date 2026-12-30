@@ -111,10 +111,12 @@ def main():
     close = F.settle_skin(tube("near", "M_VRoid_Skin", 0.0535, arm, still), tube("sleeve", "M_close_Cloth", 0.054, arm, still),
                           arm, lambda *a: None)
     coarse = tube("coarse", "M_VRoid_Skin", 0.050, arm, still, rings=3)
-    waist = tube("waist", "M_waist_Cloth", lambda z: 0.054 - 0.012 * max(0.0, 1.0 - abs(abs(z - 0.5) - 0.25) / 0.15), arm, still)
+    coarse_faces = len(coarse.data.polygons)
+    waist = tube("waist", "M_waist_Cloth", lambda z: 0.054 - 0.012 * max(0.0, 1.0 - abs(z - 0.25) / 0.15), arm, still)
     arm.pose.bones["upper"].rotation_mode = "QUATERNION"
     arm.pose.bones["upper"].rotation_quaternion = (0.9, 0.4, 0.0, 0.0)
     between = F.settle_skin(coarse, waist, arm, lambda *a: None)
+    left_faces = len(coarse.data.polygons)
     turned = max(abs(a - b) for row, one in zip(arm.pose.bones["upper"].matrix_basis, np.eye(4)) for a, b in zip(row, one))
     F.drop_hidden = drop
     coarse = tube("coarse2", "M_VRoid_Skin", 0.050, arm, still, rings=3)
@@ -127,7 +129,7 @@ def main():
     walls = [lining(body, 0.054, arm, False), lining(body, 0.053, arm, True), lining(body, 0.049, arm, False)]
     far = np.abs(before[:, 2] - 0.5) > 0.35
     print("FIT " + json.dumps(dict(
-        close=close, between=between, turned=float(turned), report=report, walls=walls, faces=faces, gone=gone, kept=kept, lined=lined, first=first, left=left, again=again[0], weights=[float(W.sum(1).min()), float(W.sum(1).max())],
+        close=close, between=between, cut=coarse_faces - left_faces, left_faces=left_faces, turned=float(turned), report=report, walls=walls, faces=faces, gone=gone, kept=kept, lined=lined, first=first, left=left, again=again[0], weights=[float(W.sum(1).min()), float(W.sum(1).max())],
         moved=float(np.linalg.norm(after - before, axis=1).max()), moved_far=float(np.linalg.norm((after - before)[far], axis=1).max()),
         layers={m: F._layer_of(m) for m in ("M_test_Cloth", "M_test_JacketTint", "M_Anime_OutlineSkin", "M_Anime_Outline")},
         above=[F.LAYER["Cloth"] > F.LAYER[b] for b in F.BARE],

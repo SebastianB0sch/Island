@@ -55,6 +55,9 @@ class CastFit(unittest.TestCase):
         self.assertGreater(self.r["close"][0], 100)
         self.assertLessEqual(self.r["close"][1], self.r["close"][0] // 10)
         self.assertGreater(self.r["between"][0], 20)
+        self.assertEqual(self.r["between"][1], 0, "a face that is through between corners that never are has to go")
+        self.assertGreater(self.r["cut"], 0)
+        self.assertGreater(self.r["left_faces"], 0, "only those faces")
         self.assertGreater(self.r["report"]["poke"].get("skin>Cloth", 0), 20)
         self.assertGreater(self.r["report"]["depth"], 2.0)
 

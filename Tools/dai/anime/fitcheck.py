@@ -714,6 +714,7 @@ def settle_skin(body, cloth, arm, log=print, line=0.0022, rounds=8, tuck=0.003, 
     then breaks through its covering cloth in some frame of any take, at a corner or in between, get the bone weights of
     the cloth over them and go `tuck` under it; covered neighbours follow `ring` of the way, skin in view never moves.
     The ink line that models.add_outline draws `line` above the skin afterwards is held under the cloth as well.
+    A face that still cuts through while all its corners lie under the cloth in every frame goes (inside a boot shaft).
     body and cloth are still two meshes. Returns the numbers of points breaking through (before, after)."""
     from . import takes as RT
     bones = [b.name for b in arm.data.bones]
@@ -774,7 +775,7 @@ def settle_skin(body, cloth, arm, log=print, line=0.0022, rounds=8, tuck=0.003, 
         bad = np.nonzero(worst > EPS)[0]
         first = len(bad) if first is None else first
         if best is None or len(bad) < best[0]:
-            best = (len(bad), co.copy(), W.copy())
+            best = (len(bad), co.copy(), W.copy(), keep, worst)
         if not len(bad):
             break
         place = {int(v): i for i, v in enumerate(skin)}
@@ -803,7 +804,21 @@ def settle_skin(body, cloth, arm, log=print, line=0.0022, rounds=8, tuck=0.003, 
                 if u in own and u not in bound:
                     for v in copies[u]:
                         W[v] = W[v] * (1.0 - ring) + W[copies[s][0]] * ring
-    left, co, W = best
+    left, co, W, keep, worst = best
+    deep = np.zeros(len(co), bool)
+    corner = keep < len(skin)
+    deep[skin[keep[corner]]] = worst[corner] < -EPS
+    through = [frozenset(int(v) for v, s in zip(idx[q], share[q]) if s > 0.0) for q in keep[worst > EPS] % n]
+    slots = {i for i, s in enumerate(body.material_slots) if s.material and _layer_of(s.material.name) == "skin"}
+    inside, stay = set(), set()
+    for f in body.data.polygons:
+        if f.material_index in slots:
+            hit = {q for q in through if q <= frozenset(f.vertices)}
+            if hit and all(deep[v] for v in f.vertices):
+                inside.add(f.index)
+            else:
+                stay |= hit
+    left = sum(q in stay for q in through)
     if first == left:
         log(f"  anime: {cloth.name}: skin or its line through cloth at {first} points, nothing to gain")
         return first, left
@@ -825,7 +840,11 @@ def settle_skin(body, cloth, arm, log=print, line=0.0022, rounds=8, tuck=0.003, 
     local = co @ inv[:3, :3].T + inv[:3, 3]
     body.data.vertices.foreach_set("co", local.astype(np.float32).ravel())
     body.data.update()
-    log(f"  anime: {cloth.name}: skin or its line through cloth at {first} points, {left} after binding {len(bound)} vertices to the clothes")
+    if inside:
+        from .wardrobe import _delete_faces
+        _delete_faces(body.data, lambda f: f.index in inside)
+    log(f"  anime: {cloth.name}: skin or its line through cloth at {first} points, {left} after binding {len(bound)} vertices to "
+        f"the clothes and removing {len(inside)} faces inside")
     return first, left
 
 

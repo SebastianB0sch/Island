@@ -312,6 +312,37 @@ def _crater_summit(a, vpx, vpy, base, yaw):
 FALL_OUT = 8.0                  # metres from the lake's edge to where the falls hit the water
 
 
+def rockfall(at, sheet):
+    """What the falls have broken off the cliff: [(asset, along, across, sink, yaw, scale)] in metres from the crater
+    towards the lake (`along` = 0 where the sheet hits the water) and to either side. Big blocks frame the sheet, lower
+    ones lie under it, smaller ones line the water's edge. at(along, across) = the ground, sheet(along) = the height of
+    the falling water: no stone under the sheet comes near it."""
+    rnd = random.Random(57)
+    tall = {"SM_Rock_A": 2.0, "SM_Rock_B": 0.68, "SM_Rock_C": 4.0, "SM_Rock_D": 1.65}
+    rows = [      # asset, along from .. to, across from .. to (both sides), scale from .. to, how many
+        ("SM_Rock_C", -17.0, -10.0, 8.5, 12.0, 0.95, 1.3, 4),
+        ("SM_Rock_C", -9.0, -2.0, 9.5, 13.0, 0.6, 0.9, 4),
+        ("SM_Rock_D", -14.0, -5.0, 0.0, 7.0, 1.0, 1.7, 6),
+        ("SM_Rock_A", -13.0, -4.0, 6.5, 16.0, 0.9, 1.7, 10),
+        ("SM_Rock_D", -9.0, -4.5, 8.0, 18.0, 0.8, 1.3, 6),
+        ("SM_Rock_B", -16.0, -5.0, 0.0, 17.0, 0.9, 1.9, 14),
+    ]
+    out = []
+    for asset, a0, a1, w0, w1, s0, s1, count in rows:
+        for k in range(count):
+            along, across = rnd.uniform(a0, a1), rnd.uniform(w0, w1) * (-1 if k % 2 else 1)
+            scale, yaw = rnd.uniform(s0, s1), rnd.uniform(0.0, 360.0)
+            # up the bank until it stands dry: the shaded side of a stone under water this clear is a black patch
+            dry = C.LAKE_LEVEL + rnd.uniform(0.5, 1.4)
+            while at(along, across) < dry and along > -20.0:
+                along -= 0.25
+            sink = (0.38 if asset == "SM_Rock_C" else 0.18) * tall[asset] * scale      # (C stands like a slab)
+            if abs(across) < 8.0 and at(along, across) - sink + tall[asset] * scale > sheet(along) - 1.5:
+                continue
+            out.append((asset, along, across, sink, yaw, scale))
+    return out
+
+
 def build_waterfall():
     a = new_set("waterfall")
     t = _terrain()
@@ -377,6 +408,16 @@ def build_waterfall():
     # where it hits the water; the foam there is drawn by the lake's own surface (M_DA_Water, Plunge)
     pp = Vector((wx0, wy0, 0)) + d * (s_lip + reach)
     plx, ply = L(a, pp.x, pp.y)
+    # the foot: without it the falls came down on a lawn with a strip of sand
+    def under(along, across):
+        q = pp + d * along + side * across
+        return H(q.x, q.y)
+
+    def sheet(along):
+        return pad_h + 0.25 - (drop + 0.8) * max(0.0, (reach + along) / reach) ** 1.8
+    for asset, along, across, sink, yaw, scale in rockfall(under, sheet):
+        q = pp + d * along + side * across
+        a.prop(asset, (*L(a, q.x, q.y), H(q.x, q.y) - sink), yaw, scale)
     # rocks: spring source + lip boulders
     blx, bly = L(a, back.x, back.y)
     rocks = a.mesh("Waterfall_Rocks")

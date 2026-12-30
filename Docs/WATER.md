@@ -148,13 +148,18 @@ wind (`ripple_slopes`: Cox and Munk's mean-square slope less what the Gerstner w
 
 A wave smaller than a pixel cannot be drawn, but it still spreads the reflection. Whatever fades out of the normal
 with distance goes into the roughness (`roughness^4` = mean-square slope), Gerstner waves included. This is what
-stretches the sun's glitter path and keeps the far sea from being a mirror.
+stretches the sun's glitter path and keeps the far sea from being a mirror. The rivers' three layers of tiles fade out by the
+same rule; the mip-maps alone keep them too long, and trees mirrored in the river broke into green specks.
+
+`pixel_angle` says how early that happens (0.001 = one pixel; the lake has 0.002, which calms its reflections).
 
 ### Foam and wash
 
 * Foam has a body (`_foam_body`): thin foam is a grey film of bubbles with water between them; only thick foam is closed
   and white, and it has a bright side towards the sun and a shaded one. Even coverage at full brightness is paper.
   In the rivers the slope of its relief also bends the normal, and `T_WaterFoam` B is froth: the walls of small bubbles.
+  On the sea and the lake two nets of bubbles, a hand and 2 cm wide, tear the thin foam and shade the thick; the stronger one
+  counts, their mean was an even grey.
 * Breakers: on an open, shallow coast (`T_WaveMask` B) every band of the wash stands up as a wave with a steep face towards
   the beach. `_surf_lift` moves the mesh, `_surf_relief` shades it, and the height is the exact integral of the shaded
   slope (tested), so light and shape agree. `SURF_HEIGHT` is the slope of the face (0.95 with three bands); the crest
@@ -206,6 +211,9 @@ Ground near water is dark by its height (`T_WaterShore` B). Boulders and piers h
 them from Fab packs, so they get a decal each (`M_DA_WetStone`): dark and glossy below the water and up to an uneven line
 a hand above it. The layout stage writes every rock with its foot in water (`Data/wet_stones.json`); `level.py` lays a decal
 where the mesh it really placed sticks out. The rocks of the Fab packs are up to twice as tall as the pipeline's own.
+
+Round the foot of the falls one large decal (`M_DA_WetFalls`, `level.py wet_falls`) soaks boulders, bank and cliff some
+metres high. It stops at the water: stones in the lake have a decal of their own.
 
 ## Meshes
 
@@ -274,6 +282,10 @@ nothing on the banks was mirrored and the surface was frosted glass - and an oli
 wrong between banks of earth.
 
 ## Falls and fountains
+
+The falls come down among boulders (`features.py rockfall`), not on a lawn. All of them stand on dry ground: the shaded
+side of a big stone in water this clear is a black patch with hard edges. (Not a reflection and not the decal: it stays with
+either switched off.) Waves of 2 m, 1.1 m and 60 cm run out from the foot (`_plunge`).
 
 The sheet of the falls heaves by up to 45 cm and tears at its edges; mist and spray stand along its foot. Jets pinch
 into beads as they fall (`clump`, `neck` of `M_FountainJet`, more in `M_FountainJetFall`). These masters set
@@ -349,6 +361,18 @@ Other changes:
 * A new river: add it to `config.RIVERS`, run `terrain meshes layout`. A new arm of the lake: add it to
   `config.LAKE_INLETS`, the same stages.
 
+### The light around it
+
+Water shows the sky, so the sky decides much of its colour. The sky and the clouds were some three times too dark next to
+sunlit sand. `level.py` now sets `cloud_scattered_luminance_scale` 4.5 on the sun, fog density 0.009 from the camera on, and
+vignette 0.1; `ADAIslandManager` raises the sky's brightness by day (`SkyLuminanceDay`) and takes it back at night, when the
+brighter sky looked like daylight. These belong to the level: `rebuild_level_cli.py`, after the C++ is compiled.
+
+Two dark green stains lay in the shallows off the beach for the first half minute after loading. They are the terrain's: Lumen
+lights the world with a coarse copy of every mesh (its distance field), and that of a 384 m tile stood above the bed in places and
+kept the sky's light from it. `mesh_rules.light_detail` makes the copy twice as fine for the 50 tiles that are not deep sea; four
+times as fine looks the same. It is set at import, or by `reconfigure_meshes_cli.py` (6 minutes) for meshes already there.
+
 ## How real it looks
 
 Judged blind on 2026-12-26, in pairs of stills (by 3 AI agents, not by people; 28 ratings a round unless noted; 5 = a decent game, 7 = a very good realistic
@@ -365,6 +389,19 @@ game, 10 = a photograph):
 | 23, 24: the same views with the reflection denoiser on, against round 22's: **rejected** | 5.3 | 5.7 | 19 / 11 / 45 |
 | 25: rivers: foam with relief and froth, denoiser off again, against round 22's | 5.4 | 5.4 | 9 / 22 / 2 |
 | 26: sea, lake and falls: wet sand, waterline, churned pool, against round 22's | 5.9 | 5.8 | 19 / 20 / 3 |
+| 27: brighter sky, foam that tears on the sand, turquoise shallows, against commit c53010d0 (21 stills, 63 ratings) | 5.9 | 5.1 | 51 / 11 / 1 |
+| 28: that with calmer reflections, a darker lake and the rocky falls, against the same commit | 5.8 | 5.1 | 52 / 8 / 3 |
+| 29: no ruled line between green and blue, foam with bubbles, against round 28's with dry boulders | 5.6 | 5.5 | 22 / 24 / 17 |
+
+Round 28's boulders partly stood in the lake, and all three judges disliked the black patches under them. They stand dry now;
+that picture was not judged again.
+
+Round 29 is a gain on the beaches and in the cove (beach out to sea, cove and beach under a low sun: 9 of 9 votes) and a draw
+elsewhere. It lost the shallows from above and the lake under a low sun (0 of 3 each), both over dark patches. Those in the shallows were
+not the water but its light (see "The light around it"), and are gone; the pictures were not judged again.
+
+Rounds 27 and 28 were judged on stills from the Unreal editor, not from the game. Mist and spray of `ADAEmitter` exist
+only while the game runs, so no still shows them, and the judges miss them at the falls and the fountain.
 
 Scores of different rounds do not compare: the same pictures get more or less beside another rival. Best are the coast from
 above, the cove, the quay and the harbour (7), weakest the falls, the lake and the surf under a low sun (5). Rounds 25 and 26 gained little: preferred where they
@@ -377,13 +414,17 @@ What still gives it away, by the judges:
   and the wash on the sand are still flat colour.
 * Wet sand shines too little by day. Under a low sun it is a milky strip with toothed edges, and the older, narrower one was
   preferred there (3 of 3).
-* The pool under the falls does not heave; its foam is a flat layer. The rock and the bank beside the falls are dry.
+* The pool under the falls does not heave; its foam is a flat layer.
 * The sun's glitter seen from above is crumpled foil, not points: it is smaller than a pixel. The light net on the bed comes
   and goes in patches and has one size at every depth.
-* Reflections of trees and grass crumble into green specks.
+* Reflections of trees and grass still have jagged edges, and dissolve into dots at the edge of the picture and under the
+  far shore of the lake.
 * Banks: where water and ground meet there is no crisp line, the water fades out over them. Stones and grass under water are
   paler than they should be.
-* Seen from eye height the passage from green to deep blue is a line.
+* From above (15 degrees and steeper) the passage from green to deep blue is still rather a line. From eye height it was one
+  too, whatever the water's colour: the engine follows the straight view ray, which off a beach suddenly misses the bed and
+  runs on to the plate 48 m down. `_path_scale` now caps the depth at the map's where one looks flat over the water, the bare
+  plate is dimmed (`_seen_drop`, "Color Scale Behind Water"), and refraction fades out there, or a dark thread remains.
 * Under a low sun the shadows of trees lie on shallow water as on a floor.
 * Rapids: foam is flat white without bubbles or thickness and as dense in the open as behind a stone; on the drops it is drawn
   out like feathers. The steps are smooth folds, much alike.
@@ -397,6 +438,8 @@ Not checked one by one in the engine - look here first if something seems wrong:
   in the girls' dorm inlet should report water at 30 m (a river body). If the player walks on the bed
   there, the arms did not reach the manager.
 
+* **The lake's black corner.** Under a low sun one still of round 29 had a black corner in front; eight others had not. With the
+  terrain's finer distance field the same still is clean, so it was probably the same fault as the stains; not proven.
 * **Refraction, pixel animation.** `refraction_method` and `has_pixel_animation` are set by the names Unreal's Python
   gives these properties by its rules. A warning naming one of them in the build log means the name is another.
 * **Noise.** `r.Water.SingleLayer.Reflection.Denoising=0`: the denoiser smears the ripples out of every reflection. The

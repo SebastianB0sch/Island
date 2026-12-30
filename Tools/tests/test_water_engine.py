@@ -335,7 +335,7 @@ SAMPLE_PALETTE = {
 }
 
 WATER_MASTERS = ("M_DA_Water", "M_DA_PoolWater", "M_DA_River", "M_DA_Waterfall", "M_DA_WaterFlow", "M_DA_Spray",
-                 "M_DA_Terrain", "M_DA_SurfSpray", "M_DA_RapidSpray", "M_DA_WetStone")
+                 "M_DA_Terrain", "M_DA_SurfSpray", "M_DA_RapidSpray", "M_DA_WetStone", "M_DA_WetFalls")
 
 
 class WaterMaterialTests(unittest.TestCase):
@@ -376,7 +376,7 @@ class WaterMaterialTests(unittest.TestCase):
                    "M_DA_Waterfall": m.build_waterfall(mpc), "M_DA_WaterFlow": m.build_water_flow(mpc=mpc),
                    "M_DA_Spray": m.build_spray(), "M_DA_Terrain": m.build_terrain(mpc),
                    "M_DA_SurfSpray": m.build_surf_spray(mpc), "M_DA_RapidSpray": m.build_rapid_spray(mpc),
-                   "M_DA_WetStone": m.build_wet_stone(mpc)}
+                   "M_DA_WetStone": m.build_wet_stone(mpc), "M_DA_WetFalls": m.build_wet_falls(mpc)}
         instances = m.build_instances(SAMPLE_PALETTE, masters)
         return masters, instances
 
@@ -443,6 +443,8 @@ class WaterMaterialTests(unittest.TestCase):
             pins = {"Scattering Coefficients", "Absorption Coefficients", "Phase G"}
             if name == "M_DA_PoolWater":
                 pins.add("Color Scale Behind Water")        # its caustics
+            if name == "M_DA_Water":
+                pins.add("Color Scale Behind Water")        # the bare plate beyond the bed
             self.assertEqual(set(outputs[0].inputs), pins, name)
         ocean = masters["M_DA_Water"]
         self.assertIn(mp.MP_WORLD_POSITION_OFFSET, ocean.outputs)
@@ -648,6 +650,26 @@ class WaterMaterialTests(unittest.TestCase):
         shore = self.evaluate(ocean, "MP_OPACITY", (-150000.0, 5000.0, 0.0), 1.0,
                               textures={"T_WaterShore": at_shore, "T_WaterFoam": full})[0]
         self.assertGreater(shore, 0.5, "a solid rim of foam at the waterline")
+
+    def test_the_foam_tears_where_the_sheet_of_the_sea_ends_on_the_sand(self):
+        self.project()
+        _, instances = self.build()
+        ocean = instances["M_Ocean"]
+        ocean.scalars["Crest"] = 0.0
+
+        def cover(cm, relief):
+            """Foam in the middle of the rim, where the ground lies cm under the still water of a sheltered shore."""
+            return self.evaluate(ocean, "MP_OPACITY", (0.0, 0.0, 0.0), 0.0, textures={
+                "T_WaterShore": lambda u, v: (0.0, 0.0, 0.5 + cm / 250.0, 0.0),
+                "T_WaveMask": lambda u, v: (0.0, 0.0, 0.0, 1.0),
+                "T_WaterFoam": lambda u, v: (relief, relief, 0.5, 1.0)})[0]
+
+        def share(cm):                                     # the relief is spread evenly: this is the area under foam
+            return sum(cover(cm, (i + 0.5) / 20.0) for i in range(20)) / 20.0
+        self.assertLess(share(0.0), 0.05, "no white sheet along the cut")
+        self.assertGreater(share(4.0), share(0.0) + 0.05)
+        self.assertLess(share(4.0), share(20.0) - 0.05, "threads first")
+        self.assertAlmostEqual(share(20.0), share(60.0), places=6)
 
     def test_the_foam_bands_run_ashore_steep_side_first(self):
         self.project()
@@ -879,6 +901,41 @@ class WaterMaterialTests(unittest.TestCase):
         x, y, _ = self.evaluate(ocean, "MP_NORMAL", (0.0, 0.0, 0.0), 0.0, textures=lean)
         self.assertAlmostEqual(y / x, 0.6 / -0.8, places=9)
         self.assertGreater(y, 0.0, "v runs a quarter turn on from u, towards +Y here: the ratio alone cannot tell")
+
+    def test_water_over_a_sloping_bed_is_as_deep_as_it_is_there_however_flat_one_looks(self):
+        # Seen from a beach the straight ray misses the bed: green water met navy blue along a ruled line.
+        self.project()
+        ocean = self.build()[1]["M_Ocean"]
+        ocean.scalars["ShoreAmount"] = 1.0
+        flat = (-0.998, 0.0, 0.06)
+
+        def dimming(depth01, drop_cm):
+            """Absorption along the ray (green) down to something `drop_cm` below a surface seen from 6 m up."""
+            far = 10000.0 * (1.0 + drop_cm / 600.0)
+            per_cm = self.slw_pin(ocean, "Absorption Coefficients", world_position=(0.0, 0.0, 0.0), camera_position=(0.0, 0.0, 600.0),
+                                  camera_vector=flat, pixel_depth=10000.0, depth_behind=far,
+                                  textures={"T_WaterShore": lambda u, v: (depth01, 1.0, 1.0, 0.0)})[1]
+            return per_cm * drop_cm
+        here = dimming(0.3, 240.0)
+        self.assertAlmostEqual(dimming(0.3, 800.0), here, delta=0.05 * here)
+        self.assertAlmostEqual(dimming(0.3, 90000.0), here, delta=0.05 * here)
+        self.assertLess(dimming(0.3, 60.0), 0.3 * here, "a boat's hull is no farther away for it")
+        steps = [dimming(d / 20.0, 90000.0) for d in range(1, 21)]
+        self.assertEqual(steps, sorted(steps))
+        self.assertGreater(steps[-1], 5.0 * steps[9])
+
+        def from_above(depth01):
+            return self.slw_pin(ocean, "Absorption Coefficients", world_position=(0.0, 0.0, 0.0), camera_position=(0.0, 0.0, 600.0),
+                                camera_vector=(-0.8, 0.0, 0.6), pixel_depth=1000.0, depth_behind=1000.0 * (1.0 + 500.0 / 600.0),
+                                textures={"T_WaterShore": lambda u, v: (depth01, 1.0, 1.0, 0.0)})[1]
+        ocean.scalars["ShallowAbsorption"] = 1.0
+        self.assertAlmostEqual(from_above(0.3), from_above(0.9), places=12, msg="a wave higher than still water keeps its body")
+
+        def behind(drop_cm):
+            return self.slw_pin(ocean, "Color Scale Behind Water", world_position=(0.0, 0.0, 0.0), camera_position=(0.0, 0.0, 600.0),
+                                camera_vector=flat, pixel_depth=10000.0, depth_behind=10000.0 * (1.0 + drop_cm / 600.0))
+        self.assertEqual(tuple(behind(800.0)), (1.0, 1.0, 1.0), "the bed near the beach keeps its light")
+        self.assertLess(max(behind(4800.0)), 0.6, "the plate under the open sea is not a sunny bed")
 
     def test_a_crest_glows_against_the_sun_and_only_there(self):
         self.project()
@@ -1387,6 +1444,18 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertEqual(dark(45.0), 0.0)
         self.assertEqual(dark(10.0, (1.0, 0.5)), 0.0, "the ground round it shows no square")
 
+    def test_the_falls_soak_the_bank_metres_high_and_it_dries_out_gradually(self):
+        self.project()
+        wet = self.build()[0]["M_DA_WetFalls"]
+
+        def dark(above):
+            return self.evaluate(wet, "MP_OPACITY", (900.0, 700.0, 500.0 + above), 0.0, object_position=(900.0, 700.0, 500.0),
+                                 uvs={0: (0.5, 0.5)}, textures={"T_WaterPatches": lambda u, v: (0.5, 0.5, 0.5, 1.0)})[0]
+        self.assertGreater(dark(100.0), 0.5)
+        self.assertTrue(0.0 < dark(400.0) < dark(100.0))
+        self.assertEqual(dark(900.0), 0.0)
+        self.assertEqual(dark(-60.0), 0.0, "the stones in the pool are not wetted twice")
+
     def test_spray_flies_only_while_a_crest_passes(self):
         self.project()
         _, instances = self.build()
@@ -1417,7 +1486,7 @@ class WaterMaterialTests(unittest.TestCase):
     def test_texture_lookups_stay_within_reason(self):
         self.project()
         masters, _ = self.build()
-        for name, limit in (("M_DA_Water", 26), ("M_DA_River", 28),        # (5 of the water's in the vertex shader; 2 of the river's for the light on its foam)
+        for name, limit in (("M_DA_Water", 27), ("M_DA_River", 29),        # (5 of the water's in the vertex shader; 2 of the river's for the light on its foam)
                              ("M_DA_PoolWater", 10)):
             lookups = [e for e in masters[name].expressions if type(e).__name__.startswith("MaterialExpressionTextureSample")]
             self.assertLessEqual(len(lookups), limit, name)

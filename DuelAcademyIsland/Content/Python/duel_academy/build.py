@@ -125,6 +125,7 @@ def build_island(import_assets=True, interactive=True, prune_cast=True):
         placer.floating()
         placer.instances(slow)
         placer.wet_stones()
+        placer.wet_falls()
         slow.enter_progress_frame(2, "Lights, signs and gameplay")
         placer.lights()
         placer.texts()

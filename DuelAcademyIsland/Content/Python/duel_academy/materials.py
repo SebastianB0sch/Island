@@ -23,6 +23,7 @@ Masters (in /Game/DuelAcademy/Materials):
                    along world Z (FlowSpeed, < 0 = rising jets), flat faces churn; glints, soft contact, wobble
   M_DA_RapidSpray  drops thrown up by the white water of the rivers (SM_RapidSpray)
   M_DA_WetStone    decal: boulders and piers dark and glossy up to a hand above the water
+  M_DA_WetFalls    decal: rock and bank soaked by the spray of the falls
   M_DA_SurfSpray   spray that a breaking crest throws up (SM_SurfSpray, in time with M_DA_Water's breakers)
   M_DA_Spray       droplets of ADAEmitter's Spray / Jet kinds and its fireflies (opacity from per-instance
                    custom data, Glow = emissive strength)
@@ -730,7 +731,15 @@ def _ripple_variance(g, look):
     return g.mul(total, g.mul(strength, strength))
 
 
-def _path_scale(g, amount):
+def _seen_drop(g):
+    """How far below the surface (cm) that lies which the straight view ray hits behind the water."""
+    behind = g.node(unreal.MaterialExpressionSceneDepthWithoutWater)
+    above = g.sub(g.mask(g.node(unreal.MaterialExpressionCameraPositionWS), "b"),
+                  g.mask(g.node(unreal.MaterialExpressionWorldPosition), "b"))
+    return g.mul(g.sub(g.div(behind, g.maxn(g.node(unreal.MaterialExpressionPixelDepth), g.const(1.0))), g.const(1.0)), above)
+
+
+def _path_scale(g, amount, depth01=None, seen=None):
     """Factor on scatter and absorption. The engine looks through the water along the straight view ray, so from a
     beach, at 10 degrees, half a metre of water counts as three. Light bends into water and never runs flatter than
     41 degrees: this scales the coefficients so that a bed at any depth is dimmed over the bent way (plus the light's
@@ -738,14 +747,27 @@ def _path_scale(g, amount):
     vz = _view_z(g)
     bent = g.sqrt(g.one_minus(g.mul(g.one_minus(g.mul(vz, vz)), g.const(1.0 / WATER_IOR2))))
     k = g.div(g.mul(vz, g.add(bent, g.const(1.0))), g.mul(bent, g.add(vz, g.const(1.0))))
+    if depth01 is not None and seen is not None:
+        # seen: _seen_drop. depth01 (R of T_WaterShore) = the water's own depth here, 1 from 8 m on. Off a beach the straight ray soon runs
+        # flatter than the bed falls away: it meets it much deeper or never, and turquoise broke off into navy blue along a
+        # ruled line. The bent ray meets it close by, so water never counts for more than it is deep here. Past 5 m the
+        # map's end is hidden by letting the depth run on to 38 m. A stone or a boat nearer than the bed changes nothing.
+        # Only where one looks flat over the water: the map knows still water, and from above a breaker lost its body.
+        on = _smooth01(g, g.sat(g.mul(g.sub(depth01, g.const(0.6)), g.const(2.5))))
+        real = g.add(g.add(g.mul(depth01, g.const(800.0)), g.mul(g.mul(on, on), g.const(3000.0))), g.const(5.0))
+        cap = g.op(unreal.MaterialExpressionMin, g.div(real, g.maxn(seen, g.const(1.0))), g.const(1.0))
+        k = g.mul(k, g.lerp(cap, g.const(1.0), g.sat(g.mul(g.sub(vz, g.const(0.13)), g.const(7.0)))))
     return g.lerp(g.const(1.0), k, amount)
 
 
-def _refraction(g, look, depth_cm):
+def _refraction(g, look, depth_cm, flat_fade=False):
     """Refraction input: 1 (none) + a shift that grows with the depth of the water and shrinks with the distance; the
-    engine's own offset knows neither."""
+    engine's own offset knows neither. flat_fade: none where one looks along the water. It cannot be seen there, and the
+    engine then reads the bed at the same pixel as _seen_drop: a pixel apart drew a dark thread where the bed drops away."""
     far = g.maxn(g.node(unreal.MaterialExpressionPixelDepth), g.const(100.0))
     shift = g.div(g.mul(look("RefractionScale"), depth_cm), far)
+    if flat_fade:
+        shift = g.mul(shift, g.sat(g.mul(g.sub(_view_z(g), g.const(0.14)), g.const(8.0))))
     g.out(g.add(g.op(unreal.MaterialExpressionMin, shift, look("RefractionMax")), g.const(1.0)),
           unreal.MaterialProperty.MP_REFRACTION)
 
@@ -763,6 +785,11 @@ def _open_water_foam(g, look, xy, time, sun=None):
     g.link(time, "", fp2, "Time")
     f1 = g.tex("", foam_tex, S_LIN, fp1, param=False)
     f2 = g.tex("", foam_tex, S_LIN, fp2, param=False)
+    # Bubbles a hand wide, and among them small ones of 2 cm (the mip-maps take those back with distance). The stronger of
+    # the two nets, not their mean: that was an even grey, and thick foam paint.
+    small = g.tex("", foam_tex, S_LIN, g.mul(fp1, g.const(4.3)), param=False)
+    bubbles = g.add(g.maxn(g.mask(f1, "b", "RGB"), g.mul(g.mask(f2, "b", "RGB"), g.const(0.85))),
+                    g.mul(g.sub(g.mask(small, "b", "RGB"), g.const(0.25)), g.const(0.6)))
     light = None
     if sun is not None:
         # the foam's thickness here less that a hand's breadth nearer to the sun: slopes facing it are bright
@@ -771,7 +798,7 @@ def _open_water_foam(g, look, xy, time, sun=None):
         light = g.op(unreal.MaterialExpressionMin, g.maxn(light, g.const(-0.3)), g.const(0.3))
     return (g.add(g.mul(f1, g.const(0.6), blob_ch), g.mul(f2, g.const(0.4), blob_ch)),
             g.add(g.mul(f1, g.const(0.6), lace_ch), g.mul(f2, g.const(0.4), lace_ch)),
-            g.add(g.mul(f1, g.const(0.5), "B"), g.mul(f2, g.const(0.5), "B")), light)
+            bubbles, light)
 
 
 def _sun(g, mpc):
@@ -783,10 +810,10 @@ def _sun(g, mpc):
 def _foam_body(g, foam, bubbles, light=None):
     """(coverage, brightness) of foam 0..1 (_flood): where it is thin it is a film of bubbles with water between them,
     grey against the water; only where it lies thick is it closed and white, and there it has light and shade."""
-    grain = g.sat(g.mul(bubbles, g.const(2.2)))
+    grain = g.sat(g.mul(bubbles, g.const(1.9)))
     thick = _smooth01(g, foam)
-    cover = g.sat(g.mul(foam, g.lerp(g.add(g.mul(grain, g.const(0.85)), g.const(0.18)), g.const(1.0), thick)))
-    bright = g.mul(g.lerp(g.const(0.70), g.const(0.96), thick), g.lerp(g.const(0.74), g.const(1.06), grain))
+    cover = g.sat(g.mul(foam, g.lerp(g.add(g.mul(grain, g.const(0.9)), g.const(0.12)), g.add(g.mul(grain, g.const(0.20)), g.const(0.80)), thick)))
+    bright = g.mul(g.lerp(g.const(0.70), g.const(0.94), thick), g.lerp(g.const(0.65), g.const(1.08), grain))
     if light is not None:
         bright = g.mul(bright, g.add(g.mul(light, thick), g.const(1.0)))
     return cover, bright
@@ -913,8 +940,8 @@ def _surf_height(g, look, x, size, height):
     return g.mul(g.mul(crest, size), g.div(g.mul(height, g.const(0.06 * 4000.0)), look("ShoreBands")))
 
 
-def _shore_foam(g, look, dist01, clock, relief, lace, openness=None, patches=None):
-    """Foam along the shore, 0..1, from T_WaterShore's distance. openness: _surf_openness; there the bands are
+def _shore_foam(g, look, dist01, clock, relief, lace, openness=None, patches=None, thick=None):
+    """Foam along the shore, 0..1, from T_WaterShore's distance. thick: metres of water over the ground here and now. openness: _surf_openness; there the bands are
     breakers, with a closed white front and a carpet of torn foam behind it. patches: _patches."""
     # the rim at the waterline swells with every wash that arrives and thins out between them
     arrive = _run_up(g, clock)
@@ -939,12 +966,16 @@ def _shore_foam(g, look, dist01, clock, relief, lace, openness=None, patches=Non
         surf = g.mul(g.mul(surf, _surf_reach(g, look, dist01)), broken)
         band = g.lerp(band, surf, openness)
     cover = g.maxn(rim, band)
+    if thick is not None:
+        # The waves push the sheet of the sea up the sand, and it ends where its triangles meet the ground: a white sheet
+        # was cut off there along straight lines. Over the last hand's breadth of water the foam tears instead.
+        cover = g.mul(cover, g.sat(g.add(g.mul(thick, g.const(1.0 / 0.11)), g.const(0.02))))
     return _flood(g, cover, g.lerp(relief, lace, g.const(0.35)), look("FoamSharp"))
 
 
-def _plunge(g, xy, time):
+def _plunge(g, xy, time, average):
     """(foam cover, normal xy) of the place where the falls hit the water: Plunge = x, y, radius (cm), strength. Waves of
-    2 m and 1.1 m run out from it over the lake, in broken arcs: water that boils sends no even rings, and on a calm lake
+    2 m, 1.1 m and 60 cm run out from it over the lake, in broken arcs: water that boils sends no even rings, and on a calm lake
     even rings mirror the shore as stripes."""
     at = g.vector("Plunge", (0.0, 0.0, 1000.0), 0.0)
     off = g.sub(xy, g.mask(at, "rg"))
@@ -958,11 +989,11 @@ def _plunge(g, xy, time):
         phase = g.add(g.sub(g.mul(r, g.const(1.0 / length_cm)), g.mul(time, g.const(cycles))),
                       g.mul(g.mask(bent, warp, "RGB"), g.const(2.5)))
         there = g.mask(bent, share, "RGB")
-        return g.mul(g.sin(phase), g.mul(there, there))
-    swell = g.add(train(200.0, 0.88, "r", "g"), train(110.0, 1.19, "b", "r"))
+        return g.mul(g.mul(g.sin(phase), g.mul(there, there)), _visible(g, average, g.const(1.0 / length_cm)))
+    swell = g.add(g.add(train(200.0, 0.88, "r", "g"), train(110.0, 1.19, "b", "r")), train(60.0, 1.61, "g", "b"))
     # (white where it falls, then scraps that drift out and dissolve)
     white = g.add(g.mul(near, g.const(2.0)), g.mul(g.mul(wide, wide), g.const(0.62)))
-    return white, g.mul(g.div(off, r), g.mul(swell, g.add(g.mul(g.mul(wide, wide), g.const(0.20)), g.mul(near, g.const(0.40)))))
+    return white, g.mul(g.div(off, r), g.mul(swell, g.add(g.mul(g.mul(wide, wide), g.const(0.36)), g.mul(near, g.const(0.40)))))
 
 
 def _tangent_to_world(g, n):
@@ -1091,7 +1122,10 @@ def build_water(mpc=None):
                                        patches, average, surf_height)
             n_xy = g.add(n_xy, g.mul(tilt, shore_amount))
             foam_xy = g.add(xy, g.mul(shift, shore_amount))
-    plunge, rings = _plunge(g, xy, time)
+        # what stands over the ground here: the still water's depth (B of the shore map: finer than R near the waterline)
+        # and the waves on it
+        thick = g.add(g.mul(g.sub(g.mask(sh, "b"), g.const(0.5)), g.const(2.0 * SHORE_GROUND_M)), g.mul(g.mask(offset, "b"), g.const(0.01)))
+    plunge, rings = _plunge(g, xy, time, average)
     n_xy = g.add(g.add(n_xy, rings), _facing(g, _ripple_variance(g, look)))
     n_z = g.maxn(g.sub(g.const(1.0), g.mul(fold, m_shade)), g.const(0.05))
     normal = g.one_input(unreal.MaterialExpressionNormalize, g.append(n_xy, n_z))
@@ -1104,7 +1138,7 @@ def build_water(mpc=None):
     shore_strength = look("ShoreFoam")
     shore_foam = None
     if shore_tex is not None:
-        shore_foam = g.mul(g.mul(_shore_foam(g, look, dist01, clock, relief, lace, openness, patches), shore_strength), shore_amount)
+        shore_foam = g.mul(g.mul(_shore_foam(g, look, dist01, clock, relief, lace, openness, patches, thick), shore_strength), shore_amount)
     # whitecaps: not in sheltered water (m)
     def cresting(term, reference, start, gain):
         # (a gust must not bring the start down to flat water: harbours would foam)
@@ -1162,7 +1196,8 @@ def build_water(mpc=None):
         shallow = g.mul(g.one_minus(depth01), shore_amount)
         scatter = g.mul(scatter, g.lerp(g.const(1.0), look("ShallowScatter"), shallow))
         absorb = g.mul(absorb, g.lerp(g.const(1.0), look("ShallowAbsorption"), shallow))
-    path = _path_scale(g, look("PathCorrection"))
+    seen = _seen_drop(g)
+    path = _path_scale(g, look("PathCorrection"), depth01, seen)
     scatter, absorb = g.mul(scatter, path), g.mul(absorb, path)
     glow = g.scalar("CrestGlow", 0.0)
     if mpc is not None:
@@ -1174,10 +1209,13 @@ def build_water(mpc=None):
         lit = g.mul(g.mul(g.mul(against, against), thin), g.one_minus(night_factor(g, mpc)))
         scatter = g.mul(scatter, g.add(g.mul(lit, glow), g.const(1.0)))
     if ok:
-        _refraction(g, look, g.mul(depth01, g.const(REFRACTION_REF_CM)) if depth01 is not None else g.const(100.0))
+        _refraction(g, look, g.mul(depth01, g.const(REFRACTION_REF_CM)) if depth01 is not None else g.const(100.0),
+                    flat_fade=True)
     foam_color = g.mul(g.vector("FoamColor", FOAM_COLOR), foam_bright)
     if ok:
-        _slw_output(g, scatter, absorb)
+        # (a ray that passes over the bed ends on the bare plate under the open sea, twice as bright as a bed)
+        passed = g.sat(g.mul(g.sub(seen, g.const(2500.0)), g.const(1.0 / 1500.0)))
+        _slw_output(g, scatter, absorb, g.lerp(g.const3((1.0, 1.0, 1.0)), g.const3((0.47, 0.44, 0.56)), passed))
         _temporal(g, _ripple_run(g, look, foam, depth01))
         # the foam's own colour: the engine multiplies it by the opacity
         g.out(foam_color, unreal.MaterialProperty.MP_BASE_COLOR)
@@ -1310,6 +1348,19 @@ def build_river(mpc=None):
         return g.append(g.add(g.mul(u, g.const(scale)), g.const(u_shift)),
                         g.mul(g.add(v, g.mul(travel, g.const(speed))), g.const(scale / along)))
 
+    # 1 on the lower half of the island: which of the two waters the parameters are read for (switches where
+    # neither shows)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    z = g.mask(wp, "b")
+    sea_side = g.sat(g.sub(g.mul(g.scalar("LakeLevel", 3000.0), g.const(0.5)), z))
+    look = _Look(g, sea_side)
+    _along, average, _depth = _footprints(g, look)
+
+    def seen(length):
+        """The weight of a ripple of `length` cm. The mip-maps keep it for longer (the upscaler asks for sharp ones), and
+        what was left broke the trees in the river into green specks."""
+        return _visible(g, average, g.const(1.0 / length))
+
     swell = T("T_WaterNormal")
     ripple = TX("T_WaterDetailN", "T_WaterNormal")
     # The current draws the surface out a little along the stream (a slope down the stream shrinks with it; three times
@@ -1321,7 +1372,8 @@ def build_river(mpc=None):
     n3 = g.mask(g.tex("", ripple, S_NRM, flowing(1.0 / 0.47, 0.95, 0.71), param=False), "rg", "RGB")
     slack = g.tex("", TX("T_WaterPatches", "T_Noise"), S_LIN, flowing(1.0 / 26.0, 0.25, 0.0, 3.0), param=False)
     lively = g.lerp(g.const(0.35), g.const(1.55), slack, "", "", "R")
-    n_xy = g.mul(g.mul(g.add(g.add(n1, n2), g.mul(n3, g.const(0.7))), lively), g.scalar("WaveStrength", 0.5))
+    n_xy = g.add(g.add(g.mul(n1, seen(38.0)), g.mul(n2, seen(16.0))), g.mul(g.mul(n3, g.const(0.7)), seen(6.0)))
+    n_xy = g.mul(g.mul(n_xy, lively), g.scalar("WaveStrength", 0.5))
 
     foam_tex, blob_ch, lace_ch = _foam_texture()
     f1 = g.tex("", foam_tex, S_LIN, flowing(1.0 / 2.5, 0.97, 0.0), param=False)
@@ -1363,8 +1415,6 @@ def build_river(mpc=None):
     # tint, ripples, foam, gloss - so no line shows where one surface dips under the other. Told by height: the
     # last metre above the sea, the last centimetres at the lake's level (a river leaves the lake almost level:
     # 3 cm are some 40 m).
-    wp = g.node(unreal.MaterialExpressionWorldPosition)
-    z = g.mask(wp, "b")
     to_sea = _smooth01(g, g.one_minus(g.sat(g.mul(z, g.const(1.0 / RIVER_SEA_BLEND_CM)))))
     off_lake = g.one_input(unreal.MaterialExpressionAbs, g.sub(z, g.scalar("LakeLevel", 3000.0)))
     to_lake = _smooth01(g, g.one_minus(g.sat(g.mul(g.sub(off_lake, g.const(RIVER_LAKE_NEAR_CM)),
@@ -1376,11 +1426,7 @@ def build_river(mpc=None):
     light = None
     # (declared whatever the graph makes of it, so instances can always set it)
     sea_surf = g.scalar("SeaSurfHeight", SURF_HEIGHT)
-    # 1 on the lower half of the island: which of the two waters the parameters are read for (switches where
-    # neither shows)
-    sea_side = g.sat(g.sub(g.mul(g.scalar("LakeLevel", 3000.0), g.const(0.5)), z))
     near_open = g.maxn(to_lake, to_sea)
-    look = _Look(g, sea_side)
     depth_cm = g.const(100.0)
 
     shore_tex = T("T_WaterShore")
@@ -1411,7 +1457,6 @@ def build_river(mpc=None):
         bubbles = g.lerp(bubbles, open_bubbles, near_open)
         light = None if light is None else g.mul(light, near_open)
     foam, foam_bright = _foam_body(g, foam, bubbles, light)
-    _along, average, _depth = _footprints(g, look)
     ripples, ripple_lost = _open_water_ripples(g, look, g.mask(wp, "rg"), time, average)
     # the stream's own ripples (tiles of 3 m and 1.3 m) blur with distance as well
     own_rough = g.lerp(g.scalar("RoughNear", 0.07), g.scalar("RoughMax", 0.3),
@@ -1870,24 +1915,32 @@ def build_rapid_spray(mpc=None):
     return g.finish()
 
 
-def build_wet_stone(mpc=None):
+def build_wet_falls(mpc=None):
+    """M_DA_WetFalls - the same over everything round the foot of the falls: the spray soaks rock and bank metres high
+    and dries out gradually."""
+    return build_wet_stone(name="M_DA_WetFalls", reach=520.0, uneven=520.0, soft=380.0, strength=0.55, under=0.0)
+
+
+def build_wet_stone(mpc=None, name="M_DA_WetStone", reach=24.0, uneven=26.0, soft=7.0, strength=0.62, under=1.0):
     """M_DA_WetStone - what the water leaves on a boulder or a pier: a decal laid over it from above, whatever its own
     material is. The decal's middle stands at the height of the water (Data/wet_stones.json): below it and up to an
     uneven line a hand or two above it the stone is dark and glossy, above that it is dry."""
-    g = Graph("M_DA_WetStone")
+    g = Graph(name)
     g.settings(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     wp = g.node(unreal.MaterialExpressionWorldPosition)
     over = g.mask(g.sub(wp, g.node(unreal.MaterialExpressionObjectPositionWS)), "b")            # cm above the water
     fray = g.sub(g.mask(_patches(g, g.mask(wp, "rg"), 420.0), "r", "RGB"), g.const(0.5))
-    top = g.add(g.scalar("Reach", 24.0), g.mul(fray, g.scalar("Uneven", 26.0)))
-    wet = g.sat(g.div(g.sub(top, over), g.scalar("Soft", 7.0)))
+    top = g.add(g.scalar("Reach", reach), g.mul(fray, g.scalar("Uneven", uneven)))
+    wet = g.sat(g.div(g.sub(top, over), g.scalar("Soft", soft)))
+    # (spray soaks what stands in the air; the stones in the pool have their own wet already, and twice was black)
+    wet = g.mul(wet, g.maxn(g.scalar("UnderWater", under), g.sat(g.add(g.mul(over, g.const(1.0 / 30.0)), g.const(1.0)))))
     # gone before the sides of the box, or the ground round the stone shows its square
     at = g.sub(g.node(unreal.MaterialExpressionTextureCoordinate), g.const(0.5))
     wet = g.mul(wet, g.sat(g.mul(g.sub(g.const(1.0), g.mul(g.dot(at, at), g.const(4.0))), g.const(3.0))))
     g.out(g.vector("Color", (0.020, 0.018, 0.014)), unreal.MaterialProperty.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.12), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.const(0.4), unreal.MaterialProperty.MP_SPECULAR)
-    g.out(g.mul(wet, g.scalar("Strength", 0.62)), unreal.MaterialProperty.MP_OPACITY)
+    g.out(g.mul(wet, g.scalar("Strength", strength)), unreal.MaterialProperty.MP_OPACITY)
     return g.finish()
 
 
@@ -3003,7 +3056,8 @@ def build_instances(palette, masters, only=None):
 # masters whose look makes up the water; rebuild_water_cli.py builds these alone
 WATER_MASTERS = (("M_DA_Water", build_water), ("M_DA_PoolWater", build_pool_water), ("M_DA_River", build_river), ("M_DA_Waterfall", build_waterfall), ("M_DA_WaterFlow", lambda mpc: build_water_flow(mpc=mpc)),
                  ("M_DA_Terrain", build_terrain), ("M_DA_Road", build_road), ("M_DA_SurfSpray", build_surf_spray),
-                 ("M_DA_RapidSpray", build_rapid_spray), ("M_DA_WetStone", build_wet_stone))
+                 ("M_DA_RapidSpray", build_rapid_spray), ("M_DA_WetStone", build_wet_stone),
+                 ("M_DA_WetFalls", build_wet_falls))
 WATER_KINDS = ("water", "pool", "river", "waterfall", "flow", "terrain", "road", "surfspray", "rapidspray")
 
 
@@ -3031,7 +3085,7 @@ def build_all(palette):
                      ("M_DA_Beam", build_beam), ("M_DA_Waterfall", lambda: build_waterfall(mpc)),
                      ("M_DA_WaterFlow", lambda: build_water_flow(mpc=mpc)), ("M_DA_Spray", build_spray),
                      ("M_DA_SurfSpray", lambda: build_surf_spray(mpc)), ("M_DA_RapidSpray", lambda: build_rapid_spray(mpc)),
-                     ("M_DA_WetStone", build_wet_stone),
+                     ("M_DA_WetStone", build_wet_stone), ("M_DA_WetFalls", build_wet_falls),
                      ("M_DA_Terrain", lambda: build_terrain(mpc)),
                      ("M_DA_Road", lambda: build_road(mpc)),
                      ("M_DA_PBR", lambda: build_pbr("M_DA_PBR")),

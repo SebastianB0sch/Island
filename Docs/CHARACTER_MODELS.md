@@ -49,26 +49,34 @@ outfit shares one `_Cloth` slot, which counts as one layer over the skin and ove
 came out through the cloth. `fitcheck.settle_skin` (called by `models.build_model`) plays every second frame of every
 authored take and does two things. Skin that lies close under cloth that stays put on it, further in than anyone can look,
 is deleted (`drop_hidden`: some 200 faces on the hero and the heroine each). At the edges, the corners of every face that
-still comes through get the weights of the cloth over them and go 3 mm under it; skin in view never moves. Over 15
-characters and ten takes (the check samples a few frames of each, at the vertices and between them):
+still comes through get the weights of the cloth over them and go 3 mm under it; skin in view never moves. A face that then
+still cuts through while its corners never do is removed (the skin inside a boot shaft). Over 15
+characters, at rest and in ten takes (the check samples a few frames of each, at the vertices and between them, and what
+is through already at rest counts):
 
 | | before | now | limit |
 |---|---|---|---|
-| Points through the cloth, all poses added up | 4049 | 1407 | |
-| Most in one pose | 67 | 40 | 12 of skin or of ink |
-| Deepest | 13.1 mm | 10.6 mm | 4 mm |
-| Poses over the limit (of 150) | 86 | 31 | |
+| Points through the cloth, all poses added up | 6712 | 755 | |
+| Most in one pose | 116 | 50 | 12 of skin or of ink |
+| Deepest | 13.1 mm | 8.3 mm | 4 mm |
+| Poses over the limit (of 165) | 135 | 11 | |
 
-So `fit_check.py` still fails ten characters. What is left was looked at from eight sides on three of them: on Alexis (346 points, ten
-poses) the edge of a sleeveless armhole with the arm lying against it, which reads as an arm; on the male student
-one point of ink inside a boot shaft in the duel pose (8.9 mm; eight men have it), out of sight; on the gloves specks at the thumb. In a blind
-comparison of the 24 pairs of pictures that changed most, three reviewers (AI agents, not people) gave 68 votes to the new
-clothes, 1 to the old, 3 to neither.
+Fourteen of the fifteen pass `fit_check.py`. Alexis fails in every pose, with 390 of the 755 points: at the edge of her
+sleeveless armhole the shoulder does come over the cloth, by up to 8.3 mm, partly in view and partly between her two layers.
+In pictures it reads as the arm; her hair hides a ragged edge and a small gap at the back of the shoulder. The cause is the
+cut: a sleeveless top is a closed shell and the arm goes through its side. Tried and dropped: letting the hem follow the skin
+(at best 160 of 225 points stayed, with the cloth moved by 23 mm), cutting the wall away inside the arm (377-396 points),
+a narrow band round the arm (391, and slivers of it show). Short sleeves (`sleeves="cap"` for her in `looks.py`) do help: 19
+points, two poses over the limit, the edge covered. She is drawn sleeveless and stays so (decided 2026-12-26): her failure in `fit_check.py` is accepted. In a blind comparison of the 27 pairs of pictures that changed
+most, three reviewers (AI agents, not people) gave 69 votes to the new clothes, none to the old, 12 to neither. (After
+that only faces inside the clothes were removed, a few per character: the pictures stayed the same to the eye.)
 
-Two traps. A first version won on seven characters and made the gloves of the hero and the heroine worse while the check
+Three traps. A first version won on seven characters and made the gloves of the hero and the heroine worse while the check
 read 0: it looked at vertices only, and it took the inner wall of a double-walled glove for its outside.
-`wardrobe._mark_lining` marks those walls (face attribute `lining`). And a close-up camera needs a small `clip_start`
-(`blend.camera` sets 0.5 m), or it cuts shoes open.
+`wardrobe._mark_lining` marks those walls (face attribute `lining`), told by the skin's own normal: by position, cloth that
+lies a little under the skin was marked too. The second version left out whatever was through the cloth at rest already,
+which was the ink at the glove's edge. And a close-up camera needs a small `clip_start` (`blend.camera` sets 0.5 m), or it
+cuts shoes open.
 
 What the check does not see: parts of an outfit going through each other (a stocking through a boot, a shaft through a
 shoe), since they share the slot; open edges of the outfit, which it leaves out because every button has some; and folds,

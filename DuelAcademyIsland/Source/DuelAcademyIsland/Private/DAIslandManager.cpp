@@ -7,6 +7,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -318,6 +319,19 @@ void ADAIslandManager::ApplyTimeOfDay()
 		if (USkyLightComponent* SC = SkyLight->GetLightComponent())
 		{
 			SC->SetIntensity(FMath::Lerp(SkyLightDay, SkyLightNight, NightFactor));
+		}
+	}
+
+	if (SkyAtmosphere)
+	{
+		if (USkyAtmosphereComponent* AC = SkyAtmosphere->GetComponent())
+		{
+			// (the setter rebuilds the component's render state: only when the brightness really moved)
+			const FLinearColor Wanted = FMath::Lerp(SkyLuminanceDay, FLinearColor::White, NightFactor);
+			if (!AC->SkyLuminanceFactor.Equals(Wanted, 0.01f))
+			{
+				AC->SetSkyLuminanceFactor(Wanted);
+			}
 		}
 	}
 

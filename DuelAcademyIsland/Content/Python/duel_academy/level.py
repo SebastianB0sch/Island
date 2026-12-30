@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import os
 import sys
 
@@ -120,7 +121,9 @@ class Placer:
         sc.set_mobility(unreal.ComponentMobility.MOVABLE)
         C.set_props(sc, intensity=10.0, atmosphere_sun_light=True, atmosphere_sun_light_index=0,
                     light_color=unreal.Color(r=255, g=244, b=228, a=255), dynamic_shadow_distance_movable_light=60000.0,
-                    light_source_angle=0.55, cast_cloud_shadows=True)
+                    light_source_angle=0.55, cast_cloud_shadows=True,
+                    # white clouds are the brightest thing over a beach; at 1 they were darker than the sand
+                    cloud_scattered_luminance_scale=unreal.LinearColor(4.5, 4.5, 4.5, 1.0))
         env["sun"] = sun
         moon = self.spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), 140.0, "Moon", "Environment", pitch=-40.0)
         mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
@@ -128,7 +131,7 @@ class Placer:
         C.set_props(mc, intensity=0.6, atmosphere_sun_light=True, atmosphere_sun_light_index=1,
                     light_color=unreal.Color(r=170, g=190, b=255, a=255), cast_shadows=True)
         env["moon"] = moon
-        self.spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), 0.0, "SkyAtmosphere", "Environment")
+        env["atmosphere"] = self.spawn(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), 0.0, "SkyAtmosphere", "Environment")
         sky = self.spawn(unreal.SkyLight, unreal.Vector(0, 0, 20000), 0.0, "SkyLight", "Environment")
         slc = sky.get_component_by_class(unreal.SkyLightComponent)
         slc.set_mobility(unreal.ComponentMobility.MOVABLE)
@@ -136,8 +139,8 @@ class Placer:
         env["sky"] = sky
         fog = self.spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, -500), 0.0, "HeightFog", "Environment")
         fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
-        C.set_props(fc, fog_density=0.006, fog_height_falloff=0.08, enable_volumetric_fog=True,
-                    volumetric_fog_scattering_distribution=0.4, start_distance=3000.0)
+        C.set_props(fc, fog_density=0.009, fog_height_falloff=0.08, enable_volumetric_fog=True,
+                    volumetric_fog_scattering_distribution=0.4, start_distance=0.0)
         env["fog"] = fog
         try:
             self.spawn(unreal.VolumetricCloud, unreal.Vector(0, 0, 0), 0.0, "VolumetricClouds", "Environment")
@@ -149,7 +152,7 @@ class Placer:
             s = ppv.get_editor_property("settings")
             for k, v in (("auto_exposure_min_brightness", -1.5), ("auto_exposure_max_brightness", 14.0),
                          ("auto_exposure_bias", 0.35),   # (at 0.6 sand, banks and shallows bleached)
-                          ("bloom_intensity", 0.55), ("vignette_intensity", 0.25),
+                          ("bloom_intensity", 0.55), ("vignette_intensity", 0.1),
                          ("auto_exposure_speed_up", 2.0), ("auto_exposure_speed_down", 1.5)):
                 try:
                     s.set_editor_property("override_" + k, True)
@@ -183,6 +186,7 @@ class Placer:
         # strict: a silently-failed property leaves the manager with a null sun / map /
         # lake centre, which breaks the day-night cycle and the minimap at runtime.
         C.set_props(m, sun=env.get("sun"), moon=env.get("moon"), sky_light=env.get("sky"), height_fog=env.get("fog"),
+                    sky_atmosphere=env.get("atmosphere"),
                     parameter_collection=mpc, hour=float(self.layout["environment"]["start_hour"]),
                     day_length_minutes=float(self.layout["environment"]["day_minutes"]), map_texture=map_tex,
                     map_min=unreal.Vector2D(w["map"]["min"][0], w["map"]["min"][1]),
@@ -328,6 +332,22 @@ class Placer:
             a.set_actor_scale3d(unreal.Vector(s, s, s))
             C.set_props(a, amplitude=float(e.get("amplitude", 10.0)), period=float(e.get("period", 5.0)),
                         sway=float(e.get("sway", 1.0)))
+
+    def wet_falls(self):
+        """Rock, bank and cliff round the foot of the falls, soaked by their spray (M_DA_WetFalls)."""
+        material = C.load(f"{C.MAT_DIR}/M_DA_WetFalls")
+        fall = next((s for s in self.layout["specials"] if s["kind"] == "waterfall"), None)
+        if material is None or fall is None:
+            C.warn("the falls stay dry: M_DA_WetFalls or their place in layout.json is missing")
+            return
+        # the special stands where the sheet hits the lake and looks out over it; the bank lies behind
+        out = math.radians(fall["yaw"])
+        x, y, z = fall["loc"]
+        a = self.spawn(unreal.DecalActor, self.loc((x - 700.0 * math.cos(out), y - 700.0 * math.sin(out), z)), 0.0,
+                       "WetFalls", "Island/wet_stones")
+        a.set_actor_rotation(C.rot(pitch=-90.0), False)
+        a.decal.set_decal_material(material)
+        C.set_props(a.decal, decal_size=unreal.Vector(1500.0, 2100.0, 2100.0), fade_screen_size=0.004)
 
     def wet_stones(self):
         """A wet band on every boulder and pier that stands in water and out of it (Data/wet_stones.json,

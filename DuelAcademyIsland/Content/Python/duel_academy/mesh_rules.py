@@ -57,6 +57,16 @@ def needs_exact_uvs(entry):
     return not entry.get("nanite") and (folder[0] in ("Roads", "Water") or folder[-1] == "volcano")
 
 
+def light_detail(entry, top_m):
+    """distance_field_resolution_scale of a mesh, or None for the engine's default. Lumen lights the world with a coarse copy
+    of every mesh. A terrain tile is 384 m wide and its copy so rough that it stood above the sea bed in places: dark green
+    stains in the shallows for the first half minute after loading. Twice as fine is enough (four times looks the same).
+    Tiles that lie deep under the sea (top_m: their highest point) are left as they are; nobody sees their bed."""
+    if str(entry.get("name", "")).startswith("SM_Terrain_") and top_m > -10.0:
+        return 2.0
+    return None
+
+
 def mesh_problems(name, nanite, slots, fallback_tris, exact_tris):
     """Faults of an imported mesh, as text.
 

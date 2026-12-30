@@ -276,6 +276,14 @@ class ScatterTests(unittest.TestCase):
         self.assertEqual([where for where, _ in made], [(7.0, 8.0, 9.0), (10.2, 20.4, 150.0)])
         self.assertEqual(props.call_args.kwargs["decal_size"], (150.0, 1.25 * 120.0, 1.25 * 120.0))
 
+    def test_the_wet_ground_of_the_falls_lies_behind_the_foot_not_out_in_the_lake(self) -> None:
+        level = self.level
+        placer = level.Placer(dict(specials=[dict(kind="waterfall", loc=[1000.0, 2000.0, 30.0], yaw=90.0)]), {}, {})
+        with mock.patch.object(level.unreal, "Vector", lambda x, y, z: (x, y, z)), \
+                mock.patch.object(level.C, "set_props"), mock.patch.object(placer, "spawn") as spawn:
+            placer.wet_falls()
+        self.assertEqual([round(v, 3) for v in spawn.call_args.args[1]], [1000.0, 1300.0, 30.0])
+
     def test_prune_deletes_only_what_this_build_did_not_use(self) -> None:
         folder = "/Game/DuelAcademy/Materials/Fab"
         names = ("MI_Fab_Used", "MI_Fab_Failed", "MI_Fab_Old", "MI_ByHand")

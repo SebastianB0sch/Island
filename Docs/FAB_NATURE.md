@@ -196,9 +196,24 @@ has no collision, `S_Flowers_A-D` because they have more than 9,600 triangles.
 ## Free on Fab, worth claiming
 
 **None of these has been downloaded.** Prices are what the listing showed on
-2026-12-25. The licence field could not be read by the check, and "From Free" is
-the price of the lowest tier: read the licence and the tier before claiming.
-Several listings are marked as not to be used with generative AI.
+2026-12-25. "From Free" is the price of the lowest tier: read the licence and the
+tier before claiming. Several listings are marked as not to be used with
+generative AI.
+
+Read on 2026-12-26, for the four that would help the island most. All are under
+the [Fab Standard License](https://www.fab.com/eula) and say "Allows usage with
+AI: Yes". The licence allows changing the assets and shipping them inside a game,
+also a commercial one; the files themselves may only be shared with people who
+work on the project, so they stay out of git like the other packs. The free
+Personal tier is for those who earned at most 100,000 USD with digital content in
+the last twelve months, and it gives the same rights as the paid one.
+
+| Listing | Free tier | Download | Note |
+| --- | --- | --- | --- |
+| Tropical Palm Trees Pack | Personal | `palm_tree_pack.zip`, 119.72 MB (FBX) | five palms, no rating yet |
+| Stylized Highmeadow Village | Personal | `highmeadowvillage_fbx.zip`, 7.85 MB (FBX; also an Unreal 5.1-5.8 package) | 70 meshes on one atlas, none over 20,000 triangles, with collision and LODs |
+| Free Fishing Harbor Essentials | free for all | complete Unreal 5.8 project, size not shown | listed for macOS only: may not install from the launcher on Windows |
+| Free Modular Dock Kit | free for all | complete Unreal 5.8 project, size not shown | listed for macOS only, as above |
 
 | Listing | Price seen | What it would improve |
 | --- | --- | --- |

@@ -332,6 +332,17 @@ def configure_mesh(mesh, entry, materials):
         except Exception as e:  # noqa: BLE001
             C.warn(f"{name}: texture coordinates stay at 16 bits: {e}")
 
+    # ---- the coarse copy Lumen lights the world with
+    detail = MR.light_detail(dict(entry, name=name), mesh.get_bounding_box().max.z / 100.0)
+    if detail:
+        try:
+            tools = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+            build = tools.get_lod_build_settings(mesh, 0)
+            C.set_props(build, strict=True, distance_field_resolution_scale=detail)
+            tools.set_lod_build_settings(mesh, 0, build)
+        except Exception as e:  # noqa: BLE001
+            C.warn(f"{name}: dark stains may show in shallow water, its distance field stays coarse: {e}")
+
     # ---- nanite (vegetation / rocks) - keeps 90k instances cheap
     if entry.get("nanite"):
         try:

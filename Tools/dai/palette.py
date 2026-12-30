@@ -175,15 +175,15 @@ MATERIALS = {
     # 15 m almost nothing. ripples: a wind of 8 m/s
     "M_Ocean":          dict(kind="water", color=_c(0.05, 0.35, 0.50), rough=0.05, detail=None, waves="ocean",
                              mask=True, shore=True, foam=0.9, crest=0.75, crest_start=1.16, gusts=0.8, variety=0.7, trail=1.0, crest_glow=1.5, wind=100.0,
-                             scatter=(0.0013, 0.0327, 0.0547), absorb=(0.4187, 0.1023, 0.0503), shallow_absorb=0.95,
-                             ripples=(0.076, 0.080, 0.097, 0.119, 0.076),
+                             scatter=(0.0013, 0.0327, 0.0547), absorb=(0.4187, 0.1023, 0.0503), shallow_absorb=1.7, shallow_scatter=2.2,
+                             ripples=(0.076, 0.080, 0.130, 0.145, 0.076),   # (S and shorter raised by hand: the sun glittered in blots)
                              shore_bands=3.0, shore_reach=0.65),
     # a little greener, and the bed is gone at 5 - 6 m; a light breeze (2.5 m/s, with M and S
     # raised by hand: larger smooth patches mirrored the grass as flat green blots)
     "M_LakeWater":      dict(kind="water", color=_c(0.10, 0.45, 0.45), rough=0.05, detail=None, waves="lake",
                              mask=True, shore=True, foam=0.45, crest=0.0, trail=0.0, crest_glow=0.0, wind=205.0,
-                             scatter=(0.0036, 0.034, 0.041), absorb=(0.543, 0.156, 0.163),
-                             ripples=(0.018, 0.022, 0.030, 0.045, 0.0), rough_max=0.30, shore_reach=0.15, shore_rim=0.02),
+                             scatter=(0.0022, 0.0150, 0.0195), absorb=(0.52, 0.176, 0.152), pixel_angle=0.002,
+                             ripples=(0.018, 0.044, 0.064, 0.080, 0.0), rough_max=0.30, shore_reach=0.15, shore_rim=0.02),
     # rivers, the creek and the ponds: flows along +V of UV0 (terrain_mesh.river_surface); clear over its bed
     "M_River":          dict(kind="river", color=_c(0.12, 0.42, 0.40), rough=0.05, detail=None, flow=0.9,
                              foam=0.8, wave_strength=0.15, rough_max=0.11, turbidity=1.3, scatter=(0.010, 0.030, 0.023),
@@ -214,7 +214,7 @@ MATERIALS = {
     "M_LampGlow":       dict(kind="emissive", color=_c(1.00, 0.85, 0.55), strength=15.0),
     "M_Beam":           dict(kind="beam", color=_c(1.00, 0.93, 0.70), strength=1.5),
     "M_InkOutline":     dict(kind="outline", color=_c(0.09, 0.06, 0.07), rough=1.0, detail=None),
-    "M_Terrain":        dict(kind="terrain", color=_c(0.4, 0.6, 0.3), rough=0.95, detail=None),
+    "M_Terrain":        dict(kind="terrain", color=_c(0.4, 0.6, 0.3), rough=0.95, detail=None, swash_dark=0.42, swash_rough=0.05),
 
     # ------------------------------------------------------------ avatar
     "M_Skin":           dict(kind="opaque", color=_c(0.96, 0.80, 0.68), rough=0.6, detail=None),

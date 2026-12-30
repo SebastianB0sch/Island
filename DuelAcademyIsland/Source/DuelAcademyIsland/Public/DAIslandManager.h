@@ -10,6 +10,7 @@
 class ADirectionalLight;
 class ASkyLight;
 class AExponentialHeightFog;
+class ASkyAtmosphere;
 class UTexture2D;
 class UMaterialParameterCollection;
 class ULightComponent;
@@ -131,6 +132,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
 	TObjectPtr<AExponentialHeightFog> HeightFog;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
+	TObjectPtr<ASkyAtmosphere> SkyAtmosphere;
+
 	/** Scalar parameters "NightFactor" (0 day .. 1 night) and "TimeOfDay" (hours) are written here. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
 	TObjectPtr<UMaterialParameterCollection> ParameterCollection;
@@ -165,6 +169,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
 	float SkyLightNight = 2.5f;
+
+	/** Brightness of the sky itself by day (by night it is 1). At 1 a midday sky is a third as bright, next to sand in the
+	 *  sun, as a real one: slate grey, and so is all water that mirrors it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
+	FLinearColor SkyLuminanceDay = FLinearColor(2.6f, 2.7f, 2.9f);
 
 	// ---------------------------------------------------------------- map / water
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Map")

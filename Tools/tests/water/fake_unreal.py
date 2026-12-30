@@ -135,6 +135,7 @@ EXPRESSIONS = {
     "MaterialExpressionVertexColor": ((), ("", "R", "G", "B", "A"), ()),
     "MaterialExpressionTime": ((), ("",), ("ignore_pause", "override_period", "period")),
     "MaterialExpressionPixelDepth": ((), ("",), ()),
+    "MaterialExpressionSceneDepthWithoutWater": (("UVs",), ("",), ("fallback_depth", "input_mode", "const_input")),
     "MaterialExpressionCameraVectorWS": ((), ("",), ()),
     "MaterialExpressionCameraPositionWS": ((), ("",), ()),
     "MaterialExpressionEyeAdaptation": ((), ("",), ()),
@@ -475,7 +476,7 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
              tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0),
              packed_normals=False, custom_data=(), camera_position=(0.0, 0.0, 300.0),
-             object_position=(0.0, 0.0, 0.0), delta_time=1.0 / 30.0):
+             object_position=(0.0, 0.0, 0.0), delta_time=1.0 / 30.0, depth_behind=None):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
@@ -483,6 +484,7 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
     packed_normals: the functions of normal maps return texels (0..1), not the vector the sampler makes of them.
     custom_data: per-instance custom data floats. Nothing stands close behind the surface (DepthFade lets all through).
     scene: SceneTextureId member name -> (r, g, b, a), for post-process materials; exposure: EyeAdaptation.
+    depth_behind: depth of what is seen through single layer water (None: right behind its surface).
     Only the node types the tested graphs use are implemented; anything else raises NotImplementedError.
     """
     textures, uvs = textures or {}, uvs or {}
@@ -545,6 +547,8 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
             return (float(time),)
         if cls == "PixelDepth":
             return (float(pixel_depth),)
+        if cls == "SceneDepthWithoutWater":
+            return (float(pixel_depth if depth_behind is None else depth_behind),)
         if cls == "TextureCoordinate":
             return tuple(float(c) for c in uvs.get(int(node.prop("coordinate_index")), (0.0, 0.0)))
         if cls == "Constant":

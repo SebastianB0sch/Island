@@ -69,5 +69,13 @@ class ExactUvTests(unittest.TestCase):
         self.assertNotIn("SM_Terrain_00_00", exact)
 
 
+class LightDetailTests(unittest.TestCase):
+    def test_terrain_with_a_shore_gets_a_finer_distance_field(self):
+        self.assertEqual(MR.light_detail({"name": "SM_Terrain_06_05"}, 21.4), 2.0)
+        self.assertEqual(MR.light_detail({"name": "SM_Terrain_02_07"}, -2.3), 2.0, "a bed two metres down is seen")
+        self.assertIsNone(MR.light_detail({"name": "SM_Terrain_00_00"}, -43.5), "the deep sea")
+        self.assertIsNone(MR.light_detail({"name": "SM_Ocean"}, 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()
