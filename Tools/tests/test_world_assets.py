@@ -23,7 +23,7 @@ if cxx.compiler():
     import masters
     import meshfacts
     import meshfaults
-    from findings import Findings
+    from findings import Findings, Nearly
 
 SOURCE = HERE.parents[1] / "DuelAcademyIsland" / "Source"
 
@@ -47,7 +47,7 @@ class IslandMeshTests(unittest.TestCase):
 
     def test_no_mesh_has_a_fault_nobody_knows_of(self):
         from duel_academy import mesh_rules           # (island.palette_key has put the scripts on the path)
-        made, found = masters.built()["materials"], Findings("assets", list(meshfaults.RULES))
+        made, found = masters.built()["materials"], Findings("assets", meshfaults.RULES)
         for name, facts in self.facts.items():
             for rule, what, detail in meshfaults.faults(
                     name, self.entry[name], facts, made, self.world.materials, collides=name in self.stops,
@@ -57,7 +57,7 @@ class IslandMeshTests(unittest.TestCase):
 
     def test_every_mesh_is_used_somewhere(self):
         """A mesh nobody places is work that got lost, or 20 MB of dead weight in the package."""
-        found, code = Findings("assets", ["unused"]), game_code()
+        found, code = Findings("assets", {"unused": "it is work that got lost, or dead weight in the package"}), game_code()
         for name in self.entry:
             if name not in self.placed and f'"{name}"' not in code:
                 found.add("unused", name, "no actor has it and no C++ names it")
@@ -68,7 +68,8 @@ class IslandMeshTests(unittest.TestCase):
         change that is meant: python Tools/worldtest/meshfacts.py --budget"""
         budget = json.loads(meshfacts.BUDGET.read_text(encoding="utf-8"))
         now = {n: sum(s["tris"] for s in f["seen"]) for n, f in self.facts.items()}
-        self.assertEqual(over_budget(now, budget), [])
+        self.assertEqual(over_budget(now, budget), [], "\nmeshes that grew or shrank by more than 15 %, came or went. If that is meant: "
+                         "python Tools/worldtest/meshfacts.py --budget")
 
 
 def over_budget(now, budget):
@@ -108,7 +109,7 @@ class PlantedFaultTests(unittest.TestCase):
     def rules(self, parts, name="SM_Box", folder="Props", **more):
         entry = {"folder": folder, "collision": "simple", "nanite": more.pop("nanite", False)}
         facts = meshfacts.measure(parts, self.PALETTE)
-        return {r for r, _, _ in meshfaults.faults(name, entry, facts, self.MADE, self.PALETTE, **more)}
+        return {r for r, _, d in meshfaults.faults(name, entry, facts, self.MADE, self.PALETTE, **more) if not isinstance(d, Nearly)}
 
     def assertFault(self, rule, parts, *also, **more):
         self.assertEqual(self.rules(parts, **more), {rule, *also})
@@ -287,7 +288,8 @@ class TextureTests(unittest.TestCase):
     def test_every_texture_a_material_names_is_there(self):
         asked = texture_names(self.palette)
         self.assertGreater(len(asked), 100)
-        self.assertEqual({t: m[:3] for t, m in asked.items() if t not in self.files}, {})
+        self.assertEqual({t: m[:3] for t, m in asked.items() if t not in self.files}, {},
+                         "\nmaterials.json names textures that are no file below SourceAssets/Textures: {texture: materials that want it}")
         self.assertEqual(texture_names({"M": {"detail": "Bark", "base": "x/T"}}), {"x/T": ["M"], "T_Bark_D": ["M"], "T_Bark_N": ["M"]})
 
     def test_textures_have_a_sound_size(self):

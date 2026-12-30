@@ -6,6 +6,7 @@ Tools/worldtest/gameplay.py; what is known and may stay is in Tools/worldtest/ac
 Every rule is also shown a fault made for it, which it has to report.
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -68,7 +69,7 @@ class Played(unittest.TestCase):
 
     def caught(self, rule, found, what=""):
         self.assertTrue(
-            [f for f in found if f[0] == rule and what in f[1]],
+            [f for f in found if f[0] == rule and what in f[1] and not isinstance(f[2], findings.Nearly)],
             f"'{rule}' does not see the fault made for it; found: {found[:5]}",
         )
 
@@ -135,7 +136,7 @@ class DoorTests(Played):
         game, doors = self.world(), self.of("DADoor")
         found, tried = rules.doors_work(game, doors)
         found += rules.doors_swing(game, doors, tried)
-        self.check(["door stays shut", "door stays open", "door swings at who comes", "door swings through something"], found)
+        self.check(["door stays shut", "door stays open", "door swings at who comes", "door hardly opens", "door swings through something"], found)
 
     def test_faults_are_caught(self):
         doors = [d for d in self.of("DADoor") if "SWING" in str(d.props["mode"]) and not d.props["swing_side"]][:3]
@@ -149,6 +150,8 @@ class DoorTests(Played):
         self.caught("door swings through something", rules.doors_swing(game, doors, tried), rules.door_name(self.isle, aside))
         wrong = [[[-s, o, c, p] for s, o, c, p in tried[2]]]
         self.caught("door swings at who comes", rules.doors_swing(game, [good], wrong))
+        early = [[[s, o, c, p[:4]] for s, o, c, p in tried[2]]]
+        self.caught("door hardly opens", rules.doors_swing(game, [good], early))
         slow = SimpleNamespace(isle=self.isle, number=game.number, call=lambda *a, **k: [[[1, 0.5, -1, []], [-1, 0.5, 0.5, []]]])
         self.caught("door stays open", rules.doors_work(slow, [good])[0])
 
@@ -169,8 +172,14 @@ class DoorwayTests(Played):
         self.check(["door cannot be passed"], rules.doors_pass(self.game("DADoor", "DAIslandManager"), self.of("DADoor")))
 
     def test_faults_are_caught(self):
-        door = self.of("DADoor")[0]
-        along = np.array([np.cos(np.radians(door.rotation.yaw)), np.sin(np.radians(door.rotation.yaw)), 0])
+        for door in self.of("DADoor"):
+            a = np.radians(door.rotation.yaw)
+            along, out = np.array([np.cos(a), np.sin(a), 0]), np.array([-np.sin(a), np.cos(a), 0])
+            beside = rules.spot(door) + along * 1.6 * float(door.props["width"]) + UP * 100
+            wall = [self.isle.scene.rays(beside + along * k - out * 60, out, 120, mask=island.WALK).hit[0] for k in range(-60, 61, 20)]
+            if all(wall):
+                break
+        self.assertTrue(all(wall), "no door with a whole wall beside it")
         game = self.game("DADoor", "DAIslandManager", edit={door: moved(along * 1.6 * float(door.props["width"]))})
         self.caught("door cannot be passed", rules.doors_pass(game, [door]))
 
@@ -487,15 +496,12 @@ class AfloatTests(Played):
         self.fail("no shallow water round the ship")
 
     def test_birds(self):
-        self.check(
-            self.BIRDS,
-            rules.birds_fly(
-                self.game(
-                    "DABirdFlock", "DAIslandManager", edit={"DABirdFlock": lambda row: row["props"].update(count=rules.MANY)}
-                ),
-                self.of("DABirdFlock"),
-            ),
-        )
+        def world(seed=1):
+            many = {"DABirdFlock": lambda row: row["props"].update(count=rules.MANY)}
+            return self.game("DABirdFlock", "DAIslandManager", edit=many, seed=seed)
+
+        flocks = self.of("DABirdFlock")
+        self.check(self.BIRDS, rules.birds_fly(world(), flocks, again=[lambda: world(2), lambda: world(3)]))
 
     def test_bird_faults_are_caught(self):
         flock = min(self.of("DABirdFlock"), key=lambda f: float(f.props["radius"]) if "SONGBIRD" in str(f.props["kind"]) else 1e9)
@@ -569,7 +575,8 @@ class PlaceTests(Played):
             for a in self.of("DAAmbientSound")
             if not (s := game.call("audio", id=game.number(a)))["playing"] or s["volume"] <= 0 or s["falloff"] <= 0
         ]
-        self.assertEqual([self.isle.where(rules.spot(a)) for a in silent], [])
+        self.assertEqual([self.isle.where(rules.spot(a)) for a in silent], [],
+                         "\nsounds that do not play, or play at no volume, where they are placed")
 
     def test_bike(self):
         found, rode = rules.bike_rides(self.world(), self.of("DALocationVolume"))
@@ -638,6 +645,9 @@ class CameraTests(Played):
         self.caught("camera in something", rules.camera_free(fake, [head], (0,))[0])
 
 
+FAILED = re.compile(r"\bFAIL(ED|URES)?\b")              # (in capitals: "0 failed" and "0 failure(s)" are good news)
+
+
 @unittest.skipIf(NO_HOST, NO_HOST)
 class SelfTests(Played):
     """The tests the game brings along (run in the game by a switch or a console command), run here on the same code."""
@@ -662,10 +672,24 @@ class SelfTests(Played):
 
     def passed(self, lines, summary, at_least):
         """No line of a failure, the summary says so, and the test has not become empty."""
-        bad = [text for _, text in lines if "FAIL" in text and "failure" not in text and "0 failed" not in text]
-        self.assertEqual(bad[:20], [])
+        bad = [text for _, text in lines if FAILED.search(text)]
+        self.assertEqual(bad[:20], [], f"the game's own self-test reports {len(bad)} failure(s)")
         self.assertTrue([t for _, t in lines if summary in t], f"no '{summary}' among the last lines: {lines[-3:]}")
         self.assertGreaterEqual(sum("PASS" in t for _, t in lines), at_least)
+
+
+class SelfTestLines(SelfTests):
+    def test_a_failure_among_the_lines(self):
+        """Each way in which the game's self-tests say FAIL is noticed, also where the line speaks of failures or ends in 0 failed."""
+        good = [("Log", "PASS  door 1"), ("Log", "x: 1 passed, 0 failed, ALL PASS")]
+        self.passed(good, "ALL PASS", 1)
+        for bad in ("FAIL  door 2", "[FAIL] DASaveFuzz a batch 1/2: 3 case(s), 1 failure(s)", "DASaveFuzz FAILED.", "FAILED CHECKS:", " FAILURES PRESENT",
+                    "RESULT FAIL, 0 failed"):
+            with self.assertRaises(AssertionError, msg=bad):
+                self.passed(good + [("Log", bad)], "ALL PASS", 1)
+        for summary, least in (("ALL DONE", 1), ("ALL PASS", 5)):
+            with self.assertRaises(AssertionError):
+                self.passed(good, summary, least)
 
 
 class PortalSelfTest(SelfTests):

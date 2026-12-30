@@ -13,6 +13,7 @@ import numpy as np
 
 import engine
 import island
+from findings import Nearly, said
 
 UP = np.array([0.0, 0.0, 1.0])
 SOLID = island.BUILDING | island.PROP | island.GROUND
@@ -34,6 +35,7 @@ def spot(a):
 
 # --------------------------------------------------------------------------------- doors
 REVEAL = 86.0  # (at the end of its way a leaf turns a little past 90 degrees and lies in the reveal of the wall: meant)
+WIDE = 75.0  # (and it gets this far at least)
 
 
 def door_name(isle, d):
@@ -65,7 +67,7 @@ def doors_work(game, doors):
 
 def doors_swing(game, doors, tried, scene=None):
     """The outer two thirds of every leaf, on its whole way, against walls, furniture and ground; and it turns away from who
-    comes."""
+    comes. (It lets one through while it moves, so that one it hardly opens for would only look wrong.)"""
     isle = game.isle
     low, high, whose, out = [], [], [], []
     for k, d in enumerate(doors):
@@ -84,6 +86,8 @@ def doors_swing(game, doors, tried, scene=None):
                 out.append(
                     ("door swings at who comes", f"{door_name(isle, d)}, {'from outside' if side > 0 else 'from inside'}", "")
                 )
+            if turned.max(0).min() < WIDE:
+                out.append(("door hardly opens", f"{door_name(isle, d)}, {'from outside' if side > 0 else 'from inside'}", f"only {turned.max(0).min():.0f} degrees"))
             t, leaf = np.nonzero((turned > 3) & (turned < REVEAL))
             z = np.arange(lo[2] + 12, hi[2] - 11, 16)
             pose = leaves[t, leaf]
@@ -170,7 +174,7 @@ def engine_yaw(a):
 
 # --------------------------------------------------------------------------------- people
 def in_the_way(isle, centres, half, radius, scene=None):
-    """For bodies at these places: what they are in, and whether they are off the floor."""
+    """For bodies at these places: what they are in (a hand's breadth is only Nearly), and whether they are off the floor."""
     scene = scene or isle.scene
     centres = np.asarray(centres, float)
     step = number(r"FootStepHeight = ([\d.]+)f", "Private", "DAStudentCharacter.cpp")
@@ -181,7 +185,7 @@ def in_the_way(isle, centres, half, radius, scene=None):
     down = scene.rays((centres[:, None] + ring).reshape(-1, 3), -UP, half + 400, mask=island.WALK)
     gap = np.where(down.hit, down.distance, 999).reshape(-1, len(ring)).min(1) - half
     return [
-        ([f"in {isle.name(near.item[k])}"] if near.hit[k] else []) + ([f"{gap[k]:.0f} cm above the floor"] if gap[k] > 12 else [])
+        ([said(near.distance[k] < radius - 12, f"in {isle.name(near.item[k])}")] if near.hit[k] else []) + ([f"{gap[k]:.0f} cm above the floor"] if gap[k] > 12 else [])
         for k in range(len(centres))
     ]
 
@@ -196,6 +200,10 @@ def people_stroll(game, people, seconds=60):
     walking = np.array([[o[1] for o in s] for s in steps]) == 1
     n = at.shape[1]
     wrong = in_the_way(isle, at.reshape(-1, 3), half, radius)
+    # (one who brushes past a corner is clear of it a second later; the way itself hangs on the last digit of the numbers)
+    brief = [[w.startswith("in ") and w not in (wrong[i + n] if i + n < len(wrong) else ()) and w not in (wrong[i - n] if i >= n else ())
+              for w in ws] for i, ws in enumerate(wrong)]
+    wrong = [[Nearly(w) if b else w for w, b in zip(ws, bs)] for ws, bs in zip(wrong, brief)]
     out = []
     for k, a in enumerate(people):
         name = f"{a.props.get('display_name', 'student')} at {isle.where(spot(a))}"
@@ -203,10 +211,14 @@ def people_stroll(game, people, seconds=60):
             (
                 "student in something" if why.startswith("in ") else "student off the floor",
                 f"{name}: {why}" if why.startswith("in ") else name,
-                f"after {t + 1} s {why}, {isle.where(at[t, k])}",
+                type(why)(f"after {t + 1} s {why}, {isle.where(at[t, k])}"),
             )
             for t, why in {
-                re.sub(r"\d+ cm", "", w): (t, w) for t in range(len(at) - 1, -1, -1) for w in wrong[t * n + k]
+                re.sub(r"\d+ cm", "", w): (t, w)
+                for brief in (True, False)
+                for t in range(len(at) - 1, -1, -1)
+                for w in wrong[t * n + k]
+                if isinstance(w, Nearly) == brief
             }.values()
         ]
         if not walking[-5:, k].all():
@@ -270,11 +282,16 @@ def people_scheduled(game, points, seconds=8):
 def things_reached(game, leave=()):
     """For everything the interact key can take there is a place to stand from which it does, and sees it."""
     things = [t for t in game.call("interactables") if t["id"] not in leave]
-    out = []
+    at, out = np.array([t["at"] for t in things], float), []
     for t, (stand, focused, seen, _) in zip(things, game.call("reach", ids=[t["id"] for t in things])):
-        name = f"{t['class'][3:]} '{t['name']}' at {game.isle.where(t['at'])}"
+        # (of two in one place the last digit decides which one is taken: they are one finding, under both names)
+        same = [things[k] for k in np.flatnonzero(np.linalg.norm(at - t["at"], axis=1) < 15)]
+        where = game.isle.where(np.mean([q["at"] for q in same], 0))
+        name = " and ".join(sorted(f"{q['class'][3:]} '{q['name']}'" for q in same)) + f" at {where}"
         if not stand:
             out.append(("nowhere to stand at it", name, f"within {t['radius']:.0f} cm"))
+        elif len(same) > 1:
+            out.append(("the interact key takes something else", name, "they are in one place, one cannot choose between them"))
         elif not focused:
             out.append(("the interact key takes something else", name, f"at all {stand} places around it"))
         elif not seen:
@@ -392,13 +409,34 @@ def afloat(game, boats, seconds=40):
 MANY = 64  # ADABirdFlock::BeginPlay takes no more
 
 
-def birds_fly(game, flocks, seconds=60, few=6):
-    """Birds come round hills and houses, not through them. Where each bird circles is drawn by lot; so many are let fly here that
-    the answer does not hang on the lot, and `few` of them may graze something."""
-    isle, out = game.isle, []
-    for f in flocks:
+def birds_fly(game, flocks, seconds=60, few=8, again=()):
+    """Birds come round hills and houses, not through them. Where each bird circles is drawn by lot; `few` of the many that are let
+    fly here may graze something. again: functions that make another world, with other lots, for the flocks one cannot be sure of."""
+    met = birds_meet(game, flocks, seconds)
+    count = {key: [len(m)] for key, m in met.items()}
+    unsure = {k for (k, _), n in count.items() if few / 2 < n[0] < 2 * few}
+    if unsure:
+        for world in again:
+            more = birds_meet(world(), [flocks[k] for k in sorted(unsure)], seconds)
+            for (j, rule), m in more.items():
+                count[sorted(unsure)[j], rule].append(len(m))
+    out = []
+    for (k, rule), n in count.items():
+        if np.mean(n) > few / 2:
+            f = flocks[k]
+            name = f"{str(f.props['kind']).split('.')[-1].lower()} flock at {game.isle.where(spot(f))}"
+            detail = f"{np.mean(n):.0f} of {MANY}, one {next(iter(met[k, rule].values()), '')}"
+            out.append((rule, name, detail if np.mean(n) > few else Nearly(detail)))
+    return out
+
+
+def birds_meet(game, flocks, seconds):
+    """{(number of the flock, rule): {bird: where it was wrong first}}."""
+    isle, out = game.isle, {}
+    for i, f in enumerate(flocks):
         home = game.get(f, "location")
-        before, under, through = None, {}, {}
+        before = None
+        under, through = out[i, "birds under the ground"], out[i, "birds through a building"] = {}, {}
         for _ in range(seconds * 2):
             game.call("place", id=game.me, location=home, yaw=0)
             game.tick(0.1, 5)
@@ -413,10 +451,6 @@ def birds_fly(game, flocks, seconds=60, few=6):
                 for k in np.nonzero(hit.hit)[0]:
                     through.setdefault(k, f"{isle.name(hit.item[k])} at {isle.where(hit.point[k])}")
             before = now
-        name = f"{str(f.props['kind']).split('.')[-1].lower()} flock at {isle.where(spot(f))}"
-        for rule, met in (("birds under the ground", under), ("birds through a building", through)):
-            if len(met) > few:
-                out.append((rule, name, f"{len(met)} of {len(before)}, one {next(iter(met.values()))}"))
     return out
 
 

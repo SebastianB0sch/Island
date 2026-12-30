@@ -6,6 +6,8 @@ with planted faults ask the same questions.
 
 from __future__ import annotations
 
+from findings import Nearly
+
 RULES = {
     "numbers": "a coordinate is not a number, or a triangle names a corner or a material slot that does not exist",
     "empty": "a mesh or a part of it without triangles, or a slot no triangle uses: a draw call for nothing",
@@ -34,6 +36,15 @@ THIN, SLOTS = 0.3, 64
 # most triangles by kind of mesh: (without Nanite, with it)
 MOST = {"Props": (30_000, 60_000), "Doors": (2_000, 2_000), "Characters": (5_000, 60_000), "Roads": (30_000, 60_000),
         "Terrain": (40_000, 40_000), "Water": (1_100_000, 0), "Locations": (100_000, 1_000_000)}
+
+
+def over(rule, what, value, limit, detail):
+    """A fault if a measured value is over its limit; from 80 % of it on one that keeps an accepted finding alive, since samples
+    and percentages come out a little different with every export."""
+    if value > limit:
+        yield rule, what, detail
+    elif value > 0.8 * limit:
+        yield rule, what, Nearly(detail)
 
 
 def faults(name, entry, f, made, palette, collides=False, seen=True, exact_uvs=False):
@@ -90,15 +101,15 @@ def faults(name, entry, f, made, palette, collides=False, seen=True, exact_uvs=F
             if not s["slot_tris"][k]:
                 yield "empty", what, "a slot without triangles"
                 continue
-            if lit[i] and f["normals"] and s["against"][k] > 0.05 * area:
-                yield "normals", what, f"{s['against'][k] / area:.0%} of its surface is lit from behind"
+            if lit[i] and f["normals"]:
+                yield from over("normals", what, s["against"][k], 0.05 * area, f"{s['against'][k] / max(area, 1e-9):.0%} of its surface is lit from behind")
             if not seen or not looks[i]["uv"] or "flat_uv" not in s:
                 continue
             # (a low-poly model may take a whole face's colour from one spot of its own texture)
-            if s["flat_uv"][k] > (0.5 if kinds[i].get("base") else 0.03) * area:
-                yield "uv collapsed", what, f"{s['flat_uv'][k] / area:.0%} of its surface"
-            if not entry.get("nanite") and not exact_uvs and s["torn_uv"][k] > max(1e4, 0.1 * area):
-                yield "uv torn", what, f"{s['torn_uv'][k] / 1e4:.1f} m2, {s['torn_uv'][k] / area:.0%}"
+            yield from over("uv collapsed", what, s["flat_uv"][k], (0.5 if kinds[i].get("base") else 0.03) * area,
+                            f"{s['flat_uv'][k] / max(area, 1e-9):.0%} of its surface")
+            if not entry.get("nanite") and not exact_uvs:
+                yield from over("uv torn", what, s["torn_uv"][k], max(1e4, 0.1 * area), f"{s['torn_uv'][k] / 1e4:.1f} m2, {s['torn_uv'][k] / max(area, 1e-9):.0%}")
     most = MOST[folder][bool(entry.get("nanite"))]
     if tris > most:
         yield "triangles", name, f"{tris}, at most {most}"
@@ -110,23 +121,19 @@ def faults(name, entry, f, made, palette, collides=False, seen=True, exact_uvs=F
     for h in f["hulls"]:
         if h["bad"] or h["open_edges"] or h["volume"] <= 0:
             yield "hull", f"{name}: {h['name']}", f"open edges {h.get('open_edges')}, volume {h.get('volume')}"
-        elif h["dent"] > max(3.0, 0.02 * max(b - a for a, b in zip(*h["box"]))):
-            yield "hull", f"{name}: {h['name']}", f"dents of {h['dent']:.0f} cm"
+        else:
+            yield from over("hull", f"{name}: {h['name']}", h["dent"], max(3.0, 0.02 * max(b - a for a, b in zip(*h["box"]))), f"dents of {h['dent']:.0f} cm")
     if collides and entry["collision"] == "simple" and not f["hulls"] and min(size) > 60.0 and not hangs:
         yield "hull missing", name, f"{size[0]:.0f} x {size[1]:.0f} x {size[2]:.0f} cm"
     if f["fit"]:
         (_, out, _), (_, away, _) = f["fit"]
-        if out > 40.0:
-            yield "walk through", name, f"{out:.0f} cm (95 % of the surface is nearer)"
-        if away > 60.0:
-            yield "invisible wall", name, f"{away:.0f} cm (95 % of the hull is nearer)"
+        yield from over("walk through", name, out, 40.0, f"{out:.0f} cm (95 % of the surface is nearer)")
+        yield from over("invisible wall", name, away, 60.0, f"{away:.0f} cm (95 % of the hull is nearer)")
     # ---- shell
     if f["shell"]:
         for (hole, turned), where in zip(f["shell"], ("side or top", "below")):
-            if hole > 0.06:
-                yield "hole", f"{name} from {where}", f"{hole:.0%} of its outline"
-            if turned > 0.06:
-                yield "inside out", f"{name} from {where}", f"{turned:.0%} of its outline"
+            yield from over("hole", f"{name} from {where}", hole, 0.06, f"{hole:.0%} of its outline")
+            yield from over("inside out", f"{name} from {where}", turned, 0.06, f"{turned:.0%} of its outline")
     # ---- where it stands
     if folder == "Doors":
         wide, high = map(int, name.rsplit("_", 1)[1].split("x"))

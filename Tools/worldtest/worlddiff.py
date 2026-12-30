@@ -353,12 +353,42 @@ def compare(before, after):
 
 
 # --------------------------------------------------------------------------- meshes and materials
-def _triangle_keys(part_corners):
+def _triangle_keys(part_corners, shift=0.0):
     """One number per triangle that does not depend on where its corners start."""
-    q = np.round(part_corners * 20.0).astype(np.int64)                     # half a millimetre
+    q = np.round(part_corners * 20.0 + shift).astype(np.int64)             # half a millimetre
     k = (q * np.array([73856093, 19349663, 83492791], np.int64)).sum(2).astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15)
     k ^= k >> np.uint64(31)
     return k[:, 0] + k[:, 1] + k[:, 2]
+
+
+def _same_triangles(a, b, looks_a, looks_b):
+    """(numbers of the triangles of a that are in b as well, which those are in b, gone from a, new in b). A corner on the border
+    between two cells of the grid falls to either side with the last digit of an export, so what one grid leaves over is looked
+    for in shifted ones. looks: (T, K) numbers that tell triangles in one place apart (their slot, where they face)."""
+    left_a, left_b, pairs = np.arange(len(a)), np.arange(len(b)), []
+    for shift in (0.0, 0.5, 0.27, 0.77, 0.11, 0.63):
+        if not len(left_a) or not len(left_b):
+            break
+        found = []
+        for corners, looks, left in ((a, looks_a, left_a), (b, looks_b, left_b)):
+            keys = _triangle_keys(corners[left], shift)
+            order = np.lexsort([*np.round(looks[left].T, 1), keys])
+            keys = keys[order]
+            first = np.r_[True, keys[1:] != keys[:-1]] if len(keys) else np.zeros(0, bool)
+            nth = np.arange(len(keys)) - np.maximum.accumulate(np.where(first, np.arange(len(keys)), 0))
+            found.append((keys + nth.astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15), left[order]))
+        _, i, j = np.intersect1d(found[0][0], found[1][0], return_indices=True)
+        pairs.append((found[0][1][i], found[1][1][j]))
+        left_a, left_b = np.setdiff1d(left_a, pairs[-1][0]), np.setdiff1d(left_b, pairs[-1][1])
+    both = [np.concatenate([p[k] for p in pairs]) if pairs else np.zeros(0, int) for k in (0, 1)]
+    return *both, left_a, left_b
+
+
+def _looks(side, names):
+    """What tells the triangles of _together() apart where two lie in one place."""
+    corners, slots, parts = side
+    normals = np.concatenate([p.normals for p in parts]).mean(1) if all(len(p.normals) for p in parts) else np.zeros((len(corners), 3))
+    return np.c_[[names[str(n)] for n in slots], normals]
 
 
 def _together(parts, hull):
@@ -392,22 +422,21 @@ def compare_meshes(before, after, file_a, file_b):
                     if x is not y:
                         text.append(f"{word}{'gone' if y is None else 'new'}")
                     continue
-                ka, kb = _triangle_keys(x[0]), _triangle_keys(y[0])
-                gone, new = ~np.isin(ka, kb), ~np.isin(kb, ka)
-                if gone.any() or new.any() or len(ka) != len(kb):
-                    text.append(f"{word}{len(ka):,} -> {len(kb):,} triangles ({new.sum():,} new, {gone.sum():,} gone)")
+                names = {n: i for i, n in enumerate(sorted({str(n) for side in (x, y) for n in set(side[1])}))}
+                i, j, gone, new = _same_triangles(x[0], y[0], _looks(x, names), _looks(y, names))
+                if len(gone) or len(new):
+                    text.append(f"{word}{len(x[0]):,} -> {len(y[0]):,} triangles ({len(new):,} new, {len(gone):,} gone)")
                     sa, sb = np.ptp(x[0].reshape(-1, 3), 0), np.ptp(y[0].reshape(-1, 3), 0)
                     if np.abs(sa - sb).max() > 0.1:
                         text.append(f"{word}size " + " x ".join(f"{v / 100:.2f}" for v in sa) + " m -> " + " x ".join(f"{v / 100:.2f}" for v in sb) + " m")
                     if not hull:
                         spots = _spots(np.concatenate([x[0][gone], y[0][new]]))
                 elif not hull:
-                    if [str(s) for s in x[1][np.argsort(ka, kind="stable")]] != [str(s) for s in y[1][np.argsort(kb, kind="stable")]]:
+                    if (x[1][i].astype(str) != y[1][j].astype(str)).any():
                         text.append("faces have other materials")
-                    oa, ob = np.argsort(ka, kind="stable"), np.argsort(kb, kind="stable")
                     for what, words in (("normals", "shading normals"), ("uvs", "texture coordinates"), ("colours", "vertex colours")):
                         u, v = (np.concatenate([getattr(p, what) for p in side[2]]) for side in (x, y))
-                        if u.shape != v.shape or len(u) and np.abs(u[oa].mean(1) - v[ob].mean(1)).max() > 0.01:
+                        if u.shape != v.shape or len(u) and np.abs(u[i].mean(1) - v[j].mean(1)).max() > 0.01:
                             text.append(f"{words} changed")
             if a["slots"] != b["slots"]:
                 fresh, lost = [s for s in b["slots"] if s not in a["slots"]], [s for s in a["slots"] if s not in b["slots"]]

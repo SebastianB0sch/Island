@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import island  # noqa: E402
 import kernel  # noqa: E402
 import render  # noqa: E402
+import sight  # noqa: E402
 import views  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -188,11 +189,13 @@ def main(argv):
         return 2
     world, bad = island.load(), 0
     for group, find in GROUPS.items():
-        pictures = {v: take(world, v) for v in find(world)}
-        for name, said in changes(world, group, pictures).items():
+        places = find(world)
+        pictures = {v: take(world, v) for v, near in zip(places, sight.touching(world, places).hit) if not near}
+        changed = changes(world, group, pictures)
+        for name, said in changed.items():
             bad += 1
             print(f"{group}: {name}: {'; '.join(said)}")
-        if accept:
+        if accept and changed:                                 # (a sheet that is only saved again loses quality)
             write(world, group, pictures, words)
     print(f"{bad} view(s) changed" + (", taken over" if accept else ""))
     return 0 if accept or not bad else 1

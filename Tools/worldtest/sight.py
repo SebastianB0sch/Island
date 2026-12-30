@@ -120,6 +120,14 @@ def flicker(world, shots):
     s = pick(shots, (shots.px["flags"] & kernel.FIGHTS) != 0)
     # (glass writes no depth: a pane on a board does not flicker, its tint is just drawn over it)
     s = pick(s, flags(world, s.px["second_mat"]) & kernel.TRANSLUCENT == 0)
+    # (a ray along the very edge of a strip meets it or not as the last digit goes: a little to the sides it has to flicker as well)
+    wide = np.zeros(len(s.px), bool)
+    for i, d in enumerate(s.dir):
+        side = np.cross(d, (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0))
+        side /= np.linalg.norm(side)
+        near = world.scene.picture(s.eye[i], np.array([d, side, np.cross(side, d)]), 0.2, (2, 2), mask=island.SEEN, threads=1)
+        wide[i] = (near["flags"] & kernel.FIGHTS != 0).sum() >= 3
+    s = pick(s, wide)
     names = [*world.material_names, "no material"]
     s.pair = [" / ".join(sorted((names[a], names[b]))) for a, b in zip(s.px["mat"], s.px["second_mat"])]
     return s
@@ -163,6 +171,11 @@ def leaks(world, point, to_sun, scene=None):
     return np.where(leaking, item, -1), np.where(leaking, mat, -1)
 
 
+def touching(world, views):
+    """closest() of every camera: hit where a surface is so near that the near clipping plane cuts it open."""
+    return world.scene.closest([v.eye for v in views], reach=2 * ini_number("NearClipPlane"), mask=island.SEEN)
+
+
 def outdoors_seen(world, shots):
     """Pixels that see the sky or the land without a pane in between."""
     px = shots.px
@@ -170,7 +183,6 @@ def outdoors_seen(world, shots):
     return pick(shots, (px["glass"] == 1) & ((px["depth"] == 0) | land))
 
 
-# --------------------------------------------------------------------------- where people stand
 # --------------------------------------------------------------------------- where people stand
 def rooms(world):
     """A person's eye on both sides of every door, up to 3.5 m into the room, and in the middle of every interior cell:
@@ -193,7 +205,8 @@ def rooms(world):
         x, y, z = c["origin_ue"]
         point = np.vstack([point, [(x, y, z + EYE), (*c["arrival_ue"][:2], z + EYE)]])
         name += ["cell " + c["id"]] * 2
-    return SimpleNamespace(point=point, name=name)
+    order = np.lexsort(np.round(point / 10 + 0.137).T)         # (by place, not as layout.json happens to list the doors)
+    return SimpleNamespace(point=point[order], name=[name[i] for i in order])
 
 
 def roads(world, step=2500.0):
@@ -216,9 +229,12 @@ def roads(world, step=2500.0):
 
 
 def roofed(world, points, height=1200.0):
-    """Which points have a building's ceiling over them."""
-    up = world.scene.rays(points, (0, 0, 1), far=height, mask=island.SEEN)
-    return up.hit & (world.mask[up.item] & island.BUILDING != 0)
+    """Which points have a building's ceiling over them: three of five rays, as one alone may slip through the ridge of a roof."""
+    votes = np.zeros(len(points), int)
+    for x, y in ((0.4, 0.3), (9.4, 5.3), (-5.6, 9.3), (-9.6, -5.3), (5.4, -9.3)):
+        up = world.scene.rays(np.asarray(points, float) + (x, y, 0), (0, 0, 1), far=height, mask=island.SEEN)
+        votes += up.hit & (world.mask[up.item] & island.BUILDING != 0)
+    return votes >= 3
 
 
 @functools.lru_cache(maxsize=None)

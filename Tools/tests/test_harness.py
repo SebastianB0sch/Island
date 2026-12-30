@@ -82,6 +82,16 @@ class BuildCacheTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "nonsense"):
                 cxx.build_library(lib)
 
+    def test_a_full_cache_drops_what_was_used_longest_ago(self):
+        for age, name in enumerate("abcd"):
+            (self.dir / name).write_bytes(b"x" * 10)
+            os.utime(self.dir / name, (1_700_000_000 - age, 1_700_000_000 - age))
+        (self.dir / "new").write_bytes(b"x" * 100)
+        cxx.trim([self.dir / n for n in ("c", "a", "d", "b", "gone")], 25)
+        self.assertEqual([n for n in "abcd" if (self.dir / n).exists()], ["a", "b"])
+        cxx.trim([self.dir / "new"], 0)
+        self.assertTrue((self.dir / "new").exists(), "a parallel run may be reading it")
+
     def test_a_half_written_file_is_never_published(self):
         path = self.dir / "x.json"
 

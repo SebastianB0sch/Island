@@ -28,6 +28,7 @@ import cxx  # noqa: E402
 if cxx.compiler():
     import changes
     import island
+    import render
     import worlddiff
 
 needs_kernel = unittest.skipIf(cxx.compiler() is None, cxx.NO_COMPILER)
@@ -186,9 +187,26 @@ class MeshesAndMaterials(unittest.TestCase):
             return worlddiff.compare_meshes(self.a, b, lambda n: n, lambda n: f"{other} after")
 
     def test_the_same_mesh_exported_again(self):
-        """An FBX holds the time it was written: other bytes, the same bench."""
-        self.assertEqual(self.meshes("SM_Bench", "SM_Bench"), {})
-        self.assertEqual(self.meshes("SM_Bench", "SM_Bench", lambda parts: [setattr(p, "tris", p.tris[::-1]) for p in parts[:0]]), {})
+        """An FBX holds the time it was written, its triangles come in another order and the last digits differ: other bytes, the
+        same bench. A corner moved by a millimetre and a half is another one."""
+        rng = np.random.default_rng(7)
+
+        def again(parts, by=1e-4):
+            for p in parts:
+                order = rng.permutation(len(p.tris))
+                p.verts = (p.verts + rng.uniform(-by, by, p.verts.shape)).astype(np.float32)
+                p.tris, p.slot = p.tris[order], p.slot[order]
+                for what in ("normals", "uvs", "colours"):
+                    if len(getattr(p, what)):
+                        setattr(p, what, getattr(p, what)[order])
+        for name in ("SM_Bench", "SM_VendingMachine", "SM_HandCart"):
+            self.assertEqual(self.meshes(name, name), {})
+            self.assertEqual(self.meshes(name, name, again), {})
+
+        def dent(parts):
+            again(parts)
+            parts[0].verts[0, 2] += 0.15
+        self.assertRegex(self.meshes("SM_Bench", "SM_Bench", dent)["SM_Bench"]["text"][0], r"new, [1-9]\d* gone")
 
     def test_another_mesh(self):
         found = self.meshes("SM_VendingMachine", "SM_HandCart")["SM_VendingMachine"]
@@ -282,6 +300,18 @@ class Pictures(unittest.TestCase):
         ground = w.zones[-1][2] * (1, 1, 0) + (0, 0, -3000)
         self.assertLessEqual(changes.judge(ground[None], shots[0].after)[0], 0)
 
+    def test_a_look_at_a_place(self):
+        """render.py --of, which the messages of all checks name: the place is in the middle, near and not hidden."""
+        w = island.load()
+        for mesh in ("SM_Bench", "SM_VendingMachine", "SM_LampPost"):
+            i = next(k for k, it in enumerate(w.items) if it.mesh == mesh and w.mask[k] & island.SEEN)
+            place = w.scene.bounds[i].mean(0).astype(float)
+            v = render.best_view(place)
+            far = np.linalg.norm(place - v.eye)
+            hit = w.scene.rays(v.eye, v.axes[0], mask=island.SEEN, opaque=True)
+            self.assertLess(far, 1500)
+            self.assertGreater(hit.distance[0], far - 150, f"{w.name(hit.item[0])} hides {mesh}")
+
     def test_the_marks_and_the_difference(self):
         shot = changes.Shot("", np.zeros(3), np.eye(3)[[0, 1, 2]], 60.0, [])
         blank = np.full((90, 160, 3), 100, np.uint8)
@@ -312,7 +342,8 @@ class FromTheFilesToTheReport(unittest.TestCase):
             path.unlink()                                               # (never into the file it is a link to)
             path.write_bytes(raw)
         layout = json.loads((data / "layout.json").read_text(encoding="utf-8"))
-        layout["instances"]["SM_Bench"]["items"][3][0] += 350
+        bench = min(layout["instances"]["SM_Bench"]["items"])                    # (the westernmost, wherever it is in the list)
+        bench[0] += 350
         door = layout["doors"].pop(100)
         layout["instances"] = dict(reversed(layout["instances"].items()))
         put(data / "layout.json", json.dumps(layout).encode())
@@ -321,11 +352,11 @@ class FromTheFilesToTheReport(unittest.TestCase):
         put(data / "materials.json", json.dumps(materials).encode())
         props = data.parent / "Meshes" / "Props"
         put(props / "SM_VendingMachine.fbx", (props / "SM_HandCart.fbx").read_bytes())
-        return door["mesh"], [f"{changes.WORLD[0]}/{n}" for n in ("Data/layout.json", "Data/materials.json", "Meshes/Props/SM_VendingMachine.fbx")]
+        return door["mesh"], bench[:3], [f"{changes.WORLD[0]}/{n}" for n in ("Data/layout.json", "Data/materials.json", "Meshes/Props/SM_VendingMachine.fbx")]
 
     def test_report(self):
         with tempfile.TemporaryDirectory(dir=cxx.cache_dir("refs")) as tmp, mock.patch.object(changes, "LOOK", (240, 135)):
-            door, changed = self.plant(Path(tmp))
+            door, bench, changed = self.plant(Path(tmp))
             sides = changes.Side(changes.REPO), changes.Side(tmp)
             try:
                 r, pictures = changes.examine(*sides, "before", "after", changed, places=5, usual=lambda v: "classroom" in v.name)
@@ -345,7 +376,7 @@ class FromTheFilesToTheReport(unittest.TestCase):
         for shot, _, _, _, share in pictures:
             self.assertGreater(share, 0.005, f"the picture of {shot.title} does not show {[e.name for e in shot.events]}")
         text, page = changes.as_text(r), changes.page(r, pictures)
-        self.assertIn("moved    mesh SM_Bench at academy (-5450, -14500, 3400): 350 cm east", text)
+        self.assertRegex(text, rf"moved    mesh SM_Bench at [a-z_ ]+ \({bench[0]:.0f}, {bench[1]:.0f}, -?\d+\): 350 cm east")
         self.assertEqual(page.count("data:image/jpeg;base64,"), 12)
         self.assertEqual(re.findall(r"(?:src|href)=['\"](?!data:)|https?://|url\(|@import", page), [], "the report must need nothing from outside")
         self.assertIn("prefers-color-scheme:dark", page)
@@ -361,6 +392,10 @@ class CommandLine(unittest.TestCase):
             status = changes.main(list(args))
         return status, out.getvalue()
 
+    def needs_git(self):
+        if subprocess.run(["git", "-C", str(changes.REPO), "rev-parse", "HEAD"], capture_output=True).returncode:
+            self.skipTest("this copy of the project is no git repository")
+
     def test_nothing_changed_is_said_at_once(self):
         """No file of the island differs: the answer comes without building anything."""
         with mock.patch.object(changes, "differing", lambda *_: ["README.md", f"{changes.GAME}/Source/{changes.GAME}/Private/DADoor.cpp"]), \
@@ -373,6 +408,7 @@ class CommandLine(unittest.TestCase):
             self.assertTrue(json.loads(text)["same"])
 
     def test_a_ref_that_is_none(self):
+        self.needs_git()
         status, text = self.run_tool("no-such-commit", "--json", "-")
         self.assertEqual(status, 2)
         self.assertIsNone(json.loads(text)["same"])
@@ -380,8 +416,7 @@ class CommandLine(unittest.TestCase):
 
     def test_the_files_of_a_commit(self):
         """A checkout has the commit's own content for what the working tree changed, and leaves nothing behind."""
-        if subprocess.run(["git", "-C", str(changes.REPO), "rev-parse", "HEAD"], capture_output=True).returncode:
-            self.skipTest("this copy of the project is no git repository")
+        self.needs_git()
         name = f"{changes.WORLD[0]}/Data/terrain_layers.json"
         with mock.patch.object(changes, "differing", lambda *_: [name]), changes.checkout("HEAD") as root:
             self.assertEqual((root / name).read_bytes(), changes.git("show", f"HEAD:{name}"))

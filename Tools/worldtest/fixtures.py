@@ -186,7 +186,7 @@ class Texts:
 
     def behind(self, matrix):
         """For 5 x 3 places of each text: the way to what is behind it (cm; from 6 cm before the text, so less than 0 means
-        the text is in its board), and the way that is free before it."""
+        the text is in its board), the way that is free before it, and the items there."""
         n = len(matrix)
         u, v = np.meshgrid(np.array([-0.98, -0.5, 0.0, 0.5, 0.98]) / 2, np.array([-0.9, 0.0, 0.9]) / 2, indexing="ij")
         local = np.stack([np.full((n, 15), 6.0), self.width[:, None] * u.ravel(), self.tall[:, None] * v.ravel()], 2)
@@ -194,21 +194,24 @@ class Texts:
         rays = self.place.firm.rays
         back = rays(start, -d, far=120)
         front = rays(start - 5.7 * d, d, far=60)
-        return (back.distance - 6).reshape(n, 15), front.distance.reshape(n, 15), back.item.reshape(n, 15)
+        return (back.distance - 6).reshape(n, 15), front.distance.reshape(n, 15), back.item.reshape(n, 15), front.item.reshape(n, 15)
 
     def faults(self, matrix):
         """(rule, text number, what is wrong) of every text a player cannot read."""
-        back, front, on = self.behind(matrix)
+        back, front, on, before = self.behind(matrix)
         for k in range(len(matrix)):
             b, f = back[k].reshape(5, 3), front[k].reshape(5, 3)
             if (b < -0.3).sum() >= 2:
                 yield "text in its board", k, f"{-b.min():.1f} cm behind the face of {self.world.name(on[k].reshape(5, 3)[np.unravel_index(b.argmin(), b.shape)])}"
             elif b[2, 1] > 8:
-                yield "text without a board", k, f"nearest surface behind it {b[2, 1]:.0f} cm away"
+                turned = f"; it faces {self.world.name(before[k][7])} {f[2, 1]:.0f} cm before it, is it turned round?" if f[2, 1] < 30 else ""
+                yield "text without a board", k, f"nearest surface behind it {b[2, 1]:.0f} cm away{turned}"
             elif (b[1:4] > 8).sum() >= 3 or (b[[0, 4]] > 8).sum() >= 3:
-                yield "text wider than its board", k, f"about {self.width[k]:.0f} cm wide"
+                sides = (("one end", b[0]), ("the other end", b[4]), ("its lower edge", b[1:4, 0]), ("its upper edge", b[1:4, 2]))
+                yield ("text wider than its board", k, f"about {self.width[k]:.0f} x {self.tall[k]:.0f} cm, nothing is behind "
+                       + (" and ".join(n for n, q in sides if (q > 8).all()) or "parts of it"))
             elif (f < 15).sum() >= 3:
-                yield "text behind something", k, f"covered at {f.min():.0f} cm"
+                yield "text behind something", k, f"{(f < 15).mean():.0%} covered, at {f.min():.0f} cm"
 
 
 def glowing(place):
@@ -274,17 +277,30 @@ def lamp_points(place):
 
 
 # ------------------------------------------------------------------------------ water and ground
+def welded(points):
+    """For each point the number of the first one that lies in its place, to within half a centimetre. (Two grids, half a cell
+    apart: two points the last digit keeps apart in the one are together in the other.)"""
+    same = np.arange(len(points))
+    grids = [np.unique((np.floor(points + shift).astype(np.int64) + (1 << 20)) @ np.array((1 << 42, 1 << 21, 1)), return_inverse=True)[1].ravel()
+             for shift in (0.0, 0.5)]
+    while True:
+        before = same
+        for cell in grids:
+            least = np.full(cell.max() + 1, len(points))
+            np.minimum.at(least, cell, same)
+            same = least[cell]
+        if (same == before).all():
+            return same
+
+
 def rim(tris):
     """Middles of the outer edges (N, 3) of a surface: those only one of its triangles has."""
-    flat = np.round(tris.reshape(-1, 3)).astype(np.int64)
-    code = (flat + (1 << 20)) @ np.array((1 << 42, 1 << 21, 1))
-    _, first, corner = np.unique(code, return_index=True, return_inverse=True)
-    corner = corner.reshape(-1, 3)
+    points = tris.reshape(-1, 3).astype(float)
+    corner = welded(points).reshape(-1, 3)
     edges = np.sort(np.concatenate([corner[:, [0, 1]], corner[:, [1, 2]], corner[:, [2, 0]]]), axis=1)
     edges = edges[edges[:, 0] != edges[:, 1]]
-    _, one, many = np.unique(edges[:, 0].astype(np.int64) * len(first) + edges[:, 1], return_index=True, return_counts=True)
+    _, one, many = np.unique(edges[:, 0].astype(np.int64) * len(points) + edges[:, 1], return_index=True, return_counts=True)
     a, b = edges[one[many == 1]].T
-    points = tris.reshape(-1, 3).astype(float)[first]
     return (points[a] + points[b]) / 2
 
 
@@ -341,6 +357,12 @@ def flocks(points, step):
     return found
 
 
+def middle(points, flock):
+    """The one of a flock nearest to its middle: it gives the flock its name, whatever the order of the points."""
+    some = points[flock]
+    return some[np.linalg.norm(some - some.mean(0), axis=1).round(1).argmin()]
+
+
 class Footprint:
     """The ground under and in the buildings, every metre."""
 
@@ -362,7 +384,7 @@ class Footprint:
         self.code, self.at = self.code[r.hit], at[r.hit]
         self.at[:, 2] -= r.distance[r.hit]
 
-    def open_below(self, at):
+    def open_below(self, at, open_ways=2):
         """Numbers of the ground points with a floor hanging 8 to 130 cm over them that one can look under from outside: the
         floor covers the neighbours as well, and two of 16 directions lead out into the open."""
         r = self.house.rays(at + UP, UP, far=200)
@@ -375,7 +397,7 @@ class Footprint:
         ways = np.zeros(len(low), int)
         for a in np.arange(16) * np.pi / 8:
             ways += ~self.place.firm.rays(at[low] + (gap[low] * 0.4)[:, None] * UP, (np.cos(a), np.sin(a), 0.0), far=4000).hit
-        return low[ways >= 2], r.item
+        return low[ways >= open_ways], r.item
 
     def ground_inside(self, at):
         """Numbers of the ground points that lie on top of a floor in a room: a floor under them, a ceiling over them and

@@ -29,7 +29,7 @@ if cxx.compiler():
     import sight
     import uvs
     import views
-    from findings import Findings
+    from findings import Findings, Nearly
 
 BUILT = unittest.skipUnless(cxx.compiler(), "no C++ compiler: the geometry kernel of the world tests cannot be built")
 
@@ -47,8 +47,27 @@ def report(found, rule, world, shots, key, enough, place):
     """Add groups of pixels to the ledger: a new one counts from `enough` steradian on, a known one as long as it is there at
     all, so that a fault at the limit does not come and go with every bush."""
     for what, (size, view, d) in sight.groups(world, shots, key).items():
-        if size >= enough or f"{rule} | {what}" in found.accepted:
-            found.add(rule, what, f"{size:.3f} sr in all, most from {place(view)} looking {yaw_pitch(d)}")
+        detail = f"{size:.3f} sr in all, most from {place(view)} looking {yaw_pitch(d)}"
+        found.add(rule, what, detail if size >= enough else Nearly(detail))
+
+
+MEANS = {
+    "vanishes": "a one-sided surface is seen from behind, where the engine does not draw it: one looks through it. "
+                "Turn the faces, or make the material two-sided",
+    "flickers": "two surfaces of different material lie in one plane and fight for every pixel. "
+                "Move one by half a centimetre, or cut the hidden one away",
+    "no material": "a surface whose slot is not in materials.json is a grey checker in the game",
+    "void": "one looks out of the world: below or behind this place there is neither ground, sea nor wall",
+    "camera": "the camera of a scene or of a view stands in something, or right in front of it",
+    "inside": "the eyes of somebody who comes through this door are in a wall or a cupboard",
+    "open": "from this room one sees the outdoors where there is no window: a wall or a ceiling is missing",
+    "sun": "the sun shines through a ceiling or wall into the room, as nothing there has a face to the outside. Close it with a roof or a two-sided material",
+}
+
+
+def meaning(rule):
+    """The rule with what it means, for the message."""
+    return {rule: MEANS[rule.rsplit(" (", 1)[0]]}
 
 
 # --------------------------------------------------------------------------- the pictures of views.py
@@ -60,7 +79,11 @@ class ViewChecks:
     @classmethod
     def setUpClass(cls):
         cls.world = island.load()
-        cls.views = golden.GROUPS[cls.GROUP](cls.world)
+        # (a camera that touches a surface sees the one or the other side of it, as the rounding goes: test_no_camera_is_inside_
+        # something reports it, and its picture says nothing)
+        cls.all_views = golden.GROUPS[cls.GROUP](cls.world)
+        cls.near = sight.touching(cls.world, cls.all_views)
+        cls.views = [v for v, t in zip(cls.all_views, cls.near.hit) if not t]
         cls.pictures = {v: golden.take(cls.world, v, sun=False) for v in cls.views}
         cls.shots = sight.join([SimpleNamespace(
             px=px.ravel(), dir=(d := sight.directions(v.axes, v.fov, golden.SIZE)).reshape(-1, 3), view=np.full(px.size, i),
@@ -69,7 +92,7 @@ class ViewChecks:
 
     def check(self, rule, shots, key, enough):
         rule = f"{rule} ({self.GROUP})"
-        found = Findings("views", [rule])
+        found = Findings("views", meaning(rule))
         report(found, rule, self.world, shots, key, enough, lambda i: f"{self.views[i].name} {self.world.where(self.views[i].eye)}")
         found.verify(self)
 
@@ -97,14 +120,16 @@ class ViewChecks:
         """Inside a wall the picture shows the world through the backs of things, and what is closer than the near clipping
         plane is cut open."""
         rule = f"camera ({self.GROUP})"
-        found = Findings("views", [rule])
-        near = self.world.scene.closest([v.eye for v in self.views], reach=2 * sight.ini_number("NearClipPlane"), mask=island.SEEN)
+        found = Findings("views", meaning(rule))
+        self.assertGreater(len(self.views), 0.8 * len(self.all_views))
+        for v, close, item, far in zip(self.all_views, self.near.hit, self.near.item, self.near.distance):
+            if close:
+                found.add(rule, v.name, f"{self.world.name(item)} is within {far:.1f} cm of {self.world.where(v.eye)}")
         gone = sight.vanishing(self.world, self.shots)
         share = np.bincount(gone.view, gone.solid, len(self.views)) / np.bincount(self.shots.view, self.shots.solid)
-        for v, close, item, inside in zip(self.views, near.hit, near.item, share):
-            if close or inside > 0.5:
-                found.add(rule, v.name, f"{self.world.name(item)} is within {near.distance.min():.1f} cm" if close
-                          else f"{100 * inside:.0f} % of the picture are backs of things")
+        for v, inside in zip(self.views, share):
+            if inside > 0.5:
+                found.add(rule, v.name, f"{100 * inside:.0f} % of the picture are backs of things, seen from {self.world.where(v.eye)}")
         found.verify(self)
 
     def test_views_look_as_they_did(self):
@@ -113,8 +138,8 @@ class ViewChecks:
         if changed:
             by_name = {v.name: v for v in self.views}
             shown = [golden.show(self.world, by_name[n], self.GROUP) for n in list(changed)[:12] if n in by_name]
-            self.fail("\n".join([f"{len(changed)} view(s) changed:"] + [f"  {n}: {'; '.join(c)}" for n, c in list(changed.items())[:40]]
-                                + (["before, after, faults: " + str(shown[0].parent)] if shown else [])
+            self.fail("\n".join([f"{len(changed)} view(s) changed since somebody last looked:"] + [f"  {n}: {'; '.join(c)}" for n, c in list(changed.items())[:40]]
+                                + ([f"Pictures of before, now, and faults side by side: {shown[0].parent}"] if shown else [])
                                 + ["If the island is meant to look like this: python Tools/worldtest/golden.py --accept"]))
 
 
@@ -180,7 +205,7 @@ class RoundChecks:
 
     def check(self, rule, shots, key, enough):
         rule = f"{rule} ({self.NAME})"
-        found = Findings("views", [rule])
+        found = Findings("views", meaning(rule))
         report(found, rule, self.world, shots, key, enough, self.place)
         found.verify(self)
 
@@ -204,7 +229,7 @@ class RoundChecks:
     def test_no_eye_is_inside_something(self):
         """Where a door leads into a wall or a cupboard, most of what one sees are the backs of things."""
         rule = f"inside ({self.NAME})"
-        found = Findings("views", [rule])
+        found = Findings("views", meaning(rule))
         gone = sight.vanishing(self.world, self.seen["odd"])
         share = np.bincount(gone.view, gone.solid, len(self.eyes.point)) / (4 * math.pi)
         for i in np.flatnonzero(share > 0.2):
@@ -233,32 +258,36 @@ class RoomChecks(RoundChecks):
         """Under a roof one sees the sky and the land only through glass: anything else is a hole in a wall, a window without a
         pane or a missing roof (or a porch, which is in the list)."""
         rule = f"open ({self.NAME})"
-        found = Findings("views", [rule])
+        found = Findings("views", meaning(rule))
         for i in np.flatnonzero(sight.roofed(self.world, self.eyes.point)):
             size, (x, y, z) = self.seen["open"][i], self.eyes.point[i]
             what = f"{self.eyes.name[i].split('_', 1)[-1].rstrip('0123456789').rstrip('_')} ({x / 100:.0f}, {y / 100:.0f}, {z / 100:.0f}) m"
             limit = self.GAPS if self.eyes.name[i].startswith(self.RUIN) else 0.02
-            if size > limit or size > 0 and f"{rule} | {what}" in found.accepted:
-                found.add(rule, what, f"{size:.2f} sr of the outdoors without glass, seen from {self.place(i)}")
+            if size > 0:
+                detail = f"{size:.2f} sr of the outdoors without glass, seen from {self.place(i)}"
+                found.add(rule, what, detail if size > limit else Nearly(detail))
         found.verify(self)
 
     def test_no_sun_through_ceilings(self):
         """A ceiling that is only there from below casts no shadow: with no roof over it, the sun lights the room."""
+        # (each eye draws its own suns, three for every point: what changes at one place does not deal new ones to all others)
         lit = self.seen["lit"]
-        rng = np.random.default_rng(5)
-        turn, up = rng.uniform(0, 2 * math.pi, len(lit.view)), rng.uniform(0.15, 0.95, len(lit.view))
+        lit = SimpleNamespace(**{k: np.repeat(v, 3, 0) for k, v in vars(lit).items()})
+        draw = np.concatenate([np.random.default_rng([5, i]).uniform(size=(n, 2)) for i, n in enumerate(np.bincount(lit.view))])
+        draw = draw[np.argsort(np.argsort(lit.view, kind="stable"), kind="stable")]
+        turn, up = draw[:, 0] * 2 * math.pi, 0.15 + 0.8 * draw[:, 1]
         flat = np.sqrt(1 - up ** 2)
         sun = np.stack([np.cos(turn) * flat, np.sin(turn) * flat, up], 1)
         chosen = sight.roofed(self.world, self.eyes.point)[lit.view] & ((lit.normal * sun).sum(1) > 0.1)
         point = (lit.point + lit.normal)[chosen]
         item, mat = sight.leaks(self.world, point, sun[chosen])
         leaking = item >= 0
-        found = Findings("views", [rule := f"sun ({self.NAME})"])
+        found = Findings("views", meaning(rule := f"sun ({self.NAME})"))
         names = np.array([f"{self.world.items[i].mesh}, {self.world.material_names[m]}" for i, m in zip(item[leaking], mat[leaking])])
         for what in np.unique(names):
             rows = np.flatnonzero(names == what)
-            if len(rows) >= 4 or f"{rule} | {what}" in found.accepted:
-                found.add(rule, what, f"{len(rows)} of {len(point)} rays, one to {self.world.where(point[leaking][rows[0]])}")
+            detail = f"{len(rows)} of {len(point)} rays, one to {self.world.where(point[leaking][rows[0]])}"
+            found.add(rule, what, detail if len(rows) >= 12 else Nearly(detail))
         found.verify(self)
 
 
@@ -278,7 +307,8 @@ class OtherRooms(RoomChecks, unittest.TestCase):
 
     def test_every_door_belongs_to_a_class(self):
         mine = {g for c in (AcademyRooms, DormRooms, OtherRooms) for g in c.GROUPS} | {"cell"}
-        self.assertEqual({d.label.split("_", 1)[1].rsplit("_", 1)[0] for d in self.world.of("DADoor")} - mine, set())
+        self.assertEqual({d.label.split("_", 1)[1].rsplit("_", 1)[0] for d in self.world.of("DADoor")} - mine, set(),
+                         "\ndoors of a building whose rooms no class of this file looks at: add its name to GROUPS of one of them")
 
 
 @BUILT
@@ -330,7 +360,8 @@ class Textures(unittest.TestCase):
         """A picture hung upside down or a prop turned inside out: every prop of the level stands upright, and no scale is
         negative."""
         wrong = overturned(self.world.matrix)
-        self.assertEqual([f"{self.world.name(i)} {self.world.where(self.world.matrix[i, 0])}" for i in wrong[:20]], [])
+        self.assertEqual([f"{self.world.name(i)} {self.world.where(self.world.matrix[i, 0])}" for i in wrong[:20]], [],
+                         "\nthings that hang upside down, lie on their side or are mirrored by a negative scale (their rotation or scale in layout.json)")
         planted = self.world.matrix[:4].copy()
         planted[1, 2:] *= -1                                   # turned upside down
         planted[3, 1] *= -1                                    # scale -1 along x
@@ -454,6 +485,11 @@ class PlantedFaults(unittest.TestCase):
         s = sight.shot(world, np.array([0, 0, 160.0]), render.camera(0, 0), 75.0, (64, 36))
         self.assertTrue(len(sight.void(world, s).px))
 
+    def test_a_camera_in_a_wall(self):
+        world = Toy([("Room", room(), 0, island.BUILDING)])
+        seen = sight.touching(world, [SimpleNamespace(eye=e) for e in ((200.0, 0, 100), (195.0, 0, 100), (0.0, 0, 100))])
+        self.assertEqual(seen.hit.tolist(), [True, True, False])
+
     def test_a_board_before_the_scene_camera(self):
         def camera(x):
             props = {"kind": "DASceneAnchorKind.CAMERA", "anchor_id": "c", "look_at_target": engine.Vector(150, 0, 100)}
@@ -465,12 +501,14 @@ class PlantedFaults(unittest.TestCase):
     def test_known_faults_stay_known_below_the_limit(self):
         world, s = self.look(("Room", room(), 0, island.BUILDING), ("Lid", sheet(60.0, 9, down=True), 1, island.PROP))
         s = sight.vanishing(world, s)
-        found = Findings("views", ["vanishes (toy)"])
+        found = Findings("toy", ["vanishes (toy)"])                # (no list of that name: --accept leaves it alone)
         report(found, "vanishes (toy)", world, s, sight.surface(world, s), 9.0, str)
-        self.assertEqual(found.found, {})
+        self.assertIsInstance(found.found["vanishes (toy) | Lid, M_1"], Nearly)
+        found.verify(self)
         found.accepted = {"vanishes (toy) | Lid, M_1": "known to be open"}
-        report(found, "vanishes (toy)", world, s, sight.surface(world, s), 9.0, str)
-        self.assertEqual(list(found.found), ["vanishes (toy) | Lid, M_1"])
+        found.verify(self)
+        report(found, "vanishes (toy)", world, s, sight.surface(world, s), 0.001, str)
+        self.assertNotIsInstance(found.found["vanishes (toy) | Lid, M_1"], Nearly)
 
 
 @BUILT

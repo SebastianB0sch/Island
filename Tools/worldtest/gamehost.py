@@ -23,7 +23,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 import wave
 from pathlib import Path
 
@@ -186,25 +185,6 @@ def closure():
     return texts, reach
 
 
-@contextlib.contextmanager
-def _alone(store, name):
-    """One process builds, the others wait for it."""
-    lock = store / f"{name}.lock"
-    while True:
-        try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
-            break
-        except FileExistsError:
-            with contextlib.suppress(OSError):
-                if time.time() - lock.stat().st_mtime > 600:      # of a run that was killed
-                    lock.unlink()
-            time.sleep(0.2)
-    try:
-        yield
-    finally:
-        lock.unlink(missing_ok=True)
-
-
 def build(jobs=None):
     """The library with the game in it."""
     compiler = cxx.compiler()
@@ -213,7 +193,7 @@ def build(jobs=None):
     texts, reach = closure()
     store = cxx.cache_dir("world") or Path(tempfile.mkdtemp(prefix="dai-world-"))
     # (every member is open to the checks: `private` would hide a class's state from the property tables)
-    flags = ["-std=c++20", "-O1", "-w", "-fPIC", "-Werror=return-type", "-Werror=format", "-fno-access-control"]
+    flags = ["-std=c++20", "-O1", "-w", *([] if os.name == "nt" else ["-fPIC"]), "-Werror=return-type", "-Werror=format", "-fno-access-control"]
     reach["UnrealShim.cpp"].add("DuelNames.h")
     about = [cxx.toolchain(compiler), *flags]
     hashes = {n: cxx.digest(t) for n, t in texts.items()}
@@ -224,7 +204,7 @@ def build(jobs=None):
         return lib
     if compiler == "cl":
         raise RuntimeError("the world host needs clang++ or g++ on PATH")
-    with _alone(store, lib.stem), tempfile.TemporaryDirectory() as tmp:
+    with cxx.alone(store, lib.stem), tempfile.TemporaryDirectory() as tmp:
         if lib.exists():
             return lib
         for name, text in texts.items():
@@ -262,7 +242,7 @@ def build(jobs=None):
             raise RuntimeError("\n".join(errors))
 
         def link(target):
-            run = subprocess.run([compiler, "-shared", "-Wl,-z,defs", *map(str, objects.values()), "-o", target], capture_output=True, text=True)
+            run = subprocess.run([compiler, "-shared", *([] if os.name == "nt" else ["-Wl,-z,defs"]), *map(str, objects.values()), "-o", target], capture_output=True, text=True)
             if run.returncode:
                 raise RuntimeError(run.stderr)
         cxx.publish(lib, link)

@@ -1,7 +1,11 @@
 """The geometry kernel under every test_world_*.py, against a slow and obvious calculation of the same answers, so that
 what those tests say about the island can be believed."""
 
+import concurrent.futures
+import os
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -221,6 +225,34 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(fights(0.01, materials=(0, 0)), 0)              # the same material: nobody sees it
         self.assertEqual(fights(0.01, rotation=(0, 0, 180)), 0)          # turned away: the engine does not draw it
 
+    def test_flicker_within_one_mesh(self):
+        """A floor and a strip of another material in it, in one piece: also when both lie at the very same distance."""
+        def fights(gap, slots=(0, 0, 1, 1)):
+            both = np.concatenate([square(100), square(60) - (0, 0, gap)])
+            s = kernel.Scene([kernel.mesh_block(both, np.array(slots), 2)], [0], [1], np.array([placed()]), [[0, 1]], [0, 0])
+            return int((s.picture((0, 0, 200), self.DOWN, 90.0, (40, 40))["flags"] & kernel.FIGHTS != 0).sum())
+        self.assertEqual(fights(0.0), 144)                               # 60 of 100 cm, both ways, of 400 pixels
+        self.assertEqual(fights(0.01), 144)
+        self.assertEqual(fights(0.0, slots=(1, 1, 0, 0)), 144)
+        self.assertEqual(fights(1.0), 0)
+        self.assertEqual(fights(0.0, slots=(0, 0, 0, 0)), 0)
+
+    def test_what_is_not_drawn_does_not_flicker(self):
+        """The bottom of a one-sided box in the plane of a floor: seen from above it is not there, whichever of the two comes first."""
+        def look(order, two_sided=0, gap=0.0):
+            down = (placed((0, 0, gap), (0, 0, 180)), 1)
+            things = [(placed(), 0), down][::order]
+            s = kernel.Scene([kernel.mesh_block(square(100), np.zeros(2), 1)] * 2, [0, 1], [1, 1], np.array([m for m, _ in things]),
+                             [[m] for _, m in things], [0, two_sided])
+            px = s.picture((0, 0, 200), self.DOWN, 90.0, (20, 20))
+            px = px[px["depth"] > 0]
+            return {n for n, bit in (("fights", kernel.FIGHTS), ("behind", kernel.BEHIND)) if (px["flags"] & bit).any()}, set(px["mat"].tolist())
+        for order in (1, -1):
+            for gap in (0.0, 0.001, -0.001):
+                self.assertEqual(look(order, gap=gap), (set(), {0}), (order, gap))
+                self.assertEqual(look(order, kernel.TWO_SIDED, gap)[0], {"fights"}, (order, gap))
+            self.assertEqual(look(order, gap=1.0), ({"behind"}, {1}), "a whole centimetre over it hides nothing, but is seen from behind")
+
     def test_ink_hull_is_seen_only_from_its_front(self):
         def seen(flag, rotation):
             px = self.look([square(100), square(60)], [(0, placed()), (1, placed((0, 0, 50), rotation))], flags=(0, flag), materials=(0, 1))
@@ -248,6 +280,33 @@ class PictureTests(unittest.TestCase):
         shade = np.argwhere((px["flags"] & kernel.SHADOW != 0) & (px["item"] == 0))
         self.assertTrue(len(shade))
         self.assertTrue(np.all(shade[:, 1] < 20))                         # the sun is on the right, the shadow on the left
+
+
+class LockTests(unittest.TestCase):
+    """What takes long is made once: the others wait, and nobody waits for a run that was killed (cxx.alone)."""
+
+    def test_one_makes_it_the_others_wait(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, inside, most = Path(tmp), [], []
+
+            def make(_):
+                with cxx.alone(store, "thing"):
+                    inside.append(1)
+                    most.append(len(inside))
+                    time.sleep(0.02)
+                    inside.pop()
+            with concurrent.futures.ThreadPoolExecutor(4) as pool:
+                list(pool.map(make, range(4)))
+            self.assertEqual(most, [1] * 4)
+            self.assertEqual(list(store.iterdir()), [])
+            left = store / "thing.lock"                                     # of a run that was killed a minute ago
+            left.touch()
+            os.utime(left, (time.time() - 60,) * 2)
+            began = time.time()
+            make(0)
+            self.assertLess(time.time() - began, 5)
+            with cxx.alone(None, "thing"):
+                pass
 
 
 if __name__ == "__main__":

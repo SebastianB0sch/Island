@@ -68,7 +68,9 @@ def textured(world):
             base = world.materials[world.material_names[m]]["base"]
             if base not in sizes:
                 found = [p for p in ((island.SOURCE / "Textures" / f"{base}{e}") for e in (".png", ".jpg")) if p.is_file()]
-                with Image.open(found[0]) as im:               # (one that is missing is the import's failure, and this one's)
+                if not found:
+                    raise FileNotFoundError(f"material {world.material_names[m]} of {mesh}: there is no picture SourceAssets/Textures/{base}.png or .jpg")
+                with Image.open(found[0]) as im:
                     sizes[base] = im.size
             mine = np.isin(slots, np.flatnonzero(table[number] == m))
             if mine.any():

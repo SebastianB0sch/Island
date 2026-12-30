@@ -1,6 +1,6 @@
 {
  "always drawn | SM_LampPost": "Known defect: 282 street lamps of 7,999 triangles have neither Nanite nor a draw distance (cull 0 in layout.json), 2.3 million triangles that are drawn as specks from the far side of the island",
- "dense prop | SM_Int_Candlestick": "Known defect: its entry in Tools/thirdparty/registry has no max_tris, so the 27 cm candlestick was exported with 409,995 triangles (12 MB) where its neighbours have 10,000; one stands in Slifer, 13 in Ra",
+ "dense prop | SM_Int_Candlestick": "Known defect: its entry in Tools/thirdparty/registry has no max_tris, so the 23 cm candlestick was exported with 409,995 triangles (12 MB) where its neighbours have 10,000; one stands in Slifer, 13 in Ra",
  "drawn behind walls | SM_Ocean": "Known defect: the interior block lies inside the outline of the 40 km sea sheet, whose box no camera can rule out, so its million triangles are drawn behind the walls of all ten rooms",
  "room | academy_chancellor_office: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | academy_classroom: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",

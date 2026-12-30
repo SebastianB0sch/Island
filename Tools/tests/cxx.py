@@ -12,6 +12,7 @@ A test that cannot run says so on stderr as well as in the skip (announce): a sk
 summary line.
 """
 
+import contextlib
 import functools
 import glob
 import hashlib
@@ -22,6 +23,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -58,7 +61,10 @@ def _msvc():
 
 @functools.lru_cache(maxsize=None)
 def compiler():
-    """'clang++', 'g++', 'cl' or None."""
+    """'clang++', 'g++', 'cl' or None; $CXX names another one that takes the same options."""
+    named = os.environ.get("CXX", "")
+    if shutil.which(named) and Path(named).stem.lower() != "cl":
+        return named
     for c in ("clang++", "g++"):
         if shutil.which(c):
             return c
@@ -76,6 +82,38 @@ def cache_dir(kind):
     return path
 
 
+@contextlib.contextmanager
+def alone(store, name):
+    """One process at a time makes something costly in the cache; the others wait, and then find it done. store: a directory, or
+    None for no cache (nobody waits). The maker touches its lock every few seconds: what a killed run left behind is taken
+    over after half a minute."""
+    lock = store / f"{name}.lock" if store else None
+    while lock:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except (FileExistsError, PermissionError):               # (Windows: somebody is just taking it away)
+            with contextlib.suppress(OSError):
+                if time.time() - lock.stat().st_mtime > 30:
+                    lock.unlink()
+            time.sleep(0.2)
+    done = threading.Event()
+
+    def beat():
+        while not done.wait(5):
+            with contextlib.suppress(OSError):
+                os.utime(lock)
+    if lock:
+        threading.Thread(target=beat, daemon=True).start()
+    try:
+        yield
+    finally:
+        done.set()
+        if lock:
+            with contextlib.suppress(OSError):
+                lock.unlink()
+
+
 def publish(path, write):
     """Create a cache file in one step (write(temporary path)), so that a killed or parallel run never leaves half of one."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
@@ -87,6 +125,21 @@ def publish(path, write):
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+def trim(files, size):
+    """Of these cache files the ones used last stay, up to size bytes; those of the last hour always do (a parallel run may be
+    about to read them)."""
+    found = []
+    for f in files:
+        with contextlib.suppress(OSError):
+            stat = f.stat()
+            found.append((stat.st_mtime, stat.st_size, f))
+    for when, length, f in sorted(found, key=lambda e: -e[0]):
+        size -= length
+        if size < 0 and when < time.time() - 3600:
+            with contextlib.suppress(OSError):
+                f.unlink()
 
 
 def digest(*parts):

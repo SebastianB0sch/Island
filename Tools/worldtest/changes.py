@@ -263,7 +263,7 @@ def judge(eyes, wanted):
     return score
 
 
-def look(eye, axes, fov, size=LOOK):
+def look(eye, axes, fov, size):
     """A picture as an (H, W, 3) array."""
     w = island.load()
     px = render.take(w, eye, axes, fov, size, fight=0.0)
@@ -712,7 +712,7 @@ def examine(a, b, before_name, after_name, changed, places=PLACES, usual=lambda 
             colours = sum(1 for e in events if e.materials)
             shots = place_shots(a, b, gather(events, places - min(4, colours)), after)
             shots += material_shots(a, b, events, chosen, seen_b, known_b, places - len(shots), after)
-    asked = [(s, a.ask(look, s.eye, s.axes, s.fov), b.ask(look, s.eye, s.axes, s.fov)) for s in shots]
+    asked = [(s, a.ask(look, s.eye, s.axes, s.fov, LOOK), b.ask(look, s.eye, s.axes, s.fov, LOOK)) for s in shots]
     pictures = []
     for s, x, y in asked:
         x, y = x.result(), y.result()

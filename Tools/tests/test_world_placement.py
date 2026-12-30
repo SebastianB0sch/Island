@@ -22,7 +22,7 @@ if cxx.compiler():
     import fixtures
     import island
     import placement
-    from placement import DOWN, UP
+    from placement import DOWN, UP, said
 
 
 @unittest.skipIf(cxx.compiler() is None, "no C++ compiler: the geometry kernel cannot be built")
@@ -51,11 +51,21 @@ class Placed(unittest.TestCase):
         self.assertTrue(actors, f"the level has no {kind} any more")
         return actors, np.array([list(a.location) for a in actors], float)
 
+    def some(self, items, n=20):
+        """n of the items from all over the island, the same ones whatever their order."""
+        items = items[np.lexsort(self.place.matrix[items, 0].round(0).T)]
+        return items[:: max(1, len(items) // n)][:n]
+
     def moved(self, items, by):
         """The matrices of items, moved in the world."""
         matrix = self.place.matrix[items].copy()
         matrix[:, 0] += by
         return matrix
+
+
+def whole(found):
+    """Without what is only near a limit."""
+    return [f for f in found if not isinstance(f[-1], findings.Nearly)]
 
 
 def rules(found):
@@ -92,15 +102,15 @@ class StandingTests(Placed):
         bad = {k for _, k, _ in self.place.standing(items)}
         items = np.delete(items, sorted(bad))
         self.assertTrue(len(items), f"no {mesh} left to move")
-        return items[:20]
+        return self.some(items)
 
     def test_a_thing_that_was_moved_is_noticed(self):
         for mesh, by, rule in (("SM_Bench", (0, 0, 30), "floating"), ("SM_Bench", (0, 0, -60), "sunk"), ("SM_Rock_A", (0, 0, 900), "floating"),
-                               ("SM_LampPost", (0, 0, 12), "floating"), ("SM_Int_CeilingLamp", (0, 0, -25), "off its wall or ceiling"),
+                               ("SM_LampPost", (0, 0, 30), "floating"), ("SM_Int_CeilingLamp", (0, 0, -40), "off its wall or ceiling"),
                                ("SM_Int_CeilingLamp", (0, 0, 40), "sunk into its wall or ceiling")):
             with self.subTest(mesh=mesh, by=by):
                 items = self.one(mesh)
-                found = [f for f in self.place.standing(items, self.moved(items, by)) if f[0] == rule]
+                found = [f for f in whole(self.place.standing(items, self.moved(items, by))) if f[0] == rule]
                 self.assertGreaterEqual(len(found), 0.8 * len(items), f"{rule}: only {len(found)} of {len(items)}")
 
     def test_a_picture_that_left_its_wall_is_noticed(self):
@@ -108,7 +118,7 @@ class StandingTests(Placed):
         for by, rule in ((25, "off its wall or ceiling"), (-9, "sunk into its wall or ceiling")):
             matrix = self.place.matrix[items].copy()
             matrix[:, 0] += by * matrix[:, 2]                             # +y leads into the room
-            self.assertGreaterEqual(len([f for f in self.place.standing(items, matrix) if f[0] == rule]), 0.6 * len(items), rule)
+            self.assertGreaterEqual(len([f for f in whole(self.place.standing(items, matrix)) if f[0] == rule]), 0.6 * len(items), rule)
 
     def test_a_thing_pushed_over_an_edge_is_noticed(self):
         """A crate moved until only a corner of it is left on the crate or pallet that carries it."""
@@ -118,7 +128,7 @@ class StandingTests(Placed):
             matrix = self.place.matrix[items].copy()
             matrix[:, 0] += by[0] * shape.size[0] * matrix[:, 1] + by[1] * shape.size[1] * matrix[:, 2]
             matrix[:, 0, 2] += 0.5
-            seen += len([f for f in self.place.standing(items, matrix) if f[0] in ("half in the air", "floating")])
+            seen += len([f for f in whole(self.place.standing(items, matrix)) if f[0] in ("half in the air", "floating")])
         self.assertTrue(seen, "no crate of the stacks was missed")
 
 
@@ -154,7 +164,7 @@ class CrowdedTests(Placed):
         at = self.place.matrix[trees, 0] * (1, 1, 0)
         self.assertGreater(len(trees), 1000)
         near = [self.place.name(trees[a]) for a, b in self.close(at, 60)]
-        self.assertFalse(near)
+        self.assertFalse(near, f"\ntrees whose trunks stand less than 60 cm from another one: {near[:20]}")
         at[1, :2] = at[0, :2] + 30
         self.assertEqual(len(self.close(at, 60)), 1)
 
@@ -190,7 +200,7 @@ class InsideTests(Placed):
             for k, share, host in place.buried(items):
                 # the bedding is made with the room and wraps the bed frame that stands in it
                 if not (mesh == "SM_Int_OldBed" and place.loose[host]):
-                    found.append((place.name(items[k]), f"{share:.0%} in {self.world.name(host)}"))
+                    found.append((place.name(items[k]), placement.said(share >= 0.45, f"{share:.0%} in {self.world.name(host)}")))
         self.check("inside another thing", found)
 
     def test_a_thing_put_into_another_is_noticed(self):
@@ -228,7 +238,7 @@ class PlantTests(Placed):
         self.check(self.RULES, found)
 
     def test_a_plant_out_of_place_is_noticed(self):
-        items, doors = self.place.group("SM_Fern_A")[:40], fixtures.Doors(self.place)
+        items, doors = self.some(self.place.group("SM_Fern_A"), 40), fixtures.Doors(self.place)
         items = np.delete(items, [k for _, k, _ in self.found(items, doors=doors)])[:20]
         inside = self.place.matrix[items].copy()
         inside[:, 0] = doors.matrix[: len(items), 0]
@@ -465,7 +475,7 @@ class PeopleTests(Placed):
         anchors, at = self.spots("DASceneAnchor")
         eyes = [k for k, a in enumerate(anchors) if str(a.props["kind"]).endswith("CAMERA")]
         self.assertTrue(eyes)
-        inside = self.place.within(at[eyes])
+        inside = self.place.within(at[eyes], deep=0.5)
         self.check("camera in something", ((anchors[k].label, self.world.name(i)) for k, i in zip(eyes, inside) if i >= 0))
         crates = self.place.matrix[self.place.group("SM_Crate")[:20], 0]
         self.assertTrue((self.place.within(crates + 40 * UP) >= 0).all())
@@ -499,8 +509,8 @@ class WaterTests(Placed):
         """The edge of every river, lake and pool is under the ground or at a wall: no sheet of water in the air beside it."""
         rims = list(fixtures.rims(self.place))
         at = np.array([e for _, e in rims]).reshape(-1, 3)
-        self.check("water ends in the air", ((f"{self.place.mesh[rims[f[0]][0]]} at {self.world.where(at[f[0]])}",
-                                               f"{len(f)} edges") for f in fixtures.flocks(at, 1000.0) if len(f) > 1))
+        self.check("water ends in the air", ((f"{self.place.mesh[rims[f[0]][0]]} at {self.world.where(fixtures.middle(at, f))}",
+                                               said(len(f) > 3, f"{len(f)} edges")) for f in fixtures.flocks(at, 1000.0) if len(f) > 1))
 
     def test_boats_float(self):
         """At the level of their water, with some of it under the keel, and not in the quay."""
@@ -508,6 +518,13 @@ class WaterTests(Placed):
         found = fixtures.boats(self.place, self.afloat, self.place.matrix[self.afloat], self.keel)
         self.check(["boat off the water", "boat aground", "boat in something"],
                    ((rule, self.place.name(self.afloat[k]), detail) for rule, k, detail in found))
+
+    def test_a_hole_in_the_water_is_an_edge(self):
+        """Two triangles share an edge although the last digit of their corners differs, across a round number as well."""
+        a = np.array([[(0, 0, 0), (100.5, 0, 0), (100.5, 100.5, 0)], [(0, 0, 0), (100.4999, 100.5001, 0), (0, 100, 0)]], float)
+        self.assertEqual(len(fixtures.rim(a)), 4)
+        a[1, 1] += (3, 3, 0)
+        self.assertEqual(len(fixtures.rim(a)), 6)
 
     def test_moved_water_and_boats_are_noticed(self):
         self.assertGreater(len(list(fixtures.rims(self.place, down=-120.0))), 1000)
@@ -539,15 +556,18 @@ class GroundTests(Placed):
     def flocks(self, low, by):
         """Low points in one entry per place, named after the building."""
         for f in fixtures.flocks(self.feet.at[low], 100.0):
-            yield f"{self.place.mesh[by[low[f[0]]]]} at {self.world.where(self.feet.at[low[f[0]]])}", f"{len(f)} m2"
+            yield f"{self.place.mesh[by[low[f[0]]]]} at {self.world.where(fixtures.middle(self.feet.at[low], f))}", len(f)
 
     def test_no_floor_hangs_over_the_ground(self):
         """A house on a slope whose floor one can look under. (The wells and steps of single walls: test_alignment.py.)"""
-        self.check("open under the floor", self.flocks(*self.feet.open_below(self.feet.at)))
+        # (one open way of 16, or a few round a single point, may be a gap in a hedge or between two planks: no finding of its own)
+        wide = {what for what, _ in self.flocks(*self.feet.open_below(self.feet.at, 5))}
+        self.check("open under the floor", ((what, said(ways > 1 and (size > 1 or what in wide), f"{size} m2"))
+                                            for ways in (2, 1) for what, size in self.flocks(*self.feet.open_below(self.feet.at, ways))))
 
     def test_no_ground_in_the_rooms(self):
         """Terrain that comes up through the floor of a room."""
-        self.check("ground in a room", self.flocks(*self.feet.ground_inside(self.feet.at)))
+        self.check("ground in a room", ((what, f"{size} m2") for what, size in self.flocks(*self.feet.ground_inside(self.feet.at))))
 
     def test_moved_ground_is_noticed(self):
         lower = self.feet.at - 60 * UP

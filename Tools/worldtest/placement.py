@@ -17,12 +17,14 @@ import numpy as np
 import engine
 import island
 import kernel
+from findings import said
 from kernel import cxx
 
 UP, DOWN = np.array((0.0, 0.0, 1.0)), np.array((0.0, 0.0, -1.0))
 PLANT = re.compile(r"SM_(?!FlowerTub).*(Tree|Bush|Fern|Grass|Flower)")
 STONE = re.compile(r"SM_(\w*Rock_|Pebbles|Driftwood|Stump)")
 FEET = 14                                           # places under a thing that are measured
+NEAR = 0.8                                          # this part of a limit keeps an accepted finding (findings.Nearly)
 
 
 def number(pattern, *path):
@@ -35,11 +37,13 @@ def number(pattern, *path):
 
 
 def spread(points, n):
-    """n of the points, far from one another."""
-    points = np.unique(np.round(points[:: len(points) // 3000 + 1], 1), axis=0)
+    """n of the points, far from one another; the same ones whatever the order of the triangles. (Rounded between the round
+    numbers, so that the last digit of an export does not tip many of them.)"""
+    points = np.unique(np.round(points + 0.0137, 1), axis=0)
+    points = points[:: len(points) // 3000 + 1]
     if len(points) <= n:
         return points
-    chosen = [int(np.argmax(np.linalg.norm(points - points.mean(0), axis=1)))]
+    chosen = [int(np.argmax(np.linalg.norm(points - (points.min(0) + points.max(0)) / 2, axis=1).round(1)))]
     gap = np.full(len(points), np.inf)
     for _ in range(n - 1):
         gap = np.minimum(gap, ((points - points[chosen[-1]]) ** 2).sum(1))
@@ -74,7 +78,11 @@ class Shape:
     @functools.cached_property
     def feet(self):
         # (what is built to go into the ground starts below the pivot: it stands on what is under its lowest part)
-        return self._near(lambda p: p[:, 2] - max(self.lo[2], 0.0), max(3.0, 0.02 * self.size[2]))
+        # (drawn in by half a centimetre: a crate that ends flush with the one below it has its feet on that, not beside it)
+        feet, middle = self._near(lambda p: p[:, 2] - max(self.lo[2], 0.0), max(3.0, 0.02 * self.size[2])), (self.lo + self.hi) / 2
+        way = middle[:2] - feet[:, :2]
+        feet[:, :2] += np.sign(way) * np.minimum(np.abs(way), 0.5)
+        return feet
 
     @functools.cached_property
     def top(self):
@@ -175,33 +183,38 @@ class Place:
             # (hanging: up to the ceiling, wall: back to the wall; built into it is fine, as far as the thing still shows)
             local, way = (shape.top, UP) if shape.kind == "hanging" else (shape.back, (0, -1, 0))
             gap = self.beside(items, local, way, matrix, before=0.6 * shape.size[2] if shape.kind == "hanging" else 12)
-            loose = gap.min(1) > (6 if shape.kind == "hanging" else 5)
+            most = 6 if shape.kind == "hanging" else 5
+            loose = gap.min(1) > NEAR * most
             if shape.kind == "hanging":
-                deep = np.median(gap, 1) < -0.35 * shape.size[2]      # (its rose may be in a beam or a stucco ring)
+                share, enough = -np.median(gap, 1) / shape.size[2], 0.35    # (its rose may be in a beam or a stucco ring)
             else:                                                     # looked at from 15 cm before it, there is wall
                 d = matrix[:, 2] / np.linalg.norm(matrix[:, 2], axis=1)[:, None]
                 eye = self.points(shape.face, matrix) + 15 * d[:, None]
                 n = len(shape.face)
                 r = self.firm.rays(eye.reshape(-1, 3), np.repeat(-d, n, 0), skip=np.repeat(items, n), far=14.5)
-                deep = r.hit.reshape(-1, n).mean(1) > 0.5
+                share, enough = r.hit.reshape(-1, n).mean(1), 0.5
             if loose.any():
                 # what belongs on a wall may as well stand or lean somewhere
                 low = self.under(items[loose], matrix[loose], local=self._lowest(shape))[0]
                 loose[np.flatnonzero(loose)[low.min(1) < 6]] = False
-            yield from (("off its wall or ceiling", k, f"{gap[k].min():.0f} cm away") for k in np.flatnonzero(loose))
-            yield from (("sunk into its wall or ceiling", k, f"{-np.median(gap[k]):.0f} cm") for k in np.flatnonzero(deep))
+            for k in np.flatnonzero(loose):
+                yield "off its wall or ceiling", k, said(gap[k].min() > most, f"{gap[k].min():.0f} cm away")
+            for k in np.flatnonzero(share > NEAR * enough):
+                yield "sunk into its wall or ceiling", k, said(share[k] > enough, f"{-np.median(gap[k]):.0f} cm")
             return
         gap, on = self.under(items, matrix)
         if self.stone[items[0]]:                                      # (a rock may be as deep in the ground as it likes)
-            yield from (("floating", k, f"{gap[k].min():.0f} cm over {self.world.name(on[k])}") for k in np.flatnonzero(gap.min(1) > 4))
+            for k in np.flatnonzero(gap.min(1) > NEAR * 4):
+                yield "floating", k, said(gap[k].min() > 4, f"{gap[k].min():.0f} cm over {self.world.name(on[k])}")
             return
         root = -shape.lo[2] if shape.lo[2] < -2 else 0.0              # what is made to go into the ground
-        floats = gap.min(1) > 5
+        lowest, middle = gap.min(1), -(np.median(gap, 1) + root) / max(8.0, 0.2 * shape.size[2])
+        floats, sunk = lowest > 5, middle > 1
         juts = ((gap > 12).mean(1) > 0.5) & ~floats
-        sunk = np.median(gap, 1) + root < -max(8.0, 0.2 * shape.size[2])
-        for rule, bad in (("floating", floats), ("half in the air", juts), ("sunk", sunk)):
-            for k in np.flatnonzero(bad):
-                yield rule, k, f"{gap[k].min():.0f} to {gap[k].max():.0f} cm over {self.world.name(on[k])}"
+        for rule, bad, nearly in (("floating", floats, lowest > NEAR * 5), ("sunk", sunk, middle > NEAR),
+                                  ("half in the air", juts, ((gap > NEAR * 12).mean(1) > NEAR * 0.5) & ~floats)):
+            for k in np.flatnonzero(bad | nearly):
+                yield rule, k, said(bad[k], f"{gap[k].min():.0f} to {gap[k].max():.0f} cm over {self.world.name(on[k])}")
 
     @staticmethod
     def _lowest(shape):
@@ -222,7 +235,12 @@ class Place:
         under = self.firm.rays(matrix[:, 0], UP, far=3000)
         for k in np.flatnonzero((gap > 12 * np.maximum(size, 1)) & (r.hit | ~(under.hit & under.back))):
             yield "plant floating", k, f"{gap[k]:.0f} cm over {world.name(r.item[k])}"
-        for k in np.flatnonzero(top.hit & top.back & ((world.mask[top.item] & (island.GROUND | island.BUILDING)) != 0)):
+        under_it = top.hit & top.back & ((world.mask[top.item] & (island.GROUND | island.BUILDING)) != 0)
+        housed = np.flatnonzero(under_it & ((world.mask[top.item] & island.GROUND) == 0))
+        # (a pane or a sheet with two sides shows its back as well as its front in one place: no ceiling of something closed)
+        front = self.firm.rays(matrix[housed, 0] + (0.8 * tall[housed])[:, None] * UP, UP, far=3000, leave="backs").distance
+        under_it[housed] = front > top.distance[housed] + 0.5
+        for k in np.flatnonzero(under_it):
             yield "plant buried", k, f"its top is inside {world.name(top.item[k])}"
         wet = world.scene.rays(matrix[:, 0] + UP, UP, mask=island.WATER, far=2000)
         grass = np.char.find(self.mesh[items].astype(str), "Grass") >= 0
@@ -257,9 +275,9 @@ class Place:
         if len(skin) < 4 or self.shape(self.mesh[items[0]]).kind == "wall":      # (that is standing()'s to say)
             return
         few, near = skin[::max(1, len(skin) // 12)], np.arange(len(items))
-        for some, least in ((few, 0.01), (skin, part)):                  # (a few points tell which are worth a closer look)
-            inside = self.within(self.points(some, matrix[near]).reshape(-1, 3), np.repeat(items[near], len(some))).reshape(len(near), -1)
-            share = (inside >= 0).mean(1)
+        for some, least in ((few, 0.01), (skin, NEAR * part)):                  # (a few points tell which are worth a closer look)
+            inside = self.within(self.points(some, matrix[near]).reshape(-1, 3), np.repeat(items[near], len(some)), deep=0.5).reshape(len(near), -1)
+            share = (inside >= 0).mean(1)                                # (NEAR: what is almost enough keeps an accepted finding)
             near, inside, share = near[share >= least], inside[share >= least], share[share >= least]
             if not len(near):
                 return
@@ -268,16 +286,23 @@ class Place:
 
     SIDES = np.array([(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)], float)
 
-    def within(self, points, skip=None, reach=1500.0):
+    def within(self, points, skip=None, reach=1500.0, deep=0.0):
         """The item each point lies inside of, or -1: at least five of six rays leave it through the back of a surface. (A ray
-        may slip out where a part of a building was left open against another one.)"""
+        may slip out where a part of a building was left open against another one.) Where one thing ends and the next begins in the
+        same plane, the ray leaves the first. deep: at least so far from every surface, for points that may lie on one."""
         points = np.atleast_2d(np.asarray(points, float))
         inside = np.full(len(points), -1)
         left, backs, whose = np.arange(len(points)), np.zeros(len(points), int), np.full(len(points), -1)
         for i, d in enumerate(self.SIDES):
             r = self.firm.rays(points[left], d, skip=None if skip is None else skip[left], far=reach)
+            front = np.flatnonzero(r.hit & ~r.back)
+            o = left[front]
+            behind = self.firm.rays(points[o], d, skip=None if skip is None else skip[o], far=r.distance[front] + 0.01, leave="fronts")
+            r.item[front] = np.where(behind.hit, behind.item, r.item[front])
             back = r.hit & r.back
+            back[front] = behind.hit
             backs[left] += back
+            backs[left[r.hit & (r.distance < deep)]] = -9
             whose[left] = np.where(back & (whose[left] < 0), r.item, whose[left])
             left = left[backs[left] >= i]                          # (one miss is allowed: the others are out)
         inside[left] = whose[left]

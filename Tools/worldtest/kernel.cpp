@@ -76,7 +76,7 @@ struct LocalRay
 template <class F> void Walk(const Node* Nodes, const LocalRay& R, float& Far, F&& Leaf)
 {
 	struct Todo { int32_t N; float In; };
-	Todo Stack[96];
+	Todo Stack[96];                        // (a tree is never deeper, see BuildTree)
 	int Top = 0;
 	float In = R.Enter(Nodes[0], Far);
 	if (In == FLT_MAX) return;
@@ -89,7 +89,7 @@ template <class F> void Walk(const Node* Nodes, const LocalRay& R, float& Far, F
 		{
 			const float A = R.Enter(Nodes[N.First], Far), B = R.Enter(Nodes[N.First + 1], Far);
 			const int32_t Near = A <= B ? N.First : N.First + 1, Other = A <= B ? N.First + 1 : N.First;
-			if (std::max(A, B) != FLT_MAX && Top < 96) Stack[Top++] = { Other, std::max(A, B) };
+			if (std::max(A, B) != FLT_MAX) Stack[Top++] = { Other, std::max(A, B) };
 			if (std::min(A, B) != FLT_MAX) { At0 = Near; continue; }
 		}
 		do
@@ -104,8 +104,10 @@ template <class F> void Walk(const Node* Nodes, const LocalRay& R, float& Far, F
 enum ELeave { LeaveNone, LeaveInkBacks, LeaveBacks, LeaveFronts };          // ink hulls from behind; all one-sided surfaces from behind; from the front
 
 /** Nearest triangle of the scene along O + t D, From < t < H.T. Any: the first found is enough. Leave: surfaces
- *  that are not there for this ray. Skip: an item that is not there. */
-void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueOnly, bool bAny, Hit& H, ELeave Leave = LeaveNone, int32_t Skip = -1)
+ *  that are not there for this ray. Skip: an item that is not there. Only, But: just this item, without its surfaces of the
+ *  material But. */
+void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueOnly, bool bAny, Hit& H, ELeave Leave = LeaveNone, int32_t Skip = -1,
+	int32_t Only = -1, int32_t But = -1)
 {
 	if (S.Nodes.empty()) return;
 	const LocalRay World({ (float)O.X, (float)O.Y, (float)O.Z }, { (float)D.X, (float)D.Y, (float)D.Z });
@@ -116,7 +118,7 @@ void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueO
 		{
 			const int32_t Item = S.Order[K];
 			const Instance& I = S.Items[Item];
-			if (!(I.Mask & Mask) || Item == Skip) continue;
+			if (!(I.Mask & Mask) || Item == Skip || (Only >= 0 && Item != Only)) continue;
 			const Mesh& M = S.Meshes[I.Mesh];
 			const LocalRay R(Rotate(I.From, { (float)(O.X - I.Pos[0]), (float)(O.Y - I.Pos[1]), (float)(O.Z - I.Pos[2]) }),
 				Rotate(I.From, World.D));
@@ -137,6 +139,7 @@ void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueO
 					if (V < -1e-6f || U + V > 1.000001f) continue;
 					const float Dist = Dot(E2, Q) * Inv;
 					if (!(Dist > (float)From) || !(Dist < Far)) continue;
+					if (Only >= 0 && S.SlotMat[I.MatBase + M.Slot[T]] == But) continue;
 					if (bOpaqueOnly)
 					{
 						const int32_t Mat = S.SlotMat[I.MatBase + M.Slot[T]];
@@ -259,7 +262,7 @@ void Closest(const Scene& S, D3 A, D3 B, float Reach, uint32_t Mask, Near& Out)
 	{
 		const Node& N = S.Nodes[Stack[--Top]];
 		if (BoxBox(N, World) > Out.Dist * Out.Dist) continue;
-		if (N.Count == 0 && N.First) { if (Top < 126) { Stack[Top++] = N.First; Stack[Top++] = N.First + 1; } continue; }
+		if (N.Count == 0 && N.First) { Stack[Top++] = N.First; Stack[Top++] = N.First + 1; continue; }
 		for (int32_t K = N.First; K < N.First + N.Count; ++K)
 		{
 			const int32_t Item = S.Order[K];
@@ -500,8 +503,19 @@ EXPORT void wk_picture(const void* Handle, const double* Eye, const double* Axes
 					Trace(S, O, D, From, Mask, false, false, G, LeaveInkBacks);
 				}
 			}
-			const int32_t Mat = R.Item < 0 ? -1 : MatOf(R);
 			if (R.Item < 0) continue;
+			const auto OneSided = [&](const Hit& Q) { const int32_t M = MatOf(Q); return M < 0 || !(S.MatFlags[M] & MatTwoSided); };
+			if (R.Back && OneSided(R) && ZFight > 0.f)
+			{
+				// (the back of a box on a board: in the same plane the engine draws the board, not the hole)
+				const V3 Face = FaceNormal(S, R);
+				const double Slant = std::max(0.05, std::fabs(Face.X * D.X + Face.Y * D.Y + Face.Z * D.Z));
+				Hit Q;
+				Q.T = R.T + ZFight / Slant;
+				Trace(S, O, D, R.T - 0.02, Mask, true, false, Q, LeaveBacks);
+				if (Q.Item >= 0) R = Q;
+			}
+			const int32_t Mat = MatOf(R);
 			const Instance& I = S.Items[R.Item];
 			const Mesh& M = S.Meshes[I.Mesh];
 			P.Depth = (float)R.T;
@@ -527,24 +541,16 @@ EXPORT void wk_picture(const void* Handle, const double* Eye, const double* Axes
 					const int32_t Other = MatOf(Q);
 					P.Second = std::max(0.f, (float)((Q.T - R.T) * Slant));
 					P.SecondMat = Other;
-					const bool bOtherSides = Other >= 0 && (S.MatFlags[Other] & MatTwoSided);
-					if (P.Second <= ZFight && Other != Mat && std::fabs(Dot(Face, FaceNormal(S, Q))) > 0.999f && (!Q.Back || bOtherSides)) P.Flags |= 4;
+					if (P.Second <= ZFight && Other != Mat && std::fabs(Dot(Face, FaceNormal(S, Q))) > 0.999f && !(P.Flags & 1) && !(Q.Back && OneSided(Q))) P.Flags |= 4;
 				};
-				// another item, which may be at exactly the same distance ...
-				Hit Q;
-				Q.T = R.T + 5.0 / Slant;
-				Trace(S, O, D, R.T - 0.02, Mask, false, false, Q, LeaveInkBacks, R.Item);
-				Judge(Q);
-				// ... or another part of this one
-				double Start = R.T;
-				for (int Try = 0; Try < 4 && !(P.Flags & 4); ++Try)
+				// another item, which may be at exactly the same distance, or a part of this one in another material, likewise
+				for (int Within = 0; Within < 2; ++Within) for (const ELeave Leave : { LeaveBacks, LeaveInkBacks })
 				{
-					Q = Hit();
+					if (P.Flags & 4) break;
+					Hit Q;
 					Q.T = R.T + 5.0 / Slant;
-					Trace(S, O, D, std::nextafter((float)Start, FLT_MAX), Mask, false, false, Q, LeaveInkBacks);
-					if (Q.Item != R.Item) break;
-					if (MatOf(Q) != Mat) { Judge(Q); break; }
-					Start = Q.T;
+					Trace(S, O, D, R.T - 0.02, Mask, false, false, Q, Leave, Within ? -1 : R.Item, Within ? R.Item : -1, Within ? Mat : -1);
+					Judge(Q);
 				}
 			}
 			if (Sun)

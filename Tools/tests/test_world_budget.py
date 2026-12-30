@@ -81,7 +81,8 @@ class PlacesAndTotals(Ratchet, unittest.TestCase):
         textures, which decides how long the game loads and whether it fits the graphics card."""
         load, _ = self.check()
         over, _ = budget.compare(budget.stored(), {"zones": load.zones(), "totals": {"island": load.totals()}}, ["zones", "totals"])
-        self.assertEqual(over, [])
+        self.assertEqual(over, [], "\nplaces or the whole island cost more to draw or to load than their budget. If that is worth it: "
+                         "python Tools/worldtest/budget.py --accept \"why\"")
 
 
 @needs_kernel
@@ -153,7 +154,7 @@ class WrittenBudgets(unittest.TestCase):
         """91 000 plants are affordable because grass ends at 60 m, ferns at 80 m ... (Docs/DRESSING.md); grass and ferns cast no
         shadow."""
         words = {"grass": "Grass", "ferns": "Fern", "pebbles": "Pebbles", "flowers": "FlowerBush", "bushes": "SM_Bush"}
-        self.assertEqual(self.cover_faults(words, self.world), [])
+        self.assertEqual(self.cover_faults(words, self.world), [], "\nplants of the ground cover do not keep to the table in Docs/DRESSING.md")
 
         class Plant:                                                    # planted: a grass that is drawn for ever
             instances = (engine.StaticMesh("SM_GrassClump_A", {}), [], 0, 0, False, True)

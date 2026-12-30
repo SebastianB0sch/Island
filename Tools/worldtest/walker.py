@@ -12,13 +12,12 @@ Positions are the FEET, Unreal cm. The numbers of the character come from its C+
 
 from __future__ import annotations
 
-import contextlib
 import ctypes
 import dataclasses
 import functools
+import os
 import re
 import sys
-import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,7 +36,7 @@ ARRIVED, BLOCKED, FELL, VOID, NO_ROOM = range(5)
 STATES = ("arrives", "is stopped", "falls", "falls out of the world", "has no room to stand")
 STOP_AT_FALL, JUMP_FIRST, JUMP_AT_WALLS = 1, 2, 4
 NO_WAY, WALKS, DROPS, FALLS, UNSEEN = range(5)
-GHOST = 1 << 16
+GHOST = (1 << 16, 1 << 17, 1 << 18)      # something firm is drawn at the spot, half a cell to the east, to the south
 SPOT = np.dtype([("at", "f4", 3), ("link", "u1", 4), ("layer", "u1", 4), ("flags", "u4")])
 DROP = np.dtype([("spot", "i4"), ("dir", "i4"), ("at", "f4", 3), ("depth", "f4"), ("state", "i4")])
 CELL, CELLS = 50.0, 32                                         # cm; cells along a tile
@@ -221,27 +220,10 @@ class Game:
         return np.array(sorted(out), np.int64).reshape(-1, 2)
 
 
-@contextlib.contextmanager
-def _alone(store):
-    """One process at a time (the test classes run beside each other, and building the graph takes minutes): the others wait,
-    and then find it done. A lock left behind by a killed run is taken over when nobody has touched it for a while."""
-    lock = store / "building" if store else None
-    while lock:
-        try:
-            lock.mkdir()
-            break
-        except FileExistsError:
-            try:
-                if lock.stat().st_mtime < time.time() - 900:
-                    lock.rmdir()
-            except OSError:
-                pass
-            time.sleep(0.5)
-    try:
-        yield
-    finally:
-        if lock:
-            lock.rmdir()
+def _joined(edges):
+    """Both ends of the edges, without those of nearest() that found no spot (-1: a portal in a wall leads nowhere)."""
+    edges = np.asarray(edges)
+    return [np.ascontiguousarray(e, np.int32) for e in edges[:, (edges >= 0).all(0)]]
 
 
 class Graph:
@@ -285,21 +267,20 @@ class Graph:
 
         def ready():
             if whole and whole.exists():
+                os.utime(whole)                                # (the ones used last are the ones that stay)
                 with np.load(whole) as z:
                     for name in self.KEPT:
                         setattr(self, name, z[name])
                 return True
         if ready():
             return
-        with _alone(store):
+        with cxx.alone(store, "building"):
             if ready():
                 return
             self._gather(store)
             self._join()
             if whole:
-                for old in store.glob("all_*"):
-                    if old.stat().st_mtime < time.time() - 86400:
-                        old.unlink(missing_ok=True)
+                cxx.trim(store.glob("all_*"), 1 << 30)
                 self._store(whole, {name: getattr(self, name) for name in self.KEPT})
 
     @staticmethod
@@ -314,6 +295,7 @@ class Graph:
         store = cxx.cache_dir("walk")
         path = store / f"all_{cxx.digest(self.key, HERE / 'walker.py', name)[:40]}.npz" if store else None
         if path and path.exists():
+            os.utime(path)
             with np.load(path) as z:
                 return dict(z)
         made = work()
@@ -350,9 +332,7 @@ class Graph:
         self.drops["at"] += corner[tile[self.drops["spot"]]] if len(self.drops) else 0
         if store and todo:
             used = set(keys)
-            for old in store.iterdir():                        # (what no island used for a month)
-                if old.stem not in used and old.suffix == ".npz" and old.stat().st_mtime < time.time() - 30 * 86400:
-                    old.unlink(missing_ok=True)
+            cxx.trim((p for p in store.glob("[0-9a-f]*.npz") if not p.name.startswith("all_") and p.stem not in used), 1 << 29)
 
     def _build(self, todo):
         if not todo:
@@ -434,16 +414,17 @@ class Graph:
 
     def flood(self, seeds, edges, back=False):
         """Marks of the spots that the edges lead to from the seeds (back: from which they lead there)."""
-        seen = np.zeros(len(self.spots), np.uint8)
-        seen[seeds] = 1
-        a, b = np.ascontiguousarray(edges[0]), np.ascontiguousarray(edges[1])
+        seen, seeds = np.zeros(len(self.spots), np.uint8), np.asarray(seeds)
+        seen[seeds[seeds >= 0]] = 1
+        a, b = _joined(edges)
         library().ww_flood(len(seen), len(a), *((b, a) if back else (a, b)), seen)
         return seen.astype(bool)
 
     def parts(self, inside, edges):
         """The number of the connected part each marked spot belongs to (-1: not marked), and how many there are."""
         part = np.empty(len(self.spots), np.int32)
-        count = library().ww_parts(len(part), edges.shape[1], np.ascontiguousarray(edges[0]), np.ascontiguousarray(edges[1]),
+        a, b = _joined(edges)
+        count = library().ww_parts(len(part), len(a), a, b,
                                    np.ascontiguousarray(inside, np.uint8), part)
         return part, count
 
@@ -455,29 +436,43 @@ class Graph:
         """Whether a player who tries - walking, jumping at walls, running jumps in eight directions, again from wherever that
         led - gets from the points to a good spot, out of the tiles, or into swimming water."""
         points = np.asarray(points, float).reshape(-1, 3)
-        out = self._safe(points, good)
-        where, owner = points[~out], np.flatnonzero(~out)
-        tried = set()
         turn = np.arange(8) * np.pi / 4
         way = np.stack([np.cos(turn), np.sin(turn), 0 * turn], 1) * 250.0
-        for _ in range(rounds):
+        number, safe, leads = {}, [], []                       # places, 40 cm apart, each tried once; what leads to what
+
+        def places(at):
+            """Their numbers, and which of them are new."""
+            key, first = [tuple(k) for k in np.round(at / 40.0).astype(int).tolist()], []
+            fine = self._safe(at, good)
+            for i, k in enumerate(key):
+                if k not in number:
+                    number[k] = len(number)
+                    safe.append(False)
+                    if not fine[i]:
+                        first.append(i)
+                safe[number[k]] |= bool(fine[i])
+            return np.array([number[k] for k in key], int), at[first]
+        mine, where = places(points)
+        for step in range(rounds):
             if not len(where):
                 break
-            n = len(where)
+            origin, _ = places(where)
             r = self.game.walk(np.repeat(where, 16, 0), (where[:, None, None] + way[None, :, None]).repeat(2, 2).reshape(-1, 3),
-                               how=np.tile([JUMP_AT_WALLS, JUMP_FIRST | JUMP_AT_WALLS], 8 * n))
-            who = np.repeat(owner, 16)
-            safe = self._safe(r.end, good) | (r.state == VOID)     # (the void is another rule's)
-            out[who[safe]] = True
-            fresh = []
-            for i in np.flatnonzero(~out[who]):
-                key = (int(who[i]), *np.round(r.end[i] / 40.0).astype(int).tolist())
-                if key not in tried:
-                    tried.add(key)
-                    fresh.append(i)
-            fresh = fresh[:4000]
-            where, owner = r.end[fresh], who[fresh]
-        return out
+                               how=np.tile([JUMP_AT_WALLS, JUMP_FIRST | JUMP_AT_WALLS], 8 * len(where)))
+            to, where = places(r.end)
+            for i in to[r.state == VOID]:                      # (the void is another rule's)
+                safe[i] = True
+            leads.append(np.stack([np.repeat(origin, 16), to]))
+            a, b = np.concatenate(leads, 1)
+            out, open_ = np.array(safe, bool), np.zeros(len(safe), bool)
+            for _ in range(step + 1):
+                np.logical_or.at(out, a, out[b])
+            safe = out.tolist()
+            open_[mine[~out[mine]]] = True
+            for _ in range(step + 1):                          # (only from where someone is still caught)
+                np.logical_or.at(open_, b, open_[a])
+            where = where[open_[places(where)[0]]][:4000] if len(where) else where
+        return np.array(safe, bool)[mine]
 
     def _safe(self, points, good):
         k = self.nearest(points, 30.0, 60.0)
@@ -521,6 +516,7 @@ def overland(game, start, goal, hop=600.0, most=6000):
 
 
 # --------------------------------------------------------------------------- what is wrong with a world
+CHEST = 13.0                               # cm; walker.cpp: Chest
 PLANTS = re.compile(r"Bush|Tree|Flower|Fern|VegBed|Hedge")     # one may brush through leaves (a trunk that is solid stops the body itself)
 
 
@@ -560,19 +556,32 @@ def invisible(graph, reached, gap):
     spot, way = np.nonzero(reached[:, None] & (graph.spots["link"] == UNSEEN))
     goal = np.column_stack([(graph.cell[spot] + STEPS[way] + 0.5) * CELL, np.zeros(len(spot))])
     r = game.walk(graph.spots["at"][spot], goal, how=STOP_AT_FALL)
-    r.end, r.stop = r.end[(r.state == BLOCKED) & (r.stop >= 0)], r.stop[(r.state == BLOCKED) & (r.stop >= 0)]
+    held = (r.state == BLOCKED) & (r.stop >= 0)
+    end, stop, touched = r.end[held], r.stop[held], r.stop_at[held]
     radius = float(game.body[0])
     low = radius + gap + 5.0                                   # (so high that the floor is no answer)
-    near = game.seen[1].closest(r.end + (0, 0, low), r.end + (0, 0, 170), reach=400.0, mask=1)
+    near = game.seen[1].closest(end + (0, 0, low), end + (0, 0, 170), reach=400.0, mask=1)
     free = np.where(near.hit, near.distance, 400.0) - radius
-    return np.column_stack([r.stop, r.end, free])[free > gap]
+    # (what is lower than that is looked for from above, round the place where the body was touched)
+    side = np.linspace(-1, 1, 9)
+    x, y = (g.ravel() * gap for g in np.meshgrid(side, side))
+    disc = np.hypot(x, y) <= gap
+    x, y = x[disc], y[disc]
+    left = np.flatnonzero(free > gap)
+    top = np.column_stack([(touched[left, :1] + x).ravel(), (touched[left, 1:2] + y).ravel(), np.repeat(end[left, 2] + 180.0, len(x))])
+    items, scene = game.seen
+    r = scene.rays(top, (0, 0, -1), far=174.0, mask=1)
+    thing = r.hit & (game.world.mask[items[np.maximum(r.item, 0)]] & island.GROUND == 0)
+    free[left[thing.reshape(len(left), -1).any(1)]] = 0.0
+    return np.column_stack([stop, end, free])[free > gap]
 
 
 def ghosts(graph, reached):
     """Firm things that are drawn where the chest of a body is: (item, slot, x, y, z)."""
     game = graph.game
-    at = graph.spots["at"][reached & (graph.spots["flags"] & GHOST > 0)].astype(float)
-    item, slot = game.touch(at + (0, 0, 60), at + (0, 0, 140), 10.0)
+    at = np.concatenate([graph.spots["at"][reached & (graph.spots["flags"] & bit > 0)] + np.array(step) * CELL / 2
+                         for bit, step in zip(GHOST, ((0, 0, 0), (1, 0, 0), (0, 1, 0)))]).astype(float)
+    item, slot = game.touch(at + (0, 0, 60), at + (0, 0, 140), CHEST)
     plant = np.array([bool(PLANTS.search(i.mesh)) for i in game.world.items] + [True])
     return np.column_stack([item, slot, at])[~plant[item]]
 

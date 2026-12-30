@@ -1,6 +1,7 @@
 """Pictures of the island without Unreal: what is where, its materials' colours and textures, sun and shadow.
 
     python Tools/worldtest/render.py plaza harbor_quay --out out/        # views by name (views.py lists them)
+    python Tools/worldtest/render.py --of -2260 -10500 3690              # of a place a test names, from where it is best seen
     python Tools/worldtest/render.py --at 4000 104000 400 --yaw -90      # from any place
     python Tools/worldtest/render.py plaza --show faults                 # holes, flickering surfaces, missing materials
 
@@ -190,12 +191,23 @@ def take(world, eye, axes, fov=75.0, size=(640, 360), sun=True, fight=0.05):
     return world.scene.picture(eye, axes, fov, size, mask=island.SEEN, sun=SUN if sun else None, fight=fight)
 
 
+def best_view(place, size=80.0):
+    """A view of what is within size cm of a place, from an eye that is in nothing and has nothing in the way."""
+    import changes
+    import views
+    lo, hi = place - size, place + size
+    eyes, liking, _ = changes.stand(lo, hi)
+    eye = eyes[int(np.argmax(changes.judge(eyes, [(-1, lo, hi)]) * liking))]
+    return views.View("of", eye, look_at(eye, place), changes.FOV)
+
+
 def main(argv=None):
     from PIL import Image
     import views
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("names", nargs="*", help="views (part of a name is enough)")
     ap.add_argument("--at", nargs=3, type=float, metavar=("X", "Y", "Z"), help="Unreal cm")
+    ap.add_argument("--of", nargs=3, type=float, metavar=("X", "Y", "Z"), help="look at this place")
     ap.add_argument("--yaw", type=float, default=0.0)
     ap.add_argument("--pitch", type=float, default=0.0)
     ap.add_argument("--fov", type=float, default=75.0)
@@ -207,6 +219,8 @@ def main(argv=None):
     chosen = [v for v in views.every(world) if any(n in v.name for n in a.names)]
     if a.at:
         chosen.append(views.View("at", np.array(a.at), camera(a.yaw, a.pitch), a.fov))
+    if a.of:
+        chosen.append(best_view(np.array(a.of)))
     a.out.mkdir(parents=True, exist_ok=True)
     for v in chosen:
         px = take(world, v.eye, v.axes, v.fov, (a.size, a.size * 9 // 16))

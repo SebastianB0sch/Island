@@ -11,6 +11,7 @@
 #include <emmintrin.h>
 #include <functional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if defined(_MSC_VER)
@@ -94,17 +95,19 @@ struct Box
 	}
 };
 
-/** Splits Order[First, First + Count) by the binned surface area heuristic until the leaves are small. */
+/** Splits Order[First, First + Count) by the binned surface area heuristic until the leaves are small. Below MaxUneven levels
+ *  it halves instead, so no tree is deeper than MaxUneven + 31: the stacks of all who walk a tree (96 and up) always suffice. */
+constexpr int MaxUneven = 60;
 void BuildTree(const std::vector<Box>& Bounds, std::vector<int32_t>& Order, std::vector<Node>& Nodes, int Leaf)
 {
 	std::vector<V3> Centre(Bounds.size());
 	for (size_t I = 0; I < Bounds.size(); ++I) Centre[I] = (Bounds[I].Lo + Bounds[I].Hi) * 0.5f;
 	Nodes.clear();
 	Nodes.push_back({ {}, 0, {}, (int32_t)Order.size() });
-	std::vector<int32_t> Open{ 0 };
+	std::vector<std::pair<int32_t, int32_t>> Open{ { 0, 0 } };       // (node, its depth)
 	while (!Open.empty())
 	{
-		const int32_t At0 = Open.back();
+		const auto [At0, Depth] = Open.back();
 		Open.pop_back();
 		const int32_t First = Nodes[At0].First, Count = Nodes[At0].Count;
 		Box Whole, Middles;
@@ -116,7 +119,7 @@ void BuildTree(const std::vector<Box>& Bounds, std::vector<int32_t>& Order, std:
 		constexpr int Bins = 16;
 		float Best = FLT_MAX;
 		int BestAxis = -1, BestBin = 0;
-		for (int Axis = 0; Axis < 3; ++Axis)
+		for (int Axis = 0; Axis < 3 && Depth < MaxUneven; ++Axis)
 		{
 			const float Low = ::At(Middles.Lo, Axis), Span = ::At(Middles.Hi, Axis) - Low;
 			if (!(Span > 0.f)) continue;
@@ -149,7 +152,7 @@ void BuildTree(const std::vector<Box>& Bounds, std::vector<int32_t>& Order, std:
 			}
 		}
 		int32_t Mid;
-		if (BestAxis < 0) Mid = First + Count / 2;       // all in one place
+		if (BestAxis < 0) Mid = First + Count / 2;       // all in one place, or too deep
 		else
 		{
 			const float Low = ::At(Middles.Lo, BestAxis), Span = ::At(Middles.Hi, BestAxis) - Low;
@@ -162,8 +165,8 @@ void BuildTree(const std::vector<Box>& Bounds, std::vector<int32_t>& Order, std:
 		Nodes[At0].Count = 0;
 		Nodes.push_back({ {}, First, {}, Mid - First });
 		Nodes.push_back({ {}, Mid, {}, First + Count - Mid });
-		Open.push_back(Kid);
-		Open.push_back(Kid + 1);
+		Open.push_back({ Kid, Depth + 1 });
+		Open.push_back({ Kid + 1, Depth + 1 });
 	}
 }
 } // namespace

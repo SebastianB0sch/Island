@@ -71,13 +71,13 @@ class LevelBuildTests(unittest.TestCase):
 
     def test_nothing_of_the_layout_is_lost(self):
         """Some things are skipped without even that line: a sound, a boat, a person whose dormitory is misspelt."""
-        found = Findings("engine", list(references.LOST))
+        found = Findings("engine", references.LOST)
         for f in references.lost(self.layout, self.data, self.world.actors):
             found.add(*f)
         found.verify(self)
 
     def test_every_id_leads_somewhere(self):
-        found = Findings("engine", list(references.RULES))
+        found = Findings("engine", references.RULES)
         for f in references.faults(self.world.actors, references.data(), references.cpp_rooms()):
             found.add(*f)
         found.verify(self)
@@ -160,7 +160,7 @@ class PlantedFaultTests(unittest.TestCase):
 class SameLevelTwiceTests(unittest.TestCase):
     """A level that comes out differently every time cannot be compared with the one before, and moves things nobody touched."""
 
-    CODE = ("import sys, json; sys.path[:0] = sys.argv[1:]; import engine, island, test_world_engine as t\n"
+    CODE = ("import gc, sys, json; gc.disable(); sys.path[:0] = sys.argv[1:]; import engine, island, test_world_engine as t\n"
             "m = island.Meshes(json.loads((island.SOURCE / 'Data' / 'assets.json').read_text(encoding='utf-8')))\n"
             "print('\\n'.join(t.hashlib.md5(s.encode()).hexdigest() for s in t.fingerprint(engine.build_level(m.bounds).actors)))")
 
@@ -170,7 +170,8 @@ class SameLevelTwiceTests(unittest.TestCase):
         a, b = (r.communicate()[0].splitlines() for r in runs)
         self.assertGreater(len(a), 5000)
         self.assertEqual(len(a), len(b))
-        self.assertEqual([i for i, (x, y) in enumerate(zip(a, b)) if x != y], [])
+        self.assertEqual([i for i, (x, y) in enumerate(zip(a, b)) if x != y], [],
+                         "\ntwo builds of the same level differ in these actors: some script goes through a set, or draws numbers without a seed")
 
     def test_the_fingerprint_sees_every_change(self):
         def actor():
@@ -200,7 +201,8 @@ class MaterialTableTests(unittest.TestCase):
 
     def test_the_tables_of_island_py(self):
         palette = json.loads((masters.DATA / "materials.json").read_text(encoding="utf-8"))
-        self.assertEqual(self.wrong(palette, masters.built()["materials"]), [])
+        self.assertEqual(self.wrong(palette, masters.built()["materials"]), [],
+                         "\nthe tables at the top of Tools/worldtest/island.py and materials.py disagree")
         self.assertTrue(self.wrong({"M": {"kind": "opaque"}}, {"M": {"two_sided": True, "see_through": False, "masked": False}}))
         self.assertTrue(self.wrong({"M": {"kind": "glass"}}, {"M": {"two_sided": True, "see_through": False, "masked": False}}))
         self.assertTrue(self.wrong({"M": {"kind": "opaque"}}, {"M": {"two_sided": False, "see_through": False, "masked": True}}))

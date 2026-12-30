@@ -12,13 +12,14 @@ Lengths are Unreal cm: x east, y south, z up; angles are Unreal degrees.
 from __future__ import annotations
 
 import concurrent.futures
-import contextlib
 import functools
+import gc
+import itertools
 import json
 import os
 import sys
-from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -48,8 +49,7 @@ SEE_THROUGH = {"glass", "pool", "flow", "waterfall", "surfspray", "rapidspray", 
 BOTH_SIDES = {"glass", "emissive", "foliage", "pbr_foliage", "flow", "waterfall", "surfspray", "rapidspray", "beam", "hologram"}
 
 
-@dataclass(frozen=True)
-class Item:
+class Item(NamedTuple):
     mesh: str
     actor: object               # engine.Actor
     index: int                  # number of the instance in its actor, or 0
@@ -114,7 +114,7 @@ class Meshes:
         self.temporary = None
         if cxx.cache_dir("meshes") is None:                    # caching is off: a store of this process's own
             import tempfile
-            self.temporary = tempfile.TemporaryDirectory()
+            self.temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)      # (Windows: the mapped files are still open)
             os.environ["DAI_TEST_CACHE"] = self.temporary.name
         self.store = cxx.cache_dir("meshes")
         self.info = self._records()
@@ -147,12 +147,8 @@ class Meshes:
             files = {self.entry[n]["file"]: [*want[n], keys[n]] for n in self.entry}
             cxx.publish(path, lambda tmp: Path(tmp).write_text(json.dumps({"mark": mark, **files}), encoding="utf-8"))
             keep = set(keys.values())
-            for old in self.store.iterdir():
-                # (another checkout may share the store: only what is some days old goes; and another process may
-                # finish a temporary file while this one looks at it, or hold a block open)
-                with contextlib.suppress(OSError):
-                    if old.stem not in keep and old.name != "files.json" and old.stat().st_mtime < path.stat().st_mtime - 3 * 86400:
-                        old.unlink(missing_ok=True)
+            # (another checkout may share the store, so what this one does not use stays while there is room)
+            cxx.trim((p for p in self.store.iterdir() if p.stem not in keep and p.name != "files.json"), 1 << 30)
         self.keys = keys
         return {n: json.loads((self.store / f"{k}.json").read_text(encoding="utf-8")) for n, k in keys.items()}
 
@@ -214,17 +210,18 @@ class Island:
         self.mesh_names, self._mesh_number = [], {}
         rows, masks, matrices, self.items = [], [], [], []
 
-        def add(mesh, actor, matrix, mask, index=0, hulls=False):
-            key = (mesh, hulls)
-            if self.meshes.block(*key) is None:
+        def place(mesh, actor, matrix, mask, hulls=False):
+            """matrix: (N, 4, 3), one per instance."""
+            key, n = (mesh, hulls), len(matrix)
+            if self.meshes.block(*key) is None or not n:
                 return
             if key not in self._mesh_number:
                 self._mesh_number[key] = len(self.mesh_names)
                 self.mesh_names.append(key)
-            rows.append(self._mesh_number[key])
-            masks.append(mask)
-            matrices.append(matrix)
-            self.items.append(Item(mesh, actor, index, hulls))
+            rows.append(np.full(n, self._mesh_number[key], np.int32))
+            masks.append(np.full(n, mask, np.uint32))
+            matrices.append(np.asarray(matrix, np.float64))
+            self.items.extend(map(Item, itertools.repeat(mesh, n), itertools.repeat(actor), range(n), itertools.repeat(hulls)))
 
         def solid(mesh):
             return self.meshes.entry[mesh]["collision"]
@@ -245,29 +242,25 @@ class Island:
                 seen = 0 if a.hidden else SEEN
                 exact = solid(mesh) == "complex"
                 if seen or (blocks and exact):
-                    add(mesh, a, m, what | seen | (blocks if exact else 0))
+                    place(mesh, a, [m], what | seen | (blocks if exact else 0))
                 if blocks and solid(mesh) == "simple":
-                    add(mesh, a, m, what | blocks, hulls=True)
+                    place(mesh, a, [m], what | blocks, hulls=True)
             elif a.kind == "DAInstancedScatter":
                 mesh, transforms, _, _, collides, _ = a.instances
                 ms = _instance_matrices(transforms)
                 exact = solid(mesh.name) == "complex"
                 blocks = WALK | CAMERA | TRACE if collides else 0
-                for i, m in enumerate(ms):
-                    add(mesh.name, a, m, PROP | SEEN | (blocks if exact else 0), i)
+                place(mesh.name, a, ms, PROP | SEEN | (blocks if exact else 0))
                 if blocks and solid(mesh.name) == "simple":
-                    for i, m in enumerate(ms):
-                        add(mesh.name, a, m, PROP | blocks, i, hulls=True)
+                    place(mesh.name, a, ms, PROP | blocks, hulls=True)
             elif a.kind == "DADoor":
                 m = _matrix(a.location, a.rotation, (1, 1, 1))
                 half = a.props["width"] / 2.0
-                for leaf in range(2 if a.props["double"] else 1):            # ADADoor::ApplyPose, closed
-                    add(a.props["leaf_mesh"].name, a, _child(m, (half if leaf else -half, 0, 0), 180.0 * leaf),
-                        SEEN | TRACE | LEAF, leaf)
-        self.mask = np.array(masks, np.uint32)
-        self.mesh_of = np.array(rows, np.int32)
-        self.matrix = np.asarray(matrices, np.float64).reshape(-1, 4, 3)
-        self.scene = self._scene(np.arange(len(rows)))
+                leaves = range(2 if a.props["double"] else 1)            # ADADoor::ApplyPose, closed
+                place(a.props["leaf_mesh"].name, a, [_child(m, (half if leaf else -half, 0, 0), 180.0 * leaf) for leaf in leaves],
+                      SEEN | TRACE | LEAF)
+        self.mask, self.mesh_of, self.matrix = np.concatenate(masks), np.concatenate(rows), np.concatenate(matrices)
+        self.scene = self._scene(np.arange(len(self.items)))
 
     def _scene(self, chosen):
         number = {n: i for i, n in enumerate(self.material_names)}
@@ -315,4 +308,13 @@ def palette_key(slot, materials):
 @functools.lru_cache(maxsize=1)
 def load():
     """The island of this checkout, one per process."""
-    return Island()
+    # (its half a million small objects all stay: to have the garbage collector look through them again and again takes
+    # longer than everything else here)
+    on = gc.isenabled()
+    gc.disable()
+    try:
+        return Island()
+    finally:
+        gc.freeze()
+        if on:
+            gc.enable()
