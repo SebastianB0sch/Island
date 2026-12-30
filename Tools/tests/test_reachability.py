@@ -12,6 +12,7 @@ import os
 import struct
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 import zlib
@@ -416,6 +417,14 @@ class AuditHelperTests(unittest.TestCase):
         self.assertEqual(CR.accepted(acc, "town", np.array([1.0, 1.0, 1.0])), "sealed void")
         self.assertIsNone(CR.accepted(acc, "town", np.array([3.0, 1.0, 1.0])))
         self.assertIsNone(CR.accepted(acc, "other", np.array([1.0, 1.0, 1.0])))
+
+    def test_a_closed_room_is_accepted_from_the_region_next_door_too(self):
+        acc = {"_doc": "x", "town": [{"box": [0, 0, 0, 2, 2, 2], "reason": "sealed void"}], "gone": [{"box": [0] * 6, "reason": "-"}]}
+        world = types.SimpleNamespace(statics=[{"group": "town", "pos": np.array([100.0, 50.0, 5.0]), "yaw_b": 90.0}])
+        # the town is turned by 90 degrees: its x runs along the island's y
+        self.assertEqual(CR.accepted_next_door(world, acc, "bridges", (99.0, 51.0, 6.0)), "town: sealed void")
+        self.assertIsNone(CR.accepted_next_door(world, acc, "bridges", (101.0, 51.0, 6.0)))
+        self.assertIsNone(CR.accepted_next_door(world, acc, "town", (99.0, 51.0, 6.0)))         # (asked for itself already)
 
     def test_accept_ring_matches_annulus(self):
         acc = {"arena": [{"ring": [0, 0, 2, 4, 0, 1], "reason": "hollow under the stands"}]}

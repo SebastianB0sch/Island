@@ -160,6 +160,14 @@ class KernelTests(unittest.TestCase):
         self.assertFalse(empty.rays((0, 0, 1), (0, 0, -1)).hit[0])
         self.assertFalse(empty.closest((0, 0, 1)).hit[0])
 
+    def test_skipping_an_item_leaves_what_lies_in_its_plane(self):
+        """A crate stands on the floor with its bottom in the floor's plane: without the crate the floor is still there."""
+        s = scene([square(), square(20)], [(0, 1, placed()), (1, 1, placed())])
+        for item in (0, 1):
+            r = s.rays((3, 5, 40), (0, 0, -1), skip=item)
+            self.assertEqual((r.item[0], r.distance[0]), (1 - item, 40.0))
+            self.assertTrue(s.rays((3, 5, 40), (0, 0, -1), skip=item, any_hit=True).hit[0])
+
     def test_the_number_of_threads_changes_nothing(self):
         o, d = self.rng.uniform(-500, 500, (2000, 3)), self.rng.normal(size=(2000, 3))
         one, many = (self.scene.rays(o, d, mask=7, threads=t) for t in (1, 4))
@@ -208,15 +216,33 @@ class PictureTests(unittest.TestCase):
             px = self.look([square(100), square(60)], [(0, placed()), (1, placed((0, 0, -gap), rotation))], flags=(0, 0), materials=materials)
             return int((px["flags"] & kernel.FIGHTS != 0).sum())
         self.assertGreater(fights(0.01), 100)
+        self.assertEqual(fights(0.0), fights(0.01))                       # exactly one plane: no first and second
         self.assertEqual(fights(1.0), 0)
         self.assertEqual(fights(0.01, materials=(0, 0)), 0)              # the same material: nobody sees it
         self.assertEqual(fights(0.01, rotation=(0, 0, 180)), 0)          # turned away: the engine does not draw it
+
+    def test_ink_hull_is_seen_only_from_its_front(self):
+        def seen(flag, rotation):
+            px = self.look([square(100), square(60)], [(0, placed()), (1, placed((0, 0, 50), rotation))], flags=(0, flag), materials=(0, 1))
+            return int(px["item"][20, 20]), int(px["flags"][20, 20] & kernel.BEHIND)
+        self.assertEqual(seen(kernel.FRONT_ONLY, (0, 0, 180)), (0, 0))
+        self.assertEqual(seen(kernel.FRONT_ONLY, (0, 0, 0)), (1, 0))
+        self.assertEqual(seen(0, (0, 0, 180)), (1, kernel.BEHIND))
+
+    def test_rays_leave_out_one_side(self):
+        items = [(0, 1, placed((0, 0, 50), (0, 0, 180))), (0, 1, placed()), (1, 1, placed((0, 0, 20), (0, 0, 180)))]
+        for flags, leave, want in ((0, None, 0), (0, "backs", 1), (0, "fronts", 0), (kernel.TWO_SIDED, "backs", 2)):
+            blocks = [kernel.mesh_block(square(100), np.zeros(2), 1) for _ in range(2)]
+            s = kernel.Scene(blocks, [i[0] for i in items], [i[1] for i in items], np.array([i[2] for i in items]), [[0], [1]], [0, flags])
+            self.assertEqual(int(s.rays((5, 5, 90), (0, 0, -1), leave=leave).item[0]), want, (flags, leave))
 
     def test_glass_lets_through_and_shadow_falls(self):
         items = [(0, placed()), (1, placed((0, 0, 100)))]
         px = self.look([square(100), square(20)], items, flags=(0, kernel.TRANSLUCENT), materials=(0, 1), sun=(0, 0, 1))
         self.assertAlmostEqual(px["glass"][20, 20], 0.6, places=4)
         self.assertEqual(px["item"][20, 20], 0)
+        flush = self.look([square(100), square(60)], [(0, placed()), (1, placed())], flags=(0, kernel.TRANSLUCENT), materials=(0, 1))
+        self.assertEqual(set(flush["item"].ravel()) - {-1}, {0})          # a pane lying on a board does not hide the board
         self.assertFalse((px["flags"] & kernel.SHADOW).any())
         px = self.look([square(100), square(20)], items, sun=(0, 0.5, 0.8660254))
         shade = np.argwhere((px["flags"] & kernel.SHADOW != 0) & (px["item"] == 0))

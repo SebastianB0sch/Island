@@ -56,6 +56,8 @@ class _File:
         end, count, length = self.head.unpack_from(self.data, off)
         if end == 0:
             return None
+        if end > len(self.data) or end <= off:
+            raise FbxError("the file ends in the middle of a node")
         off += self.head.size
         n = self.data[off]
         return self.data[off + 1:off + 1 + n], off + 1 + n, count, off + 1 + n + length, end
@@ -139,15 +141,15 @@ def _layer(f, node, values, indices, width, corners, poly, index):
 def read(path):
     """The mesh objects of an FBX file, UCX_ hulls included, in file order."""
     with open(path, "rb") as fp:
-        f = _File(fp.read())
+        data = fp.read()
     try:
-        return _read(f, path)
-    except (struct.error, zlib.error, IndexError) as e:
-        raise FbxError(f"{path}: damaged file ({e})") from e
+        return _read(_File(data), path)
+    except (struct.error, zlib.error, IndexError, ValueError) as e:
+        raise e if isinstance(e, FbxError) and str(path) in str(e) else FbxError(f"{path}: damaged file ({e})") from e
 
 
 def _read(f, path):
-    geometries, models, materials, links = [], {}, {}, []
+    geometries, models, materials, links = [], {}, {}, None
     for top in f.children(27, len(f.data) - f.head.size):
         if top[0] == b"Objects":
             for node in f.children(top[3], top[4]):
@@ -160,6 +162,8 @@ def _read(f, path):
                     materials[uid] = _text(name)
         elif top[0] == b"Connections":
             links = [f.props(c)[1:3] for c in f.children(top[3], top[4]) if c[0] == b"C"]
+    if links is None:
+        raise FbxError("the list of connections is missing")
     slots = {}
     owner = {}
     for child, parent in links:

@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tests"))
 import cxx  # noqa: E402
 
-TWO_SIDED, TRANSLUCENT = 1, 2                                  # material flags
+TWO_SIDED, TRANSLUCENT, FRONT_ONLY = 1, 2, 4                    # material flags (FRONT_ONLY: pictures pass through its back)
 BEHIND, SHADOW, FIGHTS = 1, 2, 4                               # pixel flags
 PIXEL = np.dtype([("depth", "f4"), ("normal", "f4", 3), ("uv", "f4", 2), ("colour", "f4", 4), ("item", "i4"), ("mat", "i4"),
                   ("tri", "i4"), ("second", "f4"), ("second_mat", "i4"), ("glass", "f4"), ("flags", "u4")])
@@ -107,9 +107,10 @@ class Scene:
         library().wk_scene_bounds(self._handle, out)
         return out
 
-    def rays(self, origin, direction, far=np.inf, mask=1, opaque=False, any_hit=False, skip=None, threads=0):
+    def rays(self, origin, direction, far=np.inf, mask=1, opaque=False, any_hit=False, skip=None, threads=0, leave=None):
         """Nearest hits. direction: one for all, or one per ray; distances are in lengths of it (use unit vectors for cm).
-        opaque: see through glass and water. skip: the item each ray ignores (-1: none)."""
+        opaque: see through glass and water. leave: "backs": one-sided surfaces are not there from behind, as the engine draws
+        them; "fronts": they are only there from behind. skip: the item each ray ignores (-1: none)."""
         origin = np.ascontiguousarray(np.atleast_2d(origin), np.float64)
         n = len(origin)
         direction = np.ascontiguousarray(np.broadcast_to(np.asarray(direction, np.float64), (n, 3)))
@@ -118,7 +119,8 @@ class Scene:
             skip = np.ascontiguousarray(np.broadcast_to(np.asarray(skip, np.int32), (n,)))
         r = SimpleNamespace(distance=np.empty(n), item=np.empty(n, np.int32), tri=np.empty(n, np.int32),
                             normal=np.empty((n, 3), np.float32), slot=np.empty(n, np.int32), back=np.empty(n, np.uint8))
-        library().wk_rays(self._handle, n, origin, direction, far, _pointer(skip), mask, opaque | any_hit << 1, threads,
+        how = opaque | any_hit << 1 | {None: 0, "backs": 4, "fronts": 8}[leave]
+        library().wk_rays(self._handle, n, origin, direction, far, _pointer(skip), mask, how, threads,
                           r.distance, r.item, r.tri, r.normal, r.slot, r.back)
         r.hit = r.item >= 0
         r.point = origin + direction * np.where(r.hit, r.distance, np.nan)[:, None]

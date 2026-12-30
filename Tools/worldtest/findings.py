@@ -21,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ACCEPTED = HERE / "accepted"
-SHOWN = 40
+SHOWN = int(os.environ.get("DAI_SHOWN", 40))
 
 
 class Findings:

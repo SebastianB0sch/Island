@@ -195,7 +195,7 @@ struct Scene
 	std::vector<Node> Nodes;
 	std::vector<int32_t> Order;
 };
-enum : uint32_t { MatTwoSided = 1, MatTranslucent = 2 };
+enum : uint32_t { MatTwoSided = 1, MatTranslucent = 2, MatFrontOnly = 4 };     // FrontOnly: an ink hull, meant to vanish from behind
 
 inline V3 Rotate(const float* M, V3 P) { return { P.X * M[0] + P.Y * M[3] + P.Z * M[6], P.X * M[1] + P.Y * M[4] + P.Z * M[7], P.X * M[2] + P.Y * M[5] + P.Z * M[8] }; }
 
@@ -262,8 +262,11 @@ template <class F> void Walk(const Node* Nodes, const LocalRay& R, float& Far, F
 	}
 }
 
-/** Nearest triangle of the scene along O + t D, From < t < H.T. Any: the first found is enough. */
-void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueOnly, bool bAny, Hit& H)
+enum ELeave { LeaveNone, LeaveInkBacks, LeaveBacks, LeaveFronts };          // ink hulls from behind; all one-sided surfaces from behind; from the front
+
+/** Nearest triangle of the scene along O + t D, From < t < H.T. Any: the first found is enough. Leave: surfaces
+ *  that are not there for this ray. Skip: an item that is not there. */
+void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueOnly, bool bAny, Hit& H, ELeave Leave = LeaveNone, int32_t Skip = -1)
 {
 	if (S.Nodes.empty()) return;
 	const LocalRay World({ (float)O.X, (float)O.Y, (float)O.Z }, { (float)D.X, (float)D.Y, (float)D.Z });
@@ -274,7 +277,7 @@ void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueO
 		{
 			const int32_t Item = S.Order[K];
 			const Instance& I = S.Items[Item];
-			if (!(I.Mask & Mask)) continue;
+			if (!(I.Mask & Mask) || Item == Skip) continue;
 			const Mesh& M = S.Meshes[I.Mesh];
 			const LocalRay R(Rotate(I.From, { (float)(O.X - I.Pos[0]), (float)(O.Y - I.Pos[1]), (float)(O.Z - I.Pos[2]) }),
 				Rotate(I.From, World.D));
@@ -299,6 +302,12 @@ void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueO
 					{
 						const int32_t Mat = S.SlotMat[I.MatBase + M.Slot[T]];
 						if (Mat >= 0 && (S.MatFlags[Mat] & MatTranslucent)) continue;
+					}
+					if (Leave != LeaveNone && (Det < 0.f) == (Leave != LeaveFronts))
+					{
+						const int32_t Mat = S.SlotMat[I.MatBase + M.Slot[T]];
+						const uint32_t Is = Mat >= 0 ? S.MatFlags[Mat] : 0;
+						if (Leave == LeaveInkBacks ? (Is & MatFrontOnly) != 0 : !(Is & MatTwoSided)) continue;
 					}
 					Far = Dist;
 					H = { Dist, Item, T, U, V, Det < 0.f };
@@ -590,7 +599,7 @@ EXPORT void wk_scene_bounds(const void* Handle, float* Out)
 	}
 }
 
-/** N rays. Flags: 1 = through translucent surfaces, 2 = any hit will do. Skip: item each ray ignores, or null.
+/** N rays. Flags: 1 = through translucent surfaces, 2 = any hit will do, 4 / 8 = through the backs / fronts of one-sided ones. Skip: item each ray ignores, or null.
  *  Distance (inf: nothing), Item (-1), Tri (the number in the file), Normal (face, out of the surface), Slot, Back. */
 EXPORT void wk_rays(const void* Handle, int64_t N, const double* Origin, const double* Dir, const double* Far, const int32_t* Skip,
 	uint32_t Mask, uint32_t Flags, int32_t Threads, double* Distance, int32_t* Item, int32_t* Tri, float* Normal, int32_t* Slot, uint8_t* Back)
@@ -601,17 +610,10 @@ EXPORT void wk_rays(const void* Handle, int64_t N, const double* Origin, const d
 		for (int64_t I = A; I < B; ++I)
 		{
 			const D3 O{ Origin[3 * I], Origin[3 * I + 1], Origin[3 * I + 2] }, D{ Dir[3 * I], Dir[3 * I + 1], Dir[3 * I + 2] };
-			double From = 0.0;
 			Hit H;
-			for (int Again = 0; Again < 64; ++Again)
-			{
-				H = Hit();
-				H.T = Far[I];
-				Trace(S, O, D, From, Mask, Flags & 1, (Flags & 2) && !Skip, H);
-				if (!Skip || H.Item < 0 || H.Item != Skip[I]) break;
-				From = H.T;
-			}
-			const bool bHit = H.Item >= 0 && !(Skip && H.Item == Skip[I]);
+			H.T = Far[I];
+			Trace(S, O, D, 0.0, Mask, Flags & 1, Flags & 2, H, Flags & 4 ? LeaveBacks : Flags & 8 ? LeaveFronts : LeaveNone, Skip ? Skip[I] : -1);
+			const bool bHit = H.Item >= 0;
 			Distance[I] = bHit ? H.T : HUGE_VAL;
 			Item[I] = bHit ? H.Item : -1;
 			Tri[I] = Slot[I] = -1;
@@ -686,21 +688,26 @@ EXPORT void wk_picture(const void* Handle, const double* Eye, const double* Axes
 			D3 D{ Axes[0] + Px * Axes[3] + Py * Axes[6], Axes[1] + Px * Axes[4] + Py * Axes[7], Axes[2] + Px * Axes[5] + Py * Axes[8] };
 			const double L = std::sqrt(D.X * D.X + D.Y * D.Y + D.Z * D.Z);
 			D = { D.X / L, D.Y / L, D.Z / L };
+			const auto MatOf = [&S](const Hit& Q) { return S.SlotMat[S.Items[Q.Item].MatBase + S.Meshes[S.Items[Q.Item].Mesh].Slot[Q.Tri]]; };
+			const auto Clear = [&](const Hit& Q) { const int32_t M = MatOf(Q); return M >= 0 && (S.MatFlags[M] & MatTranslucent); };
 			Hit R;
-			double From = 1.0;
-			int32_t Mat = -1;
-			for (int Layers = 0; Layers < 24; ++Layers)
+			Trace(S, O, D, 1.0, Mask, false, false, R, LeaveInkBacks);
+			if (R.Item >= 0 && Clear(R))
 			{
+				// (what is solid is looked for on its own: it may lie in the very plane of the glass)
+				Hit G = R;
 				R = Hit();
-				Trace(S, O, D, From, Mask, false, false, R);
-				if (R.Item < 0) break;
-				const Mesh& M = S.Meshes[S.Items[R.Item].Mesh];
-				Mat = S.SlotMat[S.Items[R.Item].MatBase + M.Slot[R.Tri]];
-				if (Mat < 0 || !(S.MatFlags[Mat] & MatTranslucent)) break;
-				P.Glass *= 0.6f;
-				From = R.T + 0.01;
-				R.Item = -1;
+				Trace(S, O, D, 1.0, Mask, true, false, R, LeaveInkBacks);
+				for (int Layers = 0; Layers < 24 && G.Item >= 0 && G.T <= R.T; ++Layers)
+				{
+					if (Clear(G)) P.Glass *= 0.6f;
+					const double From = G.T + 0.01;
+					G = Hit();
+					G.T = R.T;
+					Trace(S, O, D, From, Mask, false, false, G, LeaveInkBacks);
+				}
 			}
+			const int32_t Mat = R.Item < 0 ? -1 : MatOf(R);
 			if (R.Item < 0) continue;
 			const Instance& I = S.Items[R.Item];
 			const Mesh& M = S.Meshes[I.Mesh];
@@ -721,22 +728,30 @@ EXPORT void wk_picture(const void* Handle, const double* Eye, const double* Axes
 			if (ZFight > 0.f)
 			{
 				const double Slant = std::max(0.05, std::fabs(Face.X * D.X + Face.Y * D.Y + Face.Z * D.Z));
-				double Start = R.T;
-				for (int Try = 0; Try < 4; ++Try)
+				const auto Judge = [&](const Hit& Q)
 				{
-					Hit Q;
-					Q.T = R.T + 5.0 / Slant;
-					Trace(S, O, D, std::nextafter((float)Start, FLT_MAX), Mask, false, false, Q);
-					if (Q.Item < 0) break;
-					const Instance& J = S.Items[Q.Item];
-					const int32_t Other = S.SlotMat[J.MatBase + S.Meshes[J.Mesh].Slot[Q.Tri]];
-					if (Q.Item == R.Item && Other == Mat) { Start = Q.T; continue; }
-					const V3 F2 = FaceNormal(S, Q);
-					P.Second = (float)((Q.T - R.T) * Slant);
+					if (Q.Item < 0 || Q.T >= R.T + (double)P.Second / Slant) return;
+					const int32_t Other = MatOf(Q);
+					P.Second = std::max(0.f, (float)((Q.T - R.T) * Slant));
 					P.SecondMat = Other;
 					const bool bOtherSides = Other >= 0 && (S.MatFlags[Other] & MatTwoSided);
-					if (P.Second <= ZFight && Other != Mat && std::fabs(Dot(Face, F2)) > 0.999f && (!Q.Back || bOtherSides)) P.Flags |= 4;
-					break;
+					if (P.Second <= ZFight && Other != Mat && std::fabs(Dot(Face, FaceNormal(S, Q))) > 0.999f && (!Q.Back || bOtherSides)) P.Flags |= 4;
+				};
+				// another item, which may be at exactly the same distance ...
+				Hit Q;
+				Q.T = R.T + 5.0 / Slant;
+				Trace(S, O, D, R.T - 0.02, Mask, false, false, Q, LeaveInkBacks, R.Item);
+				Judge(Q);
+				// ... or another part of this one
+				double Start = R.T;
+				for (int Try = 0; Try < 4 && !(P.Flags & 4); ++Try)
+				{
+					Q = Hit();
+					Q.T = R.T + 5.0 / Slant;
+					Trace(S, O, D, std::nextafter((float)Start, FLT_MAX), Mask, false, false, Q, LeaveInkBacks);
+					if (Q.Item != R.Item) break;
+					if (MatOf(Q) != Mat) { Judge(Q); break; }
+					Start = Q.T;
 				}
 			}
 			if (Sun)
@@ -745,7 +760,7 @@ EXPORT void wk_picture(const void* Handle, const double* Eye, const double* Axes
 				const float Side = R.Back ? -1.f : 1.f;
 				Hit Sh;
 				Trace(S, { O.X + D.X * R.T + Face.X * Side * Lift, O.Y + D.Y * R.T + Face.Y * Side * Lift, O.Z + D.Z * R.T + Face.Z * Side * Lift },
-					{ Sun[0], Sun[1], Sun[2] }, 0.0, Mask, true, true, Sh);
+					{ Sun[0], Sun[1], Sun[2] }, 0.0, Mask, true, true, Sh, LeaveInkBacks);
 				if (Sh.Item >= 0) P.Flags |= 2;
 			}
 		}

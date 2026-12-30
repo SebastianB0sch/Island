@@ -12,6 +12,7 @@ Lengths are Unreal cm: x east, y south, z up; angles are Unreal degrees.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import functools
 import json
 import os
@@ -44,7 +45,7 @@ PROP = 256              # an instance of a catalogue prop, a boat, a wheel
 # Material kinds of materials.json that let light through, and those drawn from both sides (materials.py: blend mode and
 # two_sided of the kind's master; test_world_engine.py compares).
 SEE_THROUGH = {"glass", "pool", "flow", "waterfall", "surfspray", "rapidspray", "smoke", "beam", "hologram", "water", "river"}
-BOTH_SIDES = {"foliage", "pbr_foliage", "flow", "waterfall", "surfspray", "rapidspray", "beam", "hologram"}
+BOTH_SIDES = {"glass", "emissive", "foliage", "pbr_foliage", "flow", "waterfall", "surfspray", "rapidspray", "beam", "hologram"}
 
 
 @dataclass(frozen=True)
@@ -55,9 +56,15 @@ class Item:
     collision: bool             # the collision shape of a prop: never seen
 
 
+def cut_out(spec):
+    """Whether holes are cut by the texture's alpha: `masked` chooses another master only for toon and cel (materials.py)."""
+    return spec["kind"] == "pbr_foliage" or bool(spec.get("masked")) and spec["kind"] in ("toon", "cel")
+
+
 def material_flags(spec):
     kind = spec["kind"]
-    return (kernel.TWO_SIDED if kind in BOTH_SIDES or spec.get("masked") else 0) | (kernel.TRANSLUCENT if kind in SEE_THROUGH else 0)
+    return (kernel.TWO_SIDED if kind in BOTH_SIDES or cut_out(spec) else 0) | (kernel.TRANSLUCENT if kind in SEE_THROUGH else 0) \
+        | (kernel.FRONT_ONLY if kind == "outline" else 0)
 
 
 # --------------------------------------------------------------------------- meshes
@@ -141,9 +148,11 @@ class Meshes:
             cxx.publish(path, lambda tmp: Path(tmp).write_text(json.dumps({"mark": mark, **files}), encoding="utf-8"))
             keep = set(keys.values())
             for old in self.store.iterdir():
-                # (another checkout may share the store: only what nobody opened for a month goes)
-                if old.stem not in keep and old.name != "files.json" and old.stat().st_mtime < path.stat().st_mtime - 30 * 86400:
-                    old.unlink(missing_ok=True)
+                # (another checkout may share the store: only what nobody opened for a month goes; and another process may
+                # finish a temporary file while this one looks at it)
+                with contextlib.suppress(FileNotFoundError):
+                    if old.stem not in keep and old.name != "files.json" and old.stat().st_mtime < path.stat().st_mtime - 30 * 86400:
+                        old.unlink(missing_ok=True)
         self.keys = keys
         return {n: json.loads((self.store / f"{k}.json").read_text(encoding="utf-8")) for n, k in keys.items()}
 

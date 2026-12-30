@@ -45,6 +45,7 @@ CHECKS = {
     "validate:packs": ["Tools/economy/validate_packs.py"],
     "validate:world-layout": ["Tools/world/validate_layout.py"],
     "validate:interiors": ["Tools/world/test_interiors.py"],
+    "validate:reachability": ["Tools/world/check_reachability.py"],
     "validate:opponent-decks": ["Tools/opponents/import_canon_decks.py", "--check"],
     "validate:effects": ["Tools/effects/validate_effects.py"],
     "validate:effect-pipeline": ["Tools/effects/test_effects.py"],

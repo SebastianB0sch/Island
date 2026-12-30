@@ -5,7 +5,8 @@
     python Tools/worldtest/render.py plaza --show faults                 # holes, flickering surfaces, missing materials
 
 Geometry, placement and textures are exact; light is only a sun, a sky and a lamp-like fill indoors. Water is its flat
-sheet over the bed. It answers "is it there, whole, the right way round and the right size", not "is it beautiful".
+sheet, darker with depth; writing and decals are left out. It answers "is it there, whole, the right way round and the
+right size", not "is it beautiful".
 """
 
 from __future__ import annotations
@@ -53,10 +54,41 @@ def _texture(name):
     return a ** 2.2
 
 
-def _look_up(tex, uv):
-    n = tex.shape[0]
-    i = np.floor(np.nan_to_num(uv) * n).astype(np.int64) % n
-    return tex[i[:, 1], i[:, 0]]
+@functools.lru_cache(maxsize=None)
+def _levels(name):
+    """The texture at full size, half, quarter ... down to its mean colour."""
+    out = [_texture(name)]
+    while out[-1] is not None and len(out[-1]) > 1:
+        a = out[-1]
+        out.append((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4)
+    return out
+
+
+def _look_up(name, uv, width):
+    """The texture at uv, averaged over a pixel that is width (in texture lengths) wide."""
+    levels, uv = _levels(name), np.nan_to_num(uv)
+    level = np.clip(np.ceil(np.log2(np.maximum(width, 1e-9) * _TEX)), 0, len(levels) - 1).astype(int)
+    out = np.empty((len(uv), 3), np.float32)
+    for k in np.unique(level):
+        sel, n = level == k, len(levels[k])
+        i = np.floor(uv[sel] * n).astype(np.int64) % n
+        out[sel] = levels[k][i[:, 1], i[:, 0]]
+    return out
+
+
+def _spread(px, step=1):
+    """How far uv moves from one pixel to the next on the same surface: (H, W)."""
+    out = np.zeros(px.shape, np.float32)
+    for axis in (0, 1):
+        a = [slice(None)] * 2
+        b = [slice(None)] * 2
+        a[axis], b[axis] = slice(step, None), slice(None, -step)
+        a, b = tuple(a), tuple(b)
+        same = (px["item"][a] == px["item"][b]) & (px["mat"][a] == px["mat"][b])
+        d = np.where(same, np.abs(px["uv"][a] - px["uv"][b]).max(-1), 0)
+        d[d > 4] = 0                                           # (a seam)
+        out[a], out[b] = np.maximum(out[a], d), np.maximum(out[b], d)
+    return out
 
 
 @functools.lru_cache(maxsize=1)
@@ -70,8 +102,9 @@ def _ground():
         return (np.asarray(im, np.float32) / 255.0) ** 2.2
 
 
-def albedo(world, px, where):
-    """Linear base colour of every hit pixel. where: (N, 3) world positions."""
+def albedo(world, px, where, spread, width):
+    """Linear base colour of every hit pixel. where: (N, 3) world positions; spread, width: what a pixel covers, in uv and
+    in cm."""
     out = np.full((len(px), 3), (0.8, 0.0, 0.8), np.float32)                      # no material: magenta
     for m in np.unique(px["mat"]):
         if m < 0:
@@ -86,19 +119,18 @@ def albedo(world, px, where):
             continue
         out[sel] = colour
         if spec.get("base"):
-            tex = _texture(spec["base"])
-            if tex is not None:                                                   # (V runs up in the FBX)
-                uv = px["uv"][sel] * (1.0, -1.0)
-                out[sel] = colour * _look_up(tex, uv)
+            if _texture(spec["base"]) is not None:                                # (V runs up in the FBX)
+                out[sel] = colour * _look_up(spec["base"], px["uv"][sel] * (1.0, -1.0), spread[sel])
         elif spec.get("detail"):
-            tex = _texture(f"T_{spec['detail']}_D")
-            if tex is not None:
+            name = f"T_{spec['detail']}_D"
+            if _texture(name) is not None:
                 n = np.abs(px["normal"][sel])
                 axis = n.argmax(1)
-                p = where[sel] / 100.0 * float(spec.get("tiling", 1.0))
+                per_cm = float(spec.get("tiling", 1.0)) / 100.0
+                p = where[sel] * per_cm
                 uv = np.where((axis == 2)[:, None], p[:, :2], np.where((axis == 0)[:, None], p[:, 1:], p[:, [0, 2]]))
-                t = _look_up(tex, uv * (1.0, -1.0))
-                out[sel] = colour * t / np.maximum(tex.mean((0, 1)), 0.02)
+                t = _look_up(name, uv * (1.0, -1.0), width[sel] * per_cm)
+                out[sel] = colour * t / np.maximum(_levels(name)[-1][0, 0], 0.02)
     return out
 
 
@@ -120,14 +152,25 @@ def shade(world, px, eye, axes, fov):
         n = q["normal"]
         lit = np.clip(n @ SUN, 0, 1) * ((q["flags"] & kernel.SHADOW) == 0)
         fill = 0.30 + 0.12 * n[:, 2] - 0.10 * (n * d[hit]).sum(1)                 # the sky, and a little from the camera
-        c = albedo(world, q, where) * (fill[:, None] * (0.95, 1.0, 1.1) + lit[:, None] * (1.15, 1.08, 0.98))
+        width = q["depth"] * 2 * tan / w / np.abs((n * d[hit]).sum(1)).clip(0.15)
+        c = albedo(world, q, where, _spread(px)[hit], width) * (fill[:, None] * (0.95, 1.0, 1.1) + lit[:, None] * (1.15, 1.08, 0.98))
         for m in np.unique(q["mat"]):
             if m >= 0 and world.materials[world.material_names[m]]["kind"] in ("emissive", "lava"):
                 sel = q["mat"] == m
                 c[sel] = np.asarray(world.materials[world.material_names[m]]["color_linear"][:3])
         haze = (1 - np.exp(-q["depth"] / 250000.0))[:, None]
         out[hit] = c * (1 - haze) + np.array([0.55, 0.68, 0.80]) * haze
-    glass = px["glass"][..., None]
+    glass = px["glass"][..., None].copy()
+    veil = np.argwhere(px["glass"] < 1)
+    if len(veil):                                              # water takes the light within a few metres, glass a little of it
+        ray = d[tuple(veil.T)]
+        first = world.scene.rays(np.asarray(eye) + ray, ray, mask=island.SEEN)
+        wet = first.hit & (world.mask[first.item] & island.WATER != 0)
+        y, x = veil[wet].T
+        far = np.where(px["depth"][y, x] > 0, px["depth"][y, x], 1e9)
+        clear = np.exp(-np.maximum(far - first.distance[wet] - 1, 0) / 500.0)[:, None]
+        out[y, x] = out[y, x] * 0.85 * clear + np.array([0.05, 0.22, 0.30]) * (1 - clear)
+        glass[y, x] = 1
     out = out * (0.4 + 0.6 * glass) + np.array([0.10, 0.30, 0.38]) * 0.6 * (1 - glass)
     return (np.clip(out, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)
 

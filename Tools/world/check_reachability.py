@@ -642,7 +642,7 @@ def audit_location(world, group, cell, log, accept):
             ext = ((fi.max() - fi.min() + 1) * f.cs, (fj.max() - fj.min() + 1) * f.cs)
             desc = (f"{sizes[k]:.1f} m2 at {where(ci)}, {ext[0]:.1f} x {ext[1]:.1f} m, "
                     f"{enclosed * 100:.0f} % walled")
-            ok = accepted(accept, group, q)
+            ok = accepted(accept, group, q) or accepted_next_door(world, accept, group, ci)
             if share <= 0.5:
                 res["skipped"].append(f"outdoor surface (roof / terrace / ledge): {desc}")
             elif enclosed < ROOM_WALLED:
@@ -786,6 +786,19 @@ def accepted(accept, group, q):
         b = a["box"]
         if b[0] <= q[0] <= b[3] and b[1] <= q[1] <= b[4] and b[2] <= q[2] <= b[5]:
             return a["reason"]
+    return None
+
+
+def accepted_next_door(world, accept, group, p):
+    """The same for a point of the island that lies in another location: the region round the bridges reaches over whole
+    villages, whose closed attics are listed under the village."""
+    for other in accept:
+        frame = next((e for e in world.statics if e.get("group") == other), None)
+        if other in (group, "_doc") or frame is None:
+            continue
+        reason = accepted(accept, other, rot_z(np.asarray(p) - frame["pos"], -frame["yaw_b"]))
+        if reason:
+            return f"{other}: {reason}"
     return None
 
 
