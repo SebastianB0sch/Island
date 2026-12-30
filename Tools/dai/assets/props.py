@@ -1165,10 +1165,16 @@ def collision_objects(name, obj):
 
 
 def export_all(out_dir, log=print):
-    """Export every prop as SM_<name>.fbx with UCX collision hulls."""
+    """Export every prop as SM_<name>.fbx with UCX collision hulls. With DAI_EXPORT_ONLY set, props it does not name stay as
+    they are: they are not even imported (which took most of a layout run), their materials come from the last materials.json.
+    So a changed registry entry or prop function needs its prop named there."""
     os.makedirs(out_dir, exist_ok=True)
-    n_tp = 0
+    n_tp = kept = 0
     for name in REGISTRY:
+        if not blend.export_wanted(os.path.join(out_dir, name + ".fbx")) and (
+                not is_thirdparty(name) or palette.recall(f"MT_{name.replace('SM_', '')}_")):
+            kept += 1
+            continue
         obj = build_object(name, name)
         objs = [obj]
         for i, co in enumerate(collision_objects(name, obj)):
@@ -1180,7 +1186,7 @@ def export_all(out_dir, log=print):
         finally:
             blend.delete(objs)
         n_tp += is_thirdparty(name)
-    log(f"  props: {len(REGISTRY)} meshes exported ({n_tp} from curated third-party packs)")
+    log(f"  props: {len(REGISTRY) - kept} meshes exported ({n_tp} from curated third-party packs), {kept} left as they are")
 
 
 def instance_props_for_preview(aset):

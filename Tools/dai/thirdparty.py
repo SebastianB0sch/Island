@@ -380,10 +380,13 @@ def add_outline(obj, thick):
 
 def extract_materials(obj, asset, spec):
     """Rename material slots to MT_<asset>_<n>, export their textures, register palette entries."""
+    from . import blend
     foliage = [f.lower() for f in spec.get("foliage", [])]
     toon = bool(spec.get("toon"))
     tex_dir = os.path.join(TEX_OUT, asset)
     max_size = spec.get("max_texture", 1024)
+    # (a prop that is only measured in this run, because DAI_EXPORT_ONLY does not name it, keeps its textures)
+    keep = not blend.export_wanted(os.path.join(C.OUT_MESHES, "Props", f"SM_{asset}.fbx"))
     for i, slot in enumerate(obj.material_slots):
         mat = slot.material
         if mat is None:
@@ -405,13 +408,13 @@ def extract_materials(obj, asset, spec):
             if img is not None:
                 ext = ".png" if (is_foliage or bsdf.inputs["Alpha"].is_linked) else ".jpg"
                 p = _save_image(img, os.path.join(tex_dir, f"T_{asset}_{i}_BC{ext}"), max_size,
-                                mode="RGBA" if ext == ".png" else None, use_cache=False)
+                                mode="RGBA" if ext == ".png" else None, use_cache=keep)
                 if p:
                     entry["base"] = f"ThirdParty/{asset}/" + os.path.splitext(os.path.basename(p))[0]
                     if toon:
                         marker = os.path.join(C.CACHE_DIR, "cel", os.path.relpath(p, TEX_OUT) + ".done")
                         os.makedirs(os.path.dirname(marker), exist_ok=True)
-                        if not os.path.exists(marker) or os.path.getmtime(marker) < os.path.getmtime(p):
+                        if not keep and (not os.path.exists(marker) or os.path.getmtime(marker) < os.path.getmtime(p)):
                             cel_paint(p)
                             open(marker, "w").close()
                         _swap_preview_image(img, p)
@@ -425,14 +428,14 @@ def extract_materials(obj, asset, spec):
                 if bsdf.inputs["Normal"].is_linked:     # flat-shaded preview, like the toon master
                     mat.node_tree.links.remove(bsdf.inputs["Normal"].links[0])
             if nimg is not None:
-                p = _save_image(nimg, os.path.join(tex_dir, f"T_{asset}_{i}_N.png"), max_size, use_cache=False)
+                p = _save_image(nimg, os.path.join(tex_dir, f"T_{asset}_{i}_N.png"), max_size, use_cache=keep)
                 if p:
                     entry["normal"] = f"ThirdParty/{asset}/T_{asset}_{i}_N"
             rimg, rch = _image_from(bsdf.inputs["Roughness"])
             if toon:
                 rimg = None
             if rimg is not None:
-                p = _save_image(rimg, os.path.join(tex_dir, f"T_{asset}_{i}_ORM.png"), max_size, use_cache=False)
+                p = _save_image(rimg, os.path.join(tex_dir, f"T_{asset}_{i}_ORM.png"), max_size, use_cache=keep)
                 if p:
                     entry["orm"] = f"ThirdParty/{asset}/T_{asset}_{i}_ORM"
                     # glTF metallicRoughness: roughness in G, metallic in B (via a Separate Color node)

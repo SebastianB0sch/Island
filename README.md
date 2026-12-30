@@ -652,6 +652,8 @@ DAI_EXPORT_ONLY="Meshes/Water/*,Meshes/Roads/*" .venv/bin/python Tools/build_isl
                                                   # re-export only these (FBX output is not byte-stable across
                                                   # Blender versions) plus every location mesh whose geometry
                                                   # changed since its last export (signatures in assets.json)
+                                                  # (=none: only those; props and the student are skipped
+                                                  # unless named, so name a prop whose source you changed)
 .venv/bin/python Tools/preview_anime.py jaden alexis --state Walk --frame 10   # cast preview render (slot ids)
 python Tools/apply_npc_roster.py                  # re-apply the unique ambient NPC identities to layout.json
 python Tools/import_fab_nature.py                 # optional licensed Fab nature/prop packs (local-only, gitignored)
