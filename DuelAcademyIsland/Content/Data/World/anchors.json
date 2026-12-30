@@ -921,16 +921,16 @@
       "interior_id": null,
       "kind": "camera",
       "position_ue": [
-        -106760,
-        27480,
+        -106750,
+        27350,
         3125
       ],
       "yaw": 0.0,
       "fov": 60.0,
       "look_at_ue": [
-        -106380,
-        27780,
-        3010
+        -106326,
+        27760,
+        3055
       ],
       "tags": [
         "breakfast",
@@ -1182,16 +1182,16 @@
       "interior_id": "slifer_jaden_room",
       "kind": "camera",
       "position_ue": [
-        330000,
+        329700,
         329800,
         -29815
       ],
       "yaw": 0.0,
-      "fov": 55.0,
+      "fov": 65.0,
       "look_at_ue": [
-        330000,
-        330100,
-        -29890
+        330073,
+        329962,
+        -29875
       ],
       "tags": [
         "E03"
@@ -1260,6 +1260,31 @@
         "social"
       ],
       "notes": "Table prop mark."
+    },
+    {
+      "id": "ra_cafeteria_camera",
+      "name": "Ra Cafeteria Camera",
+      "location_id": "ra_cafeteria",
+      "zone_id": "ra",
+      "interior_id": null,
+      "kind": "camera",
+      "position_ue": [
+        -71330,
+        64420,
+        2465
+      ],
+      "yaw": 0.0,
+      "fov": 60.0,
+      "look_at_ue": [
+        -71050,
+        64650,
+        2400
+      ],
+      "tags": [
+        "story",
+        "E18"
+      ],
+      "notes": "Professor Sartyr before the drinks counter."
     },
     {
       "id": "ra_cafeteria_seat_01",
@@ -1670,6 +1695,32 @@
         "Shadow Game"
       ],
       "notes": "Crater rim mark."
+    },
+    {
+      "id": "volcano_crater_camera",
+      "name": "Volcano Crater Camera",
+      "location_id": "volcano_crater",
+      "zone_id": "volcano",
+      "interior_id": null,
+      "kind": "camera",
+      "position_ue": [
+        82150,
+        -69450,
+        30590
+      ],
+      "yaw": 0.0,
+      "fov": 60.0,
+      "look_at_ue": [
+        82544,
+        -69198,
+        30520
+      ],
+      "tags": [
+        "story",
+        "E20",
+        "Shadow Game"
+      ],
+      "notes": "The shadow duelist and the player on the crater deck."
     },
     {
       "id": "abandoned_dorm_hall",
@@ -2177,8 +2228,8 @@
       "kind": "npc",
       "position_ue": [
         82125.0,
-        56000.0,
-        779.2
+        56400.0,
+        769.8
       ],
       "yaw": 0.0,
       "fov": 50.0,

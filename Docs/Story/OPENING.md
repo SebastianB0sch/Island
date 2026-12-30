@@ -98,7 +98,7 @@
 
 ### B03 — Registration and Name Entry (`E01`, scenes `opening.b03_registration`, `opening.b03_name_entry`, `opening.b03_name_accepted`)
 
-- **Location:** `academy`; anchors `academy_registration_desk`, `academy_registration_player`.
+- **Location:** `academy`; anchors `academy_registration_desk`, `academy_registration_player`, `academy_registration_camera`.
 - **Cast:** Mimicry, player.
 - **Flow:**
   1. Mimicry introduces himself as the practical-dueling instructor and exam coordinator.
@@ -120,7 +120,7 @@
 
 ### B05 — Banner's 3,000 DP, Dorms, Titles and the Card Shop (`E01`, scene `opening.b05_banner_dp`)
 
-- **Location:** `slifer`; anchors `slifer_cafeteria_table`, `slifer_cafeteria_counter`, `slifer_cafeteria_seat_01`, `slifer_cafeteria_seat_02`, `slifer_cafeteria_seat_03` (requested).
+- **Location:** `slifer`; anchors `slifer_cafeteria_table`, `slifer_cafeteria_counter`, `slifer_cafeteria_seat_01`, `slifer_cafeteria_seat_02`, `slifer_cafeteria_seat_03` (requested), `slifer_cafeteria_camera`.
 - **Cast:** Banner, Jaden, Syrus, Chumley, player.
 - **Flow:** cafeteria card → Banner introduces himself and **Pharaoh** → explains the three levels, the monthly exam and the duelist-title ladder up to King of Games → Jaden declares he will be King of Games → **reward `opening_starting_dp` = 3,000 DP** → player reacts → Banner explains DP: earned by dueling, spent on booster packs at the card shop (100–200 DP per pack) → Syrus says the shop opens next Saturday → Chumley plans to spend it on a Master Fusions pack or lunch → Banner warns against blowing it all on one pack → Jaden disagrees → Banner unlocks the three dorm-mate email contacts → Syrus offers the duel tutorial → Banner tells Syrus not to let the player leave until they know a summon from a set.
 - **Canon note:** A01 entries 1206–1218 confirm Banner, Pharaoh, the dorm/title explanation and the Apprentice Duelist rank. The 3,000 DP grant, shop opening and email unlock come from Yugipedia Event 1 / the masterplan.
@@ -128,7 +128,7 @@
 
 ### B06 — Syrus's Tutorial (`E01`, scenes `opening.b06_tutorial`, `opening.b06_tutorial_phases`, `opening.b06_tutorial_duel`, `opening.b06_tutorial_win`, `opening.b06_tutorial_lose`, `opening.b06_tutorial_continue`)
 
-- **Location:** `slifer`; anchors `slifer_cafeteria_table` (rules), `slifer_yard_practice` (practice duel, A08 request).
+- **Location:** `slifer`; anchors `slifer_cafeteria_table` (rules), `slifer_yard_practice` (practice duel, A08 request), `slifer_cafeteria_camera`.
 - **Cast:** Syrus, player.
 - **Rules taught:** 40–60 card deck; 8,000 LP; draw one per turn; one Normal Summon/Set per turn; Level 4 or lower no tribute, Level 5–6 one tribute, Level 7+ two; Attack vs Defense position; destroyed monsters go to the Graveyard; Spell Cards resolve, Trap Cards must be Set first; win by reducing LP to zero or deck-out.
 - **Choice:** "I'm ready" starts the practice duel; "Can you explain the phases again?" opens a short phases refresher and returns to the prompt.
@@ -140,7 +140,7 @@
 
 ### B07 — First Free-Roam Day (`E01b`, scenes `opening.b07_first_free_roam`, `opening.b07_save`, `opening.b07_free_roam`)
 
-- **Location:** `slifer`; anchor `slifer_player_room_bed`.
+- **Location:** `slifer`; anchors `slifer_player_room_bed`, `slifer_player_room_camera`.
 - **Cast:** player; PDA; Dorothy via message.
 - **Flow:** one-week montage line → `SATURDAY, OCTOBER 7 — 8:00 AM — FIRST FREE DAY` → player notes the shop opens today → PDA sets the objective "Explore Duel Academy. The Card Shop is open. Save your progress." → Dorothy's shop message (open, basic packs 100 DP) → narrator establishes the free-roam island → flags `first_free_roam`, `shop_unlocked`, `save_unlocked`, `jaden_first_duel_available` → **save prompt**: "Save now" runs the PDA save demonstration, "Later" drops straight to free roam.
 - **PDA save:** `A_Save`, wait, `SAVED — Progress saved to slot 1`. Manual save unlocks here; prior saves are autosaves.
@@ -249,7 +249,10 @@ The former `gym_assembly_*` marks stay in `anchors.json` for the full-campaign g
 | `slifer_dorm_front_jaden` | **REQUEST** | B04 + B08 Jaden mark; FJ01 talk anchor |
 | `slifer_dorm_front_syrus` | **REQUEST** | B04 Syrus mark |
 | `slifer_dorm_front_chumley` | **REQUEST** | B04 Chumley mark |
-| `slifer_cafeteria_table` | A08 | B05/B06 player table camera |
+| `slifer_cafeteria_table` | A08 | B05/B06 player table mark |
+| `academy_registration_camera` | A08 | B03 camera |
+| `slifer_cafeteria_camera` | A08 | B05/B06 camera |
+| `slifer_player_room_camera` | A08 | B07 camera |
 | `slifer_cafeteria_counter` | A08 | B05 Banner mark; Banner schedule |
 | `slifer_cafeteria_seat_01` | A08 | B05 Jaden mark; Jaden schedule |
 | `slifer_cafeteria_seat_02` | A08 | B05 Syrus mark; Syrus schedule |

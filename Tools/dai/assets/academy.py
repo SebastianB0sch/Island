@@ -2484,8 +2484,10 @@ def _concourse(Cx, z):
             Cx.prop("SM_Int_Extinguisher", qx, qy, z, a - 90.0)
         else:
             Cx.prop("SM_VendingMachine", px, py, z, a - 90.0)
-        sx, sy = polar(wall_r(a + 6.0) - 0.03, a + 6.0, DC)      # flat on its face of the 16-gon, not across the radius
-        Cx.text(f"SECTION {chr(65 + i % 12)}", sx, sy, z + 2.6, round((a + 6.0) / 22.5) * 22.5 - 90.0, 0.2,
+        face = round((a + 6.0) / 22.5) * 22.5                    # flat on its face of the 16-gon, clear of the corners
+        t = face + max(-9.0, min(9.0, a + 6.0 - face))
+        sx, sy = polar(wall_r(t) - 0.03, t, DC)
+        Cx.text(f"SECTION {chr(65 + i % 12)}", sx, sy, z + 2.6, face - 90.0, 0.2,
                 (1.0, 0.85, 0.4))
     p = polar(34.6, 300.0, DC)
     q = polar(34.6, 330.0, DC)
@@ -3174,8 +3176,10 @@ def room_base(C, x0, y0, x1, y1, seed, style="school", win=None, wl=(), z=FLOOR,
                 ((x0 + x1) / 2 + 0.6, y0 + (y1 - y0) * t)
             ceiling_ac(C, ax, ay, zc, (x0, y0, x1, y1))
     if wains:
+        if sill is None and up and win_top is None:
+            sill = top - 2.5 - z                    # (the pavilions' upper windows start 0.9 m over the floor)
         wainscot_room(C, x0, y0, x1, y1, z, wains, h=wh,
-                      low={sd: sill - 0.04 for sd, _ in ([(win, wl)] if win else []) + list(extra_win)} if sill else {})
+                      low={sd: min(wh, sill - 0.04) for sd, _ in ([(win, wl)] if win else []) + list(extra_win)} if sill else {})
     kit = {"school": "japanese", "office": "japanese", "service": "japanese"}.get(style, style)
     if z > UF + 1.0:
         kit = "academy_lite" if style != "palace" else "palace"

@@ -439,8 +439,8 @@ AIR = [
 FLOCKS = [
     ("slifer", "songbird", -1040, -270, 12, 70, 18, 8),
     ("ra", "songbird", -680, -640, 12, 75, 18, 8),
-    ("obelisk_boys", "songbird", -580, 500, 14, 80, 18, 8),
-    ("obelisk_girls", "songbird", -190, 890, 14, 75, 18, 8),
+    ("obelisk_boys", "songbird", -560, 470, 14, 45, 18, 8),       # over their forecourts: round the middle of a
+    ("obelisk_girls", "songbird", -170, 880, 14, 45, 18, 8),      # dorm they flew through its walls and towers
     ("hotsprings", "songbird", 1075, 325, 12, 60, 18, 8),
     ("millbrook", "songbird", 375, 15, 12, 65, 18, 8),
     ("willow_pond", "songbird", 150, -545, 12, 70, 18, 8),

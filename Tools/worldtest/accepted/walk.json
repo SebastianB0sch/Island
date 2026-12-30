@@ -1,5 +1,4 @@
 {
- "camera squeezed | travel lighthouse_top": "Known defect: SM_Lighthouse_Interior stands behind the player and holds the camera 37 cm from the body",
  "invisible wall | SM_BeachedBoat": "one convex hull closes the hollow of the thing; it is in plain sight there, merely a little fatter than drawn",
  "invisible wall | SM_Rock_A": "one convex hull closes the hollow of the thing; it is in plain sight there, merely a little fatter than drawn",
  "invisible wall | SM_Rock_C": "one convex hull closes the hollow of the thing; it is in plain sight there, merely a little fatter than drawn",
@@ -21,7 +20,6 @@
  "walked through | SM_Academy_NoCol, M_IntFabricRed": "queue barriers, ropes and light display stands, which would only catch the feet of the player",
  "walked through | SM_Academy_NoCol, M_IntPoster3": "queue barriers, ropes and light display stands, which would only catch the feet of the player",
  "walked through | SM_Academy_NoCol, M_IntTrimGold": "queue barriers, ropes and light display stands, which would only catch the feet of the player",
- "walked through | SM_BeachUmbrella": "The canopy hangs at head height where the sand slopes: one brushes the cloth, which gives way. A solid canopy would block the way round the table",
  "walked through | SM_Beach_DuelCourt_NoCol, M_DuelFieldGlow": "the holographic lines of the duel court are light",
  "walked through | SM_Bridge_ForestTrail2_NoCol, M_BridgeTimberDark": "the slanting braces under the bridge, off the way; posts and deck are solid",
  "walked through | SM_Bridge_ForestTrail_NoCol, M_BridgeTimberDark": "the slanting braces under the bridge, off the way; posts and deck are solid",

@@ -644,6 +644,10 @@ def pavilion_roof(mb, x0, y0, x1, y1, z0, ov, h1, in1, h2, mat, kink_mat=None, c
             j = (i + 1) % 4
             quad = [(B[i][0], B[i][1], z0), (B[j][0], B[j][1], z0), (T[j][0], T[j][1], z1), (T[i][0], T[i][1], z1)]
             _face_holes(mb, quad, mat, want, axis, holes.get(key, ()))
+            # the eaves' underside, as far as it juts out over the cornice (from the windows below one saw through it)
+            I = [(b[0] + 0.12, b[1] + 0.12), (b[2] - 0.12, b[1] + 0.12), (b[2] - 0.12, b[3] - 0.12), (b[0] + 0.12, b[3] - 0.12)]
+            _face_holes(mb, [(*I[i], z0), (*I[j], z0), (*B[j], z0), (*B[i], z0)], mat, (0, 0, -1), axis,
+                        [(h[0], h[1], -1e3, 1e3) for h in holes.get(key, ()) if h[2] <= z0], axis2=1 - axis)
         if flat_mat:
             for (a, b_, c, d) in _cells(t[0], t[1], t[2], t[3], holes.get("cap", ())):
                 mb.poly([(a, b_, z1), (c, b_, z1), (c, d, z1), (a, d, z1)], flat_mat)
@@ -1438,6 +1442,8 @@ def _portrait(f, x, y, z, side, scale=1.2, kind=None):
     """Gilded painting hung on the wall `side` with its centre line at (x, y), bottom at height z; a simple
     painted canvas fills the catalog frame."""
     f.prop("SM_Int_Painting", x, y, _wall_yaw(side), z=z, scale=scale)
+    if scale > 1.4:                # large enough that its own landscape can be made out
+        return
     k = kind if kind is not None else int(abs(x * 7.0 + y * 3.0 + z)) % len(_CANVAS)
     top, low, spot = _CANVAS[k]
     s = scale
@@ -3928,8 +3934,8 @@ def _boys_attic_furnish(aset, mb, nc, R):
                     _sheeted(nc, x, y, w, d, h, rng.uniform(-15, 15))
                 for k in range(7):
                     f.prop("SM_Int_Box", 39.9 - (k % 2) * 0.55, -1.6 + k * 0.62, rng.uniform(-15, 15))
-                for k in range(4):
-                    f.prop("SM_Int_Suitcase", 30.0 + k * 0.0, 7.8 + k * 0.7, 90.0)
+                for k in range(2):          # (each is a pair of cases, 1.61 m long)
+                    f.prop("SM_Int_Suitcase", 30.0, 8.0 + k * 1.66, 90.0)
                 for k in range(3):          # rolled carpets stood in the corner (clear of the door's swing)
                     nc.cylinder((40.3, 11.6 - k * 0.35, 0.0), 0.15, 1.9, ("M_IntFabricRed", "M_IntFabricBlue",
                                                                        "M_IntFabricBeige")[k], seg=10)
@@ -4059,8 +4065,8 @@ def _boys_attic_furnish(aset, mb, nc, R):
                      "M_IntFabricBlue" if x > 0 else "M_IntFabricWhite", 12, center=(x, y, 1.03), cap_top=True)
         DT.floor_clutter(nc, f.a, -12.6, 18.1, 12.6, 29.6, 0.0, "dorm", n=6, seed=9,
                          clear=[(-12.6, 18.1, 12.6, 19.0), (-12.6, 20.0, -11.8, 24.4), (-6.0, 28.8, -9.0, 29.6)])
-        for k in range(4):
-            f.prop("SM_Int_Suitcase", 9.0, 21.0 + k * 0.7, 90.0)
+        for k in range(2):
+            f.prop("SM_Int_Suitcase", 9.0, 21.2 + k * 1.66, 90.0)
         _sheeted(nc, 6.0, 26.6, 1.8, 0.9, 1.0, 10.0)
         _sheeted(nc, -8.0, 22.6, 1.4, 1.4, 0.8, -5.0)
         for x in (-6.0, 0.0, 6.0):
@@ -4335,6 +4341,9 @@ def _turret(mb, cx, cy, r, angles, top=15.2, roof_h=8.6, hollow=False):
     mb.lathe([(r + 0.75, top - 0.05), (r + 0.5, top + 0.4), (r * 0.62, top + roof_h * 0.45),
               (r * 0.2, top + roof_h * 0.88), (0.08, top + roof_h)], GROOF, 28, cap_bottom=not hollow,
              center=(cx, cy, 0.0))
+    if hollow:          # the eaves' underside alone, over the open turret
+        mb.lathe([(r + 0.4, top - 0.05), (r + 0.75, top - 0.05)], GROOF, 28, cap_top=False, cap_bottom=False,
+                 center=(cx, cy, 0.0), smooth=False)
     finial(mb, cx, cy, top + roof_h - 0.15, 1.3)
     for a_deg in angles:
         a = math.radians(a_deg)
@@ -5622,8 +5631,8 @@ def _girls_attic_furnish(aset, mb, nc, R):
         _rug(mb, -2.0, 14.2, 2.0, 24.0, 0.0, "M_IntCarpetBlue", K.TRIM_GOLD)
         for (x, y, w, d, h) in ((4.6, 21.5, 1.6, 0.9, 1.0), (3.8, 25.2, 1.8, 0.8, 0.8), (-3.6, 25.4, 1.2, 0.8, 1.3)):
             _sheeted(nc, x, y, w, d, h, rng.uniform(-10, 10))
-        for k in range(4):        # trunks along the east wall, north of the wing attic doors (y 14.2 / 15.8)
-            f.prop("SM_Int_Suitcase", 5.9, 22.8 + k * 0.75, 90.0)
+        for k in range(2):        # trunks along the east wall, north of the wing attic doors (y 14.2 / 15.8)
+            f.prop("SM_Int_Suitcase", 5.9, 23.1 + k * 1.66, 90.0)
         for (x, y) in ((-1.6, 24.8), (1.0, 25.2)):
             nc.cylinder((x, y, 0.0), 0.12, 0.03, K.WOOD_DARK, seg=10)
             nc.cylinder((x, y, 0.03), 0.02, 1.0, K.WOOD_DARK, seg=6)
@@ -5663,8 +5672,8 @@ def _girls_attic_furnish(aset, mb, nc, R):
                                              (18.6, 2.0, 1.0, 0.8, 1.1)):
                         # (mirrored in the back rooms: one stood in the back dormer niche's mouth)
                         _sheeted(nc, sx * x, cy + (dy if front else -dy), w, d, h, rng.uniform(-12, 12))
-                    for k in range(5):
-                        f.prop("SM_Int_Suitcase", sx * (8.0 + 0.0 * k), cy - 2.4 + k * 0.7, 90.0)
+                    for k in range(2):
+                        f.prop("SM_Int_Suitcase", sx * 8.0, cy - 1.8 + k * 1.66, 90.0)
                     for k in range(6):
                         f.prop("SM_Int_Box", sx * (11.0 + k * 0.6), cy + (3.2 if front else -3.2), rng.uniform(-15, 15))
                     mb.box((sx * 14.8, cy, 1.6), (2.0, 0.04, 0.04), K.METAL)

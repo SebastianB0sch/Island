@@ -558,6 +558,29 @@ class Everywhere(OnTheIsland):
         self.check(["cut off"], apart(self.roads + self.portals) + list(self.behind_doors()))
         self.assertGreaterEqual(len(apart(self.roads)), len(self.portals) // 2, "without portals the inner rooms are cut off")
 
+    def barred(self, feet, extent=None):
+        """Which of the places one reaches the harbour from only by stepping into a portal that takes one along: the player leaves
+        a room, turns to the stairs and is back in the room."""
+        graph, at = self.graph, self.graph.spots["at"].astype(float)
+        taken = np.zeros(len(at), bool)
+        for p in self.world.of("DAInteriorPortal"):
+            if p.props["auto_trigger"]:
+                a, d = np.radians(p.rotation.yaw), at + (0, 0, self.n.half) - list(p.location)
+                d = np.stack([d[:, 0] * np.cos(a) + d[:, 1] * np.sin(a), d[:, 1] * np.cos(a) - d[:, 0] * np.sin(a), d[:, 2]], 1)
+                taken |= (np.abs(d) < np.array(extent or list(p.props["trigger_extent"]), float) + (self.n.radius, self.n.radius, self.n.half)).all(1)
+        edges = np.concatenate([graph.walks, graph.leaps, np.array(self.roads, np.int32).T], 1)
+        start = self.seeds[[[m.kind for m in self.arrive].index("start")]]
+        home, free = (graph.flood(start, e, back=True) for e in (edges, edges[:, ~taken[edges].any(0)]))
+        # (one arrives close before the trigger: the nearest spot may be in it already, the one beside it not)
+        near = [(np.abs(at - p) < (50, 50, 30)).all(1) for p in self.game.drop(feet).end]
+        return [bool(home[k].any() and not free[k & ~taken].any()) for k in near]
+
+    def test_one_who_leaves_a_room_is_not_taken_back_on_the_way_down(self):
+        out = [m for m in self.arrive if m.kind == "portal"]
+        self.assertEqual([m.name for m, shut in zip(out, self.barred(np.array([m.feet for m in out]))) if shut], [])
+        # the far end of the gallery before Jaden's door, when the trigger was as wide as the gallery
+        self.assertEqual(self.barred(np.array([[-106890.0, 24700.0, 3203.0]]), (110, 110, 120)), [True])
+
     def behind_doors(self):
         """Storeys and wings that have doors, but no way there from the harbour (nor back)."""
         edges = np.concatenate([self.graph.walks, np.array(self.roads + self.portals, np.int32).T], 1)

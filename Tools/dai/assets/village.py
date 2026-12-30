@@ -861,10 +861,14 @@ def boat(mb, pos, yaw, heel, hull, seed=0, length=4.2):
             outer.append([(x, -b, hgt), (x, -b * 0.82, hgt * 0.42 + keel), (x, 0.0, keel),
                           (x, b * 0.82, hgt * 0.42 + keel), (x, b, hgt)])
             bi = max(b - 0.05, 0.01)
-            inner.append([(x, -bi, hgt), (x, -bi * 0.8, hgt * 0.42 + keel + 0.05), (x, 0.0, keel + 0.05),
-                          (x, bi * 0.8, hgt * 0.42 + keel + 0.05), (x, bi, hgt)])
+            xi = min(max(x, 0.2 - length / 2), length / 2 - 0.2)    # (short of stem and stern, where it broke through the hull)
+            inner.append([(xi, -bi, hgt), (xi, -bi * 0.8, hgt * 0.42 + keel + 0.05), (xi, 0.0, keel + 0.05),
+                          (xi, bi * 0.8, hgt * 0.42 + keel + 0.05), (xi, bi, hgt)])
         mb.grid_faces(outer, hull, smooth=True)
         mb.grid_faces(inner, "M_Wood", smooth=True, flip=True)
+        for s in (-1, 1):                           # a small deck in either end, over the gap before the planks
+            end, wide, hgt = s * length / 2, 0.24, outer[0][0][2] - 0.01
+            mb.quad(*[(end - s * u, s * v, hgt - 0.1 * u) for u, v in ((0.0, -0.03), (0.0, 0.03), (0.28, wide), (0.28, -wide))], "M_Wood")
         for i in range(n - 1):                      # gunwale
             for s in (0, 4):
                 a, b_ = outer[i][s], outer[i + 1][s]
@@ -1144,9 +1148,10 @@ def _mill(v):
     a.audio("A_Waterfall", (wlx, wly, wl + 1.0), radius=32.0, volume=0.45)
     a.emitter("mist", (wlx, wly, wl + 0.3), scale=0.45, rate=1.0)
     with nc.at((lx, ly, floor), rot=yaw_b):
-        nc.box((-1.6, -bd / 2 - 0.02, 2.5), (2.3, 0.05, 0.3), "M_VillagePlank")              # its name board
-    ox, oy = rot2(-1.6, -bd / 2 - 0.06, yaw_b)
-    a.text("MILLBROOK MILL", (lx + ox, ly + oy, floor + 2.42), yaw_b, size=0.2, color=(0.2, 0.13, 0.08))
+        # its name board, on the upper storey between the joist ends and the windows: lower down the door hood hides it
+        nc.box((-1.6, -bd / 2 - 0.35, 3.12), (2.7, 0.06, 0.36), "M_DarkWood")
+    ox, oy = rot2(-1.6, -bd / 2 - 0.395, yaw_b)
+    a.text("MILLBROOK MILL", (lx + ox, ly + oy, floor + 3.12), yaw_b, size=0.24, color=(0.96, 0.9, 0.74))
     dx, dy = rot2(-1.6, -bd / 2 - 2.4, yaw_b)
     a.interact("sign", (lx + dx, ly + dy, floor - step + 1.3), yaw_b, title="Millbrook Mill",
                text="The wheel has turned since before the Academy was built. The miller grinds the island's "
@@ -1445,7 +1450,7 @@ def build_fishers_cove():
                 net_rack(yard, v.nc, v.p(x, y), yaw, seed=i)
                 v.claim(x, y, 2.6)
         for i, (ox_, oy_, yaw, heel, col) in enumerate(((9.0, 6.0, 20.0, 16.0, "M_VillageBlue"),
-                                                        (11.0, -4.5, -10.0, -14.0, "M_VillageRed"),
+                                                        (13.0, -2.0, -10.0, -14.0, "M_VillageRed"),
                                                         (4.0, -17.0, 35.0, 18.0, "M_VillageWhite"),
                                                         (13.0, 15.0, 5.0, -12.0, "M_VillageGreen"))):
             x, y = bx + ox_, by + oy_

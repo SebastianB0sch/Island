@@ -35,7 +35,7 @@ sys.path.insert(0, str(TOOLS.parent / "DuelAcademyIsland" / "Content" / "Python"
 import check_reachability as R  # noqa: E402
 import dressing_scenes as S  # noqa: E402
 from dai import config as C  # noqa: E402
-from dai import groundfit, shoreline, terrain  # noqa: E402
+from dai import groundfit, shoreline  # noqa: E402
 from duel_academy import dressing  # noqa: E402
 
 SEED = 7719
@@ -171,6 +171,8 @@ class Site:
             self.H[j, i] = v[:, 2]
         if np.isnan(self.H).any():
             raise SystemExit("dress_island: the terrain chunks are not the regular grid this script samples")
+        from dai import terrain              # (needs scipy, which the tests of the scene table do without)
+
         self.split = terrain.mesh_diagonals(self.H)
         t = self.w.static_tris(chunks[0])                       # which way round a face that looks up is given
         self.winding = float(np.sign(np.median(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 2])))

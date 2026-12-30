@@ -1,5 +1,4 @@
 {
- "flickers (dorm rooms) | MT_Int_Suitcase_0 / MT_Int_Suitcase_1 at obelisk_boys": "Known defect: both materials of the suitcase cover the same faces",
  "open (academy rooms) | academy (0, -81, 38) m": "the porch before the main entrance, on the outer side of the door",
  "open (dorm rooms) | obelisk_boys (-572, -548, 37) m": "the balcony on the outer side of the room door, under the roof",
  "open (dorm rooms) | obelisk_boys (-577, -542, 37) m": "the balcony on the outer side of the room door, under the roof",
@@ -60,8 +59,5 @@
  "texture pulled | SM_Bush_B, MT_Bush_B_0": "bark: its stripes run along trunk and branches, longer than wide",
  "texture pulled | SM_DeadTree_A, MT_DeadTree_A_0": "bark: its stripes run along trunk and branches, longer than wide",
  "texture pulled | SM_Int_Books, MT_Int_Books_1": "a strip of plain colour or stripes along the part (slats, page edges, post): nothing on it is out of shape",
- "texture pulled | SM_Signpost, MT_Signpost_1": "a strip of plain colour or stripes along the part (slats, page edges, post): nothing on it is out of shape",
- "vanishes (academy rooms) | SM_Academy_Interior_NoCol, M_IntSteelBlue": "Known defect: the boxes and shelves of the archive and the shop are open sheets: from their other side, which one can walk to, boards and boxes are missing",
- "vanishes (dorm rooms) | SM_ObeliskBoys_Main, M_ObeliskRoof": "Known defect: a strip of the roof hangs into the top floor at (-60789, -53315, 4695) and is missing from inside",
- "vanishes (dorm rooms) | SM_ObeliskGirls_Main, M_GirlsRoof": "Known defect: the eaves have no inner face: from the upper floor a strip of the roof is missing"
+ "texture pulled | SM_Signpost, MT_Signpost_1": "a strip of plain colour or stripes along the part (slats, page edges, post): nothing on it is out of shape"
 }

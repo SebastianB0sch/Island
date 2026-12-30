@@ -3378,7 +3378,7 @@ def _heli_hut(aset, mb, nc, im, inc):
            openings=[K.Door(y1 - 18.8, 0.9, 2.1, "office")], trim_in=K.TRIM_WHITE, trim=K.TRIM_WHITE, base=K.TRIM_WOOD)
     K.ceiling(im, x0, y0, x1, y1, ch, cornice=K.TRIM_WHITE)
     # outside: sign, door lamps, wind / weather board
-    aset.text("HELIPORT TERMINAL", ((X0 + X1) / 2, Y1 + 0.13, H - 0.18), 180.0, size=0.22, color=(1, 1, 1))
+    aset.text("HELIPORT TERMINAL", ((X0 + X1) / 2, Y1 + 0.03, H - 0.62), 180.0, size=0.22, color=(1, 1, 1))
     for lx, ly, ly2 in ((-197.2, Y1 + 0.12, Y1 + 0.7), (X1 + 0.12, 15.1, 15.1)):
         nc.box((lx, ly, 2.55), (0.25, 0.08, 0.15) if ly2 != ly else (0.08, 0.25, 0.15), GLOW)
     aset.light((-197.2, Y1 + 0.7, 2.5), (1.0, 0.88, 0.65), 1500.0, 6.0, night_only=True)
@@ -4025,7 +4025,7 @@ def _lighthouse_tower_inside(aset, tw, mb, nc):
     aset.prop("SM_Int_Lifebuoy", (x, y, zr + 0.9), 80.0 - 90.0)
     x, y, _ = _polar(_lh_ri(zr + 1.5) - 0.03, 305.0)
     aset.prop("SM_Int_WallClock", (x, y, zr + 1.35), 305.0 - 90.0)
-    aset.text("LAMP ROOM - KEEPER ONLY", _polar(_lh_ri(zr + 2.2) - 0.03, 125.0, zr + 2.2), 125.0 - 90.0, size=0.07,
+    aset.text("LAMP ROOM - KEEPER ONLY", _polar(_lh_ri(zr + 2.2) - 0.055, 125.0, zr + 2.2), 125.0 - 90.0, size=0.07,
               color=(0.85, 0.15, 0.1))
     aset.prop("SM_Int_CeilingLamp", _polar(1.5, 40.0, 18.3), 0.0)
     aset.prop("SM_Int_CeilingLamp", _polar(1.55, 212.0, 18.3), 0.0)
@@ -4069,9 +4069,8 @@ def _lighthouse_tower_inside(aset, tw, mb, nc):
     for k in range(5):
         nc.torus((tx, ty_, 0.95 + 0.9 + k * 0.1), 0.25 + (0.02 if k in (1, 2, 3) else 0.0), 0.012, "M_IntTrimGold",
                  seg=14, tube_seg=3)
-    aset.text("FIRST-ORDER LENS 1962-1998", (tx + 0.33 * math.cos(math.radians(237.0 + 180.0)),
-              ty_ + 0.33 * math.sin(math.radians(237.0 + 180.0)), 0.95 + 0.6), 237.0 + 90.0, size=0.035,
-              color=(1.0, 0.9, 0.5))
+    aset.text("FIRST-ORDER LENS 1962-1998", (tx, ty_ + 0.285, 0.95 + 0.6), 180.0, size=0.035,
+              color=(1.0, 0.9, 0.5))                                                    # on the side towards the door
     x, y, _ = _polar(_lh_ri(3.3) - 0.05, 200.0)
     with nc.at((x, y, 3.3), rot=200.0 - 90.0):                                           # crossed oars
         for sgn in (-1, 1):
@@ -4142,7 +4141,7 @@ def _lighthouse_tower_inside(aset, tw, mb, nc):
         mb.cylinder((0, 0, 0.95), 0.3, 0.06, "M_IntMetal", seg=14)
     tx_, ty2, _ = _polar(1.86, 205.0)
     nc.box((tx_, ty2, 1.2), (0.06, 0.06, 0.06), "M_IntTrimGold")
-    aset.text("LAMP OIL", _polar(2.2 - 0.35, 205.0, 1.55), 205.0 + 90.0, size=0.07, color=(1, 1, 1))
+    aset.text("LAMP OIL", _polar(2.2 - 0.36, 205.0, 1.55), 205.0 - 90.0, size=0.07, color=(1, 1, 1))
     for k, adeg in enumerate((22.0, 28.0)):                                               # sacks of sand / rags
         with nc.at(_polar(2.45, adeg, 0.95), rot=adeg):
             nc.box((0, 0, 0.18), (0.5, 0.35, 0.36), "M_IntFabricBeige")
@@ -4200,7 +4199,7 @@ def _lighthouse_tower_inside(aset, tw, mb, nc):
             nc.box((0, 0, 0.2), (0.24, 0.16, 0.4), "M_AcademyRed")
             nc.cylinder((0.06, 0, 0.4), 0.025, 0.05, "M_IntMetal", seg=6)
     aset.light(_polar(1.7, 170.0, z2g + 1.9), (1.0, 0.82, 0.58), 1500.0, 5.0, night_only=False)
-    aset.text("LAMP STORE", _polar(_lh_ri(z2g + 2.0) - 0.02, 180.0, z2g + 2.0), 180.0 - 90.0, size=0.08,
+    aset.text("LAMP STORE", _polar(_lh_ri(z2g + 2.32) - 0.04, 180.0, z2g + 2.32), 180.0 - 90.0, size=0.08,
               color=(0.3, 0.18, 0.08))
     K.camera(aset, "lh_gallery", _polar(1.45, 182.0, z1g + 1.6), _polar(2.1, 285.0, z1g + 0.7), 14.0)
     p = gpos(z2g, 172.0, 0.35, 0.5)
@@ -4211,7 +4210,7 @@ def _lighthouse_tower_inside(aset, tw, mb, nc):
             nc.box((0, -0.19, 0.28 + k * 0.3), (0.08, 0.02, 0.025), "M_IntTrimGold")
     _ring_shelf(mb, nc, z2g + 1.45, 182.0, 238.0, seed=29)
     _ring_shelf(mb, nc, z2g + 0.85, 205.0, 238.0, seed=31)
-    for k, adeg in enumerate((176.0, 186.0, 196.0)):                                      # lantern hooks
+    for k, adeg in enumerate((180.5, 188.5, 196.5)):         # lantern hooks, beside the chalkboard
         x, y, _ = _polar(_lh_ri(z2g + 2.0) - 0.12, adeg)
         nc.box((x, y, z2g + 2.17), (0.03, 0.03, 0.12), "M_IntMetal")
         nc.cylinder((x, y, z2g + 1.85), 0.07, 0.24, "M_IntBlack", seg=8)
@@ -4614,5 +4613,7 @@ def build_lighthouse():
 PLACEMENTS = {"harbor": with_travel(build_harbor, [
     ("terminal_hall", "harbor_terminal", "Ferry Terminal", "Departure hall, ticket office and the harbor master upstairs."),
 ]), "lighthouse": with_travel(build_lighthouse, [
-    ("lh_watch", "lighthouse_top", "Lighthouse Watch Room", "The top of the tower, under the lantern - the whole harbor below."),
+    # (placed by hand: a step from the camera the stair's railing stood right behind one, and held the player's camera)
+    (None, "lighthouse_top", "Lighthouse Watch Room", "The top of the tower, under the lantern - the whole harbor below.",
+     dict(spot=(-0.61, -0.36, LH_WATCH + 0.05), yaw=-90.0, face_open=False)),
 ])}

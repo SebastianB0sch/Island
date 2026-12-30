@@ -1207,18 +1207,19 @@
       "title": "Who Are You?",
       "location": "ra",
       "anchor": "ra_cafeteria_table",
-      "camera_anchor": "ra_cafeteria_table",
+      "camera_anchor": "ra_cafeteria_camera",
       "cast": [
         "player",
         "sartyr"
       ],
       "required_anchors": [
-        "ra_cafeteria_table"
+        "ra_cafeteria_table",
+        "ra_cafeteria_camera"
       ],
       "commands": [
         {
           "type": "camera",
-          "anchor": "ra_cafeteria_table",
+          "anchor": "ra_cafeteria_camera",
           "transition": "cut",
           "duration": 0.0
         },
@@ -2408,18 +2409,19 @@
       "title": "A Shadow Game - Volcano",
       "location": "volcano",
       "anchor": "volcano_crater",
-      "camera_anchor": "volcano_crater",
+      "camera_anchor": "volcano_crater_camera",
       "cast": [
         "player",
         "shadow_duelist"
       ],
       "required_anchors": [
-        "volcano_crater"
+        "volcano_crater",
+        "volcano_crater_camera"
       ],
       "commands": [
         {
           "type": "camera",
-          "anchor": "volcano_crater",
+          "anchor": "volcano_crater_camera",
           "transition": "cut",
           "duration": 0.0
         },

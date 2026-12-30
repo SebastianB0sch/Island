@@ -134,8 +134,9 @@ def doors_pass(game, doors):
 
 # --------------------------------------------------------------------------------- portals
 def portals_carry(game, portals):
-    """Walk into every portal: the game puts the player on a free floor beside the other end, and leaves them there. An exit leads
-    back to where the player came in, so the list has to give the two ends of a way one after the other, as the level does."""
+    """Walk into every portal, or use it where it waits for the key: the game puts the player on a free floor beside the other
+    end, and leaves them there. An exit leads back to where the player came in, so the list has to give the two ends of a way one
+    after the other, as the level does."""
     isle, out = game.isle, []
     by_id = {p.props["portal_id"]: p for p in portals}
     for p in portals:
@@ -147,6 +148,10 @@ def portals_carry(game, portals):
         z = spot(p)
         floor = isle.scene.rays(z + UP * 60, -UP, 300, mask=island.WALK)
         game.place(game.me, floor.point[0] if floor.hit[0] else z, engine_yaw(p))
+        if not p.props.get("auto_trigger", True):  # (one that waits for the interact key)
+            game.tick(1 / 20, 4)
+            game.call("focus")
+            game.call("input", action="Interact", event="started")
         way = [np.array(s[0][0]) for s in game.call("watch", ids=[game.me], names=["location"], dt=1 / 20, count=120, every=5)]
         gone = [k for k, q in enumerate(way) if np.linalg.norm(q - z) > 1000]
         if not gone:

@@ -536,8 +536,11 @@ def floor_clutter(nc, aset, x0, y0, x1, y1, z, kind="dorm", n=6, seed=0, clear=(
             put("floor", size, px, py, z, yaw, lambda x, y, z, yaw, name=name, r=r, scale=scale:
                 aset.prop(name, (x, y, z), r if name == "SM_Int_Ball" else yaw + r, scale))
         elif what == "bin":
-            put("floor", (0.32, 0.32, 0.34), px, py, z, yaw, lambda x, y, z, yaw:
-                nc.cylinder((x, y, z), 0.16, 0.34, "M_IntSteelBlue", seg=12, cap_top=False))
+            def bin_(x, y, z, yaw):
+                nc.cylinder((x, y, z), 0.16, 0.34, "M_IntSteelBlue", seg=12, cap_top=False)
+                nc.lathe([(0.16, 0.34), (0.15, 0.34), (0.15, 0.015)], "M_IntSteelBlue", 12, cap_bottom=False,
+                         center=(x, y, z), smooth=False)          # its inside: rim, wall and floor
+            put("floor", (0.32, 0.32, 0.34), px, py, z, yaw, bin_)
         elif what == "laundry":
             c = rnd.choice(("M_IntFabricWhite", "M_IntFabricBlue"))
 

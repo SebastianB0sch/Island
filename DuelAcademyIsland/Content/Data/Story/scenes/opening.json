@@ -2077,13 +2077,14 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_cafeteria_table",
-      "camera_anchor": "slifer_cafeteria_table",
+      "camera_anchor": "slifer_cafeteria_camera",
       "cast": [
         "syrus",
         "player"
       ],
       "required_anchors": [
-        "slifer_cafeteria_table"
+        "slifer_cafeteria_table",
+        "slifer_cafeteria_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -2723,12 +2724,13 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_player_room_bed",
-      "camera_anchor": "slifer_player_room_bed",
+      "camera_anchor": "slifer_player_room_camera",
       "cast": [
         "player"
       ],
       "required_anchors": [
-        "slifer_player_room_bed"
+        "slifer_player_room_bed",
+        "slifer_player_room_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -2803,12 +2805,13 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_player_room_bed",
-      "camera_anchor": "slifer_player_room_bed",
+      "camera_anchor": "slifer_player_room_camera",
       "cast": [
         "player"
       ],
       "required_anchors": [
-        "slifer_player_room_bed"
+        "slifer_player_room_bed",
+        "slifer_player_room_camera"
       ],
       "entry_conditions": [],
       "commands": [

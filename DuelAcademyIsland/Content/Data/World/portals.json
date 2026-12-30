@@ -594,7 +594,7 @@
       ],
       "yaw": 180.0,
       "trigger_extent": [
-        110,
+        60,
         110,
         120
       ],
@@ -626,7 +626,7 @@
         "reason": "Jaden's room is empty."
       },
       "return_portal": false,
-      "notes": "Exterior door trigger. Arrival is 2.5 m inside the cell, past the exit trigger."
+      "notes": "Exterior door trigger. Arrival is 2.5 m inside the cell, past the exit trigger. Only 60 cm deep: the gallery is narrow, and one walks past this door to the rooms behind it."
     },
     {
       "id": "portal_slifer_jaden_room_exit",
@@ -647,11 +647,11 @@
         120
       ],
       "target_location_ue": [
-        -106890,
-        24660,
+        -106860,
+        24300,
         3300
       ],
-      "target_yaw": 90.0,
+      "target_yaw": 0.0,
       "target_portal_id": "portal_slifer_jaden_room_entrance",
       "auto_trigger": true,
       "interactable": true,
@@ -674,7 +674,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is on the gallery beside the door, clear of its trigger, looking along the gallery: straight ahead there is only 1.2 m to the railing."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is on the gallery at the head of the stairs, looking down them: past the door the gallery is a dead end, whose only way back leads through the entrance trigger."
     },
     {
       "id": "portal_ra_player_room_entrance",
@@ -797,7 +797,7 @@
       ],
       "target_yaw": 90.0,
       "target_portal_id": "portal_obelisk_dining_exit",
-      "auto_trigger": true,
+      "auto_trigger": false,
       "interactable": true,
       "prompt": "Enter Obelisk Dining",
       "fade": {
@@ -818,7 +818,7 @@
         "reason": "Obelisk Blue students only."
       },
       "return_portal": false,
-      "notes": "Exterior door trigger. Arrival is 2.5 m inside the cell, past the exit trigger."
+      "notes": "Used with the interact key only: it is at the front door of the dorm, and whoever walked in or out there would be taken to the dining room. Arrival is 2.5 m inside the cell, past the exit trigger."
     },
     {
       "id": "portal_obelisk_dining_exit",
@@ -866,7 +866,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is in the foyer, 5 m inside the front door."
     },
     {
       "id": "portal_obelisk_player_room_entrance",

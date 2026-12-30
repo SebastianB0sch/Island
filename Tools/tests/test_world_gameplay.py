@@ -213,7 +213,7 @@ class PortalTests(Played):
 
         game = self.world(
             {
-                way[1]: {"required_flag": "", "auto_trigger": False},
+                way[1]: {"required_flag": "", "auto_trigger": False, "interactable": False},
                 way[2]: aim(way[2], [0, 0, 150]),
                 way[3]: aim(way[3], [400, -300, 0]),
                 way[4]: aim(way[4], [0, 3000, 0]),

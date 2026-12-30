@@ -421,7 +421,11 @@ class Layout:
                                               scale=pr.get("scale", 1.0), amplitude=8.0, period=4.0 + self.rng.random() * 2,
                                               sway=2.0))
                 else:
-                    self.add_instance(asset, p[0], p[1], p[2], yaw, pr.get("scale", 1.0))
+                    rot = None
+                    if pr.get("lean"):
+                        cy, sy, cl, sl = (f(math.radians(v)) for v in (yaw, pr["lean"]) for f in (math.cos, math.sin))
+                        rot = ((cy, -sy * cl, sy * sl), (sy, cy * cl, -cy * sl), (0.0, sl, cl))      # raised, then turned
+                    self.add_instance(asset, p[0], p[1], p[2], yaw, pr.get("scale", 1.0), rot)
                 if asset in P.PROP_LIGHTS:
                     L = P.PROP_LIGHTS[asset]
                     sc = pr.get("scale", 1.0)
