@@ -2465,7 +2465,7 @@
       "event_id": "E20",
       "title": "A Shadow Game - Gym",
       "location": "gym",
-      "anchor": "gym_duel_field",
+      "anchor": "gym_practice_field_a",
       "camera_anchor": "gym_assembly_camera",
       "cast": [
         "player",

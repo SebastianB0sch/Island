@@ -71,8 +71,13 @@ def measure(name, P, reach=None):
         spec = thirdparty.registry()["props"][name]
         if spec.get("collision") == "trunk":
             trunk = spec.get("trunk_radius", 0.3)
-        o = P.build_object(name)      # kept: export_all reuses the cached import
+        if spec.get("back"):          # (a rock scan lies on its face; the back that closes it hangs behind)
+            o = thirdparty.build_prop(name, whole=False)
+        else:
+            o = P.build_object(name)      # kept: export_all reuses the cached import
         verts = [tuple(o.matrix_world @ x.co) for x in o.data.vertices]
+        if spec.get("back"):
+            blend.delete([o])
         return Footprint(name, verts, trunk, reach)
     mb, _ = P.get(name)
     o = mb.build(name + "_measure")

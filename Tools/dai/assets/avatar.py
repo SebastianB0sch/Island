@@ -36,7 +36,7 @@ def torso():
     for s in (-1, 1):
         mb.beam((s * 0.035, -0.112, 0.5), (s * 0.07, -0.117, 0.36), 0.03, 0.018, "M_WindowFrame")
     # blazer hem flaring over the hips
-    mb.lathe([(0.168, 0.05), (0.178, -0.04), (0.188, -0.13)], "M_Jacket", seg=14, sx=1.0, sy=0.74,
+    mb.lathe([(0.188, -0.13), (0.178, -0.04), (0.168, 0.05)], "M_Jacket", seg=14, sx=1.0, sy=0.74,
              cap_top=False, cap_bottom=True)
     # shoulders
     for s in (-1, 1):

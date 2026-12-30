@@ -777,7 +777,10 @@ void ADAStudentCharacter::UpdateFocus()
 			continue;
 		}
 		const float Facing = FVector::DotProduct(Fwd, FVector(To.X, To.Y, 0.0).GetSafeNormal());
-		const float Score = Horizontal * (1.6f - 0.6f * Facing);
+		// What is on another storey, straight above or below, is as near on the map as what one stands before:
+		// each cm beyond a body's reach up or down counts like one of distance.
+		const float OtherStorey = FMath::Max(0.f, FMath::Abs(To.Z) - 150.f);
+		const float Score = Horizontal * (1.6f - 0.6f * Facing) + OtherStorey;
 		if (Score < BestScore)
 		{
 			BestScore = Score;

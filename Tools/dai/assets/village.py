@@ -28,6 +28,7 @@ import random
 import numpy as np
 
 from . import AssetSet
+from .. import collision as COL
 from .. import config as C
 from .. import jsonio, palette, strips, terrain
 from .. import waterways as WW
@@ -170,6 +171,7 @@ class Village:
         self.a.footpaths = []    # what was laid: dict(name, pts (world xy), meets) - for the audits
         self.a.entrances = []    # every door: dict(name, pos (world xy just outside it))
         self.n_house = 0
+        self.blockers = []       # more collision boxes than the furniture gives: (centre, half extents, yaw)
         self.rnd = random.Random(sum(ord(c) for c in key))
         self.log = []
 
@@ -254,7 +256,9 @@ class Village:
                 t = (k + 0.5) / n
                 x, y = ax + (bx - ax) * t, ay + (by - ay) * t
                 if WW.clearance(self.ox + x, self.oy + y) > 1.0 and path_gap(self.ox + x, self.oy + y) > 0.3:
-                    self.a.prop(asset, self.p(x, y), yaw)
+                    # (level panels: on a slope lifted a little, so that the upper end is not sunk to its lower rail)
+                    hu = max(self.h(x + (bx - ax) / d * s, y + (by - ay) / d * s) for s in (-1.9, 1.9)) - self.h(x, y)
+                    self.a.prop(asset, self.p(x, y, min(max(hu - 0.12, 0.0), 0.1)), yaw)
 
     def house(self, lx, ly, face, kind, seed, name=None, **kw):
         """Settle a cottage near the slot, facing `face` (a yaw in degrees, a local (x, y) to look at, or
@@ -476,6 +480,8 @@ class Village:
 
     def finish(self, audio=()):
         self.footpaths()
+        if self.blockers:
+            COL.asset_blockers(self.a)[f"{self.prefix}_More"] = self.blockers
         for line in self.log:
             print(f"   !! {self.key}: {line}")
         return self.a
@@ -857,8 +863,8 @@ def boat(mb, pos, yaw, heel, hull, seed=0, length=4.2):
             bi = max(b - 0.05, 0.01)
             inner.append([(x, -bi, hgt), (x, -bi * 0.8, hgt * 0.42 + keel + 0.05), (x, 0.0, keel + 0.05),
                           (x, bi * 0.8, hgt * 0.42 + keel + 0.05), (x, bi, hgt)])
-        mb.grid_faces(outer, hull, smooth=True, flip=True)
-        mb.grid_faces(inner, "M_Wood", smooth=True)
+        mb.grid_faces(outer, hull, smooth=True)
+        mb.grid_faces(inner, "M_Wood", smooth=True, flip=True)
         for i in range(n - 1):                      # gunwale
             for s in (0, 4):
                 a, b_ = outer[i][s], outer[i + 1][s]
@@ -977,7 +983,7 @@ def steps(v, mb, nc, p0, p1, width=1.6, rail=True):
             x, y = x0 + (x1 - x0) * t + ox, y0 + (y1 - y0) * t + oy
             mb.box((x, y, zs[k] + 0.5), (0.1, 0.1, 1.1), TIMBER)
             if prev:
-                nc.beam(prev, (x, y, zs[k] + 1.0), 0.07, 0.07, TIMBER)
+                mb.beam(prev, (x, y, zs[k] + 1.0), 0.07, 0.07, TIMBER)      # (solid like its posts)
             prev = (x, y, zs[k] + 1.0)
     return zs[0], zs[-1]
 
@@ -1011,6 +1017,8 @@ def veg_plot(v, mb, nc, lx, ly, yaw, w=6.0, d=4.0, seed=0):
             nc.beam((x - 0.25, d / 2 - 0.45, 0.1), (x, d / 2 - 0.3, 1.9), 0.03, 0.03, TIMBER)
             nc.beam((x + 0.25, d / 2 - 0.45, 0.1), (x, d / 2 - 0.3, 1.9), 0.03, 0.03, TIMBER)
             nc.cone((x, d / 2 - 0.38, 0.2), 0.3, 1.4, "M_LeavesBush", seg=6)
+            bx, by = rot2(x, d / 2 - 0.38, yaw)                  # too thin for the furniture's boxes, and solid all the same
+            v.blockers.append(((lx + bx, ly + by, z + 1.0), (0.24, 0.1, 0.9), yaw))
     hw, hd = w / 2 + 0.2, d / 2 + 0.2
     corners = [rot2(sx, sy, yaw) for sx, sy in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))]
     corners = [(lx + x, ly + y) for x, y in corners]
@@ -1130,10 +1138,14 @@ def _mill(v):
         with wheel.at((0, 0, 0), rot_y=360.0 * k / npad):
             wheel.box((R - 0.32, 0, 0), (0.62, 1.36, 0.045), "M_VillagePlank")
             wheel.box((R - 0.6, 0, 0.14), (0.04, 1.3, 0.3), "M_VillagePlank")
+    # the wheel itself is moved by an actor of its own; what it sweeps is closed by still boxes round the axle
+    v.blockers += [((wlx, wly, axle_z), (R * p, 0.68, R * q), yaw_w) for p, q in ((1.0, 0.4), (0.72, 0.72), (0.4, 1.0))]
     a.special("spinner", (wlx, wly, axle_z), yaw_w, mesh=f"{v.prefix}_MillWheel_NoCol", axis="y", rpm=rpm)
     a.audio("A_Waterfall", (wlx, wly, wl + 1.0), radius=32.0, volume=0.45)
     a.emitter("mist", (wlx, wly, wl + 0.3), scale=0.45, rate=1.0)
-    ox, oy = rot2(-1.6, -bd / 2 - 0.12, yaw_b)
+    with nc.at((lx, ly, floor), rot=yaw_b):
+        nc.box((-1.6, -bd / 2 - 0.02, 2.5), (2.3, 0.05, 0.3), "M_VillagePlank")              # its name board
+    ox, oy = rot2(-1.6, -bd / 2 - 0.06, yaw_b)
     a.text("MILLBROOK MILL", (lx + ox, ly + oy, floor + 2.42), yaw_b, size=0.2, color=(0.2, 0.13, 0.08))
     dx, dy = rot2(-1.6, -bd / 2 - 2.4, yaw_b)
     a.interact("sign", (lx + dx, ly + dy, floor - step + 1.3), yaw_b, title="Millbrook Mill",
@@ -1303,7 +1315,7 @@ def build_willow_pond():
                    text="The Academy River rests here before its last run to the sea. Carp as long as your arm - "
                         "the villagers say they only bite for duelists who have lost today.")
         a.emitter("fireflies", (land + 2.0, y + 6.0, wl + 0.8), scale=2.0)
-        a.emitter("fireflies", (land - 4.0, y - 9.0, wl + 1.2), scale=1.6)
+        a.emitter("fireflies", (land - 4.0, y - 9.0, max(wl, v.h(land - 4.0, y - 9.0)) + 1.2), scale=1.6)
         a.emitter("fireflies", (land + ln * 0.6, y + 3.0, wl + 0.7), scale=1.4)
         for (ox_, oy_) in ((-6.0, 7.0), (-9.0, -6.0), (-3.0, -12.0), (-7.0, 15.0)):
             px_, py_ = land + ox_, y + oy_

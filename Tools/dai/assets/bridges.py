@@ -244,7 +244,8 @@ def wood_trestle(mb, length, width, drop, water_half, nocol=None):
         x = -half + length * i / n_planks
         nc.box((x, 0, 0.002), (0.022, deck_w - 0.36, 0.004), TIMBER_D, skip=("-z",))
     for s in (-1, 1):
-        mb.box((0, s * (deck_w / 2 - 0.09), 0.05), (length, 0.18, 0.1 + deck_t * 2), TIMBER)   # kerb beam under the rail
+        # kerb beam under the rail, a centimetre proud of the deck so that their sides and ends share no plane
+        mb.box((0, s * (deck_w / 2 - 0.085), 0.045), (length + 0.02, 0.19, 0.11 + deck_t * 2), TIMBER)
     # stringers
     ny = max(3, int(round(deck_w / 1.1)) + 1)
     for i in range(ny):

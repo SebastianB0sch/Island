@@ -43,7 +43,7 @@
         "fallback_position_ue": [
           330000,
           300000,
-          -29900
+          -29995.5
         ],
         "fallback_yaw": 90.0
       },
@@ -54,7 +54,7 @@
         "fallback_position_ue": [
           360000,
           299975,
-          -29900
+          -29995.5
         ],
         "fallback_yaw": 90.0
       },
@@ -65,7 +65,7 @@
         "fallback_position_ue": [
           390000,
           319950,
-          -29900
+          -29995.5
         ],
         "fallback_yaw": 90.0
       }

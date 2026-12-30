@@ -1,7 +1,5 @@
 {
- "anchor | scene full.E20_c.anchor: gym_duel_field": "Known defect: no such mark in Data/World/anchors.json (Tools/story/add_e20_locations.py wrote it; gym_practice_field_a is there); harmless today, because DAStorySubsystem.cpp reads only the anchors of a scene's commands",
  "cut-out | MT_LampPost_1": "The alpha of its texture is solid everywhere: there is nothing to cut",
- "cut-out | MT_Signpost_1": "Known defect: the grass round the foot of all 17 signposts is drawn as whole cards, half of which should be cut away: materials.py heeds masked only for toon and cel, and this is pbr",
  "cut-out | MT_StoneLantern_0": "The alpha of its texture is solid everywhere: there is nothing to cut",
  "kind | DAInteractable clock": "Shown as a sign, which is what it is for: a text to read; EDAInteractKind has no clock",
  "kind | DAInteractable diary": "Shown as a sign, which is what it is for: a text to read; EDAInteractKind has no diary"

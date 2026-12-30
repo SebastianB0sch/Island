@@ -189,7 +189,10 @@ def _shell(mb, nc):
                     mb.box(((u0 + u1) / 2, -0.04, 0.65), (u1 - u0, 0.08, 1.1), CONC, skip=("+y",))
                     mb.box(((u0 + u1) / 2, -0.05, EZ - 0.55), (u1 - u0, 0.1, 0.5), ROOF, skip=("+y",))
             else:
-                mb.box((ln / 2, -0.04, 0.65), (ln, 0.08, 1.1), CONC, skip=("+y",))
+                # (the base band leaves the back doorway open between the door's jambs)
+                gap = BACK_W / 2 + 0.12
+                for (u0, u1) in (((0, ln / 2 - gap), (ln / 2 + gap, ln)) if yaw == 180 else ((0, ln),)):
+                    mb.box(((u0 + u1) / 2, -0.04, 0.65), (u1 - u0, 0.08, 1.1), CONC, skip=("+y",))
                 mb.box((ln / 2, -0.05, EZ - 0.55), (ln + 0.1, 0.1, 0.5), ROOF, skip=("+y",))
             # piers
             step = 6.0 if ln > 50 else ln / 6
@@ -522,7 +525,7 @@ def _annexes(aset, mb, nc):
     for k, x in enumerate((-22.6, -21.8)):
         for j, z in enumerate((FLG + 1.35, FLG + 1.8)):
             _duel_disk(mb, x + 0.1 * j, y1 - 0.04, z, 0.0)
-    aset.text("SPARE DUEL DISKS", K.wall_point(-22.2, y1, 0.0, 0.03, FLG + 2.2), 0.0, size=0.09, color=(0.1, 0.2, 0.5))
+    aset.text("SPARE DUEL DISKS", K.wall_point(-22.2, y1, 0.0, 0.03, FLG + 2.44), 0.0, size=0.09, color=(0.1, 0.2, 0.5))
     K.panel_light(aset, nc, -20.1, -11.8, zc)
     K.camera(aset, "store", (-17.5, -10.45, FLG + 1.8), (-22.2, -13.0, FLG + 0.6), 18.0)
 
@@ -982,7 +985,7 @@ def _showers_more(aset, mb, nc, rng):
                 nc.box((0, -0.18 + 0.36 * j, 0.36 + 0.45 * k), (0.34, 0.3, 0.12 + 0.04 * (k % 2)),
                        ("M_IntFabricWhite", "M_IntFabricBlue", "M_IntFabricYellow")[(k + j) % 3])
     aset.prop("SM_Int_WallClock", (x0, -12.9, z + 2.4), 90.0)
-    aset.text("SHOWERS", K.wall_point(x1, -12.0, -90.0, 0.02, z + 2.7), -90.0, size=0.14, color=(0.1, 0.2, 0.5))
+    aset.text("SHOWERS", K.wall_point(x1, -12.0, -90.0, 0.02, z + 2.82), -90.0, size=0.14, color=(0.1, 0.2, 0.5))
     aset.prop("SM_Int_Broom", (x1 - 0.25, -10.4, z), -90.0)
 
 
@@ -1212,9 +1215,10 @@ def _court_more(aset, mb, nc, rng):
                 mb.box((s * 0.75, 0, 0.02), (0.1, 0.5, 0.04), "M_Metal")
             mb.box((0, 0, 1.5), (1.55, 0.05, 0.05), "M_Metal")
             mb.box((0, 0, 0.9), (1.55, 0.05, 0.05), "M_Metal")
+            mb.box((0, 0, 1.6), (0.6, 0.03, 0.16), K.TRIM_WHITE)
         for k in range(3):
             _duel_disk(mb, cx - 0.5 + 0.5 * k, cy - FIELD_D / 2 - 1.3 + 0.12, z + 1.2, 0.0)
-        aset.text("DUEL DISKS", (cx, cy - FIELD_D / 2 - 1.3 - 0.05, z + 1.62), 0.0, size=0.1, color=(0.1, 0.2, 0.5))
+        aset.text("DUEL DISKS", (cx, cy - FIELD_D / 2 - 1.3 - 0.035, z + 1.6), 0.0, size=0.1, color=(0.1, 0.2, 0.5))
     # banners hanging from the roof arches over the bleachers
     cols = (("M_Fabric", "SLIFER RED"), ("M_AcademyYellow", "RA YELLOW"), ("M_ObeliskTrim", "OBELISK BLUE"),
             ("M_AcademyBlue", "DUEL ACADEMY"))
@@ -1252,7 +1256,7 @@ def _court_more(aset, mb, nc, rng):
             with nc.at((x, y, z + 0.36 * (t + 1) + 0.05), rot=rng.uniform(0, 180)):
                 nc.box((0, 0, 0.12), (0.34, 0.18, 0.24), rng.choice(("M_IntFabricNavy", "M_IntFabricRed", "M_IntFabricGreen")))
     # exit sign over the back door, wall clock, extinguishers
-    DT.exit_sign(nc, aset, 0.0, GY1 - WT, z + BACK_H + 0.3, 0.0)
+    DT.exit_sign(nc, aset, 0.0, GY1 - WT, z + BACK_H + 0.48, 0.0)          # (above the light bar over the door)
     aset.prop("SM_Int_WallClock", (GX0 + WT, 2.5, z + 6.0), 90.0)
     for (x, y, a) in ((GX0 + WT + 0.25, 15.5, 90.0), (GX1 - WT - 0.25, 15.5, -90.0), (2.4, GY1 - WT - 0.25, 0.0)):
         aset.prop("SM_Int_Extinguisher", (x, y, z), a)
@@ -1310,9 +1314,9 @@ def _front_gallery(aset, mb, nc, rng):
         mb.box((0, 0, 1.2), (1.1, 0.08, 1.4), "M_AcademyBlue")
         for s_ in (-1, 1):
             mb.box((s_ * 0.5, 0, 0.5), (0.06, 0.06, 1.0), K.METAL)
-    aset.text("GYM DIRECTORY", (4.6 + 0.0, -12.2 - 0.05, FLG + 1.65), -20.0, size=0.1, color=(1, 1, 1))
+    aset.text("GYM DIRECTORY", K.wall_point(4.6, -12.2, -20.0, 0.055, FLG + 1.65), -20.0, size=0.1, color=(1, 1, 1))
     for k, line in enumerate(("OFFICE / STORE  <-", "LOCKERS / SHOWERS  ->", "GALLERY  UP")):
-        aset.text(line, (4.6 + 0.017 * (k + 1), -12.25, FLG + 1.45 - 0.17 * k), -20.0, size=0.07, color=(1, 1, 1))
+        aset.text(line, K.wall_point(4.6, -12.2, -20.0, 0.055, FLG + 1.45 - 0.17 * k), -20.0, size=0.07, color=(1, 1, 1))
     nc.cylinder((-3.7, -13.3, FLG), 0.15, 0.5, K.METAL, seg=10, cap_top=False)
     for k in range(3):
         rbox(nc, (-3.7 + 0.04 * (k - 1), -13.3, FLG + 0.5), (0.03, 0.03, 0.9), ("M_AcademyRed", "M_Black", "M_AcademyBlue")[k],

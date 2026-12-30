@@ -668,8 +668,8 @@ def _cloth(mb, x, z, w, h, mat, bow=0.06, sleeves=False):
             t = j / 4
             rows.append([(cx + ww * (i / 4 - 0.5) * (1.0 - 0.06 * t) + tilt * t, bow * math.sin(t * 2.2) * (1.0 + 0.5 * math.sin(i * 1.9 + cx * 5)),
                           top - hh * t) for i in range(5)])
-        mb.grid_faces(rows, mat, smooth=True)
-        mb.grid_faces([[(p[0], p[1] + 0.012, p[2]) for p in r] for r in rows], mat, smooth=True, flip=True)
+        mb.grid_faces(rows, mat, smooth=True, flip=True)
+        mb.grid_faces([[(p[0], p[1] + 0.012, p[2]) for p in r] for r in rows], mat, smooth=True)
     panel(x, z, w, h)
     if sleeves:
         panel(x - w * 0.62, z, w * 0.32, h * 0.45, -0.1)

@@ -106,6 +106,19 @@ WIN_ROWS = ((1.5, 2.2), (5.0, 2.0), (8.6, 1.8))  # (sill z, height)
 
 
 # ---------------------------------------------------------------- helpers
+def _lining(mb, profile, mat, seg=12, rim=None):
+    """Inside of an open round vessel or shade: profile [(radius, z), ...] from its open end to the closed one, which
+    gets a disc; rim: outer radius of the ring that closes the edge of the open end."""
+    up = profile[0][1] > profile[-1][1]           # open at the top
+    TAU = math.tau
+    rows = [[(math.cos(TAU * i / seg) * q, math.sin(TAU * i / seg) * q, z) for i in range(seg)] for (q, z) in profile]
+    mb.grid_faces(rows, mat, closed_u=True, flip=not up)
+    mb.poly(rows[-1] if up else list(reversed(rows[-1])), mat)
+    if rim:
+        edge = [(math.cos(TAU * i / seg) * rim, math.sin(TAU * i / seg) * rim, profile[0][1]) for i in range(seg)]
+        mb.grid_faces([edge, rows[0]], mat, smooth=False, closed_u=True, flip=not up)
+
+
 def rbox(mb, center, size, mat, yaw=0.0, pitch=0.0, roll=0.0, mats=None):
     with mb.at(center, rot=yaw, rot_y=pitch, rot_x=roll):
         mb.box((0, 0, 0), size, mat, mats=mats)
@@ -363,6 +376,9 @@ TIN = (-TX + 0.6, TY0 + 0.6, TX - 0.6, TY1 - 0.6)   # tower inner faces (x0, y0,
 # (0.1 m) and the handrail, whose straight runs cut 7 cm inside the posts, the way up was 0.83 m - only 7 cm more
 # than the 0.76 m character capsule; now it fills the stair hole in the hall ceiling
 SPIRAL = (-2.9, -9.3, 1.05)
+# angle of its first tread: 114 deg (was 98) with a thinner landing at the top - before, the landing left exactly
+# the 1.84 m of the character over the treads one turn below, and the head caught on it
+SPIRAL_A0 = 114.0
 SPIRAL_HOLE = (TIN[0], TIN[1], -1.85, -8.25)
 # Tower flights: each starts 1.0 m from the end wall (they started 0.5 m from it, too little room to step
 # onto the first tread for the 0.76 m character capsule) and leaves a 0.92 m landing at the top.
@@ -592,8 +608,9 @@ def _roof(mb, rng):
                             if rng.random() < 0.012 and 2 < r < rows - 2:
                                 continue  # single missing slate
                             jz = rng.uniform(-0.012, 0.012)
+                            # (the slates over the eaves and the verges are seen from below)
                             mb.box(((x0 + x1) / 2, (rh + 0.1) / 2, 0.06 + jz), (x1 - x0, rh + 0.1, 0.12),
-                                   "M_OldRoof", skip=() if top else ("-z", "+y"))
+                                   "M_OldRoof", skip=() if top or r == 0 or x0 < X0 or x1 > X1 else ("-z", "+y"))
             # exposed rafters / laths in the holes
             for (f0, f1, a, b) in hl:
                 ya = max(0.0, f0 * slope_len - 0.5)
@@ -1315,8 +1332,8 @@ def _library(aset, mb, nc, rng):
         mb.box((-10.85, y1 - 1.05 + 0.63 * t, FZ + 2.3 * t), (0.44, 0.04, 0.04), "M_DarkWood")
     # reading table with an open book, an oil lamp and a knocked-over chair
     aset.prop("SM_Int_RoundTableB", (-7.6, -4.6, FZ), 90.0)
-    aset.prop("SM_Int_WoodChair", (-8.35, -4.75, FZ), -90.0)
-    aset.prop("SM_Int_WoodChair", (-6.85, -4.3, FZ), 90.0 + 12.0)
+    aset.prop("SM_Int_WoodChair", (-8.35, -4.75, FZ), 90.0)
+    aset.prop("SM_Int_WoodChair", (-6.85, -4.3, FZ), -90.0 + 12.0)
     _toppled_chair(mb, (-6.6, -5.6, FZ), 30.0, rng)
     aset.prop("SM_Int_OilLamp", (-7.45, -4.35, FZ + 0.75), 0.0)
     aset.prop("SM_Int_Books", (-7.75, -4.85, FZ + 0.75), 90.0)
@@ -1377,7 +1394,7 @@ def _salon(aset, mb, nc, rng):
         rbox(nc, (9.9, 2.0, 1.03), (1.2, 1.3, 0.03), "M_DustSheet", yaw=12.0)
         rbox(nc, (10.45, 2.1, 0.75), (0.03, 1.1, 0.55), "M_DustSheet", yaw=12.0)
     _hanging_chandelier(mb, 8.4, -2.4, CZ1, tilt=9.0)
-    aset.prop("SM_Int_Mirror", (x0, 1.6, FZ + 0.9), 90.0)
+    aset.prop("SM_Int_Mirror", (x0 + 0.012, 1.6, FZ + 0.9), 90.0)
     aset.prop("SM_Int_GrandfatherClock", (8.7, y0 + 0.18, FZ), 180.0)
     aset.prop("SM_Int_GreenChair", (5.4, 2.9, FZ), 135.0)
     # a portrait that fell off the wall, leaning against the corner
@@ -1440,7 +1457,7 @@ def _ritual_room(aset, mb, nc, rng):
     aset.light((x0 + 0.8, 7.0, FZ + 1.4), WARM, 450.0, 4.5)
     # east wall: the rule of the shadow game, scrawled in red; an old trunk with a suitcase on it
     for k, line in enumerate(("THE ONE WHO LOSES", "LOSES THEIR SOUL")):
-        aset.text(line, K.wall_point(x1, 7.0, -90.0, 0.02, FZ + 2.25 - k * 0.36), -90.0, size=0.24,
+        aset.text(line, K.wall_point(x1, 7.0, -90.0, 0.02, FZ + 2.25 - k * 0.36), -90.0, size=0.2,
                   color=(0.55, 0.03, 0.04))
     mb.box_mm((x1 - 0.55, 8.2, FZ), (x1 - 0.02, 9.25, FZ + 0.55), "M_DarkWood")
     mb.box_mm((x1 - 0.57, 8.18, FZ + 0.3), (x1, 9.27, FZ + 0.34), RUST)
@@ -1495,7 +1512,7 @@ def _ritual_extras(aset, mb, nc, rng):
     _spilled_books(nc, -2.6, 8.6, FZ, 0.5, 6, rng)
     _papers(nc, 1.0, 5.4, FZ, 1.4, 8, rng)
     nc.box((0.0, 7.0, FZ + 0.002), (6.6, 3.6, 0.002), "M_Black")     # the field is drawn on a soot-black board
-    _toppled_chair(mb, (2.3, 5.2, FZ), 200.0, rng)
+    _toppled_chair(mb, (0.9, 5.1, FZ), 75.0, rng)      # (between the doors, not behind one)
     _toppled_chair(mb, (-1.2, 8.7, FZ), 20.0, rng)
     for k in range(3):                     # dropped robes and a mask on the floor
         rbox(nc, (rng.uniform(-2.5, 2.5), rng.uniform(5.2, 8.8), FZ + 0.02), (0.6, 0.9, 0.04), "M_Black",
@@ -1527,7 +1544,7 @@ def _dorm_room(aset, mb, nc, rng):
         _wardrobe_ajar(mb, nc, x1 - 0.32, 6.4, -90.0, rng)
     aset.prop("SM_Int_Suitcase", (-3.5, 5.6, z0), 90.0)
     aset.prop("SM_Int_RockingChair", (2.4, 6.5, z0), 160.0)
-    aset.prop("SM_Int_Mirror", (x1, 8.15, z0 + 0.9), -90.0)
+    aset.prop("SM_Int_Mirror", (x1 - 0.012, 8.15, z0 + 0.9), -90.0)
     # the board of missing students (and a photo that fell)
     K.bulletin(nc, aset, x0, 7.0, z0 + 1.2, 90.0, 1.6, 1.0, title="MISSING", rng_seed=13)
     aset.text("HAVE YOU SEEN THEM?", K.wall_point(x0, 7.0, 90.0, 0.03, z0 + 1.02), 90.0, size=0.09,
@@ -1604,13 +1621,15 @@ def _win_inside(mb, nc, x, y, yaw, w, z0, h, rng, depth=WT, curtain=True):
         mb.box((0, -0.03, h + 0.05), (w + 0.2, 0.06, 0.1), "M_DarkWood")
         mb.box((0, -0.04, -0.03), (w + 0.3, 0.2, 0.06), "M_DarkWood")                 # sill board
         # sash frame halfway into the wall: stiles, meeting rail, bars
+        # (solid at the windows without curtains: in the clockwork room one can step up on the sills)
+        sash = nc if curtain else mb
         yy = depth * 0.45
         for s in (-1, 1):
-            nc.box((s * (w / 2 - 0.03), yy, h / 2), (0.06, 0.06, h), ROT)
-        nc.box((0, yy, h - 0.03), (w, 0.06, 0.06), ROT)
-        nc.box((0, yy, 0.03), (w, 0.06, 0.06), ROT)
-        nc.box((0, yy, h * 0.5), (w, 0.07, 0.06), ROT)
-        nc.box((0, yy, h * 0.5), (0.04, 0.05, h), ROT)
+            sash.box((s * (w / 2 - 0.03), yy, h / 2), (0.06, 0.06, h), ROT)
+        sash.box((0, yy, h - 0.03), (w, 0.06, 0.06), ROT)
+        sash.box((0, yy, 0.03), (w, 0.06, 0.06), ROT)
+        sash.box((0, yy, h * 0.5), (w, 0.07, 0.06), ROT)
+        sash.box((0, yy, h * 0.5), (0.04, 0.05, h), ROT)
         for k in range(4):     # four panes: some intact, some gone, one cracked
             px, pz = (-w / 4, w / 4)[k % 2], (h * 0.25, h * 0.75)[k // 2]
             r = rng.random()
@@ -1891,7 +1910,7 @@ def _upper_room(aset, mb, nc, rng, sx, k, back, variant, number, cam=None, fl=FL
                       (90.0 if ns > 0 else -90.0), 0.26, 0.32, sitter=(j != 1), tilt=rng.uniform(-10, 10))
         cu = du + (1.25 if du < W / 2 else -1.25)
         DT.coat_hooks(nc, cu, D, 1.75, 0.0, n=3, dorm="white", jackets=1 + (k % 2), seed=k)
-    mx, my = fr.P(near, 6.6 if long_room else 3.2)
+    mx, my = fr.P(near + ns * 0.012, 6.6 if long_room else 3.2)   # (off the wall: peeling plaster under its glass)
     aset.prop("SM_Int_Mirror", (mx, my, z + 1.05), fr.Y(90.0 if ns > 0 else -90.0))
     # floor: papers, books, clutter
     with fr.ctx(nc, mb):
@@ -1991,6 +2010,7 @@ def _corridor(aset, mb, nc, rng, sx, fl=FL2):
         with nc.at((xm, 3.0, fl["top"])):
             nc.cylinder((0, 0, -0.75), 0.008, 0.75, RUST, seg=4)
             nc.cylinder((0, 0, -0.95), 0.16, 0.2, "M_TarnishedGold", radius_top=0.05, seg=10, cap_bottom=False)
+            _lining(nc, [(0.15, -0.95), (0.045, -0.76)], "M_TarnishedGold", seg=10, rim=0.16)
             if k != 2:
                 nc.sphere((0, 0, -0.97), 0.06, "M_IntGlassClear", seg=8, rings=5)
         nc.cylinder((xm, 3.0, fl["top"] - 0.02), 0.08, 0.02, "M_TarnishedGold", seg=8)
@@ -2000,8 +2020,8 @@ def _corridor(aset, mb, nc, rng, sx, fl=FL2):
     for k in range(3):                       # dead flowers
         nc.beam((sx * 11.12, y1 - 0.38, z + 0.9), (sx * 11.12 + 0.1 * (k - 1), y1 - 0.38 - 0.05 * k, z + 1.15 - 0.08 * k),
                 0.008, 0.008, "M_OldBookBrown")
-    for k in range(3):                       # framed photos in a row over the side table
-        _portrait(mb, nc, sx * (10.95 + 0.35 * k), y1, z + 1.55 + 0.08 * (k % 2), 0.0, 0.24, 0.3, sitter=(k != 1),
+    for k in range(3):                       # framed photos in a row beside the poster
+        _portrait(mb, nc, sx * (11.32 + 0.35 * k), y1, z + 1.55 + 0.08 * (k % 2), 0.0, 0.24, 0.3, sitter=(k != 1),
                   tilt=rng.uniform(-8, 8))
     # furniture: side table with a candelabra, a dust-sheeted bench, a toppled chair, a fallen door leaf
     aset.prop("SM_Int_SideTable", (sx * 11.3, y1 - 0.3, z), 0.0)
@@ -2108,7 +2128,7 @@ def _washroom(aset, mb, nc, rng, sx, fl=FL2):
         for k in range(2):
             nc.box((far + fs * (1.35 + 0.25 * k), D - 0.08, 1.35), (0.22, 0.03, 0.55), ("M_IntFabricWhite", "M_DustSheet")[k])
     for j, v in enumerate((1.3, 3.2)):
-        mx, my = fr.P(far, v)
+        mx, my = fr.P(far + fs * 0.012, v)
         aset.prop("SM_Int_Mirror", (mx, my, z + 1.15), fr.Y(90.0 * fs))
     x, y = fr.P(W / 2 + 0.78, 0.5)
     aset.prop("SM_Int_RubberDuck", (x, y, z + 0.64), fr.Y(140.0))
@@ -2267,7 +2287,7 @@ def _lounge(aset, mb, nc, rng):
     aset.prop("SM_Int_CoffeeTable", (-0.5, 6.8, z), 0.0)
     aset.prop("SM_Int_TeaSet", (-0.5, 6.8, z + 0.49), 40.0)
     aset.prop("SM_Int_RoundTableB", (2.3, 7.4, z), 0.0)
-    for (cx, cy, a_) in ((1.6, 7.3, -80.0), (3.0, 7.5, 95.0)):
+    for (cx, cy, a_) in ((1.6, 7.3, 100.0), (3.0, 7.5, -85.0)):
         aset.prop("SM_Int_WoodChair", (cx, cy, z), a_)
     DT.card_spread(nc, 2.15, 7.3, z + 0.751, 90.0, 5, 11)
     DT.card_spread(nc, 2.45, 7.5, z + 0.752, -90.0, 3, 12)
@@ -2281,7 +2301,7 @@ def _lounge(aset, mb, nc, rng):
     _spilled_books(nc, 3.0, 6.0, z, 0.5, 6, rng)
     _hanging_chandelier(mb, 0.0, 6.7, T_TOP, tilt=-7.0)
     aset.prop("SM_Int_Radio", (-3.4, y1 - 0.4, z), 160.0)
-    _toppled_chair(mb, (1.1, 4.6, z), 120.0, rng)
+    _toppled_chair(mb, (2.6, 5.5, z), 100.0, rng)     # (clear of the leaves of the double door)
     _papers(nc, 0.5, 6.4, z, 1.6, 8, rng)
     aset.prop("SM_Int_GrandfatherClock", (3.2, y0 + 0.25, z), 180.0)
     K.camera(aset, "lounge_3f", (-3.4, 4.45, z + 1.65), (2.6, 8.6, z + 0.7), 16.0)
@@ -2411,6 +2431,8 @@ def _bell(mb, nc, x, y, z, s=1.0, yaw=0.0, lying=False):
             (0.45 * s, 0.0)]
     with mb.at((x, y, z), rot=yaw, rot_x=(-80 if lying else 0)):
         mb.lathe(list(reversed(prof)), "M_OldBrass", seg=16, cap_top=True, cap_bottom=False)
+        _lining(mb, [(0.43 * s, 0.0), (0.4 * s, 0.03 * s), (0.27 * s, 0.2 * s), (0.24 * s, 0.44 * s), (0.17 * s, 0.57 * s)],
+                "M_OldBrass", seg=16, rim=0.45 * s)
         mb.box((0, 0, 0.66 * s), (0.08 * s, 0.2 * s, 0.1 * s), RUST)
 
 
@@ -2418,16 +2440,17 @@ def _tower_rooms(aset, mb, nc, rng):
     x0, y0, x1, y1 = TIN
     cx, cy, ro = SPIRAL
     # ---- spiral stair: hall floor -> store room (two rusted-through treads, the handrail broken off)
-    n, rise = _spiral(mb, nc, cx, cy, FL, TFL[0], 0.1, ro, 98.0, 26.0, skip=(12, 23), rail_gap=range(19, 27))
-    a_last = math.radians(98.0 + 26.0 * (n - 1))
+    n, rise = _spiral(mb, nc, cx, cy, FL, TFL[0], 0.1, ro, SPIRAL_A0, 26.0, skip=(12, 23),
+                      rail_gap=(10, 11, 12, *range(19, 27)))
+    a_last = math.radians(SPIRAL_A0 + 26.0 * (n - 1))
     land = [(cx + math.cos(a_last) * 0.1, cy + math.sin(a_last) * 0.1),
             (cx + math.cos(a_last) * ro, cy + math.sin(a_last) * ro),
             (SPIRAL_HOLE[2], cy + math.sin(a_last) * ro), (SPIRAL_HOLE[2], SPIRAL_HOLE[3]),
             (cx, SPIRAL_HOLE[3]), (cx, cy + 0.1)]
-    mb.prism(land if K._ccw(land) else list(reversed(land)), TFL[0] - 0.2, TFL[0], ROT)
-    # someone laid a plank over the first missing tread
-    a12 = math.radians(98.0 + 26.0 * 12.5)
-    rbox(nc, (cx + math.cos(a12) * 0.65, cy + math.sin(a12) * 0.65, FL + rise * 13 - 0.02), (0.22, 0.75, 0.03), ROT,
+    mb.prism(land if K._ccw(land) else list(reversed(land)), TFL[0] - 0.1, TFL[0], ROT)
+    # someone laid a plank over the first missing tread (solid: one steps on it)
+    a12 = math.radians(SPIRAL_A0 + 26.0 * 12.5)
+    rbox(mb, (cx + math.cos(a12) * 0.65, cy + math.sin(a12) * 0.65, FL + rise * 13 - 0.02), (0.22, 0.75, 0.03), ROT,
          yaw=math.degrees(a12) + 90.0)
     _rail_line(mb, [(x0 + 0.05, SPIRAL_HOLE[3] + 0.05), (cx - 0.05, SPIRAL_HOLE[3] + 0.05)], TFL[0])
     _rail_line(mb, [(SPIRAL_HOLE[2] + 0.05, y0 + 0.05), (SPIRAL_HOLE[2] + 0.05, cy + math.sin(a_last) * ro - 0.05)],
@@ -2437,6 +2460,8 @@ def _tower_rooms(aset, mb, nc, rng):
     K.slab(mb, x0, y0, x1, y1, z, 0.03, "M_IntWoodFloorDark", bottom=ROT, side=ROT, holes=[SPIRAL_HOLE])
     DT.dress_room(aset, mb, nc, x0, y0, x1, y1, z, TCEIL[0], style="ruin", seed=60)
     _flight(mb, nc, FLIGHT_A[0], FLIGHT_A[1], TFL[0], TFL[1], 90.0, 1.0, skip=(6, 14), rail_gap=())
+    # a plank over the upper gap, as on the other stairs of the tower (solid: one steps on it)
+    rbox(mb, (FLIGHT_A[0], FLIGHT_A[1] + 0.28 * 14.5, z + (TFL[1] - TFL[0]) / 21 * 15 - 0.015), (0.7, 0.32, 0.03), ROT)
     for xw in (-2.2, 2.2):
         _win_inside(mb, nc, xw, y0, 180.0, 1.2, 8.6, 1.8, rng)
     _beams(mb, x0, y0, x1, y1, TCEIL[0], step=1.9, along="x", holes=[KEEPER_HOLE])
@@ -2493,7 +2518,8 @@ def _tower_rooms(aset, mb, nc, rng):
     _flight(mb, nc, FLIGHT_B[0], FLIGHT_B[1], TFL[1], TFL[2], -90.0, 1.0, skip=(9, 10, 16), rail_gap=(15, 18))
     # plank bridge over the two missing treads - collision: in the no-collision mesh it was not there for the
     # character, which then faced a 0.54 m step over a 0.6 m gap
-    rbox(mb, (FLIGHT_B[0], FLIGHT_B[1] - 0.28 * 9.9, z + 0.181 * 10 + 0.0), (0.7, 0.24, 0.03), ROT)
+    rbox(mb, (FLIGHT_B[0], FLIGHT_B[1] - 0.28 * 9.9, z + 0.181 * 10 + 0.0), (0.7, 0.42, 0.03), ROT)
+    rbox(mb, (FLIGHT_B[0], FLIGHT_B[1] - 0.28 * 16.5, z + 0.181 * 17 - 0.015), (0.7, 0.32, 0.03), ROT)
     for xw in (-1.0, 1.0):
         _win_inside(mb, nc, xw, y0, 180.0, 0.8, 12.6, 2.2, rng)
     _win_inside(mb, nc, x1, -7.8, -90.0, 1.2, 13.5, 1.6, rng)
@@ -2677,8 +2703,8 @@ def _keeper_extras(aset, mb, nc, rng, z):
     _beams(mb, x0, y0, x1, y1, TCEIL[1], step=1.9, along="x", holes=[CLOCK_HOLE])
     # table with two chairs: the keeper played cards with someone
     aset.prop("SM_Int_RoundTableB", (-0.8, -5.6, z), 0.0)
-    aset.prop("SM_Int_WoodChair", (-1.4, -5.3, z), -120.0)
-    aset.prop("SM_Int_WoodChair", (-0.2, -6.0, z), 70.0)
+    aset.prop("SM_Int_WoodChair", (-1.4, -5.3, z), 60.0)
+    aset.prop("SM_Int_WoodChair", (-0.2, -6.0, z), -110.0)
     DT.card_spread(nc, -0.85, -5.55, z + 0.75, 20.0, 5, 3)
     DT.card_spread(nc, -0.75, -5.75, z + 0.751, -160.0, 4, 4)
     DT.deck_box(nc, -0.55, -5.4, z + 0.75, 30.0, "M_IntFabricRed")
@@ -2980,6 +3006,7 @@ def _ground_rooms(aset, mb, nc, rng):
                 for xx in (-0.4, 0.4):
                     mb.box((xx, 0, 0.3), (0.06, 0.6, 0.6), "M_DarkWood")
                 mb.cylinder((0, 0, 0.6), 0.45, 0.3, "M_IntWood", seg=12, cap_top=False)
+                _lining(mb, [(0.41, 0.9), (0.41, 0.64)], "M_IntWood", seg=12, rim=0.45)
             for x in (14.0, 18.0):                                         # duckboards in front of the sinks
                 for k in range(8):
                     nc.box((x - 0.63 + 0.18 * k, y1 - 1.1, FZ + 0.03), (0.12, 0.8, 0.025), "M_IntWood")
@@ -3001,10 +3028,10 @@ def _ground_rooms(aset, mb, nc, rng):
                 nc.box((-15.6, y1 - 0.12, FZ + 2.2 + 0.18 * k), (5.6, 0.1, 0.1), ("M_RustMetal", "M_DarkMetal", RUST)[k])
             rubble(mb, (-13.4, 5.6), 0.6, 10, rng, mats=("M_Black", "M_DarkMetal"), zc=FZ, size=(0.1, 0.25))
             aset.prop("SM_Int_Bucket", (-14.5, 5.2, FZ), 0.0)
-            aset.prop("SM_Int_Toolbox", (-18.9, 4.3, FZ), 30.0)
+            aset.prop("SM_Int_Toolbox", (-17.4, 4.4, FZ), 30.0)
             aset.prop("SM_Int_Broom", (-13.0, 4.1, FZ), 0.0)
-            nc.box((-14.3, 4.3, FZ + 0.6), (0.06, 0.06, 1.2), "M_IntWood")  # shovel
-            nc.box((-14.3, 4.3, FZ + 0.08), (0.25, 0.3, 0.02), "M_DarkMetal")
+            nc.box((-17.88, 4.9, FZ + 0.6), (0.06, 0.06, 1.2), "M_IntWood")  # shovel by the coal (it stood behind the door)
+            nc.box((-17.88, 4.9, FZ + 0.08), (0.25, 0.3, 0.02), "M_DarkMetal")
             with mb.at((-18.7, 4.5, FZ)):                                  # coal bunker of boards
                 for k in range(4):
                     mb.box((0.0, 0.7, 0.12 + 0.24 * k), (1.3, 0.05, 0.2), "M_DarkWood")
@@ -3124,6 +3151,7 @@ def _ground_rooms(aset, mb, nc, rng):
                 mb.cylinder((0, 0, 0), 0.18, 0.03, "M_TarnishedGold", seg=8)
                 mb.cylinder((0, 0, 0.03), 0.015, 1.5, "M_TarnishedGold", seg=6)
                 mb.cylinder((0, 0, 1.45), 0.25, 0.3, "M_DustSheet", seg=10, radius_top=0.15, cap_top=False, cap_bottom=False)
+                _lining(mb, [(0.245, 1.45), (0.145, 1.74)], "M_DustSheet", seg=10, rim=0.25)
             aset.prop("SM_Int_Radio", (13.0, -6.9, FZ), 45.0)
             with mb.at((18.6, y1 - 0.19, FZ)), nc.at((18.6, y1 - 0.19, FZ)):
                 _old_bookcase(mb, nc, rng, w=1.0, fill=0.6)
@@ -3141,7 +3169,8 @@ def _ground_rooms(aset, mb, nc, rng):
                             continue
                         aset.prop("SM_Int_DiningChair", (-16.0 + dx, y + s_ * 0.95, FZ),
                                   (180.0 if s_ < 0 else 0.0) + rng.uniform(-15, 15))
-                DT.table_set(nc, aset, -16.0, y, FZ + 0.88, 0.0, kind="dining", seats=4, seed=40 + k, length=1.6)
+                # (its board is at 0.825; the 0.88 of the catalogue is the top of what lies on it)
+                DT.table_set(nc, aset, -16.0, y, FZ + 0.827, 0.0, kind="dining", seats=4, seed=40 + k, length=1.6)
             _toppled_chair(mb, (-13.8, -4.5, FZ), 140.0, rng)
             aset.prop("SM_Int_Cabinet", (-19.4 + 0.33, -4.5, FZ), 90.0)
             aset.prop("SM_Int_Candelabra", (-19.4 + 0.33, -4.5, FZ + 1.18), 90.0)
@@ -3403,5 +3432,6 @@ def build():
 
 PLACEMENTS = {"abandoned": with_travel(build, [
     ("hall", "abandoned_hall", "Abandoned Dorm Hall", "Dust, cobwebs and portraits that seem to follow you."),
-    ("ritual", "abandoned_ritual", "Ritual Chamber", "The forbidden room below the dorm. The circle on the floor is still warm."),
+    (None, "abandoned_ritual", "Ritual Chamber", "The forbidden room below the dorm. The circle on the floor is still warm.",
+     dict(spot=(1.5, 7.0, FZ), yaw=180.0)),       # (before the altar; at its camera a wall held the view at one's back)
 ])}

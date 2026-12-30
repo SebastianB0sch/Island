@@ -15,7 +15,7 @@ An item gets no box when it is
   * architecture rather than furniture (longer than 6 m: trims, cornices, rails, beams),
   * mostly air (pieces fill < 2 % of its box: railings, frames, mobiles),
   * standing in a doorway,
-  * made only of see-through / soft materials (water, light, smoke, foliage).
+  * made only of see-through / soft materials (water, light, smoke, foliage), or of faces named in MeshBuilder.soft.
 """
 
 import math
@@ -39,7 +39,7 @@ def pieces(mb):
     """Connected pieces of a MeshBuilder: list of (min, max, vertex array)."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    fidx = [i for i, (f, m) in enumerate(zip(mb.faces, mb.face_mats)) if len(f) >= 3 and not _soft(m)]
+    fidx = [i for i, (f, m) in enumerate(zip(mb.faces, mb.face_mats)) if len(f) >= 3 and not _soft(m) and i not in mb.soft]
     if not fidx:
         return []
     owner, pts = [], []

@@ -14,8 +14,8 @@ Checks
   (buildings, furniture collision boxes, trees, rocks, terrain and water),
 * no two scheduled spawns share an anchor or stand closer than two NPC capsules,
 * a spawn does not use a player mark, and
-* each spawn's Z offset follows the data convention (0 for interior cells,
-  90 cm for exterior floor marks).
+* each spawn's Z offset follows the data convention (90 cm: every mark
+  lies on the floor, indoors and outdoors).
 
 The in-engine `-DANpcScheduleTest` covers schedule behaviour; this check covers
 the geometry that the schedule test cannot see without a built navmesh.
@@ -114,7 +114,7 @@ def main(argv: list[str]) -> int:
         if anchor.get("kind") == "player":
             problems.append(f"spawn '{spawn_id}' stands on player mark '{anchor.get('id')}'")
 
-        expected_z = 0.0 if anchor.get("interior_id") else 90.0
+        expected_z = 90.0
         offset = spawn.get("spawn_z_offset_cm")
         if not isinstance(offset, (int, float)) or abs(float(offset) - expected_z) > 0.1:
             warnings.append(f"spawn '{spawn_id}' has spawn_z_offset_cm={offset}; "

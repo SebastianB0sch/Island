@@ -71,8 +71,8 @@
         120
       ],
       "target_location_ue": [
-        6400,
-        -14700,
+        6400.0,
+        -15040.0,
         3700
       ],
       "target_yaw": 90.0,
@@ -98,7 +98,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is 1.6 m outside the building door, clear of its trigger."
     },
     {
       "id": "portal_academy_test_room_entrance",
@@ -167,8 +167,8 @@
         120
       ],
       "target_location_ue": [
-        -6400,
-        -14700,
+        -6400.0,
+        -15040.0,
         3700
       ],
       "target_yaw": 90.0,
@@ -194,7 +194,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is 1.6 m outside the building door, clear of its trigger."
     },
     {
       "id": "portal_crowler_office_entrance",
@@ -263,8 +263,8 @@
         120
       ],
       "target_location_ue": [
-        -8270,
-        -13100,
+        -8610.0,
+        -13100.0,
         3700
       ],
       "target_yaw": 0.0,
@@ -290,7 +290,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is 1.6 m outside the building door, clear of its trigger."
     },
     {
       "id": "portal_chancellor_office_entrance",
@@ -359,8 +359,8 @@
         120
       ],
       "target_location_ue": [
-        8270,
-        -13100,
+        8610.0,
+        -13100.0,
         3700
       ],
       "target_yaw": 180.0,
@@ -386,7 +386,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is 1.6 m outside the building door, clear of its trigger."
     },
     {
       "id": "portal_slifer_player_room_entrance",
@@ -647,11 +647,11 @@
         120
       ],
       "target_location_ue": [
-        -107300,
-        24505,
+        -106890,
+        24660,
         3300
       ],
-      "target_yaw": 180.0,
+      "target_yaw": 90.0,
       "target_portal_id": "portal_slifer_jaden_room_entrance",
       "auto_trigger": true,
       "interactable": true,
@@ -674,7 +674,7 @@
         "reason": ""
       },
       "return_portal": true,
-      "notes": "Interior exit trigger at the inside face of the door. Arrival is 5 m outside the building door."
+      "notes": "Interior exit trigger at the inside face of the door. Arrival is on the gallery beside the door, clear of its trigger, looking along the gallery: straight ahead there is only 1.2 m to the railing."
     },
     {
       "id": "portal_ra_player_room_entrance",

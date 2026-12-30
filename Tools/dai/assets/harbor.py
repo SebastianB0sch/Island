@@ -737,7 +737,7 @@ def _quay(aset, mb, nc):
     mb.box_mm((QX0, QY, WALL_BOT), (QX1, QY + 3.0, -2.2), DCONC, skip=("+y", "-z", "+z"))   # (top hidden by the course above)
     mb.box_mm((QX0, QY, -2.2), (QX1, QY + 3.0, -0.55), CONC, skip=("+y", "-z", "+z"))
     # coping beam (edge strip), slightly proud of the paving
-    mb.box_mm((QX0 - 0.35, COPE_Y0, -0.55), (QX1 + 0.35, QY + 1.4, COPE_TOP), CONC, skip=("-z",))
+    mb.box_mm((QX0 - 0.35, COPE_Y0, -0.55), (QX1 + 0.35, QY + 1.4, COPE_TOP), CONC)   # (the nose is seen from below)
     # horizontal joint line / shadow groove under the coping nose
     mb.box_mm((QX0, QY - 0.06, -0.85), (QX1, QY, -0.72), WCONC, skip=("+y",))
 
@@ -1488,12 +1488,13 @@ def _ship_fixtures(mb, aset, W, x0, x1, hw, z, zc, exits=(), outlets=True, seed=
             px = x0 + (x1 - x0) * (k + 0.5) / n
             DT.outlet(mb, px, -hw, z + 0.3, 180.0)
             DT.outlet(mb, px, hw, z + 0.3, 0.0)
+    up = mb.matrix.translation.z          # the caller may have moved the mesh to its deck; W() knows only the ship
     for ex, ey, yaw in exits:
         with mb.at((ex, ey, z + 2.38), rot=yaw):
             mb.box((0, -0.04, 0), (0.36, 0.08, 0.16), "M_DetSwitch")
             mb.box((0, -0.081, 0), (0.32, 0.004, 0.12), "M_DetExit")
         p = K.wall_point(ex, ey, yaw, 0.09, z + 2.345)
-        aset.text("EXIT", W(p[0], p[1], p[2]), yaw, size=0.07, color=(1, 1, 1))
+        aset.text("EXIT", W(p[0], p[1], p[2] + up), yaw, size=0.07, color=(1, 1, 1))
 
 
 def _ferry_lower_deck(mb, aset, W, lights):
@@ -1738,7 +1739,7 @@ def _ferry_lower_deck(mb, aset, W, lights):
         mb.cylinder((-2.65, -2.5, 0.0), 0.09, 0.6, "M_AcademyRed", seg=8)
         _ship_fixtures(mb, aset, W, LD_X0, LD_X1, 6.7, 0.0, h, exits=[(lob0 + 0.1, 1.65, 90.0), (lob1 - 0.1, -1.65, -90.0)],
                        outlets=False, seed=4, skip_y=2.3)
-    aset.text("BOOSTER PACKS", W(-6.23, -4.2, z0 + 1.72), -90.0, size=0.08, color=(1, 1, 1), emissive=True)
+    aset.text("BOOSTER PACKS", W(-6.23, -4.2, z0 + 1.72), 90.0, size=0.08, color=(1, 1, 1), emissive=True)
     aset.text("FORWARD CABINS", W(lob1 - 0.12, 1.65, z0 + 2.0), -90.0, size=0.08, color=(0.1, 0.25, 0.62))
     aset.text("AFT CABINS", W(lob0 + 0.12, -1.65, z0 + 2.0), 90.0, size=0.08, color=(0.1, 0.25, 0.62))
     aset.text("LIFE JACKETS", W(-6.48, 2.25, z0 + 0.6), 90.0, size=0.07, color=(1, 1, 1))
@@ -2039,7 +2040,7 @@ def _ferry_interior(mb, aset, d1, d2, br):
             mb.box((4.6 + k * 0.95, 0.0, 2.54), (0.04, 0.36, 0.02), "M_IntBlack")
         _ship_fixtures(mb, aset, W, 4.2, 10.0, 5.8, 0.0, 2.65, exits=[(4.2, 0.0, 90.0)], outlets=False, seed=3)
     aset.text("WATCH ROTA", W(4.25, -2.85, z + 1.62), 90.0, size=0.06, color=(0.2, 0.12, 0.06))
-    aset.text("LIFE JACKETS", W(4.42, -1.42, z + 1.0), 90.0, size=0.06, color=(1, 1, 1))
+    aset.text("LIFE JACKETS", W(4.22, -1.42, z + 1.0), 90.0, size=0.06, color=(1, 1, 1))
     lights([(7.0, 0.0), (5.0, 3.0)], z + 2.2, 2500.0, 7.0)
     mb.box((7.0, 0.0, 12.93), (1.0, 0.3, 0.03), K.PANEL_LIGHT)
     _ship_cam(aset, "ferry_bridge", (4.7, -2.6, z + 1.75), (11.0, 1.2, z + 0.9))
@@ -2367,8 +2368,8 @@ def _wh01_interior(A, mb, nc, number):
     K.poster(nc, A, -3.4, -9.7, 2.1, 180.0, 1.0, 1.4, "M_IntPoster3", "SAFETY FIRST!", text_color=(0.2, 0.1, 0.05))
     K.poster(nc, A, 3.4, -9.7, 2.1, 180.0, 1.0, 1.4, "M_IntPoster1", "NO SMOKING")
     K.poster(nc, A, -19.7, -7.5, 2.2, 90.0, 1.1, 1.5, "M_IntPoster2", "DUEL ACADEMY SUPPLY")
-    A.text("WAREHOUSE " + number, (-5.0, 9.6, 6.1), 0.0, size=1.0, color=(0.98, 0.85, 0.2))
-    A.text("CARDS  -  DORM SUPPLIES  -  KITCHEN", (-5.0, 9.6, 5.5), 0.0, size=0.38, color=(0.95, 0.95, 0.95))
+    A.text("WAREHOUSE " + number, (-5.0, 9.68, 6.12), 0.0, size=1.0, color=(0.98, 0.85, 0.2))
+    A.text("CARDS  -  DORM SUPPLIES  -  KITCHEN", (-5.0, 9.68, 5.66), 0.0, size=0.38, color=(0.95, 0.95, 0.95))
     for xx in (-0.9, 0.9):                                                           # walkway from the door
         nc.box_mm((xx - 0.06, -9.7, 0.0), (xx + 0.06, -5.9, 0.012), YELLOW)
     for yy in (-5.6, 0.9, 4.15, 8.1):
@@ -2495,8 +2496,9 @@ def _wh02_interior(A, mb, nc, number):
     A.prop("SM_Int_Extinguisher", (6.0, -9.45, 0.0), 0.0)
     K.poster(nc, A, -4.5, -9.7, 2.0, 180.0, 1.0, 1.4, "M_IntPoster2", "PACK WITH CARE")
     K.poster(nc, A, 4.5, -9.7, 2.0, 180.0, 1.0, 1.4, "M_IntPoster3", "LIFT SAFELY!", text_color=(0.2, 0.1, 0.05))
-    A.text("WAREHOUSE " + number, (-3.0, 9.6, 6.0), 0.0, size=1.0, color=(0.3, 0.6, 1.0))
-    A.text("BOOSTER PACKS  -  DUEL DISKS  -  ACADEMY MAIL", (-3.0, 9.6, 5.4), 0.0, size=0.36,
+    # (on the wall between the shelves and the clerestory windows, whose sills are at 5.5 here)
+    A.text("WAREHOUSE " + number, (-3.0, 9.68, 5.0), 0.0, size=1.0, color=(0.3, 0.6, 1.0))
+    A.text("BOOSTER PACKS  -  DUEL DISKS  -  ACADEMY MAIL", (-3.0, 9.68, 4.5), 0.0, size=0.36,
            color=(0.95, 0.95, 0.95))
     for xx in (-9.0, 0.0, 9.0):
         nc.box_mm((xx - 2.0, -6.4, 0.0), (xx + 2.0, -6.28, 0.012), YELLOW)
@@ -2551,7 +2553,7 @@ def _crane(aset, mb, nc):
     by0, by1 = -74.0, -27.0
     for gx in (x - 2.6, x + 2.6):
         mb.box_mm((gx - 0.45, by0, top), (gx + 0.45, by1, top + 1.4), Y)
-        mb.box_mm((gx - 0.5, by0, top + 1.4), (gx + 0.5, by1, top + 1.5), METAL)
+        mb.box_mm((gx - 0.5, by0, top + 1.4), (gx + 0.5, -33.5, top + 1.5), METAL)   # (from there on the machinery's floor)
     yb = by0 + 1.0
     while yb < by1:
         mb.box_mm((x - 2.2, yb - 0.2, top + 1.0), (x + 2.2, yb + 0.2, top + 1.4), Y)
@@ -2711,7 +2713,7 @@ def _crane_machinery(aset, mb, nc, x, top, by1, tx0, tx1, la, lb, yn):
     us = _frames(mb, (X0, Y0), (X1, Y0), top + 2.6, 3, 1.2, 0.8)
     dc = X1 - la
     for p0, p1, ops in (((X0, Y0), (X1, Y0), _wins(us, 1.2, top + 2.6 - fz, top + 3.4 - fz)),
-                        ((X1, Y0), (X1, Y1), []), ((X1, Y1), (X0, Y1), [K.Door(dc, 0.9, 2.05, "metal")]),
+                        ((X1, Y0), (X1, Y1), []), ((X1, Y1), (X0, Y1), [K.Door(dc, 0.9, 2.05, "metal", swing="in")]),
                         ((X0, Y1), (X0, Y0), [])):
         K.wall(aset, mb, p0, p1, fz, cz - fz, 0.15, WHITE, inner=K.PLASTER_WHITE, openings=ops, trim=TRIM,
                trim_in=K.TRIM_WHITE)
@@ -2751,10 +2753,10 @@ def _crane_machinery(aset, mb, nc, x, top, by1, tx0, tx1, la, lb, yn):
             for sx in (-1, 1):
                 mb.box((sx * 0.85, 0, 0.43), (0.06, 0.6, 0.86), STEEL)
             mb.box((0, 0, 0.2), (1.7, 0.6, 0.03), STEEL)
-            nc.box((0, 0.36, 1.6), (1.6, 0.02, 0.9), "M_IntCork")
+            nc.box((0, 0.335, 1.6), (1.6, 0.02, 0.9), "M_IntCork")                  # (wall face at 0.35)
             rt = random.Random(3)
             for k in range(7):
-                nc.box((-0.6 + k * 0.2, 0.34, rt.uniform(1.4, 1.8)), (0.04, 0.02, rt.uniform(0.15, 0.35)),
+                nc.box((-0.6 + k * 0.2, 0.315, rt.uniform(1.4, 1.8)), (0.04, 0.02, rt.uniform(0.15, 0.35)),
                        rt.choice((STEEL, "M_IntFabricRed", "M_IntBlack", ORANGE)))
             nc.box((-0.4, 0.0, 0.94), (0.4, 0.22, 0.08), "M_IntFabricRed")
             nc.cylinder((0.5, 0.1, 0.905), 0.06, 0.18, "M_IntMetal", seg=8)
@@ -2976,7 +2978,10 @@ def _terminal_hall(A, wm, mb, nc, x0, y0, x1, y1):
     mb.cylinder((30.0, 18.0, 0.009), 1.1, 0.005, "M_IntTileBlue", seg=32, cap_bottom=False)
     star = [((0.95 if k % 2 == 0 else 0.4) * math.cos(math.pi / 2 + k * math.pi / 5),
              (0.95 if k % 2 == 0 else 0.4) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
-    mb.prism([(30.0 + px, 18.0 + py) for px, py in star], 0.011, 0.016, "M_IntTrimGold", cap_bottom=False)
+    star = [(30.0 + px, 18.0 + py) for px, py in star]
+    mb.prism(star, 0.011, 0.016, "M_IntTrimGold", cap_top=False, cap_bottom=False)
+    for k in range(10):                      # (as one concave polygon two of its triangles came out face down)
+        mb.poly([(30.0, 18.0, 0.016), (*star[k], 0.016), (*star[(k + 1) % 10], 0.016)], "M_IntTrimGold")
     # blue dado
     for p0, p1, gaps in (((x0, y0), (x1, y0), [(6.5, 9.0)]), ((x1, y1), (x0, y1), [(6.5, 9.0)]),
                          ((x0, y1), (x0, y0), []), ((x1, y0), (x1, y1), [(8.1, 9.4)])):
@@ -2991,7 +2996,7 @@ def _terminal_hall(A, wm, mb, nc, x0, y0, x1, y1):
     for bx in (23.7, 25.5, 27.3):
         for by in (14.3, 16.1, 19.9, 21.7):
             A.prop("SM_Int_Bench", (bx, by, 0.0), 90.0)
-    for (px, py, yw) in ((24.4, 15.2, 80.0), (26.3, 20.8, 100.0), (28.0, 16.9, 95.0)):
+    for (px, py, yw) in ((24.1, 15.2, 90.0), (26.3, 20.8, 100.0), (28.0, 16.9, 95.0)):
         A.prop("SM_Int_Suitcase", (px, py, 0.0), yw)
     A.prop("SM_Int_Basket", (24.6, 22.6, 0.0), 0.0)
     # departure board + clock on the tower wall
@@ -3038,7 +3043,7 @@ def _terminal_hall(A, wm, mb, nc, x0, y0, x1, y1):
     K.poster(nc, A, x0, 19.63, 2.0, 90.0, 1.0, 1.35, "M_IntPoster1", "ENTRANCE EXAM", text_size=0.1)
     A.text("THIS WAY  >", K.wall_point(x0, 19.63, 90.0, 0.02, 1.75), 90.0, size=0.1, color=(1, 1, 1))
     for yy, yw, txt in ((y0, 180.0, "FERRY BOARDING"), (y1, 0.0, "DUEL ACADEMY  /  DORMS")):
-        p = K.wall_point(30.0, yy, yw, 0.04, 3.25)
+        p = K.wall_point(30.0, yy, yw, 0.08, 3.25)
         with mb.at((30.0, yy, 3.25), rot=yw):
             mb.box((0, -0.03, 0), (2.6, 0.06, 0.5), BLUE)
         A.text(txt, (p[0], p[1], 3.17), yw, size=0.2, color=(1, 1, 1))
@@ -3207,7 +3212,8 @@ def _terminal_tower(A, wm, mb, nc, x0, y0, x1, y1, scx, scy, tz):
                clutter=False)
         DT.desk_set(nc, U, 41.0, 13.63, 0.76, 180.0, "office", seed=47, w=1.8, d=0.8)
         U.prop("SM_Int_OfficeChair", (41.0, 14.55, 0.0), 0.0)
-        U.text("HARBOR MASTER", (41.0, 14.04, 0.62), 180.0, size=0.08, color=(0.1, 0.2, 0.5))
+        mb.box((41.0, 14.015, 0.66), (0.62, 0.02, 0.12), "M_IntWood")                       # drawer front with his plate
+        U.text("HARBOR MASTER", (41.0, 14.04, 0.66), 180.0, size=0.08, color=(0.1, 0.2, 0.5))
         # chart table with a sea chart of the island
         mb.box((41.2, 18.6, 0.93), (1.8, 1.1, 0.05), "M_IntWood")
         for sx in (-1, 1):
@@ -3347,8 +3353,10 @@ def _heli_hut(aset, mb, nc, im, inc):
     px = -195.0                                                  # partition (west face)
     ch = 2.7                                                     # ceiling (the roof soffit sits at 2.75)
     # plinth strip, floor, entrance aprons
-    for a, b in (((X0 - 0.08, Y0 - 0.08), (X1 + 0.08, Y0)), ((X0 - 0.08, Y1), (X1 + 0.08, Y1 + 0.08)),
-                 ((X0 - 0.08, Y0), (X0, Y1)), ((X1, Y0), (X1 + 0.08, Y1))):
+    # (it stops at the architraves of the two doors)
+    for a, b in (((X0 - 0.08, Y0 - 0.08), (X1 + 0.08, Y0)), ((X0 - 0.08, Y1), (-197.79, Y1 + 0.08)),
+                 ((-196.61, Y1), (X1 + 0.08, Y1 + 0.08)), ((X0 - 0.08, Y0), (X0, Y1)),
+                 ((X1, Y0), (X1 + 0.08, 14.51)), ((X1, 15.69), (X1 + 0.08, Y1))):
         mb.box_mm((a[0], a[1], 0.0), (b[0], b[1], 0.4), CONC)
     mb.box_mm((x0, y0, -0.2), (x1, y1, 0.005), "M_IntTileWhite", skip=("-z",))
     mb.box_mm((-198.0, Y1 + 0.08, -0.2), (-196.4, Y1 + 1.6, 0.01), DCONC, skip=("-z",))
@@ -3370,7 +3378,7 @@ def _heli_hut(aset, mb, nc, im, inc):
            openings=[K.Door(y1 - 18.8, 0.9, 2.1, "office")], trim_in=K.TRIM_WHITE, trim=K.TRIM_WHITE, base=K.TRIM_WOOD)
     K.ceiling(im, x0, y0, x1, y1, ch, cornice=K.TRIM_WHITE)
     # outside: sign, door lamps, wind / weather board
-    aset.text("HELIPORT TERMINAL", ((X0 + X1) / 2, Y1 + 0.03, H - 0.22), 180.0, size=0.22, color=(1, 1, 1))
+    aset.text("HELIPORT TERMINAL", ((X0 + X1) / 2, Y1 + 0.13, H - 0.18), 180.0, size=0.22, color=(1, 1, 1))
     for lx, ly, ly2 in ((-197.2, Y1 + 0.12, Y1 + 0.7), (X1 + 0.12, 15.1, 15.1)):
         nc.box((lx, ly, 2.55), (0.25, 0.08, 0.15) if ly2 != ly else (0.08, 0.25, 0.15), GLOW)
     aset.light((-197.2, Y1 + 0.7, 2.5), (1.0, 0.88, 0.65), 1500.0, 6.0, night_only=True)
@@ -3576,6 +3584,28 @@ def _rail_ends(r, path, s0, s1, off, top_fn):
     return out
 
 
+def _free_spot(taken, x, y, half, yaw):
+    """The place nearest to (x, y) where a box (half its side, turned by yaw) touches none of `taken`; adds it there."""
+    def apart(a, b):                                   # a side of one of the two squares separates them
+        t = math.radians(a[3] - b[3])
+        reach = abs(math.cos(t)) + abs(math.sin(t))
+        for own, other in ((a, b), (b, a)):
+            c, s = math.cos(math.radians(own[3])), math.sin(math.radians(own[3]))
+            dx, dy = a[0] - b[0], a[1] - b[1]
+            if max(abs(dx * c + dy * s), abs(dy * c - dx * s)) > own[2] + other[2] * reach:
+                return True
+        return False
+    for k in range(4000):                              # outwards in a spiral
+        r, a = 0.004 * k ** 0.8, 2.4 * k
+        spot = (x + r * math.cos(a), y + r * math.sin(a), half, yaw)
+        if all(apart(spot, (t[0], t[1], t[2] + 0.04, t[3])) for t in taken):
+            break
+    else:
+        raise AssertionError("no room for the cargo")
+    taken.append(spot)
+    return spot[:2]
+
+
 # ================================================================== dressing / sockets
 def _dressing(aset):
     # quay lamps (skip the crane rails zone, the gangway and the breakwater root)
@@ -3602,15 +3632,17 @@ def _dressing(aset):
     for a, p, yw in yard:
         aset.prop(a, p, yw)
     rnd = random.Random(7)
+    cargo = []
     for cx, cy, n in ((-96.0, 18.0, 6), (-64.0, 15.5, 7), (-138.0, -44.0, 4), (190.0, 4.0, 4), (-30.0, -30.0, 5)):
         for i in range(n):
             px, py = cx + rnd.uniform(-2.5, 2.5), cy + rnd.uniform(-1.5, 1.5)
-            if i % 3 == 2:
-                aset.prop("SM_Barrel", (px, py, 0.0), rnd.uniform(0, 360))
-            else:
-                aset.prop("SM_Crate", (px, py, 0.0), rnd.uniform(-15, 15))
-    aset.prop("SM_Crate", (-64.0, 15.5, 1.2), 10.0)
-    aset.prop("SM_Crate", (-96.5, 18.2, 1.2), -8.0)
+            barrel = i % 3 == 2
+            yaw = rnd.uniform(0, 360) if barrel else rnd.uniform(-15, 15)
+            px, py = _free_spot(cargo, px, py, 0.29 if barrel else 0.6, 0.0 if barrel else yaw)
+            aset.prop("SM_Barrel" if barrel else "SM_Crate", (px, py, 0.0), yaw)
+    for x, y, yaw in ((-64.0, 15.5, 10.0), (-96.5, 18.2, -8.0)):         # a second crate on the one next to there
+        px, py = min((c[:2] for c in cargo if c[2] == 0.6), key=lambda c: math.hypot(c[0] - x, c[1] - y))
+        aset.prop("SM_Crate", (px, py, 0.96), yaw)
     # benches facing the sea along the east waterfront, trash bins, planters
     for x in (178.0, 196.0, 214.0):
         aset.prop("SM_Bench", (x, QY + 3.0, 0.0), 0.0)
@@ -3631,6 +3663,8 @@ def _dressing(aset):
         x = -228.0 + 18.0 * k
         if on_road(x, 62.0):
             continue
+        if abs(x + 26.0) < 8.0:                                # (the road comes in askew: its verge is further west here)
+            x -= 4.0
         aset.prop("SM_PalmTree_A" if k % 3 else "SM_PalmTree_B", (x + rp.uniform(-2, 2), 62.0 + rp.uniform(-2, 2), 0.0),
                   rp.uniform(0, 360), scale=rp.uniform(0.85, 1.1))
     for p in ((22.0, 27.0), (26.0, 20.0), (61.0, 27.0), (60.0, 16.0), (112.0, 6.0), (130.0, 14.0),
@@ -3670,7 +3704,7 @@ def _dressing(aset):
     aset.npc((PIER_X, -96.0, 0.0), 0.0, "ra", wander=6.0)
     aset.npc((-160.0, 33.0, 0.0), 90.0, "obelisk", wander=5.0)
     aset.npc((-70.0, -5.0, 0.0), 0.0, "slifer", wander=10.0)
-    aset.npc((200.0, -110.0, 1.05), -50.0, "ra", wander=8.0)
+    aset.npc((201.8, -108.7, 1.05), -50.0, "ra", wander=3.0)      # mid-walkway, clear of kerb and parapet
     aset.npc((15.0, 30.0, 0.0), 0.0, "ra", wander=10.0)
 
 

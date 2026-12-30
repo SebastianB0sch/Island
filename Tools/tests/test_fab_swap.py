@@ -209,7 +209,10 @@ class IslandTests(unittest.TestCase):
         want = sum(len(self.native[k]["items"]) for k in solid)
         got = [g for g in self.out.values() if g["collision"]]
         self.assertEqual(sum(len(g["items"]) for g in got), want)
-        self.assertEqual({tuple(g["cull"]) for g in got}, {(0, 0)})
+        lamp = {fab_props.ASSETS[u.mesh]["path"] for u in fab_props.REPLACE["SM_LampPost"]["variants"]}
+        self.assertEqual({tuple(g["cull"]) for g in got if g["mesh"] not in lamp}, {(0, 0)})
+        # (a street lamp has no Nanite to thin it out: it may go, but only once it is a few pixels high)
+        self.assertTrue(all(g["cull"][0] >= 30000 for g in got if g["mesh"] in lamp and g["cull"] != [0, 0]))
 
     def test_nothing_is_blown_up(self) -> None:
         # the flowers once stood here at 3.6 times their size; the largest honest stretch is a big native instance

@@ -845,7 +845,7 @@ def audit_cell(world, cell, grid, log):
         if a.get("interior_id") != cid or a.get("kind") in ("camera", "prop"):
             continue
         n_all += 1
-        n_ok += mark(f"anchor ({a['kind']})", a["id"], from_ue(a["position_ue"]) - [0, 0, 1.0], reach=0.4, dz=0.5,
+        n_ok += mark(f"anchor ({a['kind']})", a["id"], from_ue(a["position_ue"]), reach=0.4, dz=0.5,
                      talk=NPC_TALK if a["kind"] == "npc" else SEAT_REACH if a["kind"] == "player" else 0.0)
     for it in world.layout["interacts"]:
         if it.get("group") == cid:

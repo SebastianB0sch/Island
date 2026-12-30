@@ -52,9 +52,8 @@ def nanite_fallback(entry, size_m):
 def needs_exact_uvs(entry):
     """Whether the texture coordinates must be stored in 32 bits. Unreal rounds them to 16-bit floats: past 256 that is a
     step of a quarter, past 1024 of a whole metre. Roads, bridges and rivers are mapped in metres along their length and
-    the summit of the volcano in metres of the island, so their textures would jump from vertex to vertex."""
-    folder = entry.get("folder", "").split("/")
-    return not entry.get("nanite") and (folder[0] in ("Roads", "Water") or folder[-1] == "volcano")
+    the buildings and the summit of the volcano in metres of their place, so their textures would jump from vertex to vertex."""
+    return not entry.get("nanite") and entry.get("folder", "").split("/")[0] in ("Roads", "Water", "Locations")
 
 
 def light_detail(entry, top_m):

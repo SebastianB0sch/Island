@@ -94,6 +94,7 @@ CWH = 4.2
 FOUND = -4.0
 KDOOR_Y = 2.6                    # dorm kitchen <-> cafeteria servery door
 BALC_W = 1.4                     # balcony French doors (2 x 0.7 m leaves)
+SIDE_X = -6.5                    # students' side entrance (the portal to the player's room stands before it)
 
 
 def roof_z(y):
@@ -117,17 +118,18 @@ def window(mb, u, z, w, h, head="flat", door=False, cut=None):
     has a real opening with clear glass (K.Window) - no facade glass; cut="door": real doorway (a door leaf
     socket fills it) - only the surround, side + head frames are drawn."""
     fw = 0.08
+    back = () if cut else ("+y",)             # (before a real opening frame and bars are seen from the room as well)
     if cut is None:
         mb.box((u, -0.02, z + h / 2), (w, 0.04, h), GLASS, skip=("+y",))
-    mb.box((u - w / 2 - fw / 2, -0.05, z + h / 2), (fw, 0.1, h + 2 * fw), FRAME, skip=("+y",))
-    mb.box((u + w / 2 + fw / 2, -0.05, z + h / 2), (fw, 0.1, h + 2 * fw), FRAME, skip=("+y",))
-    mb.box((u, -0.05, z + h + fw / 2), (w, 0.1, fw), FRAME, skip=("+y",))
+    mb.box((u - w / 2 - fw / 2, -0.05, z + h / 2), (fw, 0.1, h + 2 * fw), FRAME, skip=back)
+    mb.box((u + w / 2 + fw / 2, -0.05, z + h / 2), (fw, 0.1, h + 2 * fw), FRAME, skip=back)
+    mb.box((u, -0.05, z + h + fw / 2), (w, 0.1, fw), FRAME, skip=back)
     if cut != "door":
-        mb.box((u, -0.05, z - fw / 2), (w, 0.1, fw), FRAME, skip=("+y",))
-        mb.box((u, -0.05, z + h / 2), (0.05, 0.08, h), FRAME, skip=("+y",))
-        mb.box((u, -0.05, z + h * (0.72 if not door else 0.75)), (w, 0.08, 0.05), FRAME, skip=("+y",))
+        mb.box((u, -0.05, z - fw / 2), (w, 0.1, fw), FRAME, skip=back)
+        mb.box((u, -0.05, z + h / 2), (0.05, 0.08, h), FRAME, skip=back)
+        mb.box((u, -0.05, z + h * (0.72 if not door else 0.75)), (w, 0.08, 0.05), FRAME, skip=back)
         if door:
-            mb.box((u, -0.05, z + 0.45), (w, 0.08, 0.9), FRAME, skip=("+y",))   # solid kick panel
+            mb.box((u, -0.05, z + 0.45), (w, 0.08, 0.9), FRAME, skip=back)   # solid kick panel
     # plaster surround
     s = 0.14
     mb.box((u - w / 2 - fw - s / 2, -0.03, z + h / 2), (s, 0.06, h + 2 * fw + 2 * s), TRIM, skip=("+y",))
@@ -311,7 +313,7 @@ def ra_emblem(nc, x, y, z, r, yaw=0.0, mat="M_IntCarpetYellow"):
 def _ring(mb, z0, z1, out, front_cuts=(), back_cuts=(), east_cuts=()):
     """Moulding band around the main block, just outside the wall line (the block is hollow now)."""
     d = 0.1     # tuck into the wall
-    _strip(mb, -W2 - out, -D2 - out, -BAYX, -D2 + d, z0, z1, TRIM, "x")
+    _strip(mb, -W2 - out, -D2 - out, -BAYX, -D2 + d, z0, z1, TRIM, "x", front_cuts)
     _strip(mb, BAYX, -D2 - out, W2 + out, -D2 + d, z0, z1, TRIM, "x")
     _strip(mb, -W2 - out, D2 - d, W2 + out, D2 + out, z0, z1, TRIM, "x", back_cuts)
     _strip(mb, -W2 - out, -D2 + d, -W2 + d, D2 - d, z0, z1, TRIM, "y")
@@ -333,7 +335,8 @@ def _main(aset, mb, nc):
     # base course + belt course + cornice (rings around the hollow block, cut at the doorways)
     door_b = [(-0.8, 0.8)]
     door_k = [(KDOOR_Y - 0.55, KDOOR_Y + 0.55)]
-    _ring(mb, ZG - 0.14, ZG + 0.06, 0.18, back_cuts=door_b, east_cuts=door_k)
+    _ring(mb, ZG - 0.14, ZG + 0.06, 0.18, front_cuts=[(SIDE_X - BALC_W / 2, SIDE_X + BALC_W / 2)], back_cuts=door_b,
+          east_cuts=door_k)
     _ring(mb, FLOORS[1] - 0.2, FLOORS[1] + 0.02, 0.07)
     _ring(mb, ZC - 0.6, ZC - 0.42, 0.1)
     _ring(mb, ZC - 0.42, ZC, 0.34)
@@ -354,6 +357,9 @@ def _main(aset, mb, nc):
             h = WIN_H[fi]
             for x in BAYS:
                 for s in (-1, 1):
+                    if fi == 0 and s * x == SIDE_X:
+                        window(mb, SIDE_X, zf, BALC_W, 2.45, "flat", door=True, cut="door")
+                        continue
                     window(mb, s * x, zf + 0.85, 1.2, h, heads[fi], cut="window")
         for u, d in ((W2, -1), (-W2, 1)):
             quoins(mb, u, d, ZG + 0.1, ZC - 0.65)
@@ -381,6 +387,18 @@ def _main(aset, mb, nc):
             nc.box((sx, -0.25, ZG + 2.52), (0.2, 0.2, 0.42), "M_LampGlow")
     for sx in (-1.75, 1.75):
         aset.light((sx, YBAY - 0.6, ZG + 2.4), (1.0, 0.82, 0.55), 3500.0, 8.0, night_only=True)
+
+    # ---------------- students' side entrance: stoop with steps through the flower bed, lantern, sign
+    xa, xb = SIDE_X - 1.05, SIDE_X + 1.05
+    mb.box_mm((xa, -D2 - 1.3, FOUND), (xb, -D2 - 0.12, ZG), STONE, mats={"+z": "M_Paving"})
+    for k in range(2):
+        y1 = -D2 - 1.3 - 0.36 * k
+        mb.box_mm((xa, y1 - 0.36, FOUND), (xb, y1, ZG - 0.23 * (k + 1)), STONE, mats={"+z": "M_Paving"})
+    lx = SIDE_X + 1.08
+    mb.box((lx, -D2 - 0.1, ZG + 2.1), (0.1, 0.2, 0.1), "M_DarkMetal")
+    nc.box((lx, -D2 - 0.22, ZG + 1.88), (0.16, 0.16, 0.32), "M_LampGlow")
+    aset.light((lx, -D2 - 0.6, ZG + 1.9), (1.0, 0.82, 0.55), 2500.0, 6.0, night_only=True)
+    aset.text("STUDENT ROOMS", (SIDE_X, -D2 - 0.135, ZG + 2.76), 0.0, size=0.14, color=(0.55, 0.38, 0.08))
 
     # ---------------- central pediment with clock (cross gable)
     ph = 2.7
@@ -673,7 +691,8 @@ def _shell(aset, mb):
         h = zt - zf
         # front (either side of the bay)
         K.wall(aset, mb, (-W2, -D2), (-BAYX + TE, -D2), zf, h, TE, WALL,
-               openings=[_win(x + W2, fi) for x in FRONT_X if x < 0], **kw)
+               openings=[K.Door(x + W2, BALC_W, 2.51, "ra", double=True, trim=None, trim_in=K.TRIM_WHITE)
+                         if fi == 0 and x == SIDE_X else _win(x + W2, fi) for x in FRONT_X if x < 0], **kw)
         K.wall(aset, mb, (BAYX - TE, -D2), (W2, -D2), zf, h, TE, WALL,
                openings=[_win(x - (BAYX - TE), fi) for x in FRONT_X if x > 0], **kw)
         # back (sea side): ground floor windows + back door, balcony French doors above
@@ -717,6 +736,7 @@ def _shell(aset, mb):
     # thresholds of the ground floor doorways (the plinth sits 3 cm below the finished floor)
     mb.box_mm((-1.0, YBAY, ZG - 0.03), (1.0, YBAY + TE, ZG), "M_Marble")
     mb.box_mm((-0.8, D2 - TE, ZG - 0.03), (0.8, D2, ZG), "M_Marble")
+    mb.box_mm((SIDE_X - BALC_W / 2, -D2, ZG - 0.03), (SIDE_X + BALC_W / 2, -D2 + TE, ZG), "M_Marble")
     mb.box_mm((W2 - TE, KDOOR_Y - 0.5, ZG - 0.03), (W2, KDOOR_Y + 0.5, ZG), "M_Marble")
     # floor slabs (bay strip slab is thinner so the entrance transom clears the hall ceiling)
     for fi, hole in ((1, HOLE_A), (2, HOLE_B)):
@@ -1075,6 +1095,9 @@ def dorm_room(aset, mb, nc, x0, x1, fi, side, num, rnd, misawa=False):
                  (cx - 0.8, yc - 1.0, cx + 0.8, yc + 1.0)]
         if s < 0:
             clear.append((xa, ye, xb, ye + 0.7))
+            for i, bx in enumerate((xa, xb)):      # the case / box / basket between wardrobe and desk
+                if not (end_win and (i == 0) == outer_a):
+                    clear.append((bx - 0.2, ye + 1.0, bx + 0.2, ye + 1.7))
         else:
             clear += [(x - 0.9, ye - 1.0, x + 0.9, ye) for x in BACK_X if xa < x < xb]
         DT.floor_clutter(nc, aset, xa, y0, xb, y1, zf, "dorm", n=4, seed=num, clear=clear)
@@ -1212,7 +1235,8 @@ def upper_floor(aset, mb, nc, fi, rnd):
             K.bulletin(nc, aset, IX1, 0.0, zf + 1.1, -90.0, w=1.3, h=0.9, title="2F NOTICES", rng_seed=fi * 7)
         P(aset, "SM_Int_Extinguisher", endx - wing * 0.2, 0.7, zf, -90.0 * wing)
         P(aset, "SM_Int_PottedPlant", endx - wing * 0.3, -0.62, zf, 0.0)
-        K.bulletin(nc, aset, wing * 10.8, -0.9, zf + 1.15, 180.0, w=1.2, h=0.8,
+        # (clear of the pilaster at the partition, 10.55 +- 0.12, which hid its heading)
+        K.bulletin(nc, aset, wing * 11.5, -0.9, zf + 1.15, 180.0, w=1.2, h=0.8,
                    title="RA YELLOW NEWS" if wing < 0 else "LOST & FOUND", rng_seed=fi * 3 + wing)
     return misawa_done
 
@@ -1498,7 +1522,7 @@ def ground_floor(aset, mb, nc, rnd):
     # piano by the back windows
     with lift(zf, mb, nc):
         K.piano(mb, nc, -8.2, 4.7, 0.0)
-    P(aset, "SM_Int_PottedPlantB", xb - 0.45, IY0 + 0.42, zf, 0.0)
+    P(aset, "SM_Int_PottedPlantB", xb - 0.45, IY0 + 1.3, zf, 0.0)               # (clear of the side door's leaf)
     P(aset, "SM_Int_PottedPlantB", xb - 0.45, IY1 - 0.45, zf, 90.0)
     P(aset, "SM_Int_Vitrine", xb - 0.36, 3.6, zf, -90.0)                       # trophy / card display cabinet
     P(aset, "SM_Int_Frame", xb, -5.6, zf + 1.6, -90.0)
@@ -1506,7 +1530,10 @@ def ground_floor(aset, mb, nc, rnd):
     K.pendant(aset, -8.0, 0.0, ceil, "chandelier")
     K.pendant(aset, -13.4, 4.6, ceil, "lamp")
     for x in (-6.5, -9.2, -11.9, -14.6):
-        curtain(nc, x, IY0, zf + 0.85, zf + 2.75, 180.0, 1.2, "M_IntFabricYellow")
+        if x == SIDE_X:
+            curtain(nc, x, IY0, zf, zf + 2.51, 180.0, BALC_W, "M_IntFabricYellow", frac=0.12, door=True)
+        else:
+            curtain(nc, x, IY0, zf + 0.85, zf + 2.75, 180.0, 1.2, "M_IntFabricYellow")
         curtain(nc, x, IY1, zf + 0.85, zf + 2.75, 0.0, 1.2, "M_IntFabricYellow")
     aset.npc((-9.0, -2.5, zf), 90.0, dorm="ra", wander=1.5)        # (between the sofa and the card tables)
     K.camera(aset, "lounge", (-14.9, -6.0, zf + 1.7), (-6.5, 1.5, zf + 0.9), 15.0)
@@ -1659,7 +1686,7 @@ def ground_floor(aset, mb, nc, rnd):
         nc.box((x, 3.85, ceil - 0.78), (0.03, 0.03, 0.18), K.WOOD_DARK)
     for x in (13.0, 17.0, 20.0):
         K.panel_light(aset, nc, x, 3.9, ceil, w=1.2, d=0.35, intensity=2600.0)
-    aset.text("TO CAFETERIA", K.wall_point(IX1, KDOOR_Y, -90.0, 0.02, zf + 2.4), -90.0, size=0.1,
+    aset.text("TO CAFETERIA", K.wall_point(IX1, KDOOR_Y, -90.0, 0.02, zf + 2.62), -90.0, size=0.1,
               color=(0.45, 0.28, 0.05))
     K.poster(nc, aset, IX1, 3.45, zf + 1.7, -90.0, 0.6, 0.8, "M_IntPaper", text="RA CURRY", text_color=(0.7, 0.35, 0.05),
              text_size=0.09)
@@ -1713,7 +1740,8 @@ def _dress_ground(aset, mb, nc):
     # ================= common lounge
     xa, xb = -PART[2] + TP / 2, -BAYX - TP / 2
     coffers(mb, xa, IY0, xb, IY1, ceil, step=2.7, mat=K.WOOD_DARK, w=0.2, h=0.18)
-    K.wainscot(mb, (xa, IY0), (xb, IY0), zf, 0.8, K.WOOD, cap=K.TRIM_WOOD)
+    K.wainscot(mb, (xa, IY0), (xb, IY0), zf, 0.8, K.WOOD, cap=K.TRIM_WOOD,
+               gaps=[(SIDE_X - xa - BALC_W / 2 - 0.1, SIDE_X - xa + BALC_W / 2 + 0.1)])
     K.wainscot(mb, (xb, IY1), (xa, IY1), zf, 0.8, K.WOOD, cap=K.TRIM_WOOD)
     K.wainscot(mb, (xb, IY0), (xb, IY1), zf, 0.8, K.WOOD, cap=K.TRIM_WOOD,
                gaps=[(2.2, 4.2), (IY1 - 0.95 - 0.05, IY1 + 0.95 + 0.05)])
@@ -1738,7 +1766,7 @@ def _dress_ground(aset, mb, nc):
     DT.dress_room(aset, mb, nc, xa, IY0, xb, IY1, zf, ceil, style="dorm", seed=2,
                   keep_clear=[(xa - 0.1, -6.2, xa + 0.1, -1.7), (xb - 0.95, -1.0, xb, 1.0)])
     DT.floor_clutter(nc, aset, xa, IY0, xb, IY1, zf, "dorm", n=3, seed=12,
-                     clear=[(xa, -6.7, xa + 0.5, -1.7), (xb - 1.0, -1.0, xb, 1.0), (xa, 3.6, -11.6, 6.7),
+                     clear=[(SIDE_X - 0.8, IY0, SIDE_X + 0.8, IY0 + 1.2), (xa, -6.7, xa + 0.5, -1.7), (xb - 1.0, -1.0, xb, 1.0), (xa, 3.6, -11.6, 6.7),
                             (-9.2, 3.8, -7.2, 6.7), (xa, -0.8, xa + 0.6, 0.8), (xb - 0.6, -4.4, xb, -2.6)])
 
     # ================= duel practice room
@@ -2037,9 +2065,9 @@ def _dress_more(aset, mb, nc):
     P(aset, "SM_Int_Books", 3.6, -1.95, ZA + 0.68, 180.0)
     # ---- lounge: low bookcases under the front windows
     with lift(zf, mb, nc):
-        for x in (-6.5, -9.2, -11.9, -14.6):
+        for x in (-9.2, -11.9, -14.6):          # (-6.5: the side entrance)
             K.bookcase(mb, nc, x, IY0 + 0.16, 180.0, w=1.2, d=0.3, h=0.8, shelves=2, rng_seed=int(-x * 10) + 170)
-    for x in (-6.5, -11.9):
+    for x in (-9.2, -11.9):
         P(aset, "SM_Int_PottedPlant", x + 0.3, IY0 + 0.16, zf + 0.8, 0.0)
     # ---- library: reading sofa facing the bay
     P(aset, "SM_Int_Sofa", 0.0, -1.45, z3, 0.0)
@@ -2052,7 +2080,7 @@ def _dress_more(aset, mb, nc):
     # ---- attic: retired school furniture east of the chimney
     for k, x in enumerate((5.0, 7.7)):
         P(aset, "SM_Int_SchoolDesk", x, -1.5, ZA, 10.0 * k)
-        P(aset, "SM_Int_SchoolChair", x, -0.85, ZA, 180.0 - 15.0 * k)
+        P(aset, "SM_Int_SchoolChair", x, -0.85, ZA, -15.0 * k)
     P(aset, "SM_Int_Drawers", 8.6, -2.4, ZA, 0.0)
     # ---- servery: lamps over the serving line, tray cart
     for y in (-3.2, -0.6, 1.0):
@@ -2144,7 +2172,9 @@ def _dress_more(aset, mb, nc):
     K.poster(nc, aset, CX1 - 0.25, -1.9, CZ + 1.6, -90.0, 0.7, 0.95, "M_IntPoster3", text="TODAY'S SPECIAL",
              text_color=(0.55, 0.3, 0.02), text_size=0.06)
     DT.dress_room(aset, mb, nc, xi, CY0 + 0.25, CX1 - 0.25, CY1 - 0.25, CZ, CZ + CWH - 0.3, style="school", seed=60, ac=False,
-                  keep_clear=[(xi - 0.1, -6.0, xi + 0.1, 6.0), (CX1 - 0.4, 0.8, CX1, 3.0)])
+                  keep_clear=[(xi - 0.1, -6.0, xi + 0.1, 6.0), (CX1 - 0.4, 0.8, CX1, 3.0),
+                              # (the two doorways: _cafeteria sets their doors only after this)
+                              (CX0 + 3.5, CY0, CX0 + 5.5, CY0 + 0.3), (CX1 - 13.3, CY1 - 0.3, CX1 - 11.7, CY1)])
 
 
 # ------------------------------------------------------------------ attic (under the hip roof)
@@ -2258,7 +2288,7 @@ def attic(aset, mb, nc):
     for k in range(4):                                                    # festival lanterns on a line
         nc.sphere((-11.2 + k * 0.8, 0.0, zt - 0.25), 0.16, ("M_IntFabricRed", "M_IntFabricYellow")[k % 2], seg=8, rings=6)
     nc.beam((-11.7, 0.0, zt - 0.05), (-8.4, 0.0, zt - 0.05), 0.01, 0.01, K.BLACK)
-    DT.floor_clutter(nc, aset, -21.0, -4.6, -5.8, 4.6, z, "store", n=8, seed=4,
+    DT.floor_clutter(nc, aset, -21.0, -4.6, -5.8, 4.6, z, "store", n=8, seed=6,
                      clear=[(-21.0, -1.2, -17.0, 1.2), (-17.4, -3.2, -16.2, 2.2)])
     aset.text("STORAGE - LABEL YOUR BOXES!", K.wall_point(-7.0, 0.0, -90.0, 0.02, z + 1.9), -90.0, size=0.07,
               color=(0.97, 0.9, 0.7))
@@ -2519,7 +2549,7 @@ def _cafeteria_interior(aset, mb, inc, zt):
         inc.box((24.4, y, CZ + 2.55), (0.04, 1.3, 0.55), ("M_AcademyYellow", "M_IntChalkboard", "M_AcademyYellow")[k])
         for dy in (-0.55, 0.55):
             inc.box((24.4, y + dy, CZ + 3.1), (0.01, 0.01, 0.55), K.BLACK)
-        aset.text(txt, (24.36, y, CZ + 2.48), 90.0, size=0.1, color=(0.35, 0.18, 0.02) if k != 1 else (1, 1, 1))
+        aset.text(txt, (24.435, y, CZ + 2.48), 90.0, size=0.1, color=(0.35, 0.18, 0.02) if k != 1 else (1, 1, 1))
     for k, y in enumerate((-2.4, -0.4)):
         for j in range(6):
             inc.cylinder((24.35, y, CZ + 0.95 + j * 0.02), 0.12, 0.018, FRAME, seg=12)
@@ -2646,7 +2676,8 @@ def _sockets(aset):
     # beds along the facade
     for k, x in enumerate((-20.5, -17.0, -13.5, -10.0, -6.5, 6.5, 10.0, 13.5, 17.0, 20.5)):
         a = ("SM_FlowerBush_Yellow", "SM_FlowerBush_White", "SM_FlowerBush_Red")[k % 3]
-        aset.prop(a, (x, -8.0, 0.3), k * 40.0, 0.8)
+        # (one steps aside for the side entrance)
+        aset.prop(a, (-8.4 if x == SIDE_X else x, -8.0, 0.3), k * 40.0, 0.8)
     for cx in (-14.0, 14.0):
         aset.prop("SM_BroadTree_C", (cx, -24.0, 0.3), cx * 3)
         for k in range(5):
@@ -2661,7 +2692,7 @@ def _sockets(aset):
                  ("SM_BroadTree_B", (10.0, 24.0)), ("SM_PalmTree_B", (-8.0, 22.0)),
                  ("SM_BroadTree_C", (-26.0, 0.0))):
         aset.prop(a, (p[0], p[1], 0.0), (p[0] * 13) % 360)
-    for a, p in (("SM_Bush_A", (-23.5, -8.0)), ("SM_Bush_A", (23.0, -14.5)), ("SM_Bush_B", (-23.5, 4.0)),
+    for a, p in (("SM_Bush_A", (-23.5, -8.0)), ("SM_Bush_A", (23.0, -16.9)), ("SM_Bush_B", (-23.5, 4.0)),
                  ("SM_Bush_B", (-12.0, 9.5)), ("SM_Bush_A", (8.0, 9.0)), ("SM_FlowerBush_Blue", (-5.0, 9.0)),
                  ("SM_FlowerBush_Blue", (5.0, 9.0)), ("SM_Bush_B", (40.0, 0.0)), ("SM_Bush_A", (-40.0, -6.0))):
         aset.prop(a, (p[0], p[1], 0.0), (p[0] * 29) % 360)
