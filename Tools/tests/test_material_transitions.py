@@ -17,7 +17,9 @@ test_water_engine.py); nothing here has run in the engine.
     python -m unittest Tools.tests.test_material_transitions -v
 """
 
+import functools
 import hashlib
+import importlib.util
 import json
 import math
 import sys
@@ -31,6 +33,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "Tools"))
 sys.path.insert(0, str(REPO / "Tools" / "tests"))
 
+import derived  # noqa: E402
 from test_water_engine import _EDITOR_MODULES, load_editor_module  # noqa: E402
 
 LAYERS = ("Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt", "Paving")
@@ -46,10 +49,10 @@ ISLAND_MIN, ISLAND_SIZE = -153600.0, 307200.0
 def wavy(name):
     """A smooth, repeatable texture: every channel its own sine pattern, values in 0.1 .. 0.9."""
     seed = np.frombuffer(hashlib.sha256(name.encode()).digest()[:24], np.uint8).astype(np.float64) / 255.0
+    channels = [(3.0 + 9.0 * a, 2.0 + 11.0 * b, 6.283 * c) for a, b, c in zip(*seed[:12].reshape(3, 4).tolist())]
 
     def sample(u, v):
-        return tuple(0.5 + 0.4 * math.sin((3.0 + 9.0 * seed[c]) * u + (2.0 + 11.0 * seed[4 + c]) * v
-                                           + 6.283 * seed[8 + c]) for c in range(4))
+        return tuple([0.5 + 0.4 * math.sin(a * u + b * v + c) for a, b, c in channels])
     return sample
 
 
@@ -66,25 +69,42 @@ def splat_textures(**weights):
     return {"T_TerrainSplatA": constant(*a), "T_TerrainSplatB": constant(*b)}
 
 
+WAVY = {name: wavy(name) for name in TEXTURES}
+
+
+@functools.lru_cache(maxsize=None)
+def picture(name):
+    """The bytes of a shipped map. Only for the few that several tests read: the largest are 4096 x 4096 x 4."""
+    from PIL import Image
+    with Image.open(SeamTests.FOLDER / name) as img:
+        return np.asarray(img)
+
+
 class MaterialCase(unittest.TestCase):
+    """M_DA_Terrain and M_DA_Road, built once per class; every test starts from them as they were then."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.materials = load_editor_module("materials")
+        cls.importer = load_editor_module("importer")
+        cls.unreal = _EDITOR_MODULES["unreal"]
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        (Path(cls.tmp.name) / "SourceAssets" / "Data").mkdir(parents=True, exist_ok=True)
+        cls.kept = None
+
     def setUp(self):
-        self.materials = load_editor_module("materials")
-        self.importer = load_editor_module("importer")
-        self.unreal = _EDITOR_MODULES["unreal"]
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
         self.unreal.reset(self.tmp.name)
-        (Path(self.tmp.name) / "SourceAssets" / "Data").mkdir(parents=True, exist_ok=True)
-        for name in TEXTURES:
-            self.unreal.register_texture(name, self.importer.texture_kind(name))
-        self.terrain = self.materials.build_terrain()
-        self.road = self.materials.build_road()
+        if self.kept is None or not self.kept.restore():
+            for name in TEXTURES:
+                self.unreal.register_texture(name, self.importer.texture_kind(name))
+            cls = type(self)
+            cls.terrain, cls.road = self.materials.build_terrain(), self.materials.build_road()
+            cls.kept = self.unreal.Kept()
         self.assertEqual(self.unreal.LOG["warning"] + self.unreal.LOG["error"] + self.unreal.PROBLEMS, [])
-        self.textures = {name: wavy(name) for name in TEXTURES}
 
     def value(self, asset, prop, textures=None, **kw):
-        tex = dict(self.textures)
-        tex.update(textures or {})
+        tex = {**WAVY, **(textures or {})}
         return self.unreal.evaluate(asset, getattr(self.unreal.MaterialProperty, prop), textures=tex, **kw)
 
     def assertClose(self, a, b, places=9, msg=None):
@@ -407,15 +427,10 @@ class SeamTests(unittest.TestCase):
 
     FOLDER = REPO / "DuelAcademyIsland" / "SourceAssets" / "Textures"
 
-    def load(self, name):
-        from PIL import Image
-        with Image.open(self.FOLDER / name) as img:
-            return np.asarray(img).astype(np.float32) / 255.0
-
     def test_rivers_run_into_the_sea_without_a_dry_strip(self):
         # a strip of "land" across a mouth would draw surf and wet sand straight over the river
         water = json.loads((self.FOLDER.parent / "Data" / "water.json").read_text(encoding="utf-8"))
-        a = self.load("T_WaterShore.png")
+        a = picture("T_WaterShore.png")
         n = a.shape[0]
         lo, size = water["wave_mask"]["min"], water["wave_mask"]["max"][0] - water["wave_mask"]["min"][0]
         self.assertTrue(water["rivers"])
@@ -425,11 +440,28 @@ class SeamTests(unittest.TestCase):
             x, y = (np.interp(t, np.arange(len(p)), p[:, i]) for i in (0, 1))
             col = np.clip(((x - lo[0]) / size * n).astype(int), 0, n - 1)
             row = np.clip(((y - lo[1]) / size * n).astype(int), 0, n - 1)
-            self.assertGreater(float(a[row, col, 2].min()), 0.55, river["id"])
+            self.assertGreater(float(a[row, col, 2].min()) / 255.0, 0.55, river["id"])
 
     # maps of the whole island and single pictures: these do not repeat
     NOT_TILES = ("TerrainColor", "TerrainSplat", "WaterShore", "WaveMask", "IslandMap", "CardBack", "White",
                  "FlatNormal", "DefaultMask")
+
+    def line_steps(self, names):
+        """name -> textures.line_steps of the tile along both axes, kept between runs: decoding 250 million texels is most
+        of this file's time."""
+        import PIL
+        from PIL import Image
+        from dai import textures
+
+        def make():
+            steps = {}
+            for name in names:
+                with Image.open(self.FOLDER / name) as img:
+                    a = np.asarray(img)
+                steps[name] = [textures.line_steps(a, axis) for axis in (0, 1)]
+            return steps
+        return derived.kept("tile_steps", [Path(textures.__file__), Path(__file__), np.__version__, PIL.__version__, *names,
+                                           *(self.FOLDER / name for name in names)], make)
 
     def test_every_tile_meets_itself(self):
         # the step across the edge of a tile is no steeper than the steepest line inside it
@@ -437,38 +469,43 @@ class SeamTests(unittest.TestCase):
         names = sorted(p.name for p in self.FOLDER.glob("T_*.*") if p.suffix in (".png", ".jpg")
                        and not any(k in p.name for k in self.NOT_TILES))
         self.assertGreater(len(names), 60)
-        for name in names:
-            a = self.load(name)
+        for name, steps in self.line_steps(names).items():
             for axis in (0, 1):
-                self.assertLessEqual(textures.seam_ratio(a, axis), 1.0, f"{name}, axis {axis}")
+                self.assertLessEqual(textures.step_ratio(steps[axis]), 1.0, f"{name}, axis {axis}")
 
     @staticmethod
     def steepest(a):
-        return max(float(np.abs(np.diff(a, axis=0)).max()), float(np.abs(np.diff(a, axis=1)).max()))
+        """Largest step (0..1) between two neighbouring texels of a map of bytes."""
+        a, top = np.ascontiguousarray(a), 0
+        for r in range(0, len(a), 64):                                 # (a few rows at a time stay in the cache)
+            rows = a[r:r + 65]
+            for p, q in ((rows[1:], rows[:-1]), (rows[:, 1:], rows[:, :-1])):
+                top = max(top, int((np.maximum(p, q) - np.minimum(p, q)).max(initial=0)))
+        return top / 255.0
 
     def test_no_ground_layer_switches_on_within_a_texel(self):
         for name in ("T_TerrainSplatA.png", "T_TerrainSplatB.png"):
-            a = self.load(name)
+            a = picture(name)
             for ch in range(3 if name.endswith("B.png") else 4):
                 self.assertLess(self.steepest(a[..., ch]), 0.45, f"{name} channel {ch}")
 
     def test_the_waterline_is_a_ramp(self):
-        a = self.load("T_WaterShore.png")
+        a = picture("T_WaterShore.png")
         # (blue is a height: it runs through the waterline on every flat shore, with no step at 0.5)
-        near = (np.abs(a[..., 2] - 0.5) < 0.02).sum()
+        near = (np.abs(a[..., 2] / np.float32(255.0) - 0.5) < 0.02).sum()
         self.assertGreater(int(near), 2000, "cells close to the water's own height")
         self.assertLess(self.steepest(a[..., 3]), 0.45, "wet band")
 
     def test_the_ground_keeps_its_colour_with_distance(self):
         # the far-distance map holds the mean colour of the layer textures themselves
         info = json.loads((self.FOLDER.parent / "Data" / "terrain_layers.json").read_text(encoding="utf-8"))
-        colour = self.load("T_TerrainColor.png")
-        splat = {k: self.load(f"T_TerrainSplat{k}.png")[::2, ::2] for k in "AB"}
+        colour = picture("T_TerrainColor.png")
+        splat = {k: picture(f"T_TerrainSplat{k}.png")[::2, ::2] for k in "AB"}
         for layer, (tex, ch) in SPLAT.items():
-            full = splat[tex][..., ch] > 0.98
+            full = splat[tex][..., ch] > 0.98 * 255.0
             if full.sum() < 2000:
                 continue
-            got = np.median(colour[full], axis=0)
+            got = np.median(colour[full], axis=0) / 255.0
             for c in range(3):
                 self.assertAlmostEqual(float(got[c]), info[layer]["mean_srgb"][c], delta=0.03, msg=layer)
 
@@ -525,19 +562,10 @@ class ReliefMapTests(unittest.TestCase):
             self.assertTrue(0.3 < float(a.mean()) < 0.7, f"{layer}: relief is centred")
 
 
-try:
-    import bpy  # noqa: F401
-    import scipy  # noqa: F401
-    HAVE_PIPELINE = (REPO / "Tools" / ".cache" / "terrain_info.json").exists()
-except ImportError:
-    HAVE_PIPELINE = False
-
-
-try:
-    import bpy  # noqa: F401,F811
-    HAVE_BPY = True
-except ImportError:
-    HAVE_BPY = False
+# (looked for, not imported: that takes longer than all the classes above, which do not need it)
+HAVE_BPY = importlib.util.find_spec("bpy") is not None
+HAVE_PIPELINE = (HAVE_BPY and importlib.util.find_spec("scipy") is not None
+                 and (REPO / "Tools" / ".cache" / "terrain_info.json").exists())
 
 
 @unittest.skipUnless(HAVE_BPY, "needs Blender's bpy")
@@ -705,9 +733,11 @@ class RibbonRimTests(unittest.TestCase):
         # skirts (anything below a top vertex) are drawn as ground
         tops = np.array([q[:3] for run in lay.ribbons[p["id"]] for _s, row in run for q in row])
         skirt = 0
-        for i, v in enumerate(mb.verts):
-            near = tops[np.argmin(np.hypot(tops[:, 0] - v[0], tops[:, 1] - v[1]))]
-            if v[2] < near[2] - 0.5:
+        verts = np.array([tuple(v) for v in mb.verts])
+        near = np.concatenate([np.argmin((tops[:, 0] - v[:, :1]) ** 2 + (tops[:, 1] - v[:, 1:2]) ** 2, axis=1)
+                               for v in np.array_split(verts, len(verts) // 64 + 1)])
+        for i, v in enumerate(verts):
+            if v[2] < tops[near[i]][2] - 0.5:
                 self.assertEqual(mb.colors[i][0], 0.0)
                 skirt += 1
         self.assertGreater(skirt, 100)
@@ -717,10 +747,7 @@ class RibbonRimTests(unittest.TestCase):
         self.assertNotEqual(lay.mesh_signature(mb), sig)
 
     def test_the_ground_under_a_ribbon_is_road_bed_not_paving(self):
-        from PIL import Image
-        folder = REPO / "DuelAcademyIsland" / "SourceAssets" / "Textures"
-        with Image.open(folder / "T_TerrainSplatA.png") as img:
-            splat = np.asarray(img.convert("RGBA")).astype(np.float64) / 255.0
+        splat = picture("T_TerrainSplatA.png")
         from dai import config as C
         res = splat.shape[0]
         lay = self.lay
@@ -733,8 +760,8 @@ class RibbonRimTests(unittest.TestCase):
                 continue
             c = int((x + C.HALF) / C.WORLD_SIZE * res)
             r = int((C.HALF - y) / C.WORLD_SIZE * res)
-            dirt += splat[r, c, 2]
-            paving += splat[r, c, 3]
+            dirt += splat[r, c, 2] / 255.0
+            paving += splat[r, c, 3] / 255.0
             n += 1
         self.assertGreater(n, 20)
         self.assertGreater(dirt / n, 0.7)

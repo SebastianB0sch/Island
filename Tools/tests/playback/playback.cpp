@@ -7,14 +7,14 @@
 //   scene 5: the stairs up at a jog and down at a sprint
 // Scenes 3 to 5 move the way the game does: gameplay.inl holds the pawns' own speeds, settings and functions, cut out
 // of the sources by gameplay.py; the movement component they drive is a stand-in (engine.h).
-//   playback <takes.txt> [<out.txt> [fps [scene [body scale]]]]     prints the measurements; out: the shown poses
+//   playback <takes.bin> [<out.txt> [fps [scene [body scale]]]]     prints the measurements; out: the shown poses
 #include "../../../DuelAcademyIsland/Source/DuelAcademyIsland/Private/DAAvatarAnimInstance.cpp"
 #include "../../../DuelAcademyIsland/Source/DuelAcademyIsland/Private/DAAvatarComponent.cpp"
 #include "gameplay.inl"
 #include <cstring>
 #include <fstream>
+#include <sstream>
 
-static FTransform Read(std::istream& f) { FTransform t; f >> t.R.X >> t.R.Y >> t.R.Z >> t.R.W >> t.T.X >> t.T.Y >> t.T.Z; return t; }
 static double Deg(const FQuat& a, const FQuat& b) { return (a.Inverse() * b).GetAngle() * 57.29577951; }
 static int Bad = 0;
 static void Check(const char* what, double v, double limit) { const bool ok = std::isfinite(v) && v <= limit; if (!ok) ++Bad; printf("  %-4s %-62s %8.2f  (limit %g)\n", ok ? "ok" : "BAD", what, v, limit); }
@@ -31,14 +31,18 @@ static const std::vector<FLeg> Steps = {{0, -1, 0, "standing"}, {1, 1, 0, "upsta
 struct FLegStats { double Slide = 0, Dist = 0, Time = 0, Astray = 0, Pure = 0; int Contacts = 0; };
 
 int main(int argc, char** argv) {
-  std::ifstream f(argv[1]);
+  std::ifstream f(argv[1], std::ios::binary);      // (written by takes.py, which describes the format)
   const double Fps = argc > 3 ? std::atof(argv[3]) : 60.0, Dt = 1 / Fps;
-  USkeletalMesh Mesh; int n; f >> n;
-  for (int i = 0; i < n; ++i) { std::string nm; int p; f >> nm >> p; Mesh.Ref.Names.push_back(nm); Mesh.Ref.Parents.push_back(p); Mesh.Ref.Ref.Add(Read(f)); }
+  USkeletalMesh Mesh; int n = 0; f >> n;
+  for (int i = 0; i < n; ++i) { std::string nm; int p; f >> nm >> p; Mesh.Ref.Names.push_back(nm); Mesh.Ref.Parents.push_back(p); }
   Mesh.Morphs = {"Blink", "A", "I", "U", "E", "O"};
   Assets()["SK_Anime_StudentM1"] = &Mesh;
-  std::string take; double tf; int frames;
-  while (f >> take >> tf >> frames) { auto* S = new UAnimSequence; S->Fps = tf; S->F.assign(frames, {}); for (auto& fr : S->F) for (int i = 0; i < n; ++i) fr.push_back(Read(f)); Assets()["A_Anime_VroidC_" + take] = S; }
+  std::vector<UAnimSequence*> Takes; size_t Poses = 1; std::string Line; std::getline(f, Line);
+  while (std::getline(f, Line) && !Line.empty()) { std::istringstream l(Line); std::string take; auto* S = new UAnimSequence; l >> take >> S->Fps >> S->Frames; S->Bones = n; Poses += S->Frames; Assets()["A_Anime_VroidC_" + take] = S; Takes.push_back(S); }
+  std::vector<FPackedTransform> Stored(Poses * n);
+  if (n < 1 || !f.read((char*)Stored.data(), Stored.size() * sizeof(Stored[0]))) { printf("cannot read %s\n", argv[1]); return 1; }
+  for (int i = 0; i < n; ++i) Mesh.Ref.Ref.Add(Stored[i].Get());
+  size_t At = n; for (UAnimSequence* S : Takes) { S->F = &Stored[At]; At += (size_t)S->Frames * n; }
   MakeAnimInstance = [] { return (UAnimInstance*)new UDAAvatarAnimInstance; };
 
   UWorld World; ADAStudentCharacter Student; ADAStudentNPC Stroller; Student.Setup(); Stroller.Setup();
@@ -148,7 +152,7 @@ int main(int argc, char** argv) {
     std::vector<FVector> Q0(Body.size()); if (Q1.empty()) { Q1 = Q0; Was1 = Owner.Where; }
     if (k > 30) for (size_t b = 0; b < Body.size(); ++b) { FVector J = (P[b] - P1[b]) - (P1[b] - P2[b]); if (Course) { FVector Rigid = Owner.Where.TransformPosition(Was1.InverseTransformPosition(P1[b])) - P1[b]; Rigid.Z = 0; J = J - (Rigid - Q1[b]); Q0[b] = Rigid; } if (k - Event < 3) J.Z = 0; if (k - Landed < 3 && b >= 11) continue; const double Jerk = J.Size() / Dt; if (Jerk > SnapMax) { SnapMax = Jerk; SnapT = t; SnapB = Mesh.Ref.Names[Body[b]]; } }
     P2 = P1; P1 = P; Q1 = Q0; Was1 = Owner.Where; if (k == 0) P2 = P1;
-    for (int s = 0; s < 2; ++s) { const char* Nm[3] = {s ? "thigh_r" : "thigh_l", s ? "calf_r" : "calf_l", s ? "foot_r" : "foot_l"}; FVector q[3]; for (int j = 0; j < 3; ++j) q[j] = Skel->CS[Mesh.Ref.FindBoneIndex(Nm[j])].T; Knee = std::max(Knee, (double)BendAngle(q[0], q[1], q[2])); }
+    for (int s = 0; s < 2; ++s) { FVector q[3]; for (int j = 0; j < 3; ++j) q[j] = Skel->CS[Body[11 + s * 3 + j]].T; Knee = std::max(Knee, (double)BendAngle(q[0], q[1], q[2])); }
   }
   const double Slow = std::max(1.0, 60 * Dt);      // (more happens within a longer frame)
   printf("scene %d at %g fps, body scale %g\n", Scene, Fps, Size);

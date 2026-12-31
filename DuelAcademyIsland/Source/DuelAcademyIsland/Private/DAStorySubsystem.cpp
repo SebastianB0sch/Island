@@ -1209,9 +1209,9 @@ void UDAStorySubsystem::LoadDayFlowData()
 		DormWakeRooms.Add(Key, Room);
 	};
 	DormWakeRooms.Reset();
-	AddRoom(TEXT("slifer"), TEXT("slifer_player_room_wake"), TEXT("slifer_player_room"), TEXT("Slifer Red Dorm - your room"), FVector(330000.f, 300000.f, -29900.f));
-	AddRoom(TEXT("ra"), TEXT("ra_player_room_wake"), TEXT("ra_player_room"), TEXT("Ra Yellow Dorm - your room"), FVector(360000.f, 299975.f, -29900.f));
-	AddRoom(TEXT("obelisk"), TEXT("obelisk_player_room_wake"), TEXT("obelisk_player_room"), TEXT("Obelisk Blue Dorm - your room"), FVector(390000.f, 319950.f, -29900.f));
+	AddRoom(TEXT("slifer"), TEXT("slifer_player_room_wake"), TEXT("slifer_player_room"), TEXT("Slifer Red Dorm - your room"), FVector(330000.f, 300000.f, -29995.5f));
+	AddRoom(TEXT("ra"), TEXT("ra_player_room_wake"), TEXT("ra_player_room"), TEXT("Ra Yellow Dorm - your room"), FVector(360000.f, 299975.f, -29995.5f));
+	AddRoom(TEXT("obelisk"), TEXT("obelisk_player_room_wake"), TEXT("obelisk_player_room"), TEXT("Obelisk Blue Dorm - your room"), FVector(390000.f, 319950.f, -29995.5f));
 
 	TSharedPtr<FJsonObject> Root;
 	FString Error;

@@ -156,7 +156,7 @@ class Layout:
 
     # ------------------------------------------------------------------ helpers
     def ground(self, x, y):
-        return float(self.hf(x, y))
+        return self.hf.at(x, y)
 
     def add_instance(self, asset, x, y, z, yaw, scale, rot=None):
         """rot: optional 3x3 rotation (Blender frame) of an instance bedded into a slope; the item then carries
@@ -413,12 +413,19 @@ class Layout:
                 if asset not in P.REGISTRY:
                     self.log(f"   !! {key}: unknown prop {asset}")
                     continue
+                if asset in self.TREES and self.on_road(p[0], p[1]):
+                    self.log(f"  {key}: {asset} left out, it would stand on the road")
+                    continue
                 if asset in P.FLOATING_PROPS:
                     self.floating.append(dict(mesh=asset, folder="Props", loc=ue_loc(p), yaw=ue_yaw(yaw),
                                               scale=pr.get("scale", 1.0), amplitude=8.0, period=4.0 + self.rng.random() * 2,
                                               sway=2.0))
                 else:
-                    self.add_instance(asset, p[0], p[1], p[2], yaw, pr.get("scale", 1.0))
+                    rot = None
+                    if pr.get("lean"):
+                        cy, sy, cl, sl = (f(math.radians(v)) for v in (yaw, pr["lean"]) for f in (math.cos, math.sin))
+                        rot = ((cy, -sy * cl, sy * sl), (sy, cy * cl, -cy * sl), (0.0, sl, cl))      # raised, then turned
+                    self.add_instance(asset, p[0], p[1], p[2], yaw, pr.get("scale", 1.0), rot)
                 if asset in P.PROP_LIGHTS:
                     L = P.PROP_LIGHTS[asset]
                     sc = pr.get("scale", 1.0)
@@ -509,6 +516,18 @@ class Layout:
                 return key
         return None
 
+    def on_road(self, x, y, margin=0.0, but=None):
+        """Is (x, y) on, or within `margin` m of, the surface of a road (other than `but`)?"""
+        for p in self.meta["paths"]:
+            if p["id"] == but:
+                continue
+            q = np.asarray(p["samples"], np.float64)[:, :2]
+            a, d = q[:-1], np.diff(q, axis=0)
+            t = np.clip(((x - a[:, 0]) * d[:, 0] + (y - a[:, 1]) * d[:, 1]) / np.maximum((d * d).sum(1), 1e-9), 0.0, 1.0)
+            if np.hypot(a[:, 0] + t * d[:, 0] - x, a[:, 1] + t * d[:, 1] - y).min() < p["width"] / 2.0 + margin:
+                return True
+        return False
+
     def place_path_dressing(self, export=True):
         from .geo import MeshBuilder
         lamps = 0
@@ -547,7 +566,11 @@ class Layout:
             bx, by, _ = samples[min(4, len(samples) - 1)]
             d = math.hypot(bx - sx, by - sy) or 1.0
             nx, ny = -(by - sy) / d, (bx - sx) / d
-            px, py = sx + nx * (hw + 2.0) + (bx - sx) / d * 3.0, sy + ny * (hw + 2.0) + (by - sy) / d * 3.0
+            for ahead, side in ((a, s) for a in (3.0, 6.0, 9.0, 12.0) for s in (1, -1)):
+                px = sx + nx * (hw + 2.0) * side + (bx - sx) / d * ahead
+                py = sy + ny * (hw + 2.0) * side + (by - sy) / d * ahead
+                if not self.on_road(px, py, 0.5):       # (not in the middle of the road this one leaves)
+                    break
             if self.in_any_pad(px, py, 0.0) is None and p["id"] not in ("breakwater",):
                 z = self.ground(px, py)
                 yaw = math.degrees(math.atan2(by - sy, bx - sx)) - 90.0
@@ -979,8 +1002,9 @@ class Layout:
                     last_sound = rv.arc[i]
                 if rv.arc[i] - last_fire > 110.0 and not on_bridge:
                     side = rng.choice((-1, 1))
-                    self.emitters.append(dict(kind="fireflies", scale=1.6, rate=1.0,
-                                              loc=ue_loc((x + nx * (half + 2.5) * side, y + ny * (half + 2.5) * side, z + 1.2))))
+                    px, py = x + nx * (half + 2.5) * side, y + ny * (half + 2.5) * side
+                    self.emitters.append(dict(kind="fireflies", scale=1.6, rate=1.0,       # (a bank may be high)
+                                              loc=ue_loc((px, py, max(z, self.ground(px, py)) + 1.2))))
                     last_fire = rv.arc[i]
                 if pond and rng.random() < 0.9:                    # lily pads on still water
                     lilies = lilies or MeshBuilder("Waterside_Lilies_NoCol")
@@ -1106,7 +1130,8 @@ class Layout:
         birds(sx, sy, 30.0, 150.0, 40.0, 12, "gull")
         birds(C.LAKE_CENTER[0], C.LAKE_CENTER[1], C.LAKE_LEVEL + 10.0, 160.0, 26.0, 9, "songbird")
         fx, fy = C.LOCATIONS["forest"]["pos"]
-        birds(fx, fy, self.ground(fx, fy) + 22.0, 210.0, 24.0, 12, "songbird")
+        fx, fy = fx - 40.0, fy - 200.0       # over its level half: the slope of the volcano rises into a flock further up
+        birds(fx, fy, self.ground(fx, fy) + 24.0, 150.0, 24.0, 12, "songbird")
         px, py = C.LOCATIONS["plaza"]["pos"]
         birds(px, py, self.info["pads"]["plaza"] + 14.0, 90.0, 18.0, 7, "songbird")
         # fireflies on the lake shore
@@ -1195,11 +1220,19 @@ class Layout:
             return x[o], y[o]
 
         def free(x, y, radius):
-            ok = np.ones(x.shape, bool)
-            for (cx, cy, r) in clear:
-                m = (np.abs(x - cx) < r + radius) & (np.abs(y - cy) < r + radius)
-                if m.any():
-                    ok[m] &= np.hypot(x[m] - cx, y[m] - cy) > (r + radius)
+            # by x, so that each of the thousands of clearings only looks at the strip of candidates it can reach
+            order = np.argsort(x)
+            sx, sy, good = x[order], y[order], np.ones(x.shape, bool)
+            reach = clear[:, 2] + radius
+            first = np.searchsorted(sx, clear[:, 0] - reach - 1e-6)
+            last = np.searchsorted(sx, clear[:, 0] + reach + 1e-6, side="right")
+            for (cx, cy, _r), rr, i, j in zip(clear, reach, first.tolist(), last.tolist()):
+                px, py = sx[i:j], sy[i:j]
+                m = np.flatnonzero((np.abs(px - cx) < rr) & (np.abs(py - cy) < rr))
+                if m.size:
+                    good[i + m] &= np.hypot(px[m] - cx, py[m] - cy) > rr
+            ok = np.empty(x.shape, bool)
+            ok[order] = good
             return ok
 
         def dry(x, y, r):
@@ -1539,34 +1572,69 @@ class Layout:
         self.log(f"  scatter: {total} instances " + ", ".join(f"{k.replace('SM_', '')}={v}" for k, v in sorted(counts.items())))
         self.log("  scatter: skipped (no room, a step, buried or against a building) "
                  + ", ".join(f"{k.replace('SM_', '')}={v}" for k, v in sorted(skipped.items()) if v))
-        self.drop_indoor_scatter()
+        self.drop_misplaced_scatter()
 
-    def drop_indoor_scatter(self):
-        """Remove scattered plants and stones that came up under a roof (a pier shed, a veranda, a pavilion
-        over a lawn): the occupancy mask keeps scatter off the pads, not out of every building volume."""
+    LAWN = ("M_Terrain", "M_Soil", "M_PlazaLawn")      # what a plant may grow out of
+
+    def drop_misplaced_scatter(self):
+        """Remove scattered plants and stones that came up under a roof (a pier shed, a veranda, a pavilion over a lawn),
+        and plants that nobody sees or that grow where none can: walled in below a house or a rock, under a bank of the
+        terrain, through a stair, a jetty or a pavement, twice in one place. The occupancy mask keeps scatter off the
+        pads, not out of every building volume. (Afterwards, so that one plant less does not re-deal all the others.)"""
         from mathutils import Vector
-        doomed = set()
-        for n, (asset, p, _yaw, _scale) in enumerate(self.inst_raw):
+        from . import placement
+        up, roads = Vector((0, 0, 1)), [placement.mesh_space([mb], name=mb.name) for mb in self.road_mbs]
+        why, taken = {}, {}
+        for n, (asset, p, _yaw, scale) in enumerate(self.inst_raw):
             if asset in P.FLOATING_PROPS:
                 continue
             q = Vector(p)
+            plant = asset in self.LEAN and asset not in self.BOULDERS and asset != "SM_Pebbles_A"
+            if plant:
+                top = q + up * 0.75 * self.footprint(asset).h * scale
+                if self.ground(p[0], p[1]) > top.z:
+                    why[n] = "bank"
+                    continue
+                cell = (asset, round(p[0] / 0.1), round(p[1] / 0.1))
+                if taken.setdefault(cell, n) != n:
+                    why[n] = "twice"
+                    continue
             for sp in self.spaces:
-                if sp.near(q, 0.8) and sp.ray(q + Vector((0, 0, 0.6)), Vector((0, 0, 1)), 2.0):
-                    doomed.add(n)
+                if not sp.near(q, 0.8):
+                    continue
+                if sp.ray(q + up * 0.6, up, 2.0):
+                    why[n] = "roof"
+                elif plant:
+                    over = sp.ray(top, up, 30.0)
+                    under = sp.ray(q + up * 0.6, -up, 0.6 + max(p[2] - self.ground(p[0], p[1]), 0.0))
+                    if over and over[1].z > 0.0:          # (the inside of a face that looks up: within something closed)
+                        why[n] = "house"
+                    elif under and under[2] not in self.LAWN:
+                        why[n] = "floor"
+                if n in why:
                     break
-        if not doomed:
+            if plant and n not in why and any(sp.ray(q + up * 0.6, -up, 0.6) for sp in roads):
+                why[n] = "floor"
+        if not why:
             return
         gone = {}
-        for n in doomed:
+        for n in why:
             asset, p, yaw, scale = self.inst_raw[n]
-            gone.setdefault(asset, []).append([round(p[0] * 100, 1), round(p[1] * 100 * Y_SIGN, 1), round(p[2] * 100, 1)])
+            gone.setdefault(asset, []).append((round(p[0] * 100, 1), round(p[1] * 100 * Y_SIGN, 1), round(p[2] * 100, 1)))
         for asset, locs in gone.items():
-            keep = [it for it in self.instances[asset] if it[:3] not in locs]
-            self.instances[asset] = keep
-        dead = {(self.inst_raw[n][0], self.inst_raw[n][1]) for n in doomed}
-        self.inst_raw = [it for n, it in enumerate(self.inst_raw) if n not in doomed]
+            locs = {at: locs.count(at) for at in locs}
+            keep = []
+            for it in reversed(self.instances[asset]):
+                if locs.get(tuple(it[:3]), 0):
+                    locs[tuple(it[:3])] -= 1
+                else:
+                    keep.append(it)
+            self.instances[asset] = keep[::-1]
+        dead = {(self.inst_raw[n][0], self.inst_raw[n][1]) for n in why}
+        self.inst_raw = [it for n, it in enumerate(self.inst_raw) if n not in why]
         self.inst_all = [it for it in self.inst_all if it[4] is not None or (it[0], it[1]) not in dead]
-        self.log(f"  scatter: {len(doomed)} instances under a roof removed")
+        kinds = list(why.values())
+        self.log(f"  scatter: {len(why)} instances removed: " + ", ".join(f"{k} {kinds.count(k)}" for k in sorted(set(kinds))))
 
     # ------------------------------------------------------------------ terrain + water actors
     def place_world(self):
@@ -1810,6 +1878,7 @@ class Layout:
             "SM_Bush_B": [12000, 20000], "SM_FlowerBush_Red": [8000, 14000], "SM_FlowerBush_Yellow": [8000, 14000],
             "SM_FlowerBush_Blue": [8000, 14000], "SM_FlowerBush_White": [8000, 14000],
             "SM_Pebbles_A": [4000, 7000], "SM_Stump_A": [9000, 15000],
+            "SM_LampPost": [30000, 40000],           # (translucent glass: no Nanite, which would thin them out by itself)
         }
         nocol = {"SM_GrassClump_A", "SM_Fern_A", "SM_FlowerBush_Red", "SM_FlowerBush_Yellow", "SM_FlowerBush_Blue",
                  "SM_FlowerBush_White", "SM_Bush_A", "SM_Bush_B", "SM_Pebbles_A"}
@@ -1864,7 +1933,7 @@ class Layout:
                 blend.delete([o])
             return cache[name]
 
-        objs, tris = terrain_mesh.export_rivers(self.meta, inst, outline)
+        objs, tris = terrain_mesh.export_rivers(self.meta, self.hf, inst, outline)
         wet = terrain_mesh.wet_solids(self.meta, inst, outline, terrain.load_water())
         jsonio.write_json(os.path.join(C.OUT_DATA, "wet_stones.json"),
                           {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]

@@ -60,7 +60,7 @@ def main() -> int:
     }
     scenes["full.E20_c"] = {
         "id": "full.E20_c", "event_id": "E20", "title": "A Shadow Game - Gym",
-        "location": "gym", "anchor": "gym_duel_field", "camera_anchor": "gym_assembly_camera",
+        "location": "gym", "anchor": "gym_practice_field_a", "camera_anchor": "gym_assembly_camera",
         "cast": ["player", "shadow_duelist"], "required_anchors": ["gym_assembly_camera"],
         "commands": [
             {"type": "camera", "anchor": "gym_assembly_camera", "transition": "cut", "duration": 0.0},

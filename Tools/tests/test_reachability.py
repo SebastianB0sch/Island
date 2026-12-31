@@ -1,23 +1,32 @@
 """Tests for the walk-in reachability audit's pure parts (Tools/world/navgrid.py, check_reachability.py).
 
-Synthetic triangle scenes only - the full world check (minutes, needs the exported meshes) is not run here.
-Needs numpy (the audit's only dependency).
+Synthetic triangle scenes only - the full world check (it needs the exported meshes) is not run here.
+Needs numpy (the audit's only dependency).  With a C++ compiler the scenes run on navgrid.cpp, and NativeTests holds
+that to the bits of the numpy version; without one they run on numpy.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import struct
 import sys
 import tempfile
+import types
 import unittest
+import unittest.mock
+import zlib
 from pathlib import Path
 
 import numpy as np
 
 WORLD = Path(__file__).resolve().parents[1] / "world"
-sys.path.insert(0, str(WORLD))
+sys.path[:0] = [str(WORLD), str(Path(__file__).resolve().parent)]
 
 import check_reachability as CR  # noqa: E402
+import cxx  # noqa: E402
+import fbx_lite  # noqa: E402
+import native  # noqa: E402
 import navgrid as NG  # noqa: E402
 
 
@@ -105,6 +114,274 @@ class NavgridTests(unittest.TestCase):
             self.assertFalse(reach(field(tris), (1.0, 2.0, 0.0), (5.0, 2.0, 0.0)), t)
 
 
+def heights(rng, w, d, cell, rise):
+    """Bumpy ground of w x d metres: two triangles per cell."""
+    nx, ny = int(w / cell), int(d / cell)
+    z = rng.uniform(0.0, rise, (ny + 1, nx + 1))
+    p = np.stack([*np.meshgrid(np.arange(nx + 1) * cell, np.arange(ny + 1) * cell), z], -1)
+    a, b, c, e = p[:-1, :-1], p[:-1, 1:], p[1:, 1:], p[1:, :-1]
+    return np.concatenate([np.stack([a, b, c], 2).reshape(-1, 3, 3), np.stack([a, c, e], 2).reshape(-1, 3, 3)])
+
+
+def clutter(rng, n, w, d, steps):
+    """n boxes, some of them turned, whose heights are whole numbers of `steps`: treads, tables, ceilings, slots."""
+    out = []
+    for _ in range(n):
+        x, y, z = rng.uniform(0, w), rng.uniform(0, d), rng.integers(0, 24) * steps
+        sx, sy, sz = rng.uniform(0.02, 2.5), rng.uniform(0.02, 2.5), rng.integers(1, 12) * steps
+        b = np.asarray(box(-sx, -sy, 0.0, sx, sy, sz), np.float64)
+        out.append(CR.rot_z(b, rng.choice([0.0, 90.0, rng.uniform(0, 360)])) + [x, y, z])
+    return np.concatenate(out)
+
+
+@cxx.needs_compiler("navgrid.cpp against navgrid.py")
+class NativeTests(unittest.TestCase):
+    """navgrid.cpp returns what the numpy version does, bit for bit."""
+
+    ARRAYS = ("scol", "sbot", "stop", "skey", "fcol", "fz", "fceil", "fsrc", "fkey", "fi", "fj", "nb", "edge", "stand")
+
+    @classmethod
+    def setUpClass(cls):
+        if os.environ.get("DAI_NATIVE") == "off":
+            raise unittest.SkipTest("DAI_NATIVE=off")
+        if native.load() is None:
+            raise AssertionError("navgrid.cpp does not build")
+
+    def same(self, a, b, what=""):
+        a, b = np.asarray(a), np.asarray(b)
+        self.assertEqual((a.dtype, a.shape), (b.dtype, b.shape), what)
+        self.assertEqual(a.tobytes(), b.tobytes(), what)
+
+    def compare(self, tris, size, cs=0.1, seed=0, origin=(0.0, 0.0, -1.0), rounds=6):
+        rng = np.random.default_rng(seed)
+        tris = np.asarray(tris, np.float64)
+        src = rng.integers(0, 3, len(tris)).astype(np.int8)
+        o, agent = np.asarray(origin), NG.Agent()
+        shape = tuple(int(np.ceil(s / cs)) for s in size[:2])
+        a = NG.Field(NG.rasterize(tris - o, src, shape, cs, agent.slope), shape, cs, agent)
+        b = NG.build_field(tris, src, o, np.asarray(size), cs, agent)
+        self.assertIsInstance(b, NG.NativeField)
+        self.assertGreater(a.n, 0)
+        self.assertEqual(a.n, b.n)
+        for name in self.ARRAYS:
+            self.same(getattr(a, name), getattr(b, name), name)
+        self.same(a.neighbours(1.0), b.neighbours(1.0), "neighbours")
+        loose = a.stand_mask(0.2)
+        for radius, mask in ((0.2, loose), (0.36, a.stand_mask(0.36)), (0.45, a.stand_mask(0.45))):
+            self.same(mask, b.stand_mask(radius), radius)
+        self.same(a.roofed(), b.roofed())
+        self.same(a.roofed(2.5, 1), b.roofed(2.5, 1))
+        some = np.sort(rng.integers(0, a.n, 50))
+        for x, y in zip(a.take(some), b.take(some)):
+            self.same(x, y, "take")
+        self.same(a.links(some), b.links(some), "links")
+
+        masks = [a.stand, a.stand & (a.fsrc == 1), rng.random(a.n) < 0.7, np.zeros(a.n, bool)]
+        for mask in masks:
+            for x, y in zip(a.sheets(mask), b.sheets(mask)):
+                self.same(x, y, "sheets")
+            self.assertEqual(a.largest(mask), b.largest(mask))
+            self.assertEqual(a.path_stats(mask), b.path_stats(mask))
+        self.same(a.components(masks[2])[0], b.components(masks[2])[0], "components")
+
+        for k in range(rounds):
+            seeds = rng.integers(0, a.n, 1 + k)
+            for stand in (None, loose, rng.random(a.n) < 0.8):
+                self.same(a.flood(seeds, stand), b.flood(seeds, stand), "flood")
+            before = a.stand & (rng.random(a.n) < 0.2)
+            self.same(a.flood(seeds, seen=before.copy()), b.flood(seeds, seen=before.copy()), "flood on")
+            goals = rng.integers(-1, a.n, 3)
+            self.same(a.reaches(seeds[0], goals, loose), b.reaches(seeds[0], goals, loose), "reaches")
+            x, y, z = (float(v) for v in rng.uniform(0, size))
+            for stand in (None, loose):
+                self.assertEqual(a.snap(x, y, z, 1.0, 1.5, stand=stand), b.snap(x, y, z, 1.0, 1.5, stand=stand))
+            self.assertEqual(a.snap(x, y, z, 0.4, 9.0, standable=False), b.snap(x, y, z, 0.4, 9.0, standable=False))
+            self.same(a.window(x, y, z, 1.3, 2.0), b.window(x, y, z, 1.3, 2.0), "window")
+
+        start = a.flood([a.largest(a.stand)] if a.stand.any() else [])
+        sheets = 0
+        for step in (None, 1.0):
+            sa, sb = start.copy(), start.copy()
+            ra, rb = a.relaxed(sa, loose, step), b.relaxed(sb, loose, step)
+            self.same(sa, sb, "relaxed")
+            self.same(ra.count, rb.count, "sheet sizes")
+            self.same(ra.first, rb.first, "sheet starts")
+            self.same(ra.depth.astype(np.int64), rb.depth, "sheet depths")
+            sheets += len(ra.first)
+            for k in range(min(len(ra.first), 40)):
+                self.same(ra.route(ra.first[k]), rb.route(rb.first[k]), "route")
+        return a, sheets
+
+    def test_rooms(self):
+        floor = quad(0, 0, 6, 4, 0.0)
+        for gap in (0.0, 0.7, 1.0):
+            self.compare(floor + wall_with_gap(gap) + box(1, 1, 0, 1.4, 1.4, 0.4), (6.0, 4.0, 5.0))
+
+    def test_clutter(self):
+        # 15 cm steps make chains of treads and links that only go one way; 2 cm ones sit on the merge gap itself
+        found = 0
+        for seed, steps in enumerate((0.15, 0.02, 0.23, 0.01)):
+            rng = np.random.default_rng(seed)
+            tris = np.concatenate([quad(0, 0, 9, 8, 0.0), clutter(rng, 60, 9, 8, steps)])
+            found += self.compare(tris, (9.0, 8.0, 9.0), seed=seed)[1]
+        self.assertGreater(found, 0)                         # sheets that only a relaxed envelope gets to
+
+    def test_gaps_at_the_merge_limit(self):
+        # Sheets stacked at the merge gap itself.  numpy adds 8192 m per occupied column before it compares, so in a
+        # grid this large the rounding of that sum (to 60 nm) decides whether 1342177 or 1342178 / 2^26 = 0.02 m, short
+        # by 4 nm or over by 11, is a gap.  Only near the bottom does float32 hold heights that fine.
+        rng = np.random.default_rng(9)
+        tris = list(quad(0, 0, 22, 20, -1.0))
+        for x in range(22):
+            for y in range(20):
+                steps = rng.choice([1342177, 1342178, 1600000], 10, p=[0.45, 0.45, 0.1])
+                for h in np.cumsum(steps) / 2.0 ** 26 - 1.0:
+                    tris += quad(x, y, x + 1, y + 1, h)
+        self.compare(tris, (22.0, 20.0, 4.0), rounds=1)
+
+    def test_fine_grid(self):
+        # the disc of the capsule spans hundreds of columns here, and the triangles stick out of the box on all sides
+        rng = np.random.default_rng(5)
+        tris = np.concatenate([heights(rng, 6, 6, 1.0, 0.5), clutter(rng, 25, 6, 6, 0.15)])
+        self.compare(tris, (1.6, 1.3, 6.0), 0.025, origin=(1.7, 1.9, 0.1))
+
+    def test_open_ground(self):
+        # large enough for threads, for smooth tiles and for flooding by sets instead of floor by floor
+        rng = np.random.default_rng(6)
+        tris = np.concatenate([heights(rng, 36, 33, 3.0, 0.6), clutter(rng, 40, 36, 33, 0.15)])
+        a, _ = self.compare(tris, (36.0, 33.0, 9.0), rounds=2)
+        self.assertGreater(a.nx * a.ny, 100000)
+        self.assertGreater(NG.build_field(tris, np.zeros(len(tris), np.int8), np.array([0, 0, -1.0]),
+                                          np.array([36.0, 33.0, 9.0])).smooth_share(), 0.2)
+
+    def test_degenerate_input(self):
+        flat = [[(1, 1, 0), (2, 1, 0), (3, 1, 0)], [(1, 1, 1), (1, 1, 1), (1, 1, 1)]]
+        self.compare(quad(0, 0, 3, 3, 0.0) + flat, (3.0, 3.0, 3.0))
+        none = NG.build_field(np.zeros((0, 3, 3)), np.zeros(0, np.int8), np.zeros(3), np.array([2.0, 2.0, 2.0]))
+        self.assertEqual((none.n, none.snap(1, 1, 0), none.largest(none.stand), len(none.fz)), (0, -1, -1, 0))
+        with self.assertRaises(ValueError):
+            field(quad(0, 0, 3, 3, 4200.0))
+
+    def test_triangles_of_a_region(self):
+        rng = np.random.default_rng(7)
+        mesh, hull = clutter(rng, 30, 20, 20, 0.15), np.asarray(box(-1, -2, 0, 1, 2, 2.6), np.float64)
+        items = np.column_stack([rng.uniform(-500, 2500, (40, 3)), rng.uniform(-180, 180, 40), rng.uniform(0.5, 2, 40)])
+        lo, hi = np.array([2.0, 3.0, -1.0]), np.array([14.0, 12.0, 9.0])
+        soups = [NG.Soup(lo, hi), NG.soup(lo, hi)]
+        for s in soups:
+            for k, (name, yaw) in enumerate((("a", 0.0), ("a", 33.0), ("far", 0.0), ("b", -90.0), ("a", 5.0))):
+                x = {"far": 900.0, "b": 0.0}.get(name, k)
+                s.add(mesh, yaw, np.array([x, 20.0 if name == "b" else 1.0, 0.5]), k % 3, name)
+            s.add_props(hull, items, 2, "box")
+            s.finish()
+        a, b = soups
+        self.assertIsInstance(b, NG.NativeSoup)
+        self.assertEqual((a.names, a.names), (b.names, ["a", "b", "a", "box"]))
+        for name in ("tris", "cls", "ids"):
+            self.same(getattr(a, name), getattr(b, name), name)
+        for _ in range(20):
+            p, q = np.sort(rng.uniform(-1, 16, (2, 3)), axis=0)
+            self.same(a.select(p, q), b.select(p, q), "select")
+        for yaw in (0.0, 33.0):
+            t = CR.rot_z(mesh, yaw) + [1.0, 2.0, 3.0]
+            lo, hi = NG.placed_bounds(mesh, yaw, np.array([1.0, 2.0, 3.0]))
+            self.same(np.array([lo, hi]), np.array([t.min((0, 1)), t.max((0, 1))]), "bounds")
+        for _ in range(30):
+            o, d = rng.uniform(0, 14, 3), rng.normal(size=3)
+            fast = CR.ray_hits(o, d, a.tris, 20.0)
+            with unittest.mock.patch.object(native, "load", lambda: None):
+                self.assertAlmostEqual(fast, CR.ray_hits(o, d, a.tris, 20.0), places=9)
+
+    def test_buried_floors(self):
+        rng = np.random.default_rng(8)
+        hull = np.asarray(box(-1.2, -2.0, 0.0, 1.2, 2.0, 2.6), np.float64)
+        items = np.column_stack([rng.uniform(0, 1500, 12), -rng.uniform(0, 1500, 12), rng.uniform(-50, 50, 12),
+                                 rng.uniform(-180, 180, 12), rng.uniform(0.5, 1.5, 12)])
+
+        class Stub:
+            props = [("SM_Box", items)]
+
+            def hull_parts(self, name):
+                return [CR.hull_planes(hull), CR.hull_planes(hull + [3.0, 0.0, 0.0])]
+        tris, src = np.asarray(quad(0, 0, 15, 15, 0.0) + quad(0, 0, 15, 15, 2.0), np.float64), np.zeros(4, np.int8)
+        o, agent = np.array([0.0, 0.0, -1.0]), NG.Agent()
+        a = NG.Field(NG.rasterize(tris - o, src, (150, 150), 0.1, agent.slope), (150, 150), 0.1, agent)
+        b = NG.build_field(tris, src, o, np.array([15.0, 15.0, 5.0]))
+        out = CR.World.buried_floors(Stub(), a, o)
+        self.assertTrue(out.any() and not out.all())
+        self.same(out, CR.World.buried_floors(Stub(), b, o), "buried")
+
+
+def fbx_node(name, props=b"", count=0, kids=(), at=0):
+    """A binary FBX (7.4) node that starts at byte `at` of the file."""
+    head = 13 + len(name)
+    body = props
+    for kid in kids:
+        body += kid(at + head + len(body))
+    if kids:
+        body += bytes(13)
+    return struct.pack("<IIIB", at + head + len(body), count, len(props), len(name)) + name + body
+
+
+def fbx_array(kind, values, packed):
+    raw = np.asarray(values, {"d": "<f8", "i": "<i4"}[kind]).tobytes()
+    data = zlib.compress(raw) if packed else raw
+    return kind.encode() + struct.pack("<III", len(values), packed, len(data)) + data
+
+
+class FbxLiteTests(unittest.TestCase):
+    """The reader on a file written by hand: a square and a five-sided polygon, packed and plain."""
+
+    POINTS = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0.5, 2, 1.5]]
+
+    def write(self, folder, scale=1.0):
+        def node(*a, **k):
+            return lambda at: fbx_node(*a, **k, at=at)
+
+        def text(t):
+            return b"S" + struct.pack("<I", len(t)) + t
+
+        def number(v):
+            return b"L" + struct.pack("<q", v)
+        setting = node(b"P", text(b"Lcl Scaling") + text(b"Lcl Scaling") + text(b"") + text(b"A")
+                       + b"".join(b"D" + struct.pack("<d", scale) for _ in range(3)), 7)
+        other = node(b"P", text(b"RotationOrder") + text(b"enum"), 2)
+        kids, links = [], []
+        for k, (name, index) in enumerate(((b"Wall", [0, 1, 2, -4]), (b"UCX_Wall_00", [0, 1, 2, 4, -4, 0, 1, -3]))):
+            kids.append(node(b"Geometry", number(10 + k) + text(b"g\0\1Geometry"), 2, [
+                node(b"Vertices", fbx_array("d", np.ravel(self.POINTS), k), 1), node(b"Normals", b"", 0),
+                node(b"PolygonVertexIndex", fbx_array("i", index, 1 - k), 1)]))
+            kids.append(node(b"Model", number(20 + k) + text(name + b"\0\1Model"), 2,
+                             [node(b"Properties70", b"", 0, [other, setting])]))
+            links.append(node(b"C", text(b"OO") + number(10 + k) + number(20 + k), 3))
+        data = b"Kaydara FBX Binary  \0\x1a\0" + struct.pack("<I", 7400)
+        for top in (node(b"Objects", kids=kids), node(b"Connections", kids=links)):
+            data += top(len(data))
+        path = Path(folder) / "a.fbx"
+        path.write_bytes(data + bytes(200))
+        return path
+
+    def test_meshes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write(tmp)
+            wall, hull = fbx_lite.read_meshes(path)
+            only = fbx_lite.read_meshes(path, lambda name: name.startswith("UCX_"))
+        self.assertEqual((wall[0], hull[0], [m[0] for m in only]), ("Wall", "UCX_Wall_00", ["UCX_Wall_00"]))
+        for mesh in (wall, hull, only[0]):
+            self.assertEqual(mesh[1].tolist(), self.POINTS)
+        self.assertEqual(wall[2].tolist(), [[0, 1, 2], [0, 2, 3]])
+        self.assertEqual(sorted(hull[2].tolist()), [[0, 1, 2], [0, 1, 2], [0, 2, 4], [0, 4, 3]])
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(fbx_lite.FbxError, "scale"):
+                fbx_lite.read_meshes(self.write(tmp, 2.0))
+            for data in (b"", b"; FBX 7.4.0 project file"):
+                (Path(tmp) / "b.fbx").write_bytes(data)
+                with self.assertRaises(fbx_lite.FbxError):
+                    fbx_lite.read_meshes(Path(tmp) / "b.fbx")
+
+
 class AuditHelperTests(unittest.TestCase):
     def test_ue_round_trip(self):
         p = np.array([12.5, -3.25, 4.0])
@@ -140,6 +417,14 @@ class AuditHelperTests(unittest.TestCase):
         self.assertEqual(CR.accepted(acc, "town", np.array([1.0, 1.0, 1.0])), "sealed void")
         self.assertIsNone(CR.accepted(acc, "town", np.array([3.0, 1.0, 1.0])))
         self.assertIsNone(CR.accepted(acc, "other", np.array([1.0, 1.0, 1.0])))
+
+    def test_a_closed_room_is_accepted_from_the_region_next_door_too(self):
+        acc = {"_doc": "x", "town": [{"box": [0, 0, 0, 2, 2, 2], "reason": "sealed void"}], "gone": [{"box": [0] * 6, "reason": "-"}]}
+        world = types.SimpleNamespace(statics=[{"group": "town", "pos": np.array([100.0, 50.0, 5.0]), "yaw_b": 90.0}])
+        # the town is turned by 90 degrees: its x runs along the island's y
+        self.assertEqual(CR.accepted_next_door(world, acc, "bridges", (99.0, 51.0, 6.0)), "town: sealed void")
+        self.assertIsNone(CR.accepted_next_door(world, acc, "bridges", (101.0, 51.0, 6.0)))
+        self.assertIsNone(CR.accepted_next_door(world, acc, "town", (99.0, 51.0, 6.0)))         # (asked for itself already)
 
     def test_accept_ring_matches_annulus(self):
         acc = {"arena": [{"ring": [0, 0, 2, 4, 0, 1], "reason": "hollow under the stands"}]}

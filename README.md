@@ -87,7 +87,14 @@ Run the runtime suites from the editor/game command line:
 -DAMovementAudioTest      # procedural footsteps, surfaces, wading/swimming; writes Saved/MovementAudioTest.wav
 ```
 
-Data validators:
+Everything that can be checked without Unreal, the 3D island included, in one go ([Docs/TESTING.md](Docs/TESTING.md)):
+
+```text
+python Tools/tests/run.py                  # all tests and validators, in parallel
+python Tools/worldtest/changes.py          # what a change did to the island, with before/after pictures
+```
+
+One by one:
 
 ```text
 python Tools/validate/validate_all.py      # PASS, known gaps listed
@@ -645,6 +652,8 @@ DAI_EXPORT_ONLY="Meshes/Water/*,Meshes/Roads/*" .venv/bin/python Tools/build_isl
                                                   # re-export only these (FBX output is not byte-stable across
                                                   # Blender versions) plus every location mesh whose geometry
                                                   # changed since its last export (signatures in assets.json)
+                                                  # (=none: only those; props and the student are skipped
+                                                  # unless named, so name a prop whose source you changed)
 .venv/bin/python Tools/preview_anime.py jaden alexis --state Walk --frame 10   # cast preview render (slot ids)
 python Tools/apply_npc_roster.py                  # re-apply the unique ambient NPC identities to layout.json
 python Tools/import_fab_nature.py                 # optional licensed Fab nature/prop packs (local-only, gitignored)

@@ -2,6 +2,7 @@
 
 #include "DASceneAnchor.h"
 
+#include "Camera/CameraTypes.h"
 #include "Components/SceneComponent.h"
 
 #if WITH_EDITORONLY_DATA
@@ -57,10 +58,20 @@ FVector ADASceneAnchor::GetLookAtLocation() const
 
 FTransform ADASceneAnchor::GetViewTransform() const
 {
-	const FRotator ViewRotation = bUseLookAt
-		? (LookAtTarget - GetActorLocation()).Rotation()
-		: GetActorRotation();
-	return FTransform(ViewRotation, GetActorLocation());
+	// Every other mark lies on the floor; a scene that looks from one looks from the eyes of who stands there.
+	const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, Kind == EDASceneAnchorKind::Camera ? 0.f : 160.f);
+	const FRotator ViewRotation = bUseLookAt ? (LookAtTarget - Eye).Rotation() : GetActorRotation();
+	return FTransform(ViewRotation, Eye);
+}
+
+void ADASceneAnchor::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	// Without a camera component the engine would look along the actor's own yaw and leave LookAtTarget and FOV out.
+	Super::CalcCamera(DeltaTime, OutResult);
+	const FTransform View = GetViewTransform();
+	OutResult.Location = View.GetLocation();
+	OutResult.Rotation = View.Rotator();
+	OutResult.FOV = FOV;
 }
 
 bool ADASceneAnchor::HasTag(const FString& Tag) const

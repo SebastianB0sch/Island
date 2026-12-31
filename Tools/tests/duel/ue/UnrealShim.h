@@ -67,6 +67,10 @@ typedef unsigned long long uint64;
 	std::abort();
 }
 
+/** The editor's behaviour is off, as in a packaged game, until a check asks for it. */
+inline bool GIsEditor = false;
+inline bool IsInGameThread() { return true; }
+
 // ---- small templates ------------------------------------------------------------------------------------
 
 template <class T> constexpr std::remove_reference_t<T>&& MoveTemp(T&& V) { return static_cast<std::remove_reference_t<T>&&>(V); }
@@ -204,6 +208,14 @@ public:
 	FString(int32 Count, const TCHAR* In) : S(In, In + Count) {}
 	explicit FString(std::string In) : S(std::move(In)) {}
 
+	/** Equal but for case; tried exactly first, because most strings that are equal are equal to the letter. */
+	static bool SameLetters(const TCHAR* A, const TCHAR* B, size_t N)
+	{
+		if (std::memcmp(A, B, N) == 0) return true;
+		for (size_t I = 0; I < N; ++I) if (ShimLower(A[I]) != ShimLower(B[I])) return false;
+		return true;
+	}
+
 	const TCHAR* operator*() const { return S.c_str(); }
 	int32 Len() const { return (int32)S.size(); }
 	bool IsEmpty() const { return S.empty(); }
@@ -228,7 +240,7 @@ public:
 	friend FString operator+(const FString& A, const FString& B) { return FString(A.S + B.S); }
 	friend FString operator+(const FString& A, const TCHAR* B) { return FString(A.S + B); }
 	friend FString operator+(const TCHAR* A, const FString& B) { return FString(A + B.S); }
-	friend bool operator==(const FString& A, const FString& B) { return A.S.size() == B.S.size() && FCString::Stricmp(*A, *B) == 0; }
+	friend bool operator==(const FString& A, const FString& B) { return A.S.size() == B.S.size() && SameLetters(*A, *B, B.S.size()); }
 	friend bool operator==(const FString& A, const TCHAR* B) { return FCString::Stricmp(*A, B) == 0; }
 	friend bool operator<(const FString& A, const FString& B) { return FCString::Stricmp(*A, *B) < 0; }
 	friend bool operator>(const FString& A, const FString& B) { return FCString::Stricmp(*A, *B) > 0; }
@@ -246,14 +258,24 @@ public:
 	int32 Find(const FString& Sub, ESearchCase::Type Case = ESearchCase::IgnoreCase,
 		ESearchDir::Type Dir = ESearchDir::FromStart, int32 Start = INDEX_NONE) const
 	{
-		const std::string A = Case == ESearchCase::IgnoreCase ? ToLower().S : S;
-		const std::string B = Case == ESearchCase::IgnoreCase ? Sub.ToLower().S : Sub.S;
-		const size_t P = Dir == ESearchDir::FromStart ? A.find(B, Start < 0 ? 0 : (size_t)Start) : A.rfind(B);
-		return P == std::string::npos ? INDEX_NONE : (int32)P;
+		if (Case == ESearchCase::CaseSensitive || Sub.S.empty())
+		{
+			const size_t P = Dir == ESearchDir::FromStart ? S.find(Sub.S, Start < 0 ? 0 : (size_t)Start) : S.rfind(Sub.S);
+			return P == std::string::npos ? INDEX_NONE : (int32)P;
+		}
+		const int32 Last = Len() - Sub.Len(), First = ShimLower(Sub.S[0]);
+		const auto Here = [&](int32 At) { return ShimLower(S[(size_t)At]) == First && SameLetters(S.data() + At, Sub.S.data(), Sub.S.size()); };
+		if (Dir == ESearchDir::FromStart) { for (int32 At = Start < 0 ? 0 : Start; At <= Last; ++At) if (Here(At)) return At; }
+		else for (int32 At = Last; At >= 0; --At) if (Here(At)) return At;
+		return INDEX_NONE;
 	}
 	bool Contains(const FString& Sub, ESearchCase::Type Case = ESearchCase::IgnoreCase) const { return Find(Sub, Case) != INDEX_NONE; }
-	bool StartsWith(const FString& P, ESearchCase::Type Case = ESearchCase::IgnoreCase) const { return P.Len() <= Len() && Left(P.Len()).Equals(P, Case); }
-	bool EndsWith(const FString& P, ESearchCase::Type Case = ESearchCase::IgnoreCase) const { return P.Len() <= Len() && Right(P.Len()).Equals(P, Case); }
+	bool StartsWith(const FString& P, ESearchCase::Type Case = ESearchCase::IgnoreCase) const { return P.Len() <= Len() && SameAt(0, P, Case); }
+	bool EndsWith(const FString& P, ESearchCase::Type Case = ESearchCase::IgnoreCase) const { return P.Len() <= Len() && SameAt(Len() - P.Len(), P, Case); }
+	bool SameAt(int32 At, const FString& P, ESearchCase::Type Case) const
+	{
+		return Case == ESearchCase::CaseSensitive ? S.compare((size_t)At, P.S.size(), P.S) == 0 : SameLetters(S.data() + At, P.S.data(), P.S.size());
+	}
 	FString Left(int32 N) const { return FString(S.substr(0, (size_t)FMath::Clamp(N, 0, Len()))); }
 	FString Right(int32 N) const { return FString(S.substr((size_t)(Len() - FMath::Clamp(N, 0, Len())))); }
 	FString LeftChop(int32 N) const { return Left(Len() - N); }
@@ -303,10 +325,11 @@ public:
 		va_start(Args, Fmt);
 		va_list Copy;
 		va_copy(Copy, Args);
-		const int N = std::vsnprintf(nullptr, 0, Fmt, Copy);
+		char Short[256];
+		const int N = std::vsnprintf(Short, sizeof(Short), Fmt, Copy);
 		va_end(Copy);
-		std::string Out((size_t)(N < 0 ? 0 : N), '\0');
-		if (N > 0) std::vsnprintf(Out.data(), (size_t)N + 1, Fmt, Args);
+		std::string Out(Short, (size_t)(N < 0 ? 0 : FMath::Min(N, (int)sizeof(Short) - 1)));
+		if (N >= (int)sizeof(Short)) { Out.resize((size_t)N); std::vsnprintf(Out.data(), (size_t)N + 1, Fmt, Args); }
 		va_end(Args);
 		return FString(std::move(Out));
 	}
@@ -364,13 +387,17 @@ public:
 	T& Last(int32 FromEnd = 0) { return (*this)[Num() - 1 - FromEnd]; }
 	const T& Last(int32 FromEnd = 0) const { return (*this)[Num() - 1 - FromEnd]; }
 
-	int32 Add(const T& X) { T Copy = X; V.push_back(std::move(Copy)); return Num() - 1; }
-	int32 Add(T&& X) { T Copy = std::move(X); V.push_back(std::move(Copy)); return Num() - 1; }
+	int32 Add(const T& X) { V.push_back(X); return Num() - 1; }
+	int32 Add(T&& X) { V.push_back(std::move(X)); return Num() - 1; }
 	template <class... A> int32 Emplace(A&&... Args) { return Add(T(std::forward<A>(Args)...)); }
 	T& AddDefaulted_GetRef() { V.emplace_back(); return Last(); }
 	int32 AddDefaulted(int32 N = 1) { const int32 At = Num(); V.resize(V.size() + (size_t)N); return At; }
 	int32 AddUnique(const T& X) { const int32 I = Find(X); return I != INDEX_NONE ? I : Add(X); }
-	void Append(const TArray& O) { const TArray Copy = O; V.insert(V.end(), Copy.V.begin(), Copy.V.end()); }
+	void Append(const TArray& O)
+	{
+		if (this == &O) { const TArray Copy = O; Append(Copy); return; }
+		V.insert(V.end(), O.V.begin(), O.V.end());
+	}
 	void Append(std::initializer_list<T> L) { for (const T& X : L) Add(X); }
 	void Insert(const T& X, int32 I) { T Copy = X; V.insert(V.begin() + I, std::move(Copy)); }
 	void RemoveAt(int32 I, int32 N = 1) { if (N <= 0) return; Range(I); Range(I + N - 1); V.erase(V.begin() + I, V.begin() + I + N); }
@@ -430,8 +457,8 @@ inline int32 FString::ParseIntoArray(TArray<FString>& Out, const TCHAR* Delim, b
 	while (true)
 	{
 		const size_t P = S.find(Delim, At);
-		const std::string Part = S.substr(At, P == std::string::npos ? std::string::npos : P - At);
-		if (!bCullEmpty || !Part.empty()) Out.Add(FString(Part));
+		const size_t End = P == std::string::npos ? S.size() : P;
+		if (!bCullEmpty || End > At) Out.Add(FString(S.substr(At, End - At)));
 		if (P == std::string::npos) break;
 		At = P + D;
 	}
@@ -440,9 +467,15 @@ inline int32 FString::ParseIntoArray(TArray<FString>& Out, const TCHAR* Delim, b
 
 inline int32 FString::ParseIntoArrayWS(TArray<FString>& Out) const
 {
-	FString Spaced = *this;
-	for (char& C : Spaced.S) if (std::isspace((unsigned char)C)) C = ' ';
-	return Spaced.ParseIntoArray(Out, " ");
+	Out.Reset();
+	const auto Space = [this](size_t I) { return std::isspace((unsigned char)S[I]) != 0; };
+	for (size_t At = 0, End; At < S.size(); At = End)
+	{
+		while (At < S.size() && Space(At)) ++At;
+		for (End = At; End < S.size() && !Space(End);) ++End;
+		if (End > At) Out.Add(FString(S.substr(At, End - At)));
+	}
+	return Out.Num();
 }
 
 struct FShimHash
@@ -459,37 +492,87 @@ struct FShimHash
 	}
 };
 
+template <class T> uint32 GetTypeHash(const T& X) { return (uint32)FShimHash()(X); }
+inline uint32 HashCombine(uint32 A, uint32 B) { return A ^ (B + 0x9e3779b9u + (A << 6) + (A >> 2)); }
+
 template <class K, class V> struct TPair
 {
 	K Key;
 	V Value;
 };
 
+/** Finds keys in the array of a TMap or TSet: a short one is searched from its start, a longer one through hashed slots,
+ *  which are filled when somebody asks and thrown away when elements move. Maps are copied far more often than searched. */
+class FShimIndex
+{
+	static constexpr int32 Short = 8;
+	mutable std::vector<int32> Slots;
+	template <class K> void Put(const K& Key, int32 At) const
+	{
+		size_t Slot = FShimHash()(Key) * 0x9E3779B97F4A7C15ull >> 20 & (Slots.size() - 1);
+		while (Slots[Slot] != INDEX_NONE) Slot = (Slot + 1) & (Slots.size() - 1);
+		Slots[Slot] = At;
+	}
+public:
+	FShimIndex() = default;
+	FShimIndex(const FShimIndex&) {}
+	FShimIndex(FShimIndex&& O) noexcept : Slots(std::move(O.Slots)) { O.Slots.clear(); }
+	FShimIndex& operator=(const FShimIndex&) { Slots.clear(); return *this; }
+	FShimIndex& operator=(FShimIndex&& O) noexcept { Slots.swap(O.Slots); O.Slots.clear(); return *this; }
+	void Forget() { Slots.clear(); }
+	template <class K, class KeyAt> int32 Find(const K& Key, int32 Num, KeyAt At) const
+	{
+		if (Num <= Short)
+		{
+			for (int32 I = 0; I < Num; ++I) if (At(I) == Key) return I;
+			return INDEX_NONE;
+		}
+		if (Slots.empty())
+		{
+			size_t Size = 32;
+			while (Size < (size_t)Num * 2) Size *= 2;
+			Slots.assign(Size, INDEX_NONE);
+			for (int32 I = 0; I < Num; ++I) Put(At(I), I);
+		}
+		for (size_t Slot = FShimHash()(Key) * 0x9E3779B97F4A7C15ull >> 20 & (Slots.size() - 1); Slots[Slot] != INDEX_NONE; Slot = (Slot + 1) & (Slots.size() - 1))
+		{
+			if (At(Slots[Slot]) == Key) return Slots[Slot];
+		}
+		return INDEX_NONE;
+	}
+	/** The array got a new last element. */
+	template <class K> void Added(const K& Key, int32 Num)
+	{
+		if (Slots.empty()) return;
+		if (Slots.size() < (size_t)Num * 2) Slots.clear(); else Put(Key, Num - 1);
+	}
+};
+
 /** Insertion-ordered hash map; element pointers are invalidated by Add, exactly like UE's. */
 template <class K, class V> class TMap
 {
 	TArray<TPair<K, V>> E;
-	std::unordered_map<K, int32, FShimHash> Index;
-	void Reindex() { Index.clear(); for (int32 I = 0; I < E.Num(); ++I) Index[E[I].Key] = I; }
+	FShimIndex Index;
+	int32 IndexOf(const K& Key) const { return Index.Find(Key, E.Num(), [D = E.GetData()](int32 I) -> const K& { return D[I].Key; }); }
+	void Reindex() { Index.Forget(); }
 public:
 	TMap() = default;
 	TMap(std::initializer_list<TPair<K, V>> L) { for (const auto& P : L) Add(P.Key, P.Value); }
 	int32 Num() const { return E.Num(); }
 	bool IsEmpty() const { return E.IsEmpty(); }
-	void Reset() { E.Reset(); Index.clear(); }
+	void Reset() { E.Reset(); Reindex(); }
 	void Empty(int32 = 0) { Reset(); }
 	void Reserve(int32) {}
-	V* Find(const K& Key) { auto It = Index.find(Key); return It == Index.end() ? nullptr : &E[It->second].Value; }
-	const V* Find(const K& Key) const { auto It = Index.find(Key); return It == Index.end() ? nullptr : &E[It->second].Value; }
+	V* Find(const K& Key) { const int32 I = IndexOf(Key); return I == INDEX_NONE ? nullptr : &E.GetData()[I].Value; }
+	const V* Find(const K& Key) const { const int32 I = IndexOf(Key); return I == INDEX_NONE ? nullptr : &E.GetData()[I].Value; }
 	V FindRef(const K& Key) const { const V* P = Find(Key); return P ? *P : V(); }
 	bool Contains(const K& Key) const { return Find(Key) != nullptr; }
 	/** By reference like UE's: Add(X.Id, MoveTemp(X)) copies the key before it moves the value. */
-	V& Add(const K& InKey, V&& Value)
+	V& Add(const K& Key, V&& Value)
 	{
-		const K Key = InKey;
 		if (V* P = Find(Key)) { *P = std::move(Value); return *P; }
-		Index[Key] = E.Num();
 		E.Add(TPair<K, V>{ Key, std::move(Value) });
+		Index.Added(E.Last().Key, E.Num());
 		return E.Last().Value;
 	}
 	V& Add(const K& Key, const V& Value) { V Copy = Value; return Add(Key, std::move(Copy)); }
@@ -501,9 +584,9 @@ public:
 	const V& operator[](const K& Key) const { const V* P = Find(Key); if (!P) ShimFatal("TMap[] missing key", __FILE__, __LINE__); return *P; }
 	int32 Remove(const K& Key)
 	{
-		auto It = Index.find(Key);
-		if (It == Index.end()) return 0;
-		E.RemoveAt(It->second);
+		const int32 I = IndexOf(Key);
+		if (I == INDEX_NONE) return 0;
+		E.RemoveAt(I);
 		Reindex();
 		return 1;
 	}
@@ -537,19 +620,27 @@ public:
 
 template <class T> class TSet
 {
-	TMap<T, uint8> M;
 	TArray<T> Items;
+	FShimIndex Index;
+	int32 IndexOf(const T& X) const { return Index.Find(X, Items.Num(), [D = Items.GetData()](int32 I) -> const T& { return D[I]; }); }
 public:
 	TSet() = default;
 	TSet(std::initializer_list<T> L) { for (const T& X : L) Add(X); }
 	explicit TSet(const TArray<T>& L) { for (const T& X : L) Add(X); }
 	int32 Num() const { return Items.Num(); }
 	bool IsEmpty() const { return Items.IsEmpty(); }
-	void Add(const T& X, bool* bAlready = nullptr) { const bool B = M.Contains(X); if (bAlready) *bAlready = B; if (!B) { M.Add(X, 1); Items.Add(X); } }
+	void Add(const T& X, bool* bAlready = nullptr)
+	{
+		const bool B = Contains(X);
+		if (bAlready) *bAlready = B;
+		if (B) return;
+		Items.Add(X);
+		Index.Added(Items.Last(), Items.Num());
+	}
 	template <class A> void Append(const A& O) { for (const T& X : O) Add(X); }
-	bool Contains(const T& X) const { return M.Contains(X); }
-	int32 Remove(const T& X) { if (!M.Contains(X)) return 0; const T Copy = X; M.Remove(Copy); Items.Remove(Copy); return 1; }
-	void Reset() { M.Reset(); Items.Reset(); }
+	bool Contains(const T& X) const { return IndexOf(X) != INDEX_NONE; }
+	int32 Remove(const T& X) { const int32 I = IndexOf(X); if (I == INDEX_NONE) return 0; Items.RemoveAt(I); Index.Forget(); return 1; }
+	void Reset() { Items.Reset(); Index.Forget(); }
 	void Empty(int32 = 0) { Reset(); }
 	void Reserve(int32) {}
 	TArray<T> Array() const { return Items; }
@@ -629,14 +720,18 @@ struct FShimLog
 	enum EVerbosity { Fatal, Error, Warning, Display, Log, Verbose, VeryVerbose };
 	static int32& WarningCount() { static int32 N = 0; return N; }
 	static bool& Quiet() { static bool B = false; return B; }
-	static void Write(EVerbosity V, const FString& Message)
+	/** Asked first, so that a line nobody reads is not put together. */
+	static bool Wanted(EVerbosity V)
 	{
 		static const bool bVerbose = std::getenv("DUEL_SHIM_VERBOSE") != nullptr;
 		if (V <= Warning) ++WarningCount();
-		if (bVerbose || (V <= Warning && !Quiet())) std::fprintf(stderr, "%s%s\n", V <= Warning ? "[warn] " : "", *Message);
+		return bVerbose || (V <= Warning && !Quiet());
 	}
+	/** What the line would have said is still worked out, as the engine does by default: a bad index in it must not go unseen. */
+	template <class... A> static void Unread(const A&...) {}
+	static void Write(EVerbosity V, const FString& Message) { std::fprintf(stderr, "%s%s\n", V <= Warning ? "[warn] " : "", *Message); }
 };
-#define UE_LOG(Category, Verbosity, Format, ...) FShimLog::Write(FShimLog::Verbosity, FString::Printf(Format, ##__VA_ARGS__))
+#define UE_LOG(Category, Verbosity, Format, ...) (FShimLog::Wanted(FShimLog::Verbosity) ? FShimLog::Write(FShimLog::Verbosity, FString::Printf(Format, ##__VA_ARGS__)) : FShimLog::Unread(Format, ##__VA_ARGS__))
 #define DECLARE_LOG_CATEGORY_EXTERN(Name, Default, All) struct FShimCategory##Name {}
 #define DEFINE_LOG_CATEGORY(Name)
 
@@ -678,6 +773,18 @@ struct FFileHelper
 	}
 };
 
+struct FDateTime
+{
+	int64 Ticks = 0;
+	int64 GetTicks() const { return Ticks; }
+};
+struct FFileStatData
+{
+	FDateTime ModificationTime;
+	int64 FileSize = -1;
+	bool bIsDirectory = false;
+};
+
 class IFileManager
 {
 public:
@@ -688,6 +795,7 @@ public:
 	bool MakeDirectory(const TCHAR* Path, bool bTree = false) const;
 	bool DeleteDirectory(const TCHAR* Path, bool bRequireExists = false, bool bTree = false) const;
 	bool DirectoryExists(const TCHAR* Path) const;
+	bool IterateDirectoryStat(const TCHAR* Directory, TFunctionRef<bool(const TCHAR*, const FFileStatData&)> Visit) const;
 	bool FileExists(const TCHAR* Path) const { return FPaths::FileExists(Path); }
 };
 
@@ -702,7 +810,9 @@ struct FGuid
 struct FPlatformTime
 {
 	static uint64 Cycles64() { return (uint64)std::chrono::steady_clock::now().time_since_epoch().count(); }
-	static uint32 Cycles() { return (uint32)Cycles64(); }
+	/** Duels are dealt by the clock; a check that has to repeat one sets this, and the clock counts from there. */
+	static uint32& Fixed() { static uint32 C = 0; return C; }
+	static uint32 Cycles() { return Fixed() != 0 ? Fixed() += 1000003u : (uint32)Cycles64(); }
 	static double Seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 };
 struct FPlatformMisc { static void RequestExit(bool) {} static void RequestExitWithStatus(bool, uint8, const TCHAR* = nullptr) {} };
@@ -930,24 +1040,43 @@ class FJsonValueBoolean : public FJsonValue { public: explicit FJsonValueBoolean
 class FJsonValueArray : public FJsonValue { public: explicit FJsonValueArray(const TArray<TSharedPtr<FJsonValue>>& V) { Type = EJson::Array; A = V; } };
 class FJsonValueObject : public FJsonValue { public: explicit FJsonValueObject(const TSharedPtr<FJsonObject>& V) { Type = EJson::Object; O = V; } };
 
+/** The name of a field as the callers have it, literal or string: looked up without making a string of it. */
+struct FShimFieldName
+{
+	const TCHAR* Text;
+	size_t Length;
+	FShimFieldName(const TCHAR* In) : Text(In), Length(std::strlen(In)) {}
+	FShimFieldName(const FString& In) : Text(*In), Length(In.S.size()) {}
+};
+
 class FJsonObject
 {
 public:
 	using FStringType = FString;
 	TMap<FString, TSharedPtr<FJsonValue>> Values;
 
-	bool HasField(const FString& F) const { return Values.Contains(F); }
-	template <EJson T> bool HasTypedField(const FString& F) const { const auto* V = Values.Find(F); return V && V->IsValid() && (*V)->Type == T; }
+	/** Objects have a handful of fields. */
+	const FJsonValue* Field(FShimFieldName F) const
+	{
+		for (const auto& P : Values) if (P.Key.S.size() == F.Length && FString::SameLetters(*P.Key, F.Text, F.Length)) return P.Value.Get();
+		return nullptr;
+	}
+	bool HasField(FShimFieldName F) const
+	{
+		for (const auto& P : Values) if (P.Key.S.size() == F.Length && FString::SameLetters(*P.Key, F.Text, F.Length)) return true;
+		return false;
+	}
+	template <EJson T> bool HasTypedField(FShimFieldName F) const { const FJsonValue* V = Field(F); return V && V->Type == T; }
 	TSharedPtr<FJsonValue> TryGetField(const FString& F) const { const auto* V = Values.Find(F); return V ? *V : TSharedPtr<FJsonValue>(); }
-	template <class Num> bool TryGetNumberField(const FString& F, Num& Out) const { const auto V = TryGetField(F); return V.IsValid() && V->TryGetNumber(Out); }
-	bool TryGetStringField(const FString& F, FString& Out) const { const auto V = TryGetField(F); return V.IsValid() && V->TryGetString(Out); }
-	bool TryGetBoolField(const FString& F, bool& Out) const { const auto V = TryGetField(F); return V.IsValid() && V->TryGetBool(Out); }
-	bool TryGetArrayField(const FString& F, const TArray<TSharedPtr<FJsonValue>>*& Out) const { const auto* V = Values.Find(F); return V && V->IsValid() && (*V)->TryGetArray(Out); }
-	bool TryGetObjectField(const FString& F, const TSharedPtr<FJsonObject>*& Out) const { const auto* V = Values.Find(F); return V && V->IsValid() && (*V)->TryGetObject(Out); }
-	double GetNumberField(const FString& F) const { double D = 0; TryGetNumberField(F, D); return D; }
-	int32 GetIntegerField(const FString& F) const { return FMath::RoundToInt(GetNumberField(F)); }
-	FString GetStringField(const FString& F) const { FString R; TryGetStringField(F, R); return R; }
-	bool GetBoolField(const FString& F) const { bool R = false; TryGetBoolField(F, R); return R; }
+	template <class Num> bool TryGetNumberField(FShimFieldName F, Num& Out) const { const FJsonValue* V = Field(F); return V && V->TryGetNumber(Out); }
+	bool TryGetStringField(FShimFieldName F, FString& Out) const { const FJsonValue* V = Field(F); return V && V->TryGetString(Out); }
+	bool TryGetBoolField(FShimFieldName F, bool& Out) const { const FJsonValue* V = Field(F); return V && V->TryGetBool(Out); }
+	bool TryGetArrayField(FShimFieldName F, const TArray<TSharedPtr<FJsonValue>>*& Out) const { const FJsonValue* V = Field(F); return V && V->TryGetArray(Out); }
+	bool TryGetObjectField(FShimFieldName F, const TSharedPtr<FJsonObject>*& Out) const { const FJsonValue* V = Field(F); return V && V->TryGetObject(Out); }
+	double GetNumberField(FShimFieldName F) const { double D = 0; TryGetNumberField(F, D); return D; }
+	int32 GetIntegerField(FShimFieldName F) const { return FMath::RoundToInt(GetNumberField(F)); }
+	FString GetStringField(FShimFieldName F) const { FString R; TryGetStringField(F, R); return R; }
+	bool GetBoolField(FShimFieldName F) const { bool R = false; TryGetBoolField(F, R); return R; }
 	void SetField(const FString& F, const TSharedPtr<FJsonValue>& V) { Values.Add(F, V); }
 	void SetNumberField(const FString& F, double V) { Values.Add(F, MakeShared<FJsonValueNumber>(V)); }
 	void SetStringField(const FString& F, const FString& V) { Values.Add(F, MakeShared<FJsonValueString>(V)); }

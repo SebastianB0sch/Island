@@ -38,6 +38,9 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 
+	/** What the player sees while the story has this anchor as its view target: from the anchor at its look-at target. */
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Anchor")
 	FString AnchorId = TEXT("anchor");
 

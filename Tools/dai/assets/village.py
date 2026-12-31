@@ -28,6 +28,7 @@ import random
 import numpy as np
 
 from . import AssetSet
+from .. import collision as COL
 from .. import config as C
 from .. import jsonio, palette, strips, terrain
 from .. import waterways as WW
@@ -90,7 +91,7 @@ def _terrain():
 
 
 def H(x, y):
-    return float(_terrain()[0](x, y))
+    return _terrain()[0].at(x, y)
 
 
 def _paths():
@@ -104,13 +105,31 @@ def _paths():
     return _cache["paths"]
 
 
+GAP_CELL = 16.0
+
+
+def _samples():
+    """(x, y, half width) of all paths' samples in one array."""
+    if "samples" not in _cache:
+        _cache["samples"] = np.array([(px, py, hw) for s, hw in _paths() for px, py in s]).reshape(-1, 3)
+    return _cache["samples"]
+
+
+def _nearest_somewhere(samples, cx, cy, diagonal):
+    """The samples whose edge can be the nearest one for a point of the rectangle round (cx, cy): from the centre to
+    any of its points a distance changes by half the diagonal at most, so by twice that against the best one."""
+    gap = np.hypot(samples[:, 0] - cx, samples[:, 1] - cy) - samples[:, 2]
+    return samples[gap <= gap.min(initial=1e9) + diagonal + 0.001]
+
+
 def path_gap(x, y):
     """Metres from (x, y) to the edge of the nearest path (negative on it)."""
-    best = 1e9
-    for s, hw in _paths():
-        d = float(np.min(np.hypot(s[:, 0] - x, s[:, 1] - y))) - hw
-        best = min(best, d)
-    return best
+    near, cell = _cache.setdefault("near", {}), (math.floor(x / GAP_CELL), math.floor(y / GAP_CELL))
+    if cell not in near:
+        near[cell] = _nearest_somewhere(_samples(), (cell[0] + 0.5) * GAP_CELL, (cell[1] + 0.5) * GAP_CELL,
+                                        GAP_CELL * math.sqrt(2.0)).T
+    px, py, hw = near[cell]
+    return float((np.hypot(px - x, py - y) - hw).min(initial=1e9))
 
 
 def nearest_path_point(x, y):
@@ -152,6 +171,7 @@ class Village:
         self.a.footpaths = []    # what was laid: dict(name, pts (world xy), meets) - for the audits
         self.a.entrances = []    # every door: dict(name, pos (world xy just outside it))
         self.n_house = 0
+        self.blockers = []       # more collision boxes than the furniture gives: (centre, half extents, yaw)
         self.rnd = random.Random(sum(ord(c) for c in key))
         self.log = []
 
@@ -236,7 +256,9 @@ class Village:
                 t = (k + 0.5) / n
                 x, y = ax + (bx - ax) * t, ay + (by - ay) * t
                 if WW.clearance(self.ox + x, self.oy + y) > 1.0 and path_gap(self.ox + x, self.oy + y) > 0.3:
-                    self.a.prop(asset, self.p(x, y), yaw)
+                    # (level panels: on a slope lifted a little, so that the upper end is not sunk to its lower rail)
+                    hu = max(self.h(x + (bx - ax) / d * s, y + (by - ay) / d * s) for s in (-1.9, 1.9)) - self.h(x, y)
+                    self.a.prop(asset, self.p(x, y, min(max(hu - 0.12, 0.0), 0.1)), yaw)
 
     def house(self, lx, ly, face, kind, seed, name=None, **kw):
         """Settle a cottage near the slot, facing `face` (a yaw in degrees, a local (x, y) to look at, or
@@ -326,11 +348,17 @@ class Village:
         gy, gx = np.gradient(ground, cell)
         slope = np.hypot(gx, gy)
         wet = np.asarray(WW._edge_field()(WX, WY), np.float64)
+        smp = _samples()
         gap = np.full(X.shape, 1e9)
-        for smp, hw in _paths():
-            near = smp[(np.abs(smp[:, 0] - self.ox) < reach + 8.0) & (np.abs(smp[:, 1] - self.oy) < reach + 8.0)]
-            for sx, sy in near:
-                np.minimum(gap, np.hypot(WX - sx, WY - sy) - hw, out=gap)
+        smp = smp[(np.abs(smp[:, 0] - self.ox) < reach + 8.0) & (np.abs(smp[:, 1] - self.oy) < reach + 8.0)]
+        side = 24
+        for r in range(0, n, side):
+            for c in range(0, n, side):
+                part = np.s_[r:r + side, c:c + side]
+                x, y = WX[part], WY[part]
+                for sx, sy, hw in _nearest_somewhere(smp, (x[0, 0] + x[-1, -1]) / 2.0, (y[0, 0] + y[-1, -1]) / 2.0,
+                                                     math.hypot(x[-1, -1] - x[0, 0], y[-1, -1] - y[0, 0])):
+                    np.minimum(gap[part], np.hypot(x - sx, y - sy) - hw, out=gap[part])
         blocked = (wet < 1.2) | (ground < 0.7) | (slope > 0.5)
         for i, (tx, ty, tr) in enumerate(self.taken):
             if i not in self.loose:
@@ -366,23 +394,31 @@ class Village:
         def idx(x, y):
             return int(round((y + reach) / cell)), int(round((x + reach) / cell))
 
+        rough = (blocked | (slope > 0.4)).tolist()
+
         def clear(p, q):
             d = math.hypot(q[0] - p[0], q[1] - p[1])
             for k in range(1, int(d / 0.2) + 1):
                 t = k * 0.2 / d
                 r, c = idx(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-                if blocked[r, c] or slope[r, c] > 0.4:
+                if rough[r][c]:
                     return False
             return True
 
-        nbrs = [(dr_, dc_, math.hypot(dr_, dc_) * cell) for dr_ in (-1, 0, 1) for dc_ in (-1, 0, 1) if (dr_, dc_) != (0, 0)]
+        # the search runs on plain lists, cell (row, column) = row * n + column: numpy hands out single numbers slowly
+        nbrs = [(dr_ * n + dc_, dr_ * n, dc_, math.hypot(dr_, dc_) * cell * 0.5)
+                for dr_ in (-1, 0, 1) for dc_ in (-1, 0, 1) if (dr_, dc_) != (0, 0)]
+        shut = blocked.copy()
+        shut[:2] = shut[n - 2:] = shut[:, :2] = shut[:, n - 2:] = True
+        shut, walls, cost = shut.ravel().tolist(), blocked.ravel().tolist(), step_cost.ravel().tolist()
         mesh = self.a.mesh(f"{self.prefix}_Paths_NoCol")
         order = sorted(self.doors, key=lambda d_: (not d_.get("paved"), float(gap[idx(*d_["end"])])))
         for dr in order:
             paved = bool(dr.get("paved"))
             width = dr.get("width", self.FOOT_W)
-            target = on_road if paved else goal
-            start = idx(*dr["end"])
+            target = (on_road if paved else goal).ravel().tolist()
+            row, col = idx(*dr["end"])
+            start = row * n + col
             dist = {start: 0.0}
             prev = {}
             heap = [(0.0, start)]
@@ -396,24 +432,25 @@ class Village:
                     break
                 if c0 > 160.0:
                     break
-                for dr_, dc_, ln in nbrs:
-                    r, c = cur[0] + dr_, cur[1] + dc_
-                    if not (2 <= r < n - 2 and 2 <= c < n - 2) or blocked[r, c]:
+                here = cost[cur]
+                for off, down, side, half in nbrs:
+                    to = cur + off
+                    if shut[to]:
                         continue
-                    if dr_ and dc_ and (blocked[cur[0] + dr_, cur[1]] or blocked[cur[0], cur[1] + dc_]):
+                    if down and side and (walls[cur + down] or walls[cur + side]):
                         continue                                     # no squeezing through between two corners
-                    nc_ = c0 + ln * 0.5 * (step_cost[cur] + step_cost[r, c])
-                    if nc_ < dist.get((r, c), 1e18):
-                        dist[(r, c)] = nc_
-                        prev[(r, c)] = cur
-                        heapq.heappush(heap, (nc_, (r, c)))
+                    nc_ = c0 + half * (here + cost[to])
+                    if nc_ < dist.get(to, 1e18):
+                        dist[to] = nc_
+                        prev[to] = cur
+                        heapq.heappush(heap, (nc_, to))
             if found is None:
                 self.log.append(f"no way from the door of {dr['name']} to a path")
                 continue
             cells = [found]
             while cells[-1] in prev:
                 cells.append(prev[cells[-1]])
-            way = [(float(ax[c]), float(ax[r])) for r, c in reversed(cells)]
+            way = [(float(ax[at % n]), float(ax[at // n])) for at in reversed(cells)]
             # pull the way straight where nothing is in between, then round its corners
             pulled, i = [way[0]], 0
             while i < len(way) - 1:
@@ -443,6 +480,8 @@ class Village:
 
     def finish(self, audio=()):
         self.footpaths()
+        if self.blockers:
+            COL.asset_blockers(self.a)[f"{self.prefix}_More"] = self.blockers
         for line in self.log:
             print(f"   !! {self.key}: {line}")
         return self.a
@@ -822,10 +861,14 @@ def boat(mb, pos, yaw, heel, hull, seed=0, length=4.2):
             outer.append([(x, -b, hgt), (x, -b * 0.82, hgt * 0.42 + keel), (x, 0.0, keel),
                           (x, b * 0.82, hgt * 0.42 + keel), (x, b, hgt)])
             bi = max(b - 0.05, 0.01)
-            inner.append([(x, -bi, hgt), (x, -bi * 0.8, hgt * 0.42 + keel + 0.05), (x, 0.0, keel + 0.05),
-                          (x, bi * 0.8, hgt * 0.42 + keel + 0.05), (x, bi, hgt)])
-        mb.grid_faces(outer, hull, smooth=True, flip=True)
-        mb.grid_faces(inner, "M_Wood", smooth=True)
+            xi = min(max(x, 0.2 - length / 2), length / 2 - 0.2)    # (short of stem and stern, where it broke through the hull)
+            inner.append([(xi, -bi, hgt), (xi, -bi * 0.8, hgt * 0.42 + keel + 0.05), (xi, 0.0, keel + 0.05),
+                          (xi, bi * 0.8, hgt * 0.42 + keel + 0.05), (xi, bi, hgt)])
+        mb.grid_faces(outer, hull, smooth=True)
+        mb.grid_faces(inner, "M_Wood", smooth=True, flip=True)
+        for s in (-1, 1):                           # a small deck in either end, over the gap before the planks
+            end, wide, hgt = s * length / 2, 0.24, outer[0][0][2] - 0.01
+            mb.quad(*[(end - s * u, s * v, hgt - 0.1 * u) for u, v in ((0.0, -0.03), (0.0, 0.03), (0.28, wide), (0.28, -wide))], "M_Wood")
         for i in range(n - 1):                      # gunwale
             for s in (0, 4):
                 a, b_ = outer[i][s], outer[i + 1][s]
@@ -944,7 +987,7 @@ def steps(v, mb, nc, p0, p1, width=1.6, rail=True):
             x, y = x0 + (x1 - x0) * t + ox, y0 + (y1 - y0) * t + oy
             mb.box((x, y, zs[k] + 0.5), (0.1, 0.1, 1.1), TIMBER)
             if prev:
-                nc.beam(prev, (x, y, zs[k] + 1.0), 0.07, 0.07, TIMBER)
+                mb.beam(prev, (x, y, zs[k] + 1.0), 0.07, 0.07, TIMBER)      # (solid like its posts)
             prev = (x, y, zs[k] + 1.0)
     return zs[0], zs[-1]
 
@@ -978,6 +1021,8 @@ def veg_plot(v, mb, nc, lx, ly, yaw, w=6.0, d=4.0, seed=0):
             nc.beam((x - 0.25, d / 2 - 0.45, 0.1), (x, d / 2 - 0.3, 1.9), 0.03, 0.03, TIMBER)
             nc.beam((x + 0.25, d / 2 - 0.45, 0.1), (x, d / 2 - 0.3, 1.9), 0.03, 0.03, TIMBER)
             nc.cone((x, d / 2 - 0.38, 0.2), 0.3, 1.4, "M_LeavesBush", seg=6)
+            bx, by = rot2(x, d / 2 - 0.38, yaw)                  # too thin for the furniture's boxes, and solid all the same
+            v.blockers.append(((lx + bx, ly + by, z + 1.0), (0.24, 0.1, 0.9), yaw))
     hw, hd = w / 2 + 0.2, d / 2 + 0.2
     corners = [rot2(sx, sy, yaw) for sx, sy in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))]
     corners = [(lx + x, ly + y) for x, y in corners]
@@ -1097,11 +1142,16 @@ def _mill(v):
         with wheel.at((0, 0, 0), rot_y=360.0 * k / npad):
             wheel.box((R - 0.32, 0, 0), (0.62, 1.36, 0.045), "M_VillagePlank")
             wheel.box((R - 0.6, 0, 0.14), (0.04, 1.3, 0.3), "M_VillagePlank")
+    # the wheel itself is moved by an actor of its own; what it sweeps is closed by still boxes round the axle
+    v.blockers += [((wlx, wly, axle_z), (R * p, 0.68, R * q), yaw_w) for p, q in ((1.0, 0.4), (0.72, 0.72), (0.4, 1.0))]
     a.special("spinner", (wlx, wly, axle_z), yaw_w, mesh=f"{v.prefix}_MillWheel_NoCol", axis="y", rpm=rpm)
     a.audio("A_Waterfall", (wlx, wly, wl + 1.0), radius=32.0, volume=0.45)
     a.emitter("mist", (wlx, wly, wl + 0.3), scale=0.45, rate=1.0)
-    ox, oy = rot2(-1.6, -bd / 2 - 0.12, yaw_b)
-    a.text("MILLBROOK MILL", (lx + ox, ly + oy, floor + 2.42), yaw_b, size=0.2, color=(0.2, 0.13, 0.08))
+    with nc.at((lx, ly, floor), rot=yaw_b):
+        # its name board, on the upper storey between the joist ends and the windows: lower down the door hood hides it
+        nc.box((-1.6, -bd / 2 - 0.35, 3.12), (2.7, 0.06, 0.36), "M_DarkWood")
+    ox, oy = rot2(-1.6, -bd / 2 - 0.395, yaw_b)
+    a.text("MILLBROOK MILL", (lx + ox, ly + oy, floor + 3.12), yaw_b, size=0.24, color=(0.96, 0.9, 0.74))
     dx, dy = rot2(-1.6, -bd / 2 - 2.4, yaw_b)
     a.interact("sign", (lx + dx, ly + dy, floor - step + 1.3), yaw_b, title="Millbrook Mill",
                text="The wheel has turned since before the Academy was built. The miller grinds the island's "
@@ -1270,7 +1320,7 @@ def build_willow_pond():
                    text="The Academy River rests here before its last run to the sea. Carp as long as your arm - "
                         "the villagers say they only bite for duelists who have lost today.")
         a.emitter("fireflies", (land + 2.0, y + 6.0, wl + 0.8), scale=2.0)
-        a.emitter("fireflies", (land - 4.0, y - 9.0, wl + 1.2), scale=1.6)
+        a.emitter("fireflies", (land - 4.0, y - 9.0, max(wl, v.h(land - 4.0, y - 9.0)) + 1.2), scale=1.6)
         a.emitter("fireflies", (land + ln * 0.6, y + 3.0, wl + 0.7), scale=1.4)
         for (ox_, oy_) in ((-6.0, 7.0), (-9.0, -6.0), (-3.0, -12.0), (-7.0, 15.0)):
             px_, py_ = land + ox_, y + oy_
@@ -1400,7 +1450,7 @@ def build_fishers_cove():
                 net_rack(yard, v.nc, v.p(x, y), yaw, seed=i)
                 v.claim(x, y, 2.6)
         for i, (ox_, oy_, yaw, heel, col) in enumerate(((9.0, 6.0, 20.0, 16.0, "M_VillageBlue"),
-                                                        (11.0, -4.5, -10.0, -14.0, "M_VillageRed"),
+                                                        (13.0, -2.0, -10.0, -14.0, "M_VillageRed"),
                                                         (4.0, -17.0, 35.0, 18.0, "M_VillageWhite"),
                                                         (13.0, 15.0, 5.0, -12.0, "M_VillageGreen"))):
             x, y = bx + ox_, by + oy_

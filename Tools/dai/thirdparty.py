@@ -10,10 +10,14 @@ mapped onto our catalog names by Tools/thirdparty/registry.json:
       "file": "quaternius/palm_tall/palm.glb",   # relative to Tools/thirdparty
       "height": 11.0,          # scale so the bounding box is this tall (or "scale": s)
       "rotate": 0,             # extra yaw (deg) so the front faces -Y
-      "collision": "trunk",    # trunk | hull | box | none
+      "collision": "trunk",    # trunk | hull | hulls (one for each of "parts" along x) | box | none
       "trunk_radius": 0.35,
+      "trunk_at": "post",      # stand the trunk hull under the post itself, not at the pivot (a lamp on an arm)
       "foliage": ["Leaves"],   # material names (or substrings) that are foliage (masked, two-sided, wind)
-      "exclude": ["Icosphere"] # object-name substrings to drop
+      "exclude": ["Icosphere"],# object-name substrings to drop
+      "turn_out": true,        # turn the closed parts that the source has inside out
+      "lined": ["Cloth"],      # material names (or substrings) modelled as one sheet: they get a face for the other side
+      "back": 0.6              # an open scan of a rock face: close it with a back that bulges this far, m
     }
   },
   "materials": {               # palette overrides: real PBR texture sets for our palette names
@@ -380,10 +384,13 @@ def add_outline(obj, thick):
 
 def extract_materials(obj, asset, spec):
     """Rename material slots to MT_<asset>_<n>, export their textures, register palette entries."""
+    from . import blend
     foliage = [f.lower() for f in spec.get("foliage", [])]
     toon = bool(spec.get("toon"))
     tex_dir = os.path.join(TEX_OUT, asset)
     max_size = spec.get("max_texture", 1024)
+    # (a prop that is only measured in this run, because DAI_EXPORT_ONLY does not name it, keeps its textures)
+    keep = not blend.export_wanted(os.path.join(C.OUT_MESHES, "Props", f"SM_{asset}.fbx"))
     for i, slot in enumerate(obj.material_slots):
         mat = slot.material
         if mat is None:
@@ -405,13 +412,13 @@ def extract_materials(obj, asset, spec):
             if img is not None:
                 ext = ".png" if (is_foliage or bsdf.inputs["Alpha"].is_linked) else ".jpg"
                 p = _save_image(img, os.path.join(tex_dir, f"T_{asset}_{i}_BC{ext}"), max_size,
-                                mode="RGBA" if ext == ".png" else None, use_cache=False)
+                                mode="RGBA" if ext == ".png" else None, use_cache=keep)
                 if p:
                     entry["base"] = f"ThirdParty/{asset}/" + os.path.splitext(os.path.basename(p))[0]
                     if toon:
                         marker = os.path.join(C.CACHE_DIR, "cel", os.path.relpath(p, TEX_OUT) + ".done")
                         os.makedirs(os.path.dirname(marker), exist_ok=True)
-                        if not os.path.exists(marker) or os.path.getmtime(marker) < os.path.getmtime(p):
+                        if not keep and (not os.path.exists(marker) or os.path.getmtime(marker) < os.path.getmtime(p)):
                             cel_paint(p)
                             open(marker, "w").close()
                         _swap_preview_image(img, p)
@@ -425,14 +432,14 @@ def extract_materials(obj, asset, spec):
                 if bsdf.inputs["Normal"].is_linked:     # flat-shaded preview, like the toon master
                     mat.node_tree.links.remove(bsdf.inputs["Normal"].links[0])
             if nimg is not None:
-                p = _save_image(nimg, os.path.join(tex_dir, f"T_{asset}_{i}_N.png"), max_size, use_cache=False)
+                p = _save_image(nimg, os.path.join(tex_dir, f"T_{asset}_{i}_N.png"), max_size, use_cache=keep)
                 if p:
                     entry["normal"] = f"ThirdParty/{asset}/T_{asset}_{i}_N"
             rimg, rch = _image_from(bsdf.inputs["Roughness"])
             if toon:
                 rimg = None
             if rimg is not None:
-                p = _save_image(rimg, os.path.join(tex_dir, f"T_{asset}_{i}_ORM.png"), max_size, use_cache=False)
+                p = _save_image(rimg, os.path.join(tex_dir, f"T_{asset}_{i}_ORM.png"), max_size, use_cache=keep)
                 if p:
                     entry["orm"] = f"ThirdParty/{asset}/T_{asset}_{i}_ORM"
                     # glTF metallicRoughness: roughness in G, metallic in B (via a Separate Color node)
@@ -450,6 +457,9 @@ def extract_materials(obj, asset, spec):
         entry.update(override)
         if "color" in override and bsdf is not None:
             _tint_preview(mat, bsdf, override["color"])
+        stale = bpy.data.materials.get(new_name)      # of an earlier import: this one would be called "....001"
+        if stale is not None and stale != mat:
+            stale.name = new_name + "_stale"
         mat.name = new_name
         palette.register({new_name: entry})
 
@@ -469,28 +479,56 @@ def collision_meshes(obj, spec):
     if kind == "trunk":
         r = spec.get("trunk_radius", 0.3)
         h = spec.get("trunk_height", (mx[2] - mn[2]) * 0.55)
+        x = y = 0.0
+        if spec.get("trunk_at") == "post":
+            foot = co[co[:, 2] < mn[2] + 0.04 * (mx[2] - mn[2])]
+            x, y = (foot.min(0)[:2] + foot.max(0)[:2]) / 2
         bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r, radius2=r * 0.8, depth=h,
-                              matrix=Matrix.Translation((0, 0, h / 2)))
+                              matrix=Matrix.Translation((x, y, h / 2)))
     elif kind == "box":
         bmesh.ops.create_cube(bm, size=1.0)
         for v in bm.verts:
             v.co = Vector(((mn[0] + mx[0]) / 2 + v.co.x * (mx[0] - mn[0]),
                            (mn[1] + mx[1]) / 2 + v.co.y * (mx[1] - mn[1]),
                            (mn[2] + mx[2]) / 2 + v.co.z * (mx[2] - mn[2])))
+    elif kind == "hulls":  # a long bent thing: a hull for each of its "parts" along x
+        bm.free()
+        cuts = np.linspace(mn[0], mx[0], spec["parts"] + 1)
+        tris = _triangles(me)[1]
+        out = []
+        for a, b in zip(cuts, cuts[1:]):
+            # (all of the triangles that reach into the part, cut off at its ends: no gap between one hull and the next)
+            near = tris[(co[tris, 0].min(1) < b) & (co[tris, 0].max(1) > a)]
+            pts = co[np.unique(near)].copy()
+            pts[:, 0] = pts[:, 0].clip(a, b)
+            out.append(_hull(pts))
+        return out
     else:  # convex hull of a vertex subsample
-        pts = co if len(co) < 4000 else co[np.random.default_rng(0).choice(len(co), 4000, replace=False)]
-        verts = [bm.verts.new(Vector(p)) for p in pts]
-        res = bmesh.ops.convex_hull(bm, input=verts)
-        for v in res.get("geom_interior", []) + res.get("geom_unused", []):
-            if isinstance(v, bmesh.types.BMVert) and v.is_valid:
-                bm.verts.remove(v)
-        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(8), verts=bm.verts[:], edges=bm.edges[:])
+        bm.free()
+        return [_hull(co)]
+    return [_hull_object(bm)]
+
+
+def _hull(co):
+    """Convex hull of the points, as an object."""
+    bm = bmesh.new()
+    pts = co if len(co) < 4000 else co[np.random.default_rng(0).choice(len(co), 4000, replace=False)]
+    verts = [bm.verts.new(Vector(p)) for p in pts]
+    res = bmesh.ops.convex_hull(bm, input=verts)
+    for v in res.get("geom_interior", []) + res.get("geom_unused", []):
+        if isinstance(v, bmesh.types.BMVert) and v.is_valid:
+            bm.verts.remove(v)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(8), verts=bm.verts[:], edges=bm.edges[:])
+    return _hull_object(bm)
+
+
+def _hull_object(bm):
     cme = bpy.data.meshes.new("col")
     bm.to_mesh(cme)
     bm.free()
     co_obj = bpy.data.objects.new("col", cme)
     bpy.context.scene.collection.objects.link(co_obj)
-    return [co_obj]
+    return co_obj
 
 
 # --------------------------------------------------------------------------- public API
@@ -524,9 +562,143 @@ def _decimate(obj, max_tris):
     bpy.data.meshes.remove(old)
 
 
-def build_prop(name):
-    """Import + normalise the third-party asset mapped to catalog `name`. Returns the bpy object."""
-    cached = _built.get(name)
+def _turn_out(obj):
+    """Turn round the connected parts that enclose a negative volume: the source has them inside out."""
+    from scipy import sparse
+    me = obj.data
+    co, tri, _loops, _mat = _triangles(me)
+    # (parts are split at UV seams and hard edges: connected are corners in the same place)
+    place = np.unique(np.round(co, 5), axis=0, return_inverse=True)[1].ravel()[tri]
+    links = sparse.coo_matrix((np.ones(2 * len(tri)), (np.r_[place[:, 0], place[:, 1]], np.r_[place[:, 1], place[:, 2]])))
+    links.resize((len(co), len(co)))
+    part = sparse.csgraph.connected_components(links, directed=False)[1][place[:, 0]]
+    n = part.max() + 1
+    p = co[tri]
+    mid = np.stack([np.bincount(part, p[:, :, k].mean(1), n) for k in range(3)], 1) / np.maximum(np.bincount(part, minlength=n), 1)[:, None]
+    q = p - mid[part][:, None]
+    volume = np.bincount(part, np.einsum("ij,ij->i", q[:, 0], np.cross(q[:, 1], q[:, 2])), n)
+    polygon = np.empty(len(tri), np.int32)
+    me.loop_triangles.foreach_get("polygon_index", polygon)
+    wrong = np.unique(polygon[volume[part] < 0.0])
+    if not len(wrong):
+        raise RuntimeError(f"{obj.name}: no part of it is inside out")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.reverse_faces(bm, faces=[bm.faces[i] for i in wrong.tolist()])
+    bm.to_mesh(me)
+    bm.free()
+    if me.has_custom_normals:             # (they still point the old way: zero stands for the smooth normal)
+        me.normals_split_custom_set([(0.0, 0.0, 0.0)] * len(me.loops))
+
+
+def _faces_like(obj, verts, faces, loops, material):
+    """A new object with the materials of `obj`: `faces` index `verts`, their UVs are those of the `loops` of obj's mesh."""
+    me = obj.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    new = bpy.data.meshes.new(me.name + "_back")
+    new.from_pydata(verts.tolist(), [], faces.tolist())
+    for m in me.materials:
+        new.materials.append(m)
+    new.polygons.foreach_set("material_index", material.astype(np.int32))
+    new.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
+    new.uv_layers.new(name=me.uv_layers.active.name).data.foreach_set("uv", uv[loops].ravel())
+    new.update()
+    other = bpy.data.objects.new(obj.name + "_back", new)
+    bpy.context.scene.collection.objects.link(other)
+    return other
+
+
+def _join_objects(obj, other):
+    with bpy.context.temp_override(active_object=obj, selected_editable_objects=[obj, other], selected_objects=[obj, other]):
+        bpy.ops.object.join()
+
+
+def _triangles(me):
+    """(vertices, triangles, their loops, their material numbers) of a mesh."""
+    me.calc_loop_triangles()
+    n = len(me.loop_triangles)
+    co = np.empty(len(me.vertices) * 3, np.float64)
+    me.vertices.foreach_get("co", co)
+    tri, loops, mat = np.empty(n * 3, np.int32), np.empty(n * 3, np.int32), np.empty(n, np.int32)
+    me.loop_triangles.foreach_get("vertices", tri)
+    me.loop_triangles.foreach_get("loops", loops)
+    me.loop_triangles.foreach_get("material_index", mat)
+    return co.reshape(-1, 3), tri.reshape(-1, 3), loops.reshape(-1, 3), mat
+
+
+def _line_sheets(obj, names, gap=0.002):
+    """Cloth modelled as a single sheet is not drawn from behind: a second one, facing the other way, just under it."""
+    co, tri, loops, mat = _triangles(obj.data)
+    chosen = [i for i, m in enumerate(obj.data.materials) if m and any(x.lower() in m.name.lower() for x in names)]
+    sel = np.isin(mat, chosen)
+    if not sel.any():
+        raise RuntimeError(f"{obj.name}: no faces of {names} to line")
+    tri, loops, mat = tri[sel], loops[sel], mat[sel]
+    n = np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]])
+    # one normal per place, so the seams of the sheet stay closed
+    used, at = np.unique(np.round(co[tri.ravel()], 5), axis=0, return_inverse=True)
+    normal = np.zeros((len(used), 3))
+    np.add.at(normal, at.ravel(), np.repeat(n, 3, 0))
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    faces = at.reshape(-1, 3)[:, ::-1]
+    _join_objects(obj, _faces_like(obj, used - gap * normal, faces, loops[:, ::-1], mat))
+
+
+def _close_back(obj, depth):
+    """Give the open scan of a rock face a back, so that it is a boulder from every side: a skin stretched across its rim,
+    bulging `depth` metres and with the relief and the picture of the front. It has a third of the front's triangles."""
+    from mathutils.bvhtree import BVHTree
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+    co, tri, loops, mat = _triangles(obj.data)
+    size = len(co)
+    edges = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    pairs, uses = np.unique(np.sort(edges, 1), axis=0, return_counts=True)
+    rim = np.zeros(size, bool)
+    rim[pairs[uses == 1]] = True
+    graph = sparse.coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), (size, size))
+    graph = (graph + graph.T).tocsr()
+    lap = (sparse.diags(np.asarray(graph.sum(1)).ravel()) - graph).tocsr()
+    inner = np.flatnonzero(~rim)
+    solve = splu(lap[inner][:, inner].tocsc()).solve
+    skin, swell = co.copy(), np.zeros(size)
+    skin[inner] = solve(-(lap[inner][:, np.flatnonzero(rim)] @ co[rim]))
+    swell[inner] = solve(np.ones(len(inner)))
+    swell = np.sqrt(np.clip(swell / swell.max(), 0.0, None))
+    out = np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]]).sum(0)
+    out /= np.linalg.norm(out)
+    height = co @ out
+    relief = height - splu((sparse.identity(size) + 30.0 * lap).tocsc()).solve(height)
+    back = skin - out * ((depth + relief) * swell)[:, None]
+    # nowhere through the front
+    front = BVHTree.FromPolygons(co.tolist(), tri.tolist())
+    far = 10.0 * float(np.ptp(co, axis=0).max())
+    for i in inner:
+        hit = front.ray_cast(Vector(back[i] - far * out), Vector(out))[0]
+        if hit is not None:
+            back[i] -= out * max(0.0, back[i] @ out - (np.dot(hit, out) - 0.1 * depth * swell[i]))
+    other = _faces_like(obj, back, tri[:, ::-1], loops[:, ::-1], mat)
+    group = other.vertex_groups.new(name="inner")
+    group.add(inner.tolist(), 1.0, "REPLACE")
+    mod = other.modifiers.new("decimate", "DECIMATE")
+    mod.ratio, mod.vertex_group, mod.vertex_group_factor = 0.33, "inner", 1000.0
+    mod.use_collapse_triangulate = True
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    thin = bpy.data.meshes.new_from_object(other.evaluated_get(depsgraph), preserve_all_data_layers=True, depsgraph=depsgraph)
+    other.modifiers.clear()
+    other.vertex_groups.clear()
+    old, other.data = other.data, thin
+    bpy.data.meshes.remove(old)
+    _join_objects(obj, other)
+
+
+def build_prop(name, whole=True):
+    """Import + normalise the third-party asset mapped to catalog `name`. Returns the bpy object. whole=False: a rock scan
+    without its "back", and not kept: what groundfit measures, so where the rocks lie does not depend on the back."""
+    cached = _built.get(name) if whole else None
     if cached is not None:
         try:
             if cached.name in bpy.data.objects:
@@ -540,15 +712,23 @@ def build_prop(name):
     obj = _join_static(objs, name, spec.get("exclude", ()), spec.get("include", ()))
     for m in list(obj.modifiers):
         obj.modifiers.remove(m)
+    if spec.get("turn_out"):
+        _turn_out(obj)
     _decimate(obj, spec.get("max_tris"))
     _normalise(obj, spec)
-    extract_materials(obj, asset, spec)
+    if spec.get("lined"):
+        _line_sheets(obj, spec["lined"])
+    if spec.get("back") and whole:
+        _close_back(obj, spec["back"])
+    if whole:
+        extract_materials(obj, asset, spec)
     bpy.context.view_layer.update()   # refresh obj.dimensions / bounds after the mesh-level transforms
     if spec.get("outline"):
         add_outline(obj, spec["outline"])
         obj = bpy.context.view_layer.objects.get(name) or obj
         bpy.context.view_layer.update()
-    _built[name] = obj
+    if whole:
+        _built[name] = obj
     return obj
 
 

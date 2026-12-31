@@ -93,7 +93,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Teacher",
       "notes": "Classroom teacher; generic student look with his own dialogue until a dedicated mesh exists.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [
@@ -127,7 +127,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Jonas Foster",
       "notes": "Student desk 1.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "hair": [
@@ -157,7 +157,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Riku Foster",
       "notes": "Student desk 2.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "hair": [
@@ -186,7 +186,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Proctor",
       "notes": "Exam proctor; exam UI is A07.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [
@@ -221,7 +221,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Dr. Crowler",
       "notes": "Crowler at his desk.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "crowler",
       "tint": false,
       "lines": [
@@ -252,7 +252,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Chancellor Sheppard",
       "notes": "Ending scenes; lock/unlock handled by story.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [
@@ -384,7 +384,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Banner",
       "notes": "Banner/Pharaoh scenes.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [
@@ -417,7 +417,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Jaden Yuki",
       "notes": "Jaden's bunk room.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "jaden",
       "tint": false,
       "lines": [
@@ -447,7 +447,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Syrus Truesdale",
       "notes": "Syrus's bunk room.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "syrus",
       "tint": false,
       "lines": [
@@ -477,7 +477,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Chumley Huffington",
       "notes": "Chumley room event.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "chumley",
       "tint": false,
       "lines": [
@@ -568,7 +568,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Ichiro Jensen",
       "notes": "Obelisk dining seat 1.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "hair": [
@@ -598,7 +598,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Michi Ishii",
       "notes": "Obelisk dining seat 2.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "hair": [
@@ -793,7 +793,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Brier",
       "notes": "E16 talk contact (quiz duel).",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [
@@ -861,7 +861,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Nurse Fontaine",
       "notes": "E29 talk contact after a failed exam.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_f1",
       "tint": true,
       "lines": [
@@ -929,7 +929,7 @@
       "npc_class": "ADAStudentNPC",
       "display_name": "Dimitri",
       "notes": "Copycat duelist and E33 opponent.",
-      "spawn_z_offset_cm": 0.0,
+      "spawn_z_offset_cm": 90.0,
       "cast": "student_m1",
       "tint": true,
       "lines": [

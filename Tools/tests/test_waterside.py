@@ -10,6 +10,8 @@
     python -m unittest Tools.tests.test_waterside -v
 """
 
+import functools
+import importlib.util
 import json
 import math
 import sys
@@ -36,11 +38,17 @@ DATA = REPO / "DuelAcademyIsland" / "SourceAssets" / "Data"
 CACHE = REPO / "Tools" / ".cache" / "terrain_info.json"
 
 
+@functools.lru_cache(maxsize=None)
+def _parsed(module):
+    import ast
+    return ast.parse((REPO / "Tools" / "dai" / "assets" / f"{module}.py").read_text(encoding="utf-8"))
+
+
 def _constants(module, *names):
     """Module-level constants of a location module (Tools/dai/assets/<module>.py), read without importing it
     (the asset modules need Blender)."""
     import ast
-    tree = ast.parse((REPO / "Tools" / "dai" / "assets" / f"{module}.py").read_text(encoding="utf-8"))
+    tree = _parsed(module)
     found = {}
     for node in tree.body:
         if isinstance(node, ast.Assign):
@@ -246,12 +254,8 @@ class WaterJsonTests(unittest.TestCase):
         self.assertEqual(calls[2], ("arm", [0.0, -100.0, 3000.0, 800.0, 0.0, -200.0, 3000.0, 900.0]))
 
 
-try:
-    import bpy  # noqa: F401
-    import scipy  # noqa: F401
-    HAVE_PIPELINE = CACHE.exists()
-except ImportError:
-    HAVE_PIPELINE = False
+HAVE_PIPELINE = (importlib.util.find_spec("bpy") is not None and importlib.util.find_spec("scipy") is not None
+                 and CACHE.exists())
 
 
 @unittest.skipUnless(HAVE_PIPELINE, "needs Blender's bpy, scipy and a built terrain (Tools/.cache)")

@@ -1,4 +1,4 @@
-"""Walkable-space voxel field for the reachability audit (numpy only).
+"""Walkable-space voxel field for the reachability audit (numpy, with navgrid.cpp for speed).
 
 The collision triangles of a region are rasterised into vertical *spans* per grid column (the same idea
 as Recast's solid heightfield, which is what Unreal's navmesh bake uses):
@@ -22,14 +22,23 @@ whole columns, and the radius test uses `radius - cell / 2`, so a passage narrow
 `2 * radius - 2 * cell` always fails, one wider than `2 * radius` always passes, and in between the
 result depends on how the opening falls on the grid.  Exact door sizes are therefore measured
 analytically by the caller, not by the grid.
+
+Field is the definition, in numpy.  Where a C++ compiler is found build_field returns a NativeField instead: the same
+numbers bit for bit (Tools/tests/test_reachability.py compares them), from navgrid.cpp, some fifty times faster and in
+a tenth of the memory; its arrays are only made when somebody reads them.
 """
 
 from __future__ import annotations
 
+import ctypes
+import functools
 import math
+import weakref
 from dataclasses import dataclass
 
 import numpy as np
+
+import native
 
 SRC_BUILDING, SRC_TERRAIN, SRC_PROP = 0, 1, 2
 _ZK = 4096.0            # key = column * _ZK + height: heights must stay below this (metres above the grid floor)
@@ -155,7 +164,7 @@ def rasterize(tris, src, shape, cs, slope_deg):
         h = np.hypot(n[:, 0], n[:, 1])
         ux, uy = -n[:, 1] / h, n[:, 0] / h
         sv = t[:, :, 0] * ux[:, None] + t[:, :, 1] * uy[:, None]
-        order = np.argsort(sv, axis=1)
+        order = np.argsort(sv, axis=1, kind="stable")        # vertical edges tie: the same order on every machine
         rows = np.arange(len(t))[:, None]
         t = t[rows, order]
         sv = sv[rows, order]
@@ -430,6 +439,51 @@ class Field:
         label[idx] = inv
         return label, len(roots)
 
+    def sheets(self, mask):
+        """components() for a mask that is small next to the field: (floors ascending, label of each, count)."""
+        label, n = self.components(mask)
+        idx = np.flatnonzero(label >= 0)
+        return idx, label[idx], n
+
+    def largest(self, mask):
+        """The lowest floor of the largest component of mask, -1 when there is none."""
+        idx, lab, n = self.sheets(mask)
+        return int(idx[np.argmax(lab == np.bincount(lab).argmax())]) if n else -1
+
+    def reaches(self, seed, targets, stand=None):
+        """Which of the target floors (-1: none) the flood from one floor reaches."""
+        seen = self.flood([seed], stand=stand)
+        return np.array([t >= 0 and bool(seen[t]) for t in targets], bool)
+
+    def window(self, x, y, z, reach2, dz):
+        """Floors (ascending) whose plan distance to (x, y) squared is at most reach2 and height within dz of z."""
+        d2 = ((self.fi + 0.5) * self.cs - x) ** 2 + ((self.fj + 0.5) * self.cs - y) ** 2
+        return np.flatnonzero((d2 <= reach2) & (np.abs(self.fz - z) <= dz))
+
+    def take(self, idx):
+        """(column i, column j, height) of some floors."""
+        return self.fi[idx], self.fj[idx], self.fz[idx]
+
+    def links(self, idx):
+        """(4, n) neighbours of some floors, as in nb."""
+        return self.nb[:, idx]
+
+    def roofed(self, limit=np.inf, skip=-1):
+        """Floors with a solid less than limit above them, leaving out those of source class skip."""
+        with np.errstate(invalid="ignore"):
+            return (self.fceil - self.fz < limit) & (self.fsrc != skip)
+
+    def relaxed(self, seen, loose, step=None):
+        """Continue the flood seen (updated) over the floors loose, by the agent's own links or by steps of up to
+        step: a Relaxed, which knows the sheets of standable floor this adds and the way to them."""
+        return Relaxed(self, seen, loose, None if step is None else self._stairs(step))
+
+    def _stairs(self, step):
+        known = self.__dict__.setdefault("_steps", {})   # asked for again and again with the same step
+        if step not in known:
+            known[step] = self.neighbours(step)
+        return known[step]
+
     def path_stats(self, mask):
         """(area m2, z min, z max) of the floors in mask."""
         if not mask.any():
@@ -438,9 +492,330 @@ class Field:
         return float(mask.sum()) * self.cs * self.cs, float(z.min()), float(z.max())
 
 
+class Relaxed:
+    """What a flood with a relaxed envelope adds to `before`: sheets of floor the agent can stand on (numbered by
+    their lowest floor) with their size in floors, their shallowest floor and its depth in the relaxed flood."""
+
+    def __init__(self, field, seen, loose, nb):
+        n = field.n
+        self.before = seen.copy()
+        self.parent = np.full(n, -1, np.int64)
+        depth = np.zeros(n, np.int32)
+        field.flood(np.flatnonzero(self.before), stand=loose, nb=nb, parent=self.parent, seen=seen, depth=depth)
+        idx, lab, count = field.sheets(seen & ~self.before & field.stand)
+        self.count = np.bincount(lab, minlength=count)
+        order = np.argsort(depth[idx], kind="stable")[::-1]
+        self.first = np.full(count, -1, np.int64)
+        self.first[lab[order]] = idx[order]              # the last write counts: the shallowest
+        self.depth = depth[self.first]
+
+    def route(self, floor):
+        """Floors from floor back to the area flooded before, whose floor is the last."""
+        out = [int(floor)]
+        while not self.before[out[-1]]:
+            out.append(int(self.parent[out[-1]]))
+        return np.array(out, np.int64)
+
+
+# --------------------------------------------------------------------------- triangles
+def rot_z(points, yaw_deg):
+    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    out = np.array(points, np.float64, copy=True)
+    x, y = out[..., 0].copy(), out[..., 1].copy()
+    out[..., 0] = x * c - y * s
+    out[..., 1] = x * s + y * c
+    return out
+
+
+class Soup:
+    """The collision triangles that meet a box: tris (T, 3, 3), cls (T,) source class, ids (T,) index into names."""
+
+    def __init__(self, lo, hi):
+        self.lo, self.hi = np.array(lo, np.float64), np.array(hi, np.float64)
+        self.names = []
+        self.parts = []
+
+    def _name(self, name):
+        """Number of a mesh; one that follows itself (a tile placed twice) keeps its number."""
+        return len(self.names) - (bool(self.names) and self.names[-1] == name)
+
+    def _named(self, name, kept):
+        if kept and self._name(name) == len(self.names):
+            self.names.append(name)
+
+    def add(self, tris, yaw, pos, cls, name):
+        """A mesh turned by yaw (degrees), then moved to pos (metres)."""
+        if len(tris) == 0:
+            return
+        t = rot_z(tris, yaw) + pos
+        t = t[self._meet(t, self.lo, self.hi)]
+        if len(t):
+            number = self._name(name)
+            self.parts.append((t, np.full(len(t), cls, np.int8), np.full(len(t), number, np.int32)))
+        self._named(name, len(t))
+
+    def add_props(self, tris, items, cls, name):
+        """Instances [x, y, z, yaw, scale] of a mesh, in Unreal's frame (centimetres, y south)."""
+        for (ux, uy, uz, yaw, sc) in items:
+            self.add(tris * sc, -yaw, np.array([ux / 100.0, -uy / 100.0, uz / 100.0]), cls, name)
+
+    def finish(self):
+        """Make the arrays, after the last add."""
+        self.tris, self.cls, self.ids = (np.concatenate(k) for k in zip(*self.parts)) if self.parts else \
+            (np.zeros((0, 3, 3)), np.zeros(0, np.int8), np.zeros(0, np.int32))
+        return self
+
+    @staticmethod
+    def _meet(t, lo, hi):
+        return np.all(t.max(1) >= lo, axis=1) & np.all(t.min(1) <= hi, axis=1)
+
+    def select(self, lo, hi):
+        """Numbers (ascending) of the triangles whose bounding box meets lo .. hi."""
+        return np.flatnonzero(self._meet(self.tris, lo, hi))
+
+
+def soup(lo, hi):
+    lib = native.load()
+    return Soup(lo, hi) if lib is None else NativeSoup(lib, lo, hi)
+
+
+def placed_bounds(tris, yaw, pos):
+    """Lowest and highest corner of a mesh turned by yaw (degrees) and moved to pos."""
+    lib = native.load()
+    if lib is None:
+        t = (rot_z(tris, yaw) + pos).reshape(-1, 3)
+        return t.min(0), t.max(0)
+    tris, pos = np.ascontiguousarray(tris, np.float64), np.ascontiguousarray(pos, np.float64)
+    lo, hi, a = np.empty(3), np.empty(3), math.radians(yaw)
+    lib.mesh_bounds(_p(tris), len(tris), math.cos(a), math.sin(a), _p(pos), _p(lo), _p(hi))
+    return lo, hi
+
+
+# --------------------------------------------------------------------------- navgrid.cpp
+def _p(a):
+    return None if a is None else a.ctypes.data
+
+
+def _lazy(name, *wanted):
+    """An array of Field that NativeField makes on first use (together with the others in wanted)."""
+    def get(self):
+        if name not in self.__dict__:
+            self._export(wanted)
+        return self.__dict__[name]
+
+    def put(self, value):
+        self.__dict__[name] = value
+    return property(get, put)
+
+
+class NativeField(Field):
+    """Field with its solids and floors in navgrid.cpp."""
+
+    _TYPES = dict(scol=np.int64, sbot=np.float64, stop=np.float64, fcol=np.int64, fz=np.float64, fceil=np.float64,
+                  fsrc=np.int8)
+    scol, sbot, stop = (_lazy(k, "scol", "sbot", "stop") for k in ("scol", "sbot", "stop"))
+    fcol, fz, fceil, fsrc = (_lazy(k, k) for k in ("fcol", "fz", "fceil", "fsrc"))
+
+    def __init__(self, lib, tris, src, origin, shape, cs, agent, merge_gap=0.02):
+        self.nx, self.ny = shape
+        self.cs, self.agent, self.lib = cs, agent, lib
+        tris = np.ascontiguousarray(tris, np.float64)
+        src = np.ascontiguousarray(src, np.int8)
+        origin = np.ascontiguousarray(origin, np.float64)
+        self.h = lib.field_build(_p(tris), _p(src), len(tris), _p(origin), self.nx, self.ny, cs, agent.radius,
+                                 agent.height, agent.step, math.cos(math.radians(agent.slope)),
+                                 int(round(GAP / cs)) + 1, merge_gap)
+        if not self.h:
+            raise ValueError("region taller than the key range")
+        weakref.finalize(self, lib.field_free, self.h)
+        self.n = lib.field_floors(self.h)
+        self._clearance()
+
+    def _export(self, names):
+        for k in names:
+            n = self.lib.field_solids(self.h) if k[0] == "s" else self.n
+            self.__dict__[k] = np.empty(n, self._TYPES[k])
+        self.lib.field_export(self.h, *(_p(self.__dict__[k]) if k in names else None for k in self._TYPES))
+
+    # derived arrays, as Field.__init__ makes them
+    skey = functools.cached_property(lambda self: self.scol * _ZK + self.sbot)
+    fkey = functools.cached_property(lambda self: self.fcol * _ZK + self.fz)
+    fi = functools.cached_property(lambda self: self.fcol % self.nx)
+    fj = functools.cached_property(lambda self: self.fcol // self.nx)
+
+    @functools.cached_property
+    def nb(self):
+        return self._links(self.agent.step, True)
+
+    @functools.cached_property
+    def edge(self):
+        out = np.empty(self.n, bool)
+        self.lib.field_edge(self.h, _p(out))
+        return out
+
+    def _links(self, step, bridge):
+        nb = np.empty((4, self.n), np.int64)
+        self.lib.field_neighbours(self.h, step, bridge, _p(nb))
+        return nb
+
+    def neighbours(self, step):
+        return self._links(step, False)
+
+    def stand_mask(self, radius):
+        out = np.empty(self.n, bool)
+        sure = self.__dict__.get("stand") if radius <= self.agent.radius else None
+        self.lib.field_stand(self.h, radius, _p(sure), _p(out))
+        return out
+
+    def snap(self, x, y, z, reach=0.5, dz=0.6, standable=True, stand=None):
+        stand = None if not standable else self.stand if stand is None else stand
+        return self.lib.field_snap(self.h, x, y, z, reach, dz, _p(stand))
+
+    def flood(self, seeds, stand=None, nb=None, parent=None, seen=None, depth=None):
+        if nb is not None or parent is not None or depth is not None:
+            return super().flood(seeds, stand, nb, parent, seen, depth)
+        seen = np.zeros(self.n, bool) if seen is None else seen
+        self._flood(seeds, self.stand if stand is None else stand, seen, ())
+        return seen
+
+    def _flood(self, seeds, stand, seen, targets):
+        seeds, targets = np.array(seeds, np.int64), np.array(targets, np.int64)
+        self.lib.field_flood(self.h, _p(seeds), len(seeds), _p(stand), _p(seen), _p(targets), len(targets))
+
+    def reaches(self, seed, targets, stand=None):
+        seen = np.zeros(self.n, bool)
+        self._flood([seed], self.stand if stand is None else stand, seen, targets)       # stops at the last target
+        return np.array([t >= 0 and bool(seen[t]) for t in targets], bool)
+
+    def components(self, mask):
+        idx, lab, n = self.sheets(mask)
+        label = np.full(self.n, -1, np.int64)
+        label[idx] = lab
+        return label, n
+
+    def sheets(self, mask):
+        mask = np.ascontiguousarray(mask & self.stand)
+        idx, lab, n = ctypes.POINTER(ctypes.c_int64)(), ctypes.POINTER(ctypes.c_int32)(), ctypes.c_int32()
+        count = self.lib.field_sheets(self.h, _p(mask), ctypes.byref(idx), ctypes.byref(lab), ctypes.byref(n))
+        out = (np.ctypeslib.as_array(idx, (count,)).copy() if count else np.zeros(0, np.int64),
+               np.ctypeslib.as_array(lab, (count,)).astype(np.int64) if count else np.zeros(0, np.int64), n.value)
+        self.lib.field_sheets_free(idx, lab)
+        return out
+
+    def largest(self, mask):
+        mask = np.ascontiguousarray(mask & self.stand)
+        return self.lib.field_largest(self.h, _p(mask))
+
+    def window(self, x, y, z, reach2, dz):
+        out = np.empty(4096, np.int64)
+        while (n := self.lib.field_window(self.h, x, y, z, reach2, dz, _p(out), len(out))) > len(out):
+            out = np.empty(n, np.int64)
+        return out[:n].copy()
+
+    def take(self, idx):
+        idx = np.ascontiguousarray(idx, np.int64)
+        col, z = np.empty(len(idx), np.int64), np.empty(len(idx))
+        self.lib.field_take(self.h, _p(idx), len(idx), _p(col), _p(z), None)
+        return col % self.nx, col // self.nx, z
+
+    def links(self, idx):
+        idx = np.ascontiguousarray(idx, np.int64)
+        nb = np.empty((4, len(idx)), np.int64)
+        self.lib.field_take(self.h, _p(idx), len(idx), None, None, _p(nb))
+        return nb
+
+    def roofed(self, limit=np.inf, skip=-1):
+        out = np.empty(self.n, bool)
+        self.lib.field_roofed(self.h, limit, skip, _p(out))
+        return out
+
+    def bury(self, parts, ext, items, origin, out):
+        """Set out for the floors inside the convex parts (check_reachability.hull_planes) of a prop's instances
+        [x, y, z, yaw, scale]: World.buried_floors for one mesh.  ext: the furthest any part reaches."""
+        planes = np.concatenate([np.column_stack((nrm, d)) for nrm, d, _, _ in parts])
+        start = np.cumsum([0] + [len(h[1]) for h in parts], dtype=np.int64)
+        box = np.array([[*lo, *hi] for _, _, lo, hi in parts], np.float64)
+        items, origin = np.ascontiguousarray(items, np.float64), np.ascontiguousarray(origin, np.float64)
+        self.lib.field_buried(self.h, _p(planes), _p(start), _p(box), len(parts), ext, _p(items), len(items),
+                              _p(origin), _p(out))
+
+    def relaxed(self, seen, loose, step=None):
+        return NativeRelaxed(self, seen, loose, step or 0.0)
+
+    def smooth_share(self):
+        """How much of the grid is dealt with 32 columns at a time (for the tests)."""
+        return self.lib.field_smooth(self.h)
+
+    def path_stats(self, mask):
+        if not mask.any():
+            return 0.0, 0.0, 0.0
+        z = self.take(np.flatnonzero(mask))[2]
+        return float(len(z)) * self.cs * self.cs, float(z.min()), float(z.max())
+
+
+class NativeRelaxed(Relaxed):
+    def __init__(self, field, seen, loose, step):
+        self.lib = lib = field.lib
+        self.h = lib.relaxed_flood(field.h, _p(seen), _p(loose), _p(field.stand), step)
+        weakref.finalize(self, lib.relaxed_free, self.h)
+        n = lib.relaxed_count(self.h)
+        self.count, self.first, self.depth = (np.empty(n, np.int64) for _ in range(3))
+        lib.relaxed_sheets(self.h, _p(self.count), _p(self.first), _p(self.depth))
+
+    def route(self, floor):
+        out = np.empty(4096, np.int64)
+        while (n := self.lib.relaxed_route(self.h, floor, _p(out), len(out))) > len(out):
+            out = np.empty(n, np.int64)
+        return out[:n].copy()
+
+
+class NativeSoup(Soup):
+    """Soup kept by navgrid.cpp, with a plan grid for select."""
+
+    def __init__(self, lib, lo, hi):
+        super().__init__(lo, hi)
+        self.lib = lib
+        self.h = lib.soup_new(_p(self.lo), _p(self.hi))
+        weakref.finalize(self, lib.soup_free, self.h)
+
+    def add(self, tris, yaw, pos, cls, name):
+        tris, pos = np.ascontiguousarray(tris, np.float64), np.ascontiguousarray(pos, np.float64)
+        a = math.radians(yaw)
+        self._named(name, self.lib.soup_mesh(self.h, _p(tris), len(tris), math.cos(a), math.sin(a), _p(pos), cls,
+                                             self._name(name)))
+
+    def add_props(self, tris, items, cls, name):
+        tris, items = np.ascontiguousarray(tris, np.float64), np.ascontiguousarray(items, np.float64)
+        self._named(name, self.lib.soup_props(self.h, _p(tris), len(tris), _p(items), len(items), cls, self._name(name)))
+
+    def finish(self):
+        n = self.lib.soup_size(self.h)
+
+        def view(address, kind, *shape):
+            if n == 0:
+                return np.zeros(shape, kind)
+            memory = (kind * int(np.prod(shape))).from_address(address)
+            memory.owner = self                          # the arrays keep the library's memory alive
+            return np.frombuffer(memory, kind).reshape(shape)
+        self.tris = view(self.lib.soup_tris(self.h), ctypes.c_double, n, 3, 3)
+        self.cls = view(self.lib.soup_cls(self.h), ctypes.c_int8, n)
+        self.ids = view(self.lib.soup_ids(self.h), ctypes.c_int32, n)
+        return self
+
+    def select(self, lo, hi):
+        lo, hi = np.ascontiguousarray(lo, np.float64), np.ascontiguousarray(hi, np.float64)
+        out = np.empty(4096, np.int64)
+        while (n := self.lib.soup_select(self.h, _p(lo), _p(hi), _p(out), len(out))) > len(out):
+            out = np.empty(n, np.int64)
+        return out[:n].copy()
+
+
 def build_field(tris, src, origin, size, cs=0.1, agent=Agent()):
     """Field for world-space triangles inside the box origin .. origin + size (metres)."""
     nx = int(math.ceil(size[0] / cs))
     ny = int(math.ceil(size[1] / cs))
+    lib = native.load()
+    if lib is not None:
+        return NativeField(lib, tris, src, origin, (nx, ny), cs, agent)
     local = np.asarray(tris, np.float64) - np.asarray(origin, np.float64)
     return Field(rasterize(local, src, (nx, ny), cs, agent.slope), (nx, ny), cs, agent)

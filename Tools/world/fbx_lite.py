@@ -10,19 +10,23 @@ vertex data, and every exported object sits at the identity transform.
     for name, verts, tris in read_meshes("SM_Foo.fbx"):   # verts (N, 3) float64, tris (M, 3) int32
         ...
 
+Arrays stay compressed until a mesh is asked for: read_meshes(path, wanted) unpacks only the objects whose name
+wanted accepts (the few collision hulls next to a prop's visible mesh).
+
 Not a general FBX library: ASCII FBX, non-identity Lcl Translation / Scaling and instanced geometry are
 rejected rather than guessed at.
 """
 
 from __future__ import annotations
 
+import mmap
 import struct
 import zlib
 
 import numpy as np
 
 _MAGIC = b"Kaydara FBX Binary  \x00"
-_SCALAR = {"Y": "<h", "C": "<b", "I": "<i", "F": "<f", "D": "<d", "L": "<q"}
+_SCALAR = {k: struct.Struct("<" + f) for k, f in zip("YCIFDL", "hbifdq")}
 _ARRAY = {"f": "<f4", "d": "<f8", "l": "<i8", "i": "<i4", "b": "i1"}
 _WANTED = {"Objects", "Connections", "Geometry", "Model", "Vertices", "PolygonVertexIndex", "Properties70",
            "P", "C"}
@@ -47,23 +51,20 @@ def _parse(data):
         off += 1 + nlen
         if end == 0:
             return None, off
-        if name not in _WANTED:
+        if name not in _WANTED or name == "P" and data[off + 5:off + 9] != b"Lcl ":       # a model's other settings
             return (name, [], []), end
         props, p = [], off
         for _ in range(nprop):
             t = chr(data[p])
             p += 1
             if t in _SCALAR:
-                props.append(struct.unpack_from(_SCALAR[t], data, p)[0])
-                p += struct.calcsize(_SCALAR[t])
+                props.append(_SCALAR[t].unpack_from(data, p)[0])
+                p += _SCALAR[t].size
             elif t in _ARRAY:
                 count, encoding, clen = struct.unpack_from("<III", data, p)
                 p += 12
-                raw = data[p:p + clen]
+                props.append((p, clen, encoding, _ARRAY[t], count))
                 p += clen
-                if encoding:
-                    raw = zlib.decompress(raw)
-                props.append(np.frombuffer(raw, dtype=_ARRAY[t], count=count))
             elif t in "SR":
                 n = struct.unpack_from("<I", data, p)[0]
                 props.append(data[p + 4:p + 4 + n])
@@ -88,6 +89,13 @@ def _parse(data):
     return top
 
 
+def _array(data, prop):
+    """Unpack an array property."""
+    start, size, encoding, kind, count = prop
+    raw = data[start:start + size]
+    return np.frombuffer(zlib.decompress(raw) if encoding else raw, dtype=kind, count=count)
+
+
 def triangulate(index):
     """FBX PolygonVertexIndex (the last corner of each polygon is stored as ~index) -> (M, 3) fan triangles."""
     index = np.asarray(index, np.int64)
@@ -106,10 +114,19 @@ def triangulate(index):
     return np.concatenate(out).astype(np.int32)
 
 
-def read_meshes(path):
-    """[(model name, vertices (N, 3) float64, triangles (M, 3) int32)] for every mesh in the file."""
+def read_meshes(path, wanted=None):
+    """[(model name, vertices (N, 3) float64, triangles (M, 3) int32)] for every mesh in the file (whose name wanted
+    accepts, where given)."""
     with open(path, "rb") as fp:
-        top = _parse(fp.read())
+        if fp.seek(0, 2) == 0:
+            raise FbxError("not a binary FBX file")
+        # mapped, not read: most of a file is normals, UVs and colours, which nobody looks at
+        with mmap.mmap(fp.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return _meshes(path, data, wanted)
+
+
+def _meshes(path, data, wanted):
+    top = _parse(data)
     objects = next((t[2] for t in top if t[0] == "Objects"), [])
     conns = next((t[2] for t in top if t[0] == "Connections"), [])
     models = {}
@@ -121,6 +138,8 @@ def read_meshes(path):
             if k[0] != "Properties70":
                 continue
             for p in k[2]:
+                if not p[1]:
+                    continue
                 key = p[1][0]
                 vals = [float(v) for v in p[1][4:7]]
                 if key == b"Lcl Translation" and any(abs(v) > 1e-6 for v in vals):
@@ -136,11 +155,13 @@ def read_meshes(path):
         verts = index = None
         for k in o[2]:
             if k[0] == "Vertices":
-                verts = np.asarray(k[1][0], np.float64).reshape(-1, 3)
+                verts = k[1][0]
             elif k[0] == "PolygonVertexIndex":
                 index = k[1][0]
         if verts is None or index is None:
             continue
         name = models.get(owner.get(o[1][0]), o[1][1].split(b"\x00")[0].decode("utf-8", "replace"))
-        out.append((name, verts, triangulate(index)))
+        if wanted is None or wanted(name):
+            out.append((name, np.asarray(_array(data, verts), np.float64).reshape(-1, 3),
+                        triangulate(_array(data, index))))
     return out

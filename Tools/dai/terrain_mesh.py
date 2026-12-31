@@ -467,13 +467,52 @@ def pier_wave(x, y, piers, reach, flow, rise=0.13):
     return up, foam
 
 
-def river_surface(points, cell=1.5, piers=()):
+RIVER_END_M = 10.0                  # so far a river runs on into the lake it comes from (terrain.river_records)
+BANK_REACH_M = 3.5                  # so far outside the water's nominal edge a bank may stand that holds it
+RUN_OUT_M = 1.2                     # where none does, the water runs out over the ground within this distance
+UNDER_BANK_M = 0.15                 # water that has no business outside the bank lies this far under the ground
+
+
+def bank_lines(x, y, d, s, arc, p, ground):
+    """How far from the centre line p the water at each point is held: where the ground, going outwards through the point, first
+    rises above it; inf where it does not within BANK_REACH_M, nan in the lake and the sea, which have banks of their own.
+    d, s = distance of the points from the centre line and metres along it (arc)."""
+    level, half = np.interp(s, arc, p[:, 2]), np.interp(s, arc, p[:, 3])
+    held = np.full(len(x), np.nan)
+    in_lake = (s <= RIVER_END_M) & (np.abs(level - C.LAKE_LEVEL) < 0.1)
+    todo = np.flatnonzero((d > half) & (d < half + BANK_REACH_M + 2.0) & ~in_lake & (level > 0.5))
+    level, half, far = level[todo], half[todo], d[todo]
+    cx, cy = np.interp(s[todo], arc, p[:, 0]), np.interp(s[todo], arc, p[:, 1])
+    ux, uy = (x[todo] - cx) / far, (y[todo] - cy) / far
+    line = np.full(len(todo), np.inf)
+    for out in np.arange(-1.0, BANK_REACH_M + 0.01, 0.125):
+        at = half + out
+        line = np.where(np.isinf(line) & (ground(cx + ux * at, cy + uy * at) > level + 0.02), at, line)
+    held[todo] = line
+    return held
+
+
+def within_banks(x, y, z, d, half, held, ground):
+    """Heights of a river's vertices once the water keeps to its side of the bank (held: bank_lines). The grid runs on past the
+    water's edge, so that the edge is under the ground; where the ground falls away behind a low bank it came out again on the
+    outside. What lies past the bank there goes under the ground; where no bank holds it the water runs out."""
+    todo = np.flatnonzero(d > np.fmin(held, half))
+    low = ground(x[todo], y[todo])
+    todo, low = todo[low < z[todo] + 0.02], low[low < z[todo] + 0.02]
+    out = np.where(np.isinf(held[todo]), np.clip((d[todo] - half[todo]) / RUN_OUT_M, 0.0, 1.0), d[todo] > held[todo])
+    z = z.copy()
+    z[todo] += np.where(np.isnan(held[todo]), 0.0, out) * np.minimum(low - UNDER_BANK_M - z[todo], 0.0)
+    return z
+
+
+def river_surface(points, cell=1.5, piers=(), ground=None):
     """Water surface of one river (terrain_info.json record points [x, y, level, half, depth], every 2 m).
 
     A grid, not a ribbon: a ribbon folds over itself in tight bends and round ponds. Every vertex takes its
     height, its flow coordinate and its distance from the centre line from the nearest centre-line point.
     UV0 = (metres from the left bank, metres downstream); UV1 = (foam: rapids and the pool below them,
-    bank: 0 mid-stream .. 1 at the water's edge). Where the water is white, and round the piers of a bridge, the cells are
+    bank: 0 mid-stream .. 1 at the water's edge). ground(x, y) = height of the terrain as drawn: the water then stays
+    within_banks. Where the water is white, and round the piers of a bridge, the cells are
     split RAPID_SPLIT ways and carry standing waves. piers: [([(x, y, half width)], half length along the stream)]."""
     from scipy import ndimage
     from .terrain import polyline_distance, smoothstep
@@ -491,7 +530,7 @@ def river_surface(points, cell=1.5, piers=()):
         acc = max(float(foam[i]), acc * 0.87)
         tail[i] = acc
     foam = np.clip(np.maximum(foam, tail * 0.8), 0.0, 1.0)
-    reach = float(half.max()) + 3.0
+    reach = float(half.max()) + 3.0 + 2 * cell
     x0, x1 = p[:, 0].min() - reach, p[:, 0].max() + reach
     y0, y1 = p[:, 1].min() - reach, p[:, 1].max() + reach
     nx, ny = int((x1 - x0) / cell) + 2, int((y1 - y0) / cell) + 2
@@ -500,6 +539,10 @@ def river_surface(points, cell=1.5, piers=()):
     ok = np.isfinite(dist)
     hw = np.interp(sarc, arc, half)
     inside = ok & (dist <= hw + 1.0)
+    if ground is not None:                           # a bank a little farther out: the water reaches it
+        held = np.full(X.shape, np.nan)
+        held[ok] = bank_lines(X[ok], Y[ok], dist[ok], sarc[ok], arc, p, ground)
+        inside |= ok & np.isfinite(held) & (dist <= held)
     keep = inside[:-1, :-1] | inside[1:, :-1] | inside[:-1, 1:] | inside[1:, 1:]
     # side of the centre line (left bank = +1 looking downstream), from the nearest segment's direction
     idx = np.clip(np.searchsorted(arc, sarc) - 1, 0, len(arc) - 2)
@@ -541,6 +584,8 @@ def river_surface(points, cell=1.5, piers=()):
     for at, reach_p in piers:
         up, churned = pier_wave(x, y, at, reach_p, flow)
         z, white = z + up * smooth * (1.0 - bank ** 4), np.maximum(white, churned * smooth)
+    if ground is not None:
+        z = within_banks(x, y, z, d, hw, bank_lines(x, y, d, s, arc, p, ground), ground)
     verts = np.stack([x, y, z], 1)
     uv0 = np.stack([hw - side * d, s], 1)
     uv1 = np.stack([np.clip(white, 0.0, 1.0), bank ** 2], 1)
@@ -621,14 +666,15 @@ def wet_solids(info, instances, outline, level):
     return tuple([[round(q, 3) for q in o] for o in out] for out in (stones, piers))
 
 
-def export_rivers(info, instances=None, outline=None, export=True):
-    """Every river surface -> Meshes/Water; with the layout's instances also round the boulders. -> (objects, triangles)."""
+def export_rivers(info, ground, instances=None, outline=None, export=True):
+    """Every river surface -> Meshes/Water, within the banks of the ground as drawn (terrain.MeshField); with the layout's
+    instances also round the boulders. -> (objects, triangles)."""
     objs, n, surfaces = {}, 0, []
     for rec in info.get("rivers", []):
         solid = river_piers(info, rec["id"])
         if instances is not None:
             solid += river_stones(rec["points"], instances, outline)
-        v, t, uv0, uv1 = river_surface(rec["points"], piers=solid)
+        v, t, uv0, uv1 = river_surface(rec["points"], piers=solid, ground=ground)
         name = river_mesh_name(rec["id"])
         objs[name] = tri_mesh(name, v, t, uv0, "M_River", uvs2=uv1)
         n += len(t)
@@ -660,7 +706,7 @@ def build_water(h, export=True, log=print):
     v, t, uv = lake_surface(level)
     objs["SM_LakeSurface"] = tri_mesh("SM_LakeSurface", v, t, uv, "M_LakeWater")
     n_lake = len(t)
-    rivers, n_river = export_rivers(info, export=False)       # (the layout stage writes them again, round its boulders)
+    rivers, n_river = export_rivers(info, terrain.MeshField(h), export=False)      # (the layout stage: again, round its boulders)
     objs.update(rivers)
     if export:
         for name, o in objs.items():

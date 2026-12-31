@@ -9,6 +9,7 @@ writes nothing when one fails.
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import math
 import re
@@ -38,14 +39,24 @@ NEW_PROPS = ("SM_MarketStall_Fruit", "SM_MarketStall_Bread", "SM_MarketStall_Fis
              "SM_Barricade", "SM_Cairn", "SM_TowelRack", "SM_CardSpread", "SM_FlowerTub")
 
 
+@functools.lru_cache(maxsize=None)
 def data(name):
+    """A shipped data file, read once: the tests only look at it."""
     return json.loads((SRC / "Data" / name).read_text(encoding="utf-8"))
 
 
-def segment_gap(p, a, b):
-    d = b - a
-    t = np.clip(((p - a) @ d) / (d @ d), 0.0, 1.0)
-    return np.hypot(*(p - a - t[:, None] * d).T)
+def line_gap(p, line):
+    """How far each point lies from a polyline."""
+    x, y = p[:, 0].copy(), p[:, 1].copy()
+    best = np.full(len(p), np.inf)
+    for (ax, ay), (bx, by) in zip(line, line[1:]):
+        dx, dy = bx - ax, by - ay
+        px, py = x - ax, y - ay
+        t = np.clip((px * dx + py * dy) / (dx * dx + dy * dy), 0.0, 1.0)
+        px -= t * dx
+        py -= t * dy
+        np.minimum(best, px * px + py * py, out=best)
+    return np.sqrt(best)
 
 
 class Bridges(unittest.TestCase):
@@ -104,6 +115,7 @@ class Merge(unittest.TestCase):
         self.refuse("scale 0", instances={"SM_Bench": {"items": [[0, 0, 0, 0, 0]]}})
         self.refuse("finite", instances={"SM_Bench": {"items": [[0, 0, math.nan, 0, 1]]}})
         self.refuse("outside the island", instances={"SM_Bench": {"items": [[2e5, 0, 0, 0, 1]]}})
+        self.refuse("finite", instances={"SM_Bench": {"items": [[0, 0, True, 0, 1]]}})
         self.refuse("no items", instances={"SM_Bench": {"items": []}})
         self.refuse("unknown keys", instances={"SM_Bench": {"itmes": [], "items": [[0, 0, 0, 0, 1]]}})
 
@@ -140,7 +152,7 @@ class Scenes(unittest.TestCase):
         for p in C.PATHS:
             pts = np.array(p["pts"], float)
             length = np.hypot(*np.diff(pts, axis=0).T).sum()
-            near = np.min([segment_gap(at, a, b) for a, b in zip(pts, pts[1:])], axis=0) < 25
+            near = line_gap(at, pts) < 25
             if length > 400 and near.sum() < 3:
                 bare[p["id"]] = int(near.sum())
         self.assertEqual(bare, {})
@@ -183,7 +195,9 @@ class Shipped(unittest.TestCase):
         n = sum(len(g["items"]) for g in self.groups.values())
         self.assertTrue(40_000 <= n <= 100_000, n)
         self.assertLess((SRC / "Data" / dressing.FILE).stat().st_size, 6e6)
-        long = [v for g in self.groups.values() for it in g["items"] for v in it if round(v, 2) != v]
+        values = np.array([v for g in self.groups.values() for it in g["items"] for v in it], float)
+        # (whatever numpy's rounding leaves alone has two decimals; the rest is asked again the exact way)
+        long = [v for v in values[np.round(values, 2) != values].tolist() if round(v, 2) != v]
         self.assertEqual(long, [])
 
     def test_ground_cover_is_cheap(self):
@@ -206,7 +220,7 @@ class Shipped(unittest.TestCase):
         pts[:, 1] *= -1.0
         for p in C.PATHS:
             line = np.array(p["pts"], float)
-            gap = np.min([segment_gap(pts, a, b) for a, b in zip(line, line[1:])], axis=0)
+            gap = line_gap(pts, line)
             self.assertGreaterEqual(gap.min(), p["width"] / 2.0 - 0.05, p["id"])
 
     def test_the_people(self):

@@ -7,6 +7,7 @@ Pure numpy for the wave model and the committed data; the terrain helpers need s
 """
 
 import base64
+import functools
 import json
 import math
 import sys
@@ -17,7 +18,9 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "Tools"))
+sys.path.insert(0, str(REPO / "Tools" / "tests"))
 
+import derived  # noqa: E402
 from dai import config as C  # noqa: E402
 from dai import water as W  # noqa: E402
 
@@ -30,6 +33,34 @@ try:
     HAVE_SCIPY = True
 except ImportError:
     HAVE_SCIPY = False
+
+
+@functools.lru_cache(maxsize=None)
+def data(name):
+    """A file of SourceAssets/Data. Shared: only to be read."""
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
+def texels(name):
+    """The bytes (R, G, B) of a texture."""
+    from PIL import Image
+    with Image.open(TEXTURES / f"{name}.png") as img:
+        return np.asarray(img.convert("RGB"))
+
+
+@functools.lru_cache(maxsize=None)
+def slopes(name):
+    """(d height / d column, d height / d row) a normal map holds when read the DirectX way."""
+    x, y = (texels(name)[..., c].astype(np.float64) / 255.0 * 2.0 - 1.0 for c in (0, 1))
+    z = np.sqrt(np.maximum(1.0 - x ** 2 - y ** 2, 0.04))
+    return -x / z, -y / z
+
+
+@functools.lru_cache(maxsize=None)
+def shore_depth():
+    """Metres of water, from T_WaterShore."""
+    return texels("T_WaterShore")[..., 0].astype(np.float64) / 255.0 * 8.0
 
 
 class WaveModelTests(unittest.TestCase):
@@ -108,28 +139,21 @@ class WaterTextureTests(unittest.TestCase):
     """The pictures as they are committed (numpy only)."""
 
     @staticmethod
-    def picture(name):
-        from PIL import Image
-        with Image.open(TEXTURES / f"{name}.png") as img:
-            return np.asarray(img.convert("RGB")).astype(np.float64) / 255.0
-
-    def slopes(self, name):
-        """(d height / d column, d height / d row) a normal map holds when read the DirectX way."""
-        n = self.picture(name) * 2.0 - 1.0
-        z = np.sqrt(np.maximum(1.0 - n[..., 0] ** 2 - n[..., 1] ** 2, 0.04))
-        return -n[..., 0] / z, -n[..., 1] / z
+    def picture(name, channel):
+        """One channel of a texture, 0..1."""
+        return texels(name)[..., channel].astype(np.float64) / 255.0
 
     def test_water_normals_are_directx_like_all_others(self):
         # The slopes of a real surface have no curl. Read with green the wrong way round they have, and a lot.
         for name in ("T_WaterNormal", "T_WaterDetailN", "T_WaterRippleL_N", "T_WaterRippleM_N", "T_WaterRippleS_N"):
-            sx, sy = self.slopes(name)
+            sx, sy = slopes(name)
             curl = [float(np.sqrt(np.mean(((np.roll(sx, -1, 0) - np.roll(sx, 1, 0))
                                            - g * (np.roll(sy, -1, 1) - np.roll(sy, 1, 1))) ** 2))) for g in (1.0, -1.0)]
             self.assertLess(curl[0], 0.6 * curl[1], name)
 
     def test_ripple_tiles_hold_their_band_and_no_seam(self):
         for name, tile, shortest, longest in W.RIPPLE_BANDS:
-            sx, sy = self.slopes(name)
+            sx, sy = slopes(name)
             n = sx.shape[0]
             self.assertAlmostEqual(math.sqrt(float((sx ** 2 + sy ** 2).mean())), W.RIPPLE_SLOPE, delta=0.01, msg=name)
             self.assertLess(abs(float(sx.mean())) + abs(float(sy.mean())), 0.01, f"{name} is level on the whole")
@@ -145,13 +169,13 @@ class WaterTextureTests(unittest.TestCase):
             self.assertGreater(float((sx ** 2).mean()), 2.0 * float((sy ** 2).mean()), f"{name}: the wind blows along +u")
 
     def test_foam_covers_as_much_as_it_is_asked_to(self):
-        thick = self.picture("T_WaterFoam")[..., 0]
+        thick = self.picture("T_WaterFoam", 0)
         for cover in (0.1, 0.3, 0.6, 0.9):
             self.assertAlmostEqual(float((thick > 1.0 - cover).mean()), cover, delta=0.02)
 
     def test_the_holes_in_the_foam_come_in_all_sizes(self):
         # a net of cells of one size with straight walls is a cobweb
-        dark = self.picture("T_WaterFoam")[..., 1] < 0.25
+        dark = self.picture("T_WaterFoam", 1) < 0.25
         step = np.diff(np.pad(dark.astype(np.int8), ((0, 0), (1, 1))), axis=1)          # chords along the rows
         chord = np.nonzero(step == -1)[1] - np.nonzero(step == 1)[1]
         chord = chord[chord > 2]
@@ -164,7 +188,7 @@ class WaterTextureTests(unittest.TestCase):
         # brightness of a pool as a whole
         source = (REPO / "DuelAcademyIsland/Content/Python/duel_academy/materials.py").read_text(encoding="utf-8")
         mean = float(source.split("CAUSTIC_MEAN = ")[1].split()[0])
-        c = self.picture("T_Caustics")[..., 0]
+        c = self.picture("T_Caustics", 0)
         other = np.roll(c[::-1, ::-1], (137, 211), (0, 1))             # stands for the second, drifting copy
         low, high = np.minimum(c, other), np.maximum(c, other)
         self.assertAlmostEqual(float((low + 0.4 * (high - low)).mean()), mean, delta=0.03)
@@ -173,7 +197,7 @@ class WaterTextureTests(unittest.TestCase):
 
     def test_beaches_run_out_gently(self):
         # 8 m of water 35 - 60 m out made one hard line of the whole passage from sand to deep blue
-        depth = self.picture("T_WaterShore")[..., 0] * 8.0
+        depth = shore_depth()
         for x, y, yaw in ((88507, 61775, 14), (59639, 95965, 70), (89800, 60500, 30)):         # as in Tools/tour/water.json
             c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
             line = np.array([depth[int((y + 100 * d * s + 153600) / 150), int((x + 100 * d * c + 153600) / 150)]
@@ -184,36 +208,42 @@ class WaterTextureTests(unittest.TestCase):
 
     def test_no_islands_that_nobody_drew(self):
         # the uneven sea bed must stay under water: beyond the last sea stack there is only sea
-        depth = self.picture("T_WaterShore")[..., 0] * 8.0
+        depth = shore_depth()
         i = (np.arange(depth.shape[0]) + 0.5) * 3072.0 / depth.shape[0] - 1536.0
         x, y = np.meshgrid(i, i)
         last = max(math.hypot(sx, sy) + 2.0 * rad for sx, sy, rad, _h in C.SEA_STACKS)
         self.assertGreater(float(depth[np.hypot(x, y) > last].min()), 2.0)
 
     def test_fishing_boats_float_free(self):
-        depth = self.picture("T_WaterShore")[..., 0] * 8.0
-        layout = json.loads((DATA / "layout.json").read_text(encoding="utf-8"))
+        depth = shore_depth()
+        layout = data("layout.json")
         boats = [f["loc"] for f in layout["floating"] if f["mesh"] == "SM_FishingBoat" and abs(f["loc"][2]) < 1.0]
         self.assertGreater(len(boats), 3)
         for x, y, _ in boats:
             self.assertGreater(float(depth[int((y + 153600) / 150), int((x + 153600) / 150)]), 2.0, f"boat at {x}, {y}")
 
     def test_the_wash_runs_up_open_beaches(self):
-        m = self.picture("T_WaveMask")
-        self.assertGreater(float((m[..., 1] > 0.8).mean()), 0.2)       # the open coast and the sea
+        m = self.picture("T_WaveMask", 1)
+        self.assertGreater(float((m > 0.8).mean()), 0.2)       # the open coast and the sea
         n = m.shape[0]
-        self.assertLess(float(m[n // 2, n // 2, 1]), 0.01)             # not on the academy lawn
+        self.assertLess(float(m[n // 2, n // 2]), 0.01)             # not on the academy lawn
         cx, cy = C.LAKE_CENTER
         col, row = int((cx + C.HALF) / C.WORLD_SIZE * n), int((C.HALF - cy) / C.WORLD_SIZE * n)
-        self.assertLess(float(m[row, col, 1]), 0.05)                   # nor on the lake
+        self.assertLess(float(m[row, col]), 0.05)                   # nor on the lake
 
     @unittest.skipUnless(HAVE_SCIPY, "the maps need scipy")
     def test_the_run_up_follows_the_exported_terrain(self):
+        import PIL
         from PIL import Image
-        with Image.open(TEXTURES.parent / "Heightmap" / "T_IslandHeight16.png") as img:
-            h = np.asarray(img).astype(np.float32) / 65535.0 * (C.HEIGHT_MAX - C.HEIGHT_MIN) + C.HEIGHT_MIN
-        want = W._resize(W.swash_map(h, C.WORLD_SIZE / (h.shape[0] - 1)), W.WAVE_MASK_SIZE)
-        self.assertLess(float(np.abs(want - self.picture("T_WaveMask")[..., 1]).max()), 0.01)
+        terrain = TEXTURES.parent / "Heightmap" / "T_IslandHeight16.png"
+
+        def run_up():                                                  # (a blur over 350 x 350 cells of 2049 x 2049)
+            with Image.open(terrain) as img:
+                h = np.asarray(img).astype(np.float32) / 65535.0 * (C.HEIGHT_MAX - C.HEIGHT_MIN) + C.HEIGHT_MIN
+            return W._resize(W.swash_map(h, C.WORLD_SIZE / (h.shape[0] - 1)), W.WAVE_MASK_SIZE)
+        want = derived.kept("run_up", [terrain, Path(W.__file__), Path(C.__file__), Path(__file__), np.__version__,
+                                       scipy.__version__, PIL.__version__], run_up)
+        self.assertLess(float(np.abs(want - self.picture("T_WaveMask", 1)).max()), 0.01)
 
     @unittest.skipUnless(HAVE_SCIPY, "the maps need scipy")
     def test_breakers_only_stand_up_where_the_ocean_mesh_can_show_them(self):
@@ -270,6 +300,44 @@ class WaterTextureTests(unittest.TestCase):
         above, below = v[np.hypot(v[:, 0] - 0.5, v[:, 1] - 19.1) < 0.4], v[np.hypot(v[:, 0] - 0.5, v[:, 1] - 23.0) < 0.4]
         self.assertGreater(float(above[:, 2].max()) - 20.0, 0.05, "the stream piles up against a stone")
         self.assertLess(float(below[:, 2].max()) - 20.0, 0.05)
+
+    @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+    def test_water_keeps_to_its_side_of_the_bank(self):
+        """In the west a low bank with a slope behind it, in the east ground that never rises above the water, or a bank that
+        stands a little farther out."""
+        from dai import terrain_mesh as TM
+        y = np.arange(0.0, 122.0, 2.0)
+        points = np.stack([np.zeros_like(y), y, np.full_like(y, 20.0), np.full_like(y, 5.0), np.ones_like(y)], 1)
+
+        def ground(x, y, east=99.0):
+            bank = np.interp(np.abs(x), (4.0, 5.0, 5.8, 6.4, 9.0), (19.4, 20.0, 20.3, 20.1, 17.0))
+            return np.where(x < 0, bank, np.where(x < east, np.minimum(bank, 19.8), 20.3))
+
+        def shown(ground_or_none):
+            """How far the water that is drawn over the ground reaches to the west and the east, and whether its rim does."""
+            v, t, _uv0, uv1 = TM.river_surface(points, ground=ground_or_none)
+            at = np.concatenate([v[t], (v[t] + v[t[:, [1, 2, 0]]]) / 2]).reshape(-1, 3)
+            at = at[(at[:, 2] > ground(at[:, 0], at[:, 1]) + 1e-6) & (at[:, 1] > 10) & (at[:, 1] < 110)]
+            edges = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+            lines, uses = np.unique(edges, axis=0, return_counts=True)
+            rim = v[lines[uses == 1]].mean(1)
+            rim = rim[(rim[:, 1] > 10) & (rim[:, 1] < 110)]              # (a river's ends lie in other water)
+            return at[:, 0].min(), at[:, 0].max(), int((rim[:, 2] > ground(rim[:, 0], rim[:, 1])).sum()), v[uv1[:, 1] < 0.9]
+        west, east, open_rim, within = shown(None)
+        self.assertLess(west, -6.4, "without the ground it does come out behind the bank")
+        self.assertGreater(open_rim, 50)
+        west, east, open_rim, kept = shown(ground)
+        self.assertGreater(west, -5.8)
+        self.assertLess(east, 7.6)
+        self.assertGreater(east, 5.0, "it still fills its bed")
+        self.assertEqual(open_rim, 0)
+        np.testing.assert_array_equal(kept, within, "the water between the banks is as it was")
+        for far in (6.5, 7.4, 8.2):                                       # (the last beyond the grid as it was)
+            v, t, _uv0, _uv1 = TM.river_surface(points, ground=lambda x, y: ground(x, y, far))
+            some = v[t].mean(1)
+            some = some[(some[:, 0] > 0) & (some[:, 0] < far - 0.6) & (some[:, 1] > 10) & (some[:, 1] < 110)]
+            self.assertLess(float(np.abs(some[:, 2] - 20.0).max()), 1e-6, f"a bank {far} m out holds the water: no dry strip")
+            self.assertGreater(float(some[:, 0].max()), far - 1.7)
 
     @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
     def test_a_steep_brook_falls_from_pool_to_pool(self):
@@ -335,8 +403,8 @@ class StonesInWaterTests(unittest.TestCase):
         self.assertEqual(len(tris), len(at) // 2)
         np.testing.assert_allclose(luck[:, 0], 0.75, atol=1e-6)
         middle = at.reshape(-1, 4, 3).mean(1)
-        d = np.hypot(middle[:, None, 0] - v[None, :, 0], middle[:, None, 1] - v[None, :, 1])
-        self.assertLess(d.min(1).max(), 1e-6)
+        d = (middle[:, None, 0] - v[None, :, 0]) ** 2 + (middle[:, None, 1] - v[None, :, 1]) ** 2
+        self.assertLess(math.sqrt(d.min(1).max()), 1e-6)
         self.assertGreater(uv1[d.argmin(1), 0].min(), 0.55)
         calm = [(0.0, 2.0 * i, 20.0, 5.0, 1.0) for i in range(60)]
         v, _t, _uv0, uv1 = TM.river_surface(calm)
@@ -347,9 +415,11 @@ class RefreshTests(unittest.TestCase):
     def test_the_palette_and_the_exported_materials_agree_on_the_water(self):
         # Tools/refresh_water.py --look has been run since the palette changed
         import refresh_water
-        table = json.loads((DATA / "materials.json").read_text(encoding="utf-8"))
+        table = data("materials.json")
         from dai import palette
-        entries = refresh_water.palette_entries()
+        modules = sorted((REPO / "Tools" / "dai").glob("*.py")) + sorted((REPO / "Tools" / "dai" / "assets").glob("*.py"))
+        entries = derived.kept("palette_entries", [Path(refresh_water.__file__), sys.version, *(p.name for p in modules), *modules],
+                               refresh_water.palette_entries)
         self.assertLessEqual({"M_Ocean", "M_LakeWater", "M_River", "M_IntWater", "M_MurkyWater", "M_Waterfall"}, set(entries))
         for name, m in entries.items():
             self.assertEqual(json.loads(json.dumps(palette.entry_json(m))), table[name], name)
@@ -358,7 +428,7 @@ class RefreshTests(unittest.TestCase):
 class WaterJsonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.doc = json.loads((DATA / "water.json").read_text(encoding="utf-8"))
+        cls.doc = data("water.json")
 
     def test_wave_sets_are_the_pipeline_sets_in_unreal_units(self):
         self.assertEqual(self.doc["ocean"]["waves"], W.ue_waves(W.OCEAN_WAVES))
@@ -400,7 +470,7 @@ class WaterJsonTests(unittest.TestCase):
         x = np.linspace(cx - 0.7 * C.LAKE_RADII[1], cx + 0.7 * C.LAKE_RADII[1], 60)
         for y in np.linspace(cy - 0.7 * C.LAKE_RADII[1], cy + 0.7 * C.LAKE_RADII[1], 60):
             self.assertLess(float(np.abs(np.diff(W.sample_mask(grid, x, np.full_like(x, y)))).max()), 0.34)
-        palette = json.loads((DATA / "materials.json").read_text(encoding="utf-8"))
+        palette = data("materials.json")
         self.assertTrue(palette["M_LakeWater"]["mask"])
 
     def test_rivers_run_downhill_to_the_sea(self):
@@ -418,9 +488,9 @@ class WaterJsonTests(unittest.TestCase):
 class LayoutWaterTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.layout = json.loads((DATA / "layout.json").read_text(encoding="utf-8"))
-        cls.manifest = {e["name"]: e for e in json.loads((DATA / "assets.json").read_text(encoding="utf-8"))}
-        cls.palette = json.loads((DATA / "materials.json").read_text(encoding="utf-8"))
+        cls.layout = data("layout.json")
+        cls.manifest = {e["name"]: e for e in data("assets.json")}
+        cls.palette = data("materials.json")
 
     def test_every_water_and_bridge_mesh_is_exported_and_listed(self):
         names = [s["mesh"] for s in self.layout["static"] if s.get("group") in ("water", "bridges", "waterside")]

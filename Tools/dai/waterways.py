@@ -110,16 +110,22 @@ def bridges():
     return list(_info().get("bridges", []))
 
 
+def _level():
+    """The water raster: surface height per cell of the heightfield grid, NaN on dry ground."""
+    if "level" not in _cache:
+        _cache["level"] = terrain.load_water()
+    return _cache["level"]
+
+
 def _edge_field():
     """Signed distance (m) to the fresh-water edge on the heightfield grid: > 0 on land."""
     if "edge" not in _cache:
         from scipy import ndimage
-        level = terrain.load_water()
+        level = _level()
         fresh = np.isfinite(level) & (level > 0.05)
         sp = C.WORLD_SIZE / (level.shape[0] - 1)
         d = ndimage.distance_transform_edt(~fresh) - ndimage.distance_transform_edt(fresh)
         _cache["edge"] = terrain.Field((d * sp).astype(np.float32))
-        _cache["level"] = level
     return _cache["edge"]
 
 
@@ -135,8 +141,7 @@ def clearances(x, y):
 
 def water_level(x, y):
     """Water surface height at (x, y), or None on dry ground (sea 0, lake, river)."""
-    _edge_field()
-    level = _cache["level"]
+    level = _level()
     sp = C.WORLD_SIZE / (level.shape[0] - 1)
     r = int(np.clip(round((C.HALF - y) / sp), 0, level.shape[0] - 1))
     c = int(np.clip(round((x + C.HALF) / sp), 0, level.shape[1] - 1))

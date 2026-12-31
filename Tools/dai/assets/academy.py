@@ -570,14 +570,19 @@ class Late:
     def flush(self, aset, skip=()):
         import numpy as np
         solid, wall, way = self._obstacles(aset, skip)
-        cells, placed, left_out = {}, [], {}
+        cells, placed, left_out = {(): (solid, wall, way)}, [], {}
 
         def near(x, y, z):
-            k = (int(x // 5), int(y // 5), int(z // 4))
-            if k not in cells:
-                lo, hi = np.array(k) * (5.0, 5.0, 4.0) - (4.5, 4.5, 2.0), (np.array(k) + 1) * (5.0, 5.0, 4.0) + (4.5, 4.5, 4.0)
-                cells[k] = [B[((B[:, :3] < hi) & (B[:, 3:] > lo)).all(axis=1)] for B in (solid, wall, way)]
-            return cells[k]
+            """What reaches into the cell round a point; cut down axis by axis (a storey, a strip of it, the cell), so
+            that only the storeys go through everything in the building."""
+            k, at = (int(z // 4), int(y // 5), int(x // 5)), ()
+            for i, size, below, above in ((2, 4.0, 2.0, 4.0), (1, 5.0, 4.5, 4.5), (0, 5.0, 4.5, 4.5)):
+                n, whole = k[len(at)], cells[at]
+                at += (n,)
+                if at not in cells:
+                    lo, hi = n * size - below, (n + 1) * size + above
+                    cells[at] = [B[(B[:, i] < hi) & (B[:, i + 3] > lo)] for B in whole]
+            return cells[at]
 
         def hits(B, lo, hi):
             return len(B) and bool(((B[:, :3] < hi) & (B[:, 3:] > lo)).all(axis=1).any())
@@ -679,8 +684,8 @@ class Ctx:
                     hh = o.z1 - o.z0
                     for sx in (-1, 1):
                         self.nc.box((o.c + sx * (o.w / 2 - 0.012), t / 2, o.z0 + hh / 2), (0.024, t, hh),
-                                    K.TRIM_WHITE, skip=("-y", "+y"))
-                    self.nc.box((o.c, t / 2, o.z1 - 0.012), (o.w, t, 0.024), K.TRIM_WHITE, skip=("-y", "+y"))
+                                    K.TRIM_WHITE)
+                    self.nc.box((o.c, t / 2, o.z1 - 0.012), (o.w, t, 0.024), K.TRIM_WHITE)
         return r
 
     def poly_prism(self, pts, z0, z1, mat, top=None, bottom=True, nc=False):
@@ -796,19 +801,10 @@ class Ctx:
         if len(xs) and len(ys):
             L = np.array([(x_, y_) for x_ in xs for y_ in ys])
             W = np.array([self.F.p(x_, y_) for x_, y_ in L])
-            free = np.ones(len(W), bool)
-            for k in range(0, len(B), 4000):
-                bb = B[k:k + 4000]
-                dx = np.maximum(np.maximum(bb[None, :, 0] - W[:, None, 0], W[:, None, 0] - bb[None, :, 2]), 0.0)
-                dy = np.maximum(np.maximum(bb[None, :, 1] - W[:, None, 1], W[:, None, 1] - bb[None, :, 3]), 0.0)
-                free &= ~((dx * dx + dy * dy) < r * r).any(axis=1)
-            roomy = np.ones(len(W), bool)        # ... preferably with room to stroll (wander) round it
-            rr2 = (r + max(0.6, wander)) ** 2
-            for k in range(0, len(B), 4000):
-                bb = B[k:k + 4000]
-                dx = np.maximum(np.maximum(bb[None, :, 0] - W[:, None, 0], W[:, None, 0] - bb[None, :, 2]), 0.0)
-                dy = np.maximum(np.maximum(bb[None, :, 1] - W[:, None, 1], W[:, None, 1] - bb[None, :, 3]), 0.0)
-                roomy &= ~((dx * dx + dy * dy) < rr2).any(axis=1)
+            stroll = r + max(0.6, wander)
+            gap2 = _gap2(W, np.unique(B, axis=0), stroll)
+            free = gap2 >= r * r
+            roomy = gap2 >= stroll ** 2          # ... preferably with room to stroll (wander) round it
             pick = free & roomy if (free & roomy).any() else free
             if pick.any():
                 dd = ((L[:, 0] - pref[0]) ** 2 + (L[:, 1] - pref[1]) ** 2)
@@ -1534,7 +1530,8 @@ def _pyramid(mb):
     for i in range(steps):
         ho = 26.0 - inset * i
         square_frame(mb, cx, cy, z, z + rise, ho, OCULUS, "M_AcademyRoof", inner_mat="M_AcademyWall")
-        rect_band(mb, cx - ho, cy - ho, cx + ho, cy + ho, z + rise - 0.4, z + rise, 0.1, "M_Gold")
+        # (its top 3 cm over the step: the band lies on the roof, not in its plane)
+        rect_band(mb, cx - ho, cy - ho, cx + ho, cy + ho, z + rise - 0.4, z + rise + 0.03, 0.1, "M_Gold")
         # small blue-glass slits on each riser (Egyptian rhythm)
         if i < steps - 1:
             nwin = max(2, int(ho * 2 / 6.0))
@@ -1598,9 +1595,10 @@ def _wing_facade_common(mb, xa, xb, y0, y1, eave, roof_h, ridge_axis="x", hollow
             mb.box_mm((xa, y0, hollow[1]), (xb, y1, eave - 1.4), "M_AcademyWall", mats={"-z": K.CEIL})
     else:
         mb.box_mm((xa, y0, -4.0), (xb, y1, eave - 1.4), "M_AcademyWall")
-    rect_band(mb, xa, y0, xb, y1, -4.0, FLOOR, 0.25, "M_AcademyStone")
+    # (the bands reach 0.3 m into the wall: 1 cm short of the floors and ceilings they would share a plane with)
+    rect_band(mb, xa, y0, xb, y1, -4.0, FLOOR - 0.01, 0.25, "M_AcademyStone")
     for z in (6.4, 10.9, 15.4):
-        rect_band(mb, xa, y0, xb, y1, z, z + 0.2, 0.16, "M_AcademyBlue")
+        rect_band(mb, xa, y0, xb, y1, z + 0.01, z + 0.19, 0.16, "M_AcademyBlue")
     rect_band(mb, xa, y0, xb, y1, eave - 1.4, eave - 1.15, 0.3, "M_Gold")
     rect_band(mb, xa, y0, xb, y1, eave - 1.15, eave, 0.7, "M_AcademyBlue")
     cx, cy = (xa + xb) / 2, (y0 + y1) / 2
@@ -1690,7 +1688,7 @@ def _wings(mb, nocol, aset):
                                (xd - 1.4, xd + 1.4, FLOOR + PORTAL_H, 6.0)):
             mb.box_mm((a, y0 - 0.3, za), (b, y0 + 0.1, zb), "M_AcademyBlue")
         door_frame(mb, (xd, y0 - 0.3, FLOOR), 0.0, 2.8, PORTAL_H)
-        mb.box_mm((xd - 1.4, y0 - 0.32, FLOOR - 0.2), (xd + 1.4, CORR_Y[0] + 0.02, FLOOR + 0.01), "M_Marble")
+        mb.box_mm((xd - 1.4, y0 - 0.32, FLOOR - 0.2), (xd + 1.4, CORR_Y[0] + 0.02, FLOOR + 0.015), "M_Marble")
         aset.door((xd, (y0 - 0.3 + CORR_Y[0]) / 2, FLOOR), 0.0, 2.8, PORTAL_H, "academy", double=True)
         entry_steps(mb, (xd, y0 - 0.3), 0.0, 4.2)
         # dorm banners on the pilasters
@@ -1742,7 +1740,7 @@ def _end_blocks(mb, nocol, aset):
         with mb.at((xi, yd, 0.0), rot=-90.0 * s):
             for (cx, w, za, zb) in ((-1.9, 1.0, FLOOR, 6.0), (1.9, 1.0, FLOOR, 6.0), (0.0, 2.8, FLOOR + PORTAL_H, 6.0)):
                 mb.box((cx, -0.15, (za + zb) / 2), (w, 0.3, zb - za), "M_AcademyBlue")
-            mb.box((0.0, 0.1, FLOOR - 0.095), (2.8, 0.85, 0.21), "M_Marble")
+            mb.box((0.0, 0.1, FLOOR - 0.0925), (2.8, 0.85, 0.215), "M_Marble")      # (over the landing's top)
         door_frame(mb, (xi - s * 0.3, yd, FLOOR), -90.0 * s, 2.8, PORTAL_H)
         aset.door((xi + s * 0.1, yd, FLOOR), -90.0 * s, 2.8, PORTAL_H, "academy", double=True)
         entry_steps(mb, (xi - s * 0.3, yd), -90.0 * s, 4.2)
@@ -1816,13 +1814,14 @@ def _rear_annex(mb, nocol, aset):
     w1, e1 = polar(RM, 101.25, DC), polar(RM, 78.75, DC)
     pts = [(xa, ys), w1, e1, (xb, ys), (xb, y1), (xa, y1)]
     mb.prism(pts, -4.0, FLOOR, "M_AcademyWall", cap_top=False, cap_bottom=False)
+    zr = top + 0.02                   # the roof sheet lies on the slab and the wall tops, not in their plane
     for (ax, ay), (bx, by) in (((xa, ys), w1), (w1, e1), (e1, (xb, ys))):      # drum side of the upper storey
-        mb.quad((ax, ay, EB_TOP), (bx, by, EB_TOP), (bx, by, top), (ax, ay, top), "M_AcademyWall")
+        mb.quad((ax, ay, EB_TOP), (bx, by, EB_TOP), (bx, by, zr), (ax, ay, zr), "M_AcademyWall")
     for (ax, ay), (bx, by) in (((xb, ys), (xb, 46.6)), ((xa, 46.6), (xa, ys))):
-        mb.quad((ax, ay, EB_TOP), (bx, by, EB_TOP), (bx, by, top), (ax, ay, top), "M_AcademyWall")
+        mb.quad((ax, ay, EB_TOP), (bx, by, EB_TOP), (bx, by, zr), (ax, ay, zr), "M_AcademyWall")
     for piece in ([(xa, ys), w1, (w1[0], y1), (xa, y1)], [w1, e1, (e1[0], y1), (w1[0], y1)],
                   [e1, (xb, ys), (xb, y1), (e1[0], y1)]):
-        mb.poly([(x, y, top) for x, y in piece], "M_AcademyRoof")
+        mb.poly([(x, y, zr) for x, y in piece], "M_AcademyRoof")
     yb = 47.2
     rect_band(mb, xa, yb, xb, y1, -4.0, FLOOR, 0.25, "M_AcademyStone", sides="enw")
     rect_band(mb, xa, yb, xb, y1, 6.4, 6.6, 0.16, "M_AcademyBlue", sides="enw")
@@ -1859,6 +1858,8 @@ def _rear_annex(mb, nocol, aset):
     C.wall((xa, y1 - 0.5), (xa, 46.6), FLOOR, h, 0.5, "M_AcademyWall",
            ops=[WIN(y1 - 0.5 - y, 1.7, 1.0, 3.0) for y in sy], **kw)
     C.box(xa + 0.5, ANX_Y[0], FLOOR - 0.3, xb - 0.5, ANX_Y[1], FLOOR, "M_AcademyStone", mats={"+z": K.MARBLEFLOOR})
+    C.box(-1.4, ANX_Y[1], FLOOR - 0.3, 1.4, y1 - 0.2, FLOOR, "M_AcademyStone",      # doorway, to the landing
+          mats={"+z": K.MARBLEFLOOR})
     # upper storey: slab (stair well open), walls with the real row windows, roof slab
     for (a, b, c, d) in ((xa + 0.5, 52.5, xb - 0.5, ANX_STAIR[1]), (xa + 0.5, ANX_STAIR[3], xb - 0.5, y1 - 0.5),
                          (xa + 0.5, ANX_STAIR[1], ANX_STAIR[0], ANX_STAIR[3]),
@@ -1882,6 +1883,7 @@ def _rear_annex(mb, nocol, aset):
 
 
 TW_H, TW_CEIL = 6.0, 8.3           # tower base half size / ground hall ceiling
+TW_Z = 0.005                       # ground hall floor: on the levelled land, not in its plane
 
 
 def tower_frame(cx, cy, front):
@@ -1893,7 +1895,7 @@ def _tower(mb, nocol, aset, cx, cy, accent, front):
     h = TW_H
     zt = 11.0
     # walk-in ground hall: solid plinth below, solid top (balcony floor) above the hall ceiling
-    mb.box_mm((cx - h, cy - h, -4.0), (cx + h, cy + h, 0.0), "M_AcademyWall", mats={"+z": K.MARBLEFLOOR})
+    mb.box_mm((cx - h, cy - h, -4.0), (cx + h, cy + h, TW_Z), "M_AcademyWall", mats={"+z": K.MARBLEFLOOR})
     mb.box_mm((cx - h, cy - h, TW_CEIL), (cx + h, cy + h, zt), "M_AcademyWall", mats={"-z": K.CEIL})
     C = Ctx(aset, mb, nocol, tower_frame(cx, cy, front))
     kw = dict(inner=IN_WALL, base=BLUE_T)
@@ -1912,10 +1914,13 @@ def _tower(mb, nocol, aset, cx, cy, accent, front):
     for xa_, xb_ in ((cx - h - o, cx - 1.8), (cx + 1.8, cx + h + o)):
         mb.box_mm((xa_, yb0, -4.0), (xb_, yb1, FLOOR - 1.0), "M_AcademyStone")
     ys0, ys1 = (cy - h - o, cy - h) if front else (cy + h, cy + h + o)
-    mb.box_mm((cx - 1.8, ys0, -4.0), (cx + 1.8, ys1, 0.0), "M_AcademyStone")
-    rect_band(mb, cx - h, cy - h, cx + h, cy + h, 8.3, 9.5, 0.18, "M_AcademyBlue")
-    rect_band(mb, cx - h, cy - h, cx + h, cy + h, 9.5, 9.75, 0.3, "M_Gold")
-    rect_band(mb, cx - h, cy - h, cx + h, cy + h, 9.75, zt, 0.65, "M_AcademyRoof")
+    mb.box_mm((cx - 1.8, ys0, -4.0), (cx + 1.8, ys1, TW_Z), "M_AcademyStone")
+    # crown bands on the three free sides (on the fourth they stuck through the pavilion's wall into its rooms);
+    # the roof band ends 1 cm under the balcony floor, whose edge it would share a plane with
+    for za, zb, o, mat in ((8.3, 9.5, 0.18, "M_AcademyBlue"), (9.5, 9.75, 0.3, "M_Gold"),
+                           (9.75, zt - 0.01, 0.65, "M_AcademyRoof")):
+        rect_band(mb, cx - h, cy - h + (0.0 if front else o), cx + h, cy + h - (o if front else 0.0), za, zb, o, mat,
+                  sides="sew" if front else "new")
     # balcony railing around the shaft
     e = h - 0.3
     yo = cy - e if front else cy + e          # outer edge; the pavilion side (3F door) stays open
@@ -2042,7 +2047,7 @@ def _lobby_interior(mb, nocol, aset):
     mb.box_mm((wx + 0.2, -48.2, 3.9), (wx + 0.24, -41.8, 6.3), "M_ShojiPaper")
     aset.text("RECEPTION", (wx + 0.23, -45.0, 7.2), 90.0, size=0.75, color=(1.0, 0.85, 0.4))
     aset.text("STUDENT AFFAIRS", (wx + 0.27, -45.0, 6.75), 90.0, size=0.25, color=(1.0, 1.0, 1.0))
-    aset.npc((-22.6, -45.0, FLOOR), 90.0, dorm="white", wander=0.5)
+    aset.npc((-22.6, -47.6, FLOOR), 90.0, dorm="white", wander=0.5)      # (y -45 is the timetable's receptionist)
     aset.interact("sign", (-19.4, -45.0, FLOOR + 1.0), 90.0, title="Reception",
                   text="Welcome to Duel Academy! The Grand Duel Arena is straight ahead, "
                        "the Card Shop is on your right.")
@@ -2198,7 +2203,7 @@ def _card_shop(mb, aset):
     for k, (y, t) in enumerate(((-51.0, "NEW SERIES!"), (-39.5, "SALE  -20%"))):
         C.box(25.6, y - 0.9, zc - 0.9, 25.64, y + 0.9, zc - 0.35, K.POSTERS[k], nc=True)
         C.box(25.61, y - 0.02, zc - 0.35, 25.63, y + 0.02, zc, K.METAL, nc=True)
-        for yaw, dx in ((-90.0, 0.03), (90.0, -0.03)):
+        for yaw, dx in ((-90.0, -0.03), (90.0, 0.03)):
             C.text(t, 25.62 + dx, y, zc - 0.72, yaw, 0.13, (1, 1, 1))
     _vitrine_at(C, 27.4, -58.2, FLOOR, "cards")
     _vitrine_at(C, 27.4, -31.9, FLOOR, "cards")
@@ -2209,7 +2214,11 @@ def _card_shop(mb, aset):
         C.dt("card_spread", 20.3 + (k % 2) * 0.6, -36.0 + (k // 2) * 1.2, FLOOR + 0.744, 90.0, 5, k)
         C.dt("deck_box", 20.0 + (k % 2) * 1.2, -35.4 + (k // 2) * 0.3 - 0.15, FLOOR + 0.744, 0.0,
              ("M_IntFabricRed", "M_IntFabricBlue", "M_IntFabricYellow", "M_IntWoodDark")[k])
-    C.text("TRADING TABLE", 19.3, -35.4, FLOOR + 1.2, -90.0, 0.08, (0.1, 0.2, 0.55))
+    C.box(20.58, -35.95, zc - 0.75, 20.62, -34.85, zc - 0.5, BLUE_T, nc=True)            # hanging sign over the table
+    for y in (-35.8, -35.0):
+        C.box(20.59, y - 0.01, zc - 0.5, 20.61, y + 0.01, zc, K.METAL, nc=True)
+    for yaw, dx in ((-90.0, -0.03), (90.0, 0.03)):
+        C.text("TRADING TABLE", 20.6 + dx, -35.4, zc - 0.625, yaw, 0.13, (1.0, 0.88, 0.45))
     for k in range(4):
         C.prop("SM_Int_Basket", 18.9, -58.5, FLOOR + k * 0.12, 0.0) if k == 0 else \
             C.nc.box(C.P(18.9, -58.5, FLOOR + 0.12 * k + 0.06), (0.38, 0.29, 0.12), "M_IntFabricRed")
@@ -2239,7 +2248,7 @@ def _arena(mb, nocol, aset):
     x0, x1, y0, y1 = C[0] - fx / 2, C[0] + fx / 2, C[1] - fy / 2, C[1] + fy / 2
     zf = FLOOR + fh
     mb.box_mm((x0, y0, FLOOR), (x1, y1, zf), "M_AcademyBlue", mats={"+z": "M_ArenaFloor"})
-    rect_band(mb, x0, y0, x1, y1, zf - 0.1, zf, 0.06, "M_Gold")
+    rect_band(mb, x0, y0, x1, y1, zf - 0.1, zf + 0.008, 0.06, "M_Gold")      # (over the field's top, not in its plane)
     # steps (2 x 0.25 m) on all four sides
     mb.stairs((x1 + 1.0, C[1], FLOOR), 180.0, 4.0, 2, 0.25, 0.5, "M_AcademyBlue")
     mb.stairs((x0 - 1.0, C[1], FLOOR), 0.0, 4.0, 2, 0.25, 0.5, "M_AcademyBlue")
@@ -2475,8 +2484,11 @@ def _concourse(Cx, z):
             Cx.prop("SM_Int_Extinguisher", qx, qy, z, a - 90.0)
         else:
             Cx.prop("SM_VendingMachine", px, py, z, a - 90.0)
-        sx, sy = polar(wall_r(a + 6.0) - 0.03, a + 6.0, DC)
-        Cx.text(f"SECTION {chr(65 + i % 12)}", sx, sy, z + 2.6, a + 6.0 - 90.0, 0.2, (1.0, 0.85, 0.4))
+        face = round((a + 6.0) / 22.5) * 22.5                    # flat on its face of the 16-gon, clear of the corners
+        t = face + max(-9.0, min(9.0, a + 6.0 - face))
+        sx, sy = polar(wall_r(t) - 0.03, t, DC)
+        Cx.text(f"SECTION {chr(65 + i % 12)}", sx, sy, z + 2.6, face - 90.0, 0.2,
+                (1.0, 0.85, 0.4))
     p = polar(34.6, 300.0, DC)
     q = polar(34.6, 330.0, DC)
     K.camera(Cx.a, "arena_concourse", (p[0], p[1], z + 1.7), (q[0], q[1], z + 1.0), 18)
@@ -2563,6 +2575,24 @@ def build_academy():
     _split_translucent(inc, aset.mesh("Academy_Glass_NoCol"))
     _settle_npcs(aset)
     return aset
+
+
+def _gap2(W, B, reach):
+    """Squared distance from each point of W (a grid, on the axes) to the nearest of the boxes B (x0, y0, x1, y1);
+    beyond `reach` it may be given as infinite."""
+    import numpy as np
+    xs, ix = np.unique(W[:, 0], return_inverse=True)
+    ys, iy = np.unique(W[:, 1], return_inverse=True)
+    out = np.full((len(xs), len(ys)), np.inf)
+    ends = [np.searchsorted(at, B[:, c] + d).tolist() for at, c, d in
+            ((xs, 0, -reach - 1e-6), (xs, 2, reach + 1e-6), (ys, 1, -reach - 1e-6), (ys, 3, reach + 1e-6))]
+    for (x0, y0, x1, y1), i, j, k, m in zip(B.tolist(), *ends):      # (each box only meets the points it can reach)
+        if i < j and k < m:
+            x, y, part = xs[i:j], ys[k:m], out[i:j, k:m]
+            dx = np.maximum(np.maximum(x0 - x, x - x1), 0.0)
+            dy = np.maximum(np.maximum(y0 - y, y - y1), 0.0)
+            np.minimum(part, (dx * dx)[:, None] + dy * dy, out=part)
+    return out[ix, iy]
 
 
 def _settle_npcs(aset, r=0.4, reach=2.5, log=None):
@@ -2996,7 +3026,8 @@ def _door(y, style, c):
 
 def hang_sign(C, x, y, z, out, text, w=0.62, h=0.17, mat=BLUE_T):
     """Room sign projecting from a corridor wall above a door (lettered on both faces). (x, y) on the wall
-    face, out = +1 / -1: the sign sticks out along local +x / -x."""
+    face, out = +1 / -1: the sign sticks out along local +x / -x. A long name gets a longer sign."""
+    w = max(w, 0.041 * len(text) + 0.04)
     xa, xb = sorted((x, x + out * w))
     C.box(xa, y - 0.012, z, xb, y + 0.012, z + h, mat, nc=True)
     C.box(xa, y - 0.016, z + h - 0.012, xb, y + 0.016, z + h, K.TRIM_GOLD, nc=True)
@@ -3053,8 +3084,8 @@ def ceiling_light(C, x, y, zc, w, d, along, hung, lit, room):
     C.a.late.add("light", (w + 0.06, d + 0.06, 0.32 if hung else 0.065), wx, wy, zc, 0.0, build, C.F.rect(*room))
 
 
-def wainscot_room(C, x0, y0, x1, y1, z, mat=K.WOOD, h=0.95, cap=K.TRIM_WOOD, skip=()):
-    """Wainscot on the four walls of a local room rectangle, with gaps at every door socket."""
+def wainscot_room(C, x0, y0, x1, y1, z, mat=K.WOOD, h=0.95, cap=K.TRIM_WOOD, skip=(), low={}):
+    """Wainscot on the four walls of a local room rectangle, with gaps at every door socket. low: side -> height there."""
     a, b, c, d = C.F.rect(x0, y0, x1, y1)
     doors = []
     for on, px, py, w in DTL._doors_on(C.a, a, b, c, d, z):
@@ -3072,15 +3103,16 @@ def wainscot_room(C, x0, y0, x1, y1, z, mat=K.WOOD, h=0.95, cap=K.TRIM_WOOD, ski
             off = abs((dx - p0[0]) * uy - (dy - p0[1]) * ux)
             if off < 0.45 and -0.5 < t < L + 0.5:
                 gaps.append((t - w / 2 - 0.12, t + w / 2 + 0.12))
-        C.wainscot(p0, p1, z, h, mat, cap, gaps=gaps)
+        C.wainscot(p0, p1, z, low.get(sd, h), mat, cap, gaps=gaps)
 
 
 def room_base(C, x0, y0, x1, y1, seed, style="school", win=None, wl=(), z=FLOOR, zc=None, recess=None,
               drape="roller", drape_mat="M_DetBlind", lights=(2, 3), lw=(1.2, 0.3), clear=(), ac=None,
               grid=(1.2, 1.2), light_every=2, extra_win=(), ceil=True, wains=K.WOOD, hung=True, coffer=None,
-              win_top=None, z_up=None, beams=None, wh=0.95):
+              win_top=None, z_up=None, beams=None, wh=0.95, sill=None):
     """Ceiling, window treatment, lights and the fixtures of every room (switches, outlets, detectors ...).
-    win: the window wall ('-x', '+x', '-y', '+y') with window centres wl; extra_win: [(side, centres)]."""
+    win: the window wall ('-x', '+x', '-y', '+y') with window centres wl; extra_win: [(side, centres)].
+    sill: height of low window sills: the panelling of those walls stays under them, not across the panes."""
     up = z > 4.0
     zc = zc or z + 3.3
     rec = tuple(recess) if recess is not None else tuple(sd for sd, _ in ([(win, wl)] if win else []) + list(extra_win))
@@ -3144,7 +3176,10 @@ def room_base(C, x0, y0, x1, y1, seed, style="school", win=None, wl=(), z=FLOOR,
                 ((x0 + x1) / 2 + 0.6, y0 + (y1 - y0) * t)
             ceiling_ac(C, ax, ay, zc, (x0, y0, x1, y1))
     if wains:
-        wainscot_room(C, x0, y0, x1, y1, z, wains, h=wh)
+        if sill is None and up and win_top is None:
+            sill = top - 2.5 - z                    # (the pavilions' upper windows start 0.9 m over the floor)
+        wainscot_room(C, x0, y0, x1, y1, z, wains, h=wh,
+                      low={sd: min(wh, sill - 0.04) for sd, _ in ([(win, wl)] if win else []) + list(extra_win)} if sill else {})
     kit = {"school": "japanese", "office": "japanese", "service": "japanese"}.get(style, style)
     if z > UF + 1.0:
         kit = "academy_lite" if style != "palace" else "palace"
@@ -3222,8 +3257,8 @@ def _corridor(C, s, z, doors_w, doors_e, names, up=False, reserve_w=(), reserve_
         for dy in (1.2, -1.2):
             if all(not (a - 0.45 < y + dy < b + 0.45) for a, b in reserve_w) and \
                     C.wall_free("-x", cx0, y + dy, 0.4, z, z + 1.0):
-                C.nc.cylinder(C.P(cx0 + 0.25, y + dy - 0.2, z), 0.17, 0.62, "M_IntSteelBlue", seg=12, cap_top=False)
-                C.nc.cylinder(C.P(cx0 + 0.25, y + dy + 0.2, z), 0.17, 0.62, "M_IntFabricGreen", seg=12, cap_top=False)
+                open_bin(C, cx0 + 0.25, y + dy - 0.2, z, 0.17, 0.62, "M_IntSteelBlue")
+                open_bin(C, cx0 + 0.25, y + dy + 0.2, z, 0.17, 0.62, "M_IntFabricGreen")
                 break
     for y in free_e[3::4]:               # water fountains
         C.box(cx1 - 0.4, y - 0.3, z, cx1, y + 0.3, z + 0.85, K.METAL, mats={"+z": "M_IntSteelBlue"})
@@ -3232,7 +3267,7 @@ def _corridor(C, s, z, doors_w, doors_e, names, up=False, reserve_w=(), reserve_
         for x in (cx0 + 0.45, cx1 - 0.45):
             C.prop("SM_Int_PottedPlantB", x, y, z, rnd.uniform(0, 90))
     C.prop("SM_Int_WallClock", cx1, -2.0 if not up else -14.8, min(z + 2.6, zc - 0.5), -90.0)
-    C.wtext(f"{side} PAVILION  {lvl}F", cx1, -24.0 - 2.4 if not up else -30.0, z + 2.9, -90.0, 0.22,
+    C.wtext(f"{side} PAVILION  {lvl}F", cx1, -24.0 - 2.4 if not up else -30.0, zc - 0.4, -90.0, 0.22,
             (0.1, 0.2, 0.55))
     return zc
 
@@ -3451,8 +3486,8 @@ def room_genkan(C, side):
         C.prop("SM_Int_Bench", 92.0, y, z, 0.0 if y > -19 else 180.0)
     C.prop("SM_Int_Bucket", 89.1, -23.2, z, 0.0)
     for k in range(3):          # umbrella stand
-        C.nc.cylinder(C.P(89.2 + k * 0.32, -15.3, z), 0.14, 0.55, ("M_IntSteelBlue", "M_IntFabricRed", K.METAL)[k],
-                      seg=10, cap_top=False)
+        open_bin(C, 89.2 + k * 0.32, -15.3, z, 0.14, 0.55, ("M_IntSteelBlue", "M_IntFabricRed", K.METAL)[k],
+                 seg=10)
         C.nc.cylinder(C.P(89.2 + k * 0.32, -15.3, z + 0.3), 0.02, 0.6, "M_IntFabricNavy", seg=6)
     C.prop("SM_Int_PottedPlantB", 89.0, -13.0, z, 0.0)
     C.prop("SM_Int_PottedPlantB", 98.2, -25.0, z, 0.0)
@@ -3467,7 +3502,7 @@ def room_genkan(C, side):
         for j in range(3):
             C.box(98.68, a, z + 1.1 + j * 0.42, 98.7, b, z + 1.42 + j * 0.42, (c, "M_IntPoster4", K.TRIM_GOLD)[j % 3],
                   nc=True)
-    C.wtext("FLOOR GUIDE", 98.75, -23.3, z + 2.25, -90.0, 0.1, (0.1, 0.2, 0.55), out=0.06)
+    C.wtext("FLOOR GUIDE", 98.75, -23.3, z + 2.33, -90.0, 0.1, (0.1, 0.2, 0.55), out=0.06)
     C.wtext(f"DUEL ACADEMY - {side} PAVILION", 98.75, -19.0, z + 2.85, -90.0, 0.22, (0.1, 0.2, 0.55))
     C.prop("SM_Int_WallClock", 96.2, y0, z + 2.6, 180.0)
     for x in (91.5, 96.0):
@@ -3524,7 +3559,7 @@ def room_stairhall(C, side, s):
         C.prop("SM_VendingMachine", 110.6 + k * 1.1, y1 - 0.45, z, 0.0)
     C.prop("SM_Int_Bench", 112.9, -6.6, z, -90.0)
     C.prop("SM_Int_PottedPlantB", 113.0, y0 + 0.45, z, 0.0)
-    C.nc.cylinder(C.P(110.3, y0 + 0.3, z), 0.17, 0.62, "M_IntSteelBlue", seg=12, cap_top=False)
+    open_bin(C, 110.3, y0 + 0.3, z, 0.17, 0.62, "M_IntSteelBlue")
     C.wtext("2F  CLASSROOMS  /  WING GALLERY  ^", 103.27, -6.2, z + 2.6, 90.0, 0.11, (0.1, 0.2, 0.55))
     C.wainscot((x0, y1), (x0, y0), z, 1.0, BLUE_T, gaps=[(y1 + 4.0 - 0.62, y1 + 4.0 + 0.62)])
     C.wainscot((x1, y1), (x0, y1), z, 1.0, BLUE_T)
@@ -3534,7 +3569,7 @@ def room_stairhall(C, side, s):
                  size=0.06)
     C.prop("SM_Int_Frame", 111.6, y0, z + 1.6, 180.0)
     C.prop("SM_Int_Painting", 107.0, y0, zm + 1.4, 180.0)
-    C.prop("SM_Int_Extinguisher", x0 + 0.35, -3.4, z, 90.0)
+    C.prop("SM_Int_Extinguisher", x0 + 0.35, -2.4, z, 90.0)       # (clear of the opened door)
     C.cam(f"pav{side[0]}_stairs", (x0 + 0.5, y1 - 0.35, z + 1.7), (109.0, y0, z + 2.6), 16)
 
 
@@ -3543,9 +3578,12 @@ SHELF_LV = {"SM_Int_Bookshelf": ((0.392, 0.672, 0.96, 1.277, 1.663), 1.16, 0.5, 
             "SM_Int_MetalRack": ((0.43, 0.92, 1.41), 0.85, 0.5, 0.45)}
 
 
-def shelf_books(C, x, y, yaw, levels, width, depth, seed=0, fill=0.65, max_h=0.26, z=FLOOR, kind="books"):
+def shelf_books(C, x, y, yaw, levels, width, depth, seed=0, fill=0.65, max_h=0.26, z=FLOOR, kind="books",
+                back=True):
     """Contents of a shelving unit (local centre x, y; back at local +Y of yaw): books (back / bottom faces
-    skipped - they are never seen), or for kind='store' archive boxes and binders."""
+    skipped - they are never seen), or for kind='store' archive boxes and binders. The racks these stand in are
+    open behind, as are units called with back=False: there the back faces are drawn."""
+    hidden = ("+y", "-z") if back and kind != "store" else ("-z",)
     rnd = random.Random(seed)
     with C.at(x, y, z, yaw):
         for n_, zl in enumerate(levels):
@@ -3563,21 +3601,29 @@ def shelf_books(C, x, y, yaw, levels, width, depth, seed=0, fill=0.65, max_h=0.2
                         break
                     bh = min(mh, rnd.uniform(0.2, 0.3))
                     C.nc.box((u + bw / 2, 0.0, zl + bh / 2), (bw, depth * 0.8, bh),
-                             rnd.choice(("M_ShopShelf", "M_IntPaper", "M_IntWood", "M_IntSteelBlue")), skip=("+y", "-z"))
+                             rnd.choice(("M_ShopShelf", "M_IntPaper", "M_IntWood", "M_IntSteelBlue")), skip=hidden)
                     u += bw + 0.02
                     continue
                 bw = rnd.uniform(0.045, 0.09)
                 bh = min(mh, rnd.uniform(0.18, 0.29))
                 C.nc.box((u + bw / 2, -depth * 0.1, zl + bh / 2), (bw, depth * 0.7, bh), rnd.choice(DTL.BOOKS),
-                         skip=("+y", "-z"))
+                         skip=hidden)
                 u += bw + 0.004
 
 
-def shelf_prop(C, name, x, y, yaw, seed=0, z=FLOOR, fill=0.65, kind="books"):
+def open_bin(C, x, y, z, r, h, mat, seg=12, t=0.012):
+    """Open bin / umbrella stand: outside, rim, inside and bottom."""
+    P = C.P(x, y, z)
+    C.nc.cylinder(P, r, h, mat, seg=seg, cap_top=False)
+    C.nc.lathe([(r, h), (r - t, h)], mat, seg=seg, cap_top=False, cap_bottom=False, center=P, smooth=False)
+    C.nc.lathe([(r - t, h), (r - t, 0.02)], mat, seg=seg, cap_bottom=False, center=P)
+
+
+def shelf_prop(C, name, x, y, yaw, seed=0, z=FLOOR, fill=0.65, kind="books", back=True):
     """Catalog shelving unit with its contents."""
     C.prop(name, x, y, z, yaw)
     lv, w, d, mh = SHELF_LV[name]
-    shelf_books(C, x, y, yaw, lv, w, d, seed, fill, mh, z, kind)
+    shelf_books(C, x, y, yaw, lv, w, d, seed, fill, mh, z, kind, back)
 
 
 def room_infirmary(C):
@@ -3780,8 +3826,8 @@ def room_library(C):
             x = 105.4 + k * 1.4
             shelf_prop(C, "SM_Int_Bookshelf", x, yc - 0.3, 0.0, i * 10 + k)
             shelf_prop(C, "SM_Int_Bookshelf", x, yc + 0.3, 180.0, i * 10 + k + 5)
-        C.box(104.6, yc - 0.1, z + 2.15, 104.62, yc + 0.1, z + 2.45, K.TRIM_WHITE, nc=True)
-        C.text(f"{'ABC'[i]}  {('000-299', '300-599', '600-999')[i]}", 104.6, yc, z + 2.25, 90.0, 0.07,
+        C.box(104.6, yc - 0.19, z + 2.15, 104.62, yc + 0.19, z + 2.45, K.TRIM_WHITE, nc=True)
+        C.text(f"{'ABC'[i]}  {('000-299', '300-599', '600-999')[i]}", 104.59, yc, z + 2.3, -90.0, 0.07,
                (0.1, 0.2, 0.55))
     for y in [-38.6 + k * 1.4 for k in range(9)] + [-21.9 + k * 1.4 for k in range(9)]:
         shelf_prop(C, "SM_Int_Bookshelf", x0 + 0.31, y, 90.0, int(-y * 3))
@@ -3927,7 +3973,7 @@ def room_lounge(C, title, cam):
     C.prop("SM_Int_Chess", 109.6, y0 + 0.31, z + 0.78, 10.0)
     C.poster(110.5, y0, z + 1.7, 180.0, 1.4, 1.0, "M_IntPoster1", title, size=0.12)
     C.poster(106.5, y0, z + 1.6, 180.0, 0.8, 1.1, "M_IntPoster3", "TOURNAMENT SIGN-UP", (0.2, 0.1, 0.0), 0.06)
-    C.poster(x1, 38.5, z + 1.6, -90.0, 0.7, 0.95, "M_IntPoster2", "DUEL OF THE WEEK", size=0.06)
+    C.poster(105.2, y1, z + 1.6, 0.0, 0.7, 0.95, "M_IntPoster2", "DUEL OF THE WEEK", size=0.06)   # (clear of the curtains)
     for k, (x, y) in enumerate(((111.9, 31.2), (112.6, 32.3))):
         C.nc.sphere(C.P(x, y, z + 0.25), 0.42, ("M_IntFabricOrange", "M_IntFabricPurple")[k], seg=12, rings=6,
                     scale=(1.0, 1.0, 0.6))
@@ -3995,7 +4041,9 @@ def room_council(C):
         C.pendant(93.4, py, CZ, "chandelier")
     C.npc(93.4, -1.2, 180.0, "obelisk", 0.5)
     C.npc(92.6, -5.4, 90.0, "ra", 0.3)
-    zone_dress(C, x0, y0, x1, y1, z, CZ, 89, rug=False, plants=0, frames=2, banners=4)
+    zone_dress(C, x0, y0, x1, y1, z, CZ, 89, rug=False, plants=0, frames=0, banners=4)
+    C.prop("SM_Int_Frame", 92.0, y1, z + 1.75, 0.0)               # (between the dorm banners)
+    C.prop("SM_Int_Painting", 94.8, y1, z + 1.75, 0.0)
     wall_unit(C, "+x", x1, -8.2, -6.0, "cabinet", seed=93)
     C.cam("pavW_council", (98.2, -8.0, z + 1.7), (91.0, 1.5, z + 0.9), 17)
 
@@ -4031,7 +4079,7 @@ def room_cafeteria(C):
         C.prop("SM_VendingMachine", 92.4 + k * 1.15, y1 - 0.5, z, 0.0)
     C.box(96.8, y1 - 0.55, z, 98.6, y1 - 0.05, z + 1.0, "M_IntWood", mats={"+z": K.TRIM_WHITE})   # return station
     for k, m in enumerate(("M_IntFabricGreen", "M_IntSteelBlue", "M_IntFabricYellow")):
-        C.nc.cylinder(C.P(97.2 + k * 0.6, 8.0, z), 0.2, 0.65, m, seg=12, cap_top=False)
+        open_bin(C, 97.2 + k * 0.6, 8.0, z, 0.2, 0.65, m)
     C.prop("SM_Int_Bucket", 89.6, 8.0, z, 0.0)
     C.box(x1 - 0.04, 16.4, z + 2.0, x1, 18.0, z + 2.9, K.BLACK, nc=True)                         # TV
     C.box(x1 - 0.05, 16.5, z + 2.05, x1 - 0.04, 17.9, z + 2.85, "M_IntScreen", nc=True)
@@ -4131,7 +4179,7 @@ def room_legends(C):
     for y in (-35.0, -29.0, -23.0, -17.0, -11.0):
         _vitrine(C, 106.4, y, content="cards", seed=int(-y))
         _vitrine(C, 110.6, y, content="trophy" if int(-y) % 2 else "cards", seed=int(-y) + 1)
-        C.text(f"EXHIBIT {int(-y)}", 106.4, y - 0.36, z + 0.7, 180.0, 0.05, (0.9, 0.8, 0.5))
+        C.text(f"EXHIBIT {int(-y)}", 106.4, y - 0.36, z + 0.7, 0.0, 0.05, (0.9, 0.8, 0.5))
     stanchions(C, [(105.4, -37.4), (105.4, -32.0), (105.4, -26.0), (105.4, -20.0), (105.4, -14.0), (105.4, -10.4)])
     for y in (-32.0, -20.0):
         plinth_bust(C, 108.5, y, 0.0)
@@ -4231,11 +4279,14 @@ def stair_core(C, zl, zh):
     zm = (zl + zh) / 2
     L = C.stairs(xa, -7.75, zl, zm, "+x", 1.3, K.MARBLEFLOOR, riser=K.TRIM_WHITE)
     xb = xa + L
-    # half landing: a solid block down to the floor on the first storey (it stands on the 2F floor), a 0.4 m
-    # slab above that - as a block down to its own storey level, the 4F landing (shorter flights: 3.7 m storey)
-    # hung 0.56 m out over the 3F flight below with 1.7 m under it, and 4F / 5F could not be reached
-    zb = zl if zl <= UF + 0.01 else zm - 0.4
-    C.box(xb, y0, zb, 109.8, -5.5, zm, BLUE_T, mats={"+z": K.MARBLEFLOOR, "-z": K.CEIL})
+    # half landing: a 0.4 m slab. On the first storey its back half is a solid block down to the 2F floor it stands
+    # on, but over the open well it must stay a slab: a block down to its own storey level hangs over the flight
+    # below (0.28 m on 2F, 0.56 m on 4F) and leaves less than the 1.84 m of a body under it: 3F - 5F were cut off
+    ys = y0
+    if zl <= UF + 0.01:
+        ys = -7.0
+        C.box(xb, y0, zl, 109.8, ys, zm, BLUE_T, mats={"+z": K.MARBLEFLOOR})
+    C.box(xb, ys, zm - 0.4, 109.8, -5.5, zm, BLUE_T, mats={"+z": K.MARBLEFLOOR, "-z": K.CEIL})
     C.stairs(xb, -6.2, zm, zh, "-x", 1.3, K.MARBLEFLOOR, riser=K.TRIM_WHITE)
     C.box(xa, -7.1, zl, xb, -6.85, zh - 0.2, IN_WALL, mats={"+y": BLUE_T, "-y": BLUE_T})
     stair_rail(C, xb, -5.6, zm, xa, -5.6, zh)
@@ -4337,7 +4388,7 @@ def fill_walls(C, x0, y0, x1, y1, z, walls, kind="cabinet", seed=0, margin=1.3, 
 
 # room kinds for the repeated upper floors: mostly instanced catalog furniture
 def room_lite(C, x0, y0, x1, y1, kind, name, cam, seed, z, win=None, wl=(), extra_win=(), door_side="-x",
-              zc=None, win_top=None, recess=None):
+              zc=None, win_top=None, recess=None, sill=None):
     mark = C.mark()
     rnd = random.Random(seed)
     # doorways already cut in this room's walls (local): things set against a wall keep clear of them
@@ -4374,7 +4425,7 @@ def room_lite(C, x0, y0, x1, y1, kind, name, cam, seed, z, win=None, wl=(), extr
     style = {"store": "service", "trophy": "palace", "staff": "office", "library": "office"}.get(kind, "japanese")
     room_base(C, x0, y0, x1, y1, seed, style, win=win, wl=wl, z=z, extra_win=extra_win, lights=(2, 2),
               zc=zc, win_top=win_top, recess=recess, z_up=(win_top + 0.1) if win_top else None,
-              hung=False, grid=None, wains=K.WOOD if kind not in ("store", "trophy") else BLUE_T,
+              hung=False, grid=None, wains=K.WOOD if kind not in ("store", "trophy") else BLUE_T, sill=sill,
               drape="roller",
               drape_mat=("M_IntFabricBlue", "M_IntFabricRed", "M_IntFabricGreen", "M_IntFabricBeige")[seed % 4],
               clear=[{"-x": (x0, y0, x0 + 0.6, y1), "+x": (x1 - 0.6, y0, x1, y1), "-y": (x0, y0, x1, y0 + 0.6),
@@ -4464,7 +4515,7 @@ def room_lite(C, x0, y0, x1, y1, kind, name, cam, seed, z, win=None, wl=(), extr
             if not clear_of_doors("-y", xa + 0.5 + k * 1.2, 0.35, 0.6) or xa + 0.5 + k * 1.2 > xb - 2.85:
                 continue                                              # (not across a doorway / its swing)
             with C.at(xa + 0.5 + k * 1.2, y0 + 0.12, z, 180.0):
-                C.nc.box((0, 0.0, 0.45), (0.7, 0.03, 0.9), K.POSTERS[k % 4] if k % 2 else "M_IntPaper", skip=("+y",))
+                C.nc.box((0, 0.0, 0.45), (0.7, 0.03, 0.9), K.POSTERS[k % 4] if k % 2 else "M_IntPaper")
         for k in range(2):
             if clear_of_doors("-y", xb - 1.55 - k * 0.6, 0.3, 0.6):
                 C.prop("SM_Int_Shelves", xb - 1.55 - k * 0.6, y0 + 0.2, z, 180.0)
@@ -4489,7 +4540,7 @@ def room_lite(C, x0, y0, x1, y1, kind, name, cam, seed, z, win=None, wl=(), extr
         for j in range(nj):
             for i in range(ni):
                 shelf_prop(C, "SM_Int_Bookshelf", xa + 0.7 + i * 1.4, y0 + 1.6 + j * 1.6, 180.0 if j % 2 else 0.0,
-                           seed * 10 + j * 3 + i, z=z, fill=0.25 if nj * ni > 24 else 0.35)
+                           seed * 10 + j * 3 + i, z=z, fill=0.25 if nj * ni > 24 else 0.35, back=False)
         for k in range(max(0, int((d - 4.0 - nj * 1.6) / 2.6))):
             for tx in ((cx,) if w < 14 else (xa + (xb - xa) * 0.25, xa + (xb - xa) * 0.75)):
                 ty = y0 + 2.2 + nj * 1.6 + k * 2.6
@@ -4562,7 +4613,8 @@ def room_lite(C, x0, y0, x1, y1, kind, name, cam, seed, z, win=None, wl=(), extr
         walls_ = free if kind == "trophy" else (free[:1] if kind == "club" else free[1:])
         fill_walls(C, x0, y0, x1, y1, z, walls_, "cabinet", seed, h=0.78, deco=kind != "trophy")
     zone_dress(C, x0, y0, x1, y1, z, zc_, seed, rug=kind not in ("lab", "store", "classroom"),
-               plants=0 if kind == "store" else 2, frames=0 if kind in ("store", "classroom") else 3,
+               plants=0 if kind == "store" else 2,
+               frames=0 if kind in ("store", "classroom", "trophy") else 3,       # (trophy: the dorm banners hang there)
                banners=2 if kind in ("club", "trophy", "art", "library") else 0,
                inset=(0.06, 0.08) if kind in ("art", "trophy", "club") else None, clear=door_zones)
     if kind == "art":
@@ -4673,7 +4725,7 @@ def _pav_storeys(C, s):
             room_lite(C, xa_, a, xb_, b, kind, name, f"pav{side[0]}_{lvl}f_{name.lower().replace(' ', '_')}",
                       100 * lvl + 7 * i + (s > 0), z, win="-x" if west else "+x", wl=wl, extra_win=ew,
                       door_side="+x" if west else "-x", zc=min(z + 3.3, top - 0.05), win_top=wz + (ATTIC_WIN_H if last else 2.5),
-                      recess=() if last else None)
+                      recess=() if last else None, sill=sill if last else None)
         # gallery to the wing (3F, 4F) / a reading nook (5F); stair landing
         y0, y1 = EBU_W["U4"]
         C.floor(EB_WX[0], y0, EB_WX[1], y1, "M_IntWoodFloor", z=z, planks=True)
@@ -4688,7 +4740,8 @@ def _pav_storeys(C, s):
         for (a, b, c, d) in ((x0, y0, 104.8, y1), (104.8, -5.55, x1, y1), (109.8, y0, x1, -5.55)):
             C.floor(a, b, c, d, K.TILE, z=z)
         room_base(C, x0, y0, x1, y1, 24 + lvl, "school", z=z, win="+x", wl=wins(EB_WIN_E, y0, y1, 0.3),
-                  lights=(0, 0), grid=None, recess=(), zc=top, ceil=False, clear=[(x0, y0, 109.8, y1)], wains=BLUE_T)
+                  lights=(0, 0), grid=None, recess=(), zc=top, ceil=False, clear=[(x0, y0, 109.8, y1)], wains=BLUE_T,
+                  sill=sill if last else None)
         stair_rail(C, 104.8, -5.55, z, 109.8, -5.55, z)
         stair_rail(C, 109.8, -5.55, z, 109.8, -7.0, z)
         if last:
@@ -4697,7 +4750,7 @@ def _pav_storeys(C, s):
         C.prop("SM_Int_Bench", 112.9, -6.4, z, -90.0)
         C.prop("SM_Int_PottedPlantB", 113.0, y1 - 0.45, z, 0.0)
         C.bulletin(107.3, y1, z + 1.1, 0.0, 2.4, 1.0, f"{lvl}F NOTICES", seed=lvl)
-        C.wtext(f"{lvl}F", 103.27, -4.3, z + 2.2, 90.0, 0.3, (0.1, 0.2, 0.55))
+        C.wtext(f"{lvl}F", 103.27, -5.3, z + 2.0, 90.0, 0.3, (0.1, 0.2, 0.55))
         zone_dress(C, 109.9, y0, x1, y1, z, top, 30 + lvl, rug=True, plants=1, frames=1, banners=0)
         for u in (-7.9, -6.4, -4.9, -3.4):            # cased beams under the stair-hall ceiling (on 3F / 4F not
                                                       # across the well: the next flight climbs through there)
@@ -4745,7 +4798,7 @@ def _wing_floors(C, s):
             C.box(xp - 0.5, cy0, z + 1.25, xp + 0.5, cy0 + 0.08, z + 2.05, "M_IntCork", nc=True)
             C.box(xp - 0.4, cy0 + 0.081, z + 1.35, xp - 0.05, cy0 + 0.083, z + 1.85, "M_IntPaper", nc=True)
             C.box(xp + 0.05, cy0 + 0.081, z + 1.45, xp + 0.4, cy0 + 0.083, z + 1.95, K.POSTERS[int(xp) % 4], nc=True)
-        room_base(C, 37.77, cy0, 88.0, cy1, 70 + lvl, "school", win="-y", wl=wl, z=z, win_top=wz + 2.5, wh=1.35,
+        room_base(C, 37.77, cy0, 88.0, cy1, 70 + lvl, "school", win="-y", wl=wl, z=z, win_top=wz + 2.5, wh=0.86,
                   z_up=wz + 2.6,
                   lights=(8, 1), hung=False, grid=None, wains=BLUE_T, ac=False)
         for k, x in enumerate(range(42, 88, 6)):
@@ -4879,7 +4932,8 @@ def _end_block_upper(C, s):
     C.floor(109.8, y0, x1, -5.55, K.TILE, z=z)
     room_base(C, x0, y0, x1, y1, 24, "school", z=z, win="+x", wl=wins(EB_WIN_E, y0, y1, 0.3), lights=(0, 0),
               grid=None, recess=(), zc=U_TOP, ceil=False, clear=[(x0, y0, 109.8, y1)], wains=None)
-    stair_rail(C, 104.8, -5.55, z, 108.1, -5.55, z)    # (the half landing of the next flight closes the rest)
+    stair_rail(C, 104.8, -5.55, z, 109.8, -5.55, z)
+    stair_rail(C, 109.8, -5.55, z, 109.8, -7.0, z)
     C.pendant(111.8, -4.2, U_TOP, "lamp")
     C.prop("SM_Int_Bench", 112.9, -6.4, z, -90.0)
     C.prop("SM_Int_PottedPlantB", 113.0, y1 - 0.45, z, 0.0)       # (none at x 104: that is the foot of the stair)
@@ -4947,12 +5001,12 @@ def room_teachers(C, side):
 
 
 def room_store(C, x0, y0, x1, y1, door_side, cam, seed, title, win=None, wl=(), extra_win=(), festival=False, z=UF,
-               zc=None):
+               zc=None, sill=None):
     """Storeroom: aisles of steel shelving full of archive boxes, things stacked on the floor."""
     rnd = random.Random(seed)
     C.floor(x0, y0, x1, y1, "M_IntLinoleum", z=z)
     room_base(C, x0, y0, x1, y1, seed, "service", win=win, wl=wl, z=z, lights=(2, 4), lw=(1.2, 0.2),
-              extra_win=extra_win, grid=None, drape="roller", zc=zc, recess=() if zc else None)
+              extra_win=extra_win, grid=None, drape="roller", zc=zc, recess=() if zc else None, sill=sill)
     dx = 1 if door_side == "-x" else -1          # from the door wall into the room
     xd = x0 if door_side == "-x" else x1
     # shelving rows across the room, an aisle along the door wall
@@ -5013,7 +5067,7 @@ def room_study(C, side):
             if k < 0.7:
                 C.dt("book_stack", x - 0.3, y + 0.05, z + 0.755, 0.0, rnd.randint(2, 4), j * 4 + i)
                 C.dt("paper_stack", x + 0.15, y - 0.08, z + 0.755, 0.0, rnd.randint(1, 4), j * 4 + i)
-            shelf_books(C, x, y + 0.2, 0.0, [1.11], 1.0, 0.18, j * 7 + i, 0.55, 0.24, z)
+            shelf_books(C, x, y + 0.2, 0.0, [1.11], 1.0, 0.18, j * 7 + i, 0.55, 0.24, z, back=False)
     for k in range(4):
         shelf_prop(C, "SM_Int_Bookshelf", x1 - 0.31, 34.0 + k * 1.4 + (k > 1) * 3.6, -90.0, 96 + k, z=z)
     C.prop("SM_Int_OfficeDesk", 96.9, y1 - 1.75, z, 180.0)
@@ -5052,6 +5106,7 @@ def _gear(C, x, y, z, r=0.45, mat=K.TRIM_GOLD):
 ANX_WIN_N = [x for x, _ in win_pos((20.0, 76.0), (3.2, 76.0), 4, 1.7) + win_pos((-3.2, 76.0), (-20.0, 76.0), 4, 1.7)]
 ANX_WIN_S = [y for _, y in win_pos((20.0, 54.0), (20.0, 76.0), 5, 1.7)]
 ANX_WIN_NU = sorted(ANX_WIN_N + [0.0], reverse=True)     # upper row: the ground row + one over the entrance
+ANX_SILL_U = EB_TOP + 0.6 - UF    # their sill over the upper floor
 
 
 def _annex_suite(C, who):
@@ -5174,7 +5229,7 @@ def _annex_suite(C, who):
         C.prop("SM_Int_ToolCart", -12.0, 64.0, z, 90.0)
         C.box(-10.6, 64.0, z, -10.0, 64.6, z + 0.9, K.MARBLEFLOOR)
         _gear(C, -10.3, 64.3, z + 1.45)
-        C.wtext("CLOCKWORK GOLEM - MODEL", -10.3, 64.0, z + 0.55, 180.0, 0.07, (0.15, 0.1, 0.05))
+        C.wtext("CLOCKWORK GOLEM - MODEL", -10.3, 64.0, z + 0.55, 0.0, 0.045, (0.15, 0.1, 0.05))
         shelf_prop(C, "SM_Int_MetalRack", x0 + 0.35, 63.45, 90.0, 170, kind="store")
         C.prop("SM_Int_Stool", -16.0, ya + 1.2, z, 0.0, 0.75)
     zone_dress(C, x0, ya, WX - 0.15, WY - 0.15, z, CZ, 147 + ch, rug=True, plants=1, frames=1, banners=2 if ch else 0)
@@ -5362,14 +5417,14 @@ def _annex_upper(C):
         stair_rail(C, x, sy0, z, x, sy1 - 0.0, z, mat=K.TRIM_GOLD)
     stair_rail(C, sx0, sy0, z, sx1, sy0, z, mat=K.TRIM_GOLD)
     room_base(C, -4.0, y0, 4.0, y1, 120, "palace", z=z, zc=ANX_TOP - 0.01, recess=(), lights=(0, 0), wains=BLUE_T,
-              win="+y", wl=wins(ANX_WIN_NU, -4.0, 4.0, 0.2))
+              win="+y", wl=wins(ANX_WIN_NU, -4.0, 4.0, 0.2), sill=ANX_SILL_U)
     C.pendant(0.0, (sy0 + sy1) / 2, ANX_TOP - 0.01, "chandelier")
     C.pendant(0.0, 69.5, ANX_TOP - 0.01, "chandelier")
     C.pendant(0.0, 55.4, ANX_TOP - 0.01, "lamp")
     C.rug(-1.2, 64.4, 1.2, 74.6, "M_IntCarpetRed", K.TRIM_GOLD, z=z + 0.005)
     for s in (-1, 1):
         x = s * 4.0
-        for k, y in enumerate((55.2, 62.7, 72.4)):
+        for k, y in enumerate((55.2, 62.7, 73.6)):       # (between the display cases)
             C.prop("SM_Int_Painting", x, y, z + 1.45, -90.0 * s)
             C.wtext(("FOUNDER", "FIRST CHANCELLOR", "HEADMASTER")[k], x - s * 0.0, y, z + 1.3, -90.0 * s, 0.06,
                     (0.15, 0.1, 0.05))
@@ -5393,13 +5448,13 @@ def _annex_upper(C):
     C.cam("annex_upper_hall", (2.9, 75.0, z + 1.7), (-0.4, 55.0, z + 0.6), 18)
     # ---------------- archives (west, south)
     room_store(C, -19.5, y0, -4.25, 62.6, "+x", "annex_archives", 121, "ARCHIVES", win="-x",
-               wl=wins(ANX_WIN_S, y0, 62.6), z=z, zc=ANX_TOP)
+               wl=wins(ANX_WIN_S, y0, 62.6), z=z, zc=ANX_TOP, sill=ANX_SILL_U)
     # ---------------- observation room (west, north): telescopes at the windows, star charts
     x0, x1, ya, yb = -19.5, -4.25, 62.85, y1
     C.floor(x0, ya, x1, yb, "M_IntCarpetBlue", z=z)
     room_base(C, x0, ya, x1, yb, 122, "school", win="+y", wl=wins(ANX_WIN_NU, x0, x1), z=z, zc=ANX_TOP,
               recess=(), extra_win=[("-x", wins(ANX_WIN_S, ya, yb))], coffer=K.WOOD_DARK, lights=(2, 2), drape="curtain",
-              drape_mat="M_IntFabricNavy", wains=NAVY_T, clear=[(x0, ya, x0 + 3.0, ya + 0.5)])
+              drape_mat="M_IntFabricNavy", wains=NAVY_T, clear=[(x0, ya, x0 + 3.0, ya + 0.5)], sill=ANX_SILL_U)
     for k, x in enumerate(wins(ANX_WIN_NU, x0, x1)):        # telescope on a tripod at each north window
         with C.at(x, yb - 1.0, z, 180.0 + (k * 13) % 30 - 15):
             for a in (0.0, 120.0, 240.0):
@@ -5434,7 +5489,7 @@ def _annex_upper(C):
     x0, x1, ya, yb = 4.25, 19.5, y0, 62.6
     C.floor(x0, ya, x1, yb, "M_IntLinoleum", z=z)
     room_base(C, x0, ya, x1, yb, 125, "office", win="+x", wl=wins(ANX_WIN_S, ya, yb), z=z, zc=ANX_TOP,
-              recess=(), coffer=K.WOOD_DARK, lights=(3, 2), clear=[(x0, ya, x1, ya + 0.6)])
+              recess=(), coffer=K.WOOD_DARK, lights=(3, 2), clear=[(x0, ya, x1, ya + 0.6)], sill=ANX_SILL_U)
     for k, x in enumerate((6.0, 7.4)):
         C.box(x - 0.5, ya + 0.1, z, x + 0.5, ya + 0.75, z + 1.1, K.TRIM_WHITE, mats={"+z": "M_IntSteelBlue"})
         C.box(x - 0.45, ya + 0.15, z + 1.1, x + 0.45, ya + 0.7, z + 1.22, K.TRIM_WHITE)
@@ -5460,7 +5515,7 @@ def _annex_upper(C):
     C.floor(x0, ya, x1, yb, "M_IntCarpetRed", z=z)
     room_base(C, x0, ya, x1, yb, 129, "office", win="+y", wl=wins(ANX_WIN_NU, x0, x1), z=z, zc=ANX_TOP,
               recess=(), extra_win=[("+x", wins(ANX_WIN_S, ya, yb))], coffer=K.WOOD_DARK, lights=(2, 2), drape="curtain",
-              drape_mat="M_IntFabricRed", wains=K.WOOD_DARK, clear=[(x0, ya, x0 + 0.6, yb)])
+              drape_mat="M_IntFabricRed", wains=K.WOOD_DARK, clear=[(x0, ya, x0 + 0.6, yb)], sill=ANX_SILL_U)
     # sound-proofed booth wall with a window, mixing desk in front of it
     C.box(10.0, 67.25, z, 19.5, 67.45, ANX_TOP - 0.16, "M_IntCork")
     C.box(12.8, 67.2, z + 1.0, 15.2, 67.5, z + 2.2, "M_IntGlassClear")
@@ -5480,7 +5535,7 @@ def _annex_upper(C):
     dining(C, 14.0, 71.2, 0.0, chairs=4, length=1.2, z=z)
     C.box(13.4, 67.15, z + 2.45, 14.6, 67.25, z + 2.75, K.BLACK, nc=True)
     C.box(13.45, 67.14, z + 2.5, 14.55, 67.15, z + 2.7, "M_DetLed", nc=True)
-    C.text("ON AIR", 14.0, 67.13, z + 2.55, 180.0, 0.12, (1, 1, 1), emissive=True)
+    C.text("ON AIR", 14.0, 67.13, z + 2.6, 0.0, 0.12, (1, 1, 1), emissive=True)
     for k in range(3):
         shelf_prop(C, "SM_Int_Bookshelf", 5.6 + k * 1.4, ya + 0.31, 180.0, 130 + k, z=z)
     C.box(x0, 64.0, z + 2.0, x0 + 0.4, 64.6, z + 2.5, K.BLACK)
@@ -5603,7 +5658,8 @@ def _tower_interior(C, accent, name, cam):
     """Stair hall in a tower base (tower frame: entrance in the local south wall at ground level, the landing
     at FLOOR in the back leads through the end pavilion wall into its corridor)."""
     i = TW_H - 0.5          # inside half width
-    C.box(-i, 2.5, 0.0, i, TW_H, FLOOR, "M_AcademyWall", mats={"+z": K.MARBLEFLOOR, "-y": IN_WALL})
+    # (2 mm over the floor: on it, the closed space inside the block counts as a room nobody can reach)
+    C.box(-i, 2.5, TW_Z + 0.002, i, TW_H, FLOOR, "M_AcademyWall", mats={"+z": K.MARBLEFLOOR, "-y": IN_WALL})
     C.box(-i, 2.5, FLOOR, i, 2.55, FLOOR + 0.004, K.TRIM_GOLD)                 # nosing: inlay and edge strips
     for sx in (-1, 1):
         a, b = sorted((sx * 1.8, sx * i))
@@ -5628,7 +5684,7 @@ def _tower_interior(C, accent, name, cam):
         C.prop("SM_Int_Bench", sx * (i - 0.3), -2.0, 0.0, -90.0 * sx)
         C.prop("SM_Int_PottedPlantB", sx * (i - 0.5), -i + 0.5, 0.0, 0.0)
         C.prop("SM_Int_PottedPlant", sx * (i - 0.4), TW_H - 0.4, FLOOR, 0.0)
-    C.rug(-2.0, -3.9, 2.0, -1.2, accent, K.TRIM_GOLD, z=0.005)
+    C.rug(-2.0, -3.9, 2.0, -1.2, accent, K.TRIM_GOLD, z=TW_Z + 0.005)
     banner(C.nc, C.P(0.0, TW_H - 0.22, TW_CEIL - 0.3), C.F.yaw(0.0), 1.8, 2.6, accent)
     C.wtext(name, 0.0, -i, 5.0, 180.0, 0.3, (0.1, 0.2, 0.55))
     C.wtext("PAVILION  ^", 0.0, TW_H, FLOOR + 3.1, 0.0, 0.2, (0.1, 0.2, 0.55))
@@ -5643,9 +5699,9 @@ def _tower_interior(C, accent, name, cam):
         for k, y in enumerate((-3.1, 0.0)):
             C.prop("SM_Int_Painting", sx * (i - 0.02), y + 1.45, 1.5, -90.0 * sx)
         _vitrine_at(C, sx * (i - 0.45), -3.25, 0.0, "trophy" if sx > 0 else "cards")
-        C.nc.cylinder(C.P(sx * 2.6, -i + 0.35, 0.0), 0.14, 0.55, BLUE_T, seg=10, cap_top=False)
+        open_bin(C, sx * 2.6, -i + 0.35, 0.0, 0.14, 0.55, BLUE_T, seg=10)
         C.nc.cylinder(C.P(sx * 2.6, -i + 0.35, 0.3), 0.02, 0.6, "M_IntFabricNavy", seg=6)
-    C.rug(-1.6, -i + 0.05, 1.6, -i + 1.3, "M_IntWoodDark", K.TRIM_GOLD, z=0.005)
+    C.rug(-1.6, -i + 0.05, 1.6, -i + 1.3, "M_IntWoodDark", K.TRIM_GOLD, z=TW_Z + 0.005)
     for sx in (-1, 1):
         banner(C.nc, C.P(sx * 3.2, -i + 0.1, 6.4), C.F.yaw(180.0), 1.6, 3.2, accent)
         C.prop("SM_Int_Painting", sx * 3.4, -i, 1.7, 180.0)
@@ -5927,7 +5983,20 @@ def build_plaza():
     return aset
 
 
-PLACEMENTS = {"academy": with_travel(build_academy, [
+def _shop_zone(build):
+    """The card shop's zone box: measured round its fast-travel point (inside the glass front) it would reach through
+    the glass over half the main hall, and arrivals there were announced as the shop."""
+    def wrapped():
+        aset = build()
+        for s in aset.sockets:
+            if s["type"] == "travel" and s["props"]["id"] == "academy_shop":
+                s["props"]["box"] = [18.2, -59.5, FLOOR, LX - LWALL, -30.5, FLOOR + 3.6]
+        return aset
+    wrapped.__name__ = build.__name__
+    return wrapped
+
+
+PLACEMENTS = {"academy": _shop_zone(with_travel(build_academy, [
     ("lobby_floor", "academy_hall", "Academy Main Hall", "The marble entrance hall: reception, the Duel Disk service desk and the way into the arena."),
     ("arena_portal", "academy_arena", "Grand Duel Arena", "Floor-level entrance to the arena where every big duel of the year is fought."),
     (None, "academy_shop", "Card Shop", "Booster packs fresh from the mainland, the trading table and Miss Dorothy's counter.",
@@ -5935,4 +6004,4 @@ PLACEMENTS = {"academy": with_travel(build_academy, [
     ("wingW_corridor", "academy_lectures", "Lecture Halls", "The west wing: tiered lecture halls, the duelist room and the exam hall upstairs."),
     ("wingW_3f_library", "academy_library", "Academy Library", "Third floor of the west wing - rule books, card archives and quiet study tables."),
     ("annex_faculty_hall", "academy_faculty", "Faculty Annex", "Behind the arena: the chancellor's office, the teachers' rooms and the staff lounge."),
-]), "plaza": build_plaza}
+])), "plaza": build_plaza}

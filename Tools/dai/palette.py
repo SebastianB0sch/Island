@@ -50,6 +50,11 @@ detail: name of a tileable detail texture (T_<detail>_D / _N) or None.
 tiling: UV tiling multiplier (mesh UVs are 1 unit = 1 metre).
 """
 
+import functools
+import json
+import os
+
+
 def _c(r, g, b):
     return (r, g, b)
 
@@ -276,3 +281,23 @@ def register(materials):
     Existing names are never overwritten."""
     for k, v in materials.items():
         MATERIALS.setdefault(k, v)
+
+
+def recall(prefix):
+    """Register the entries of the last materials.json whose names begin with prefix, for a mesh this run leaves as it was
+    exported. False when there is none: then the mesh has to be built to learn them."""
+    from . import config as C
+    path = os.path.join(C.OUT_DATA, "materials.json")
+    try:
+        old = _recorded(path, os.path.getmtime(path))
+    except (OSError, ValueError):
+        return False
+    found = {k: v for k, v in old.items() if k.startswith(prefix)}
+    register(found)
+    return bool(found)
+
+
+@functools.lru_cache(maxsize=1)
+def _recorded(path, _changed):
+    with open(path, "r", encoding="utf-8") as fp:
+        return json.load(fp)

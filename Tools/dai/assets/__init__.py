@@ -56,8 +56,9 @@ class AssetSet:
         self.sockets.append(dict(type=type, pos=[float(pos[0]), float(pos[1]), float(pos[2]) if len(pos) > 2 else 0.0],
                                  yaw=float(yaw), props=props))
 
-    def prop(self, asset, pos, yaw=0.0, scale=1.0):
-        self.socket("prop", pos, yaw, asset=asset, scale=scale)
+    def prop(self, asset, pos, yaw=0.0, scale=1.0, lean=0.0):
+        """lean: degrees its local +y end is raised, for a thing that lies on a slope."""
+        self.socket("prop", pos, yaw, asset=asset, scale=scale, **(dict(lean=lean) if lean else {}))
 
     def light(self, pos, color=(1.0, 0.85, 0.6), intensity=5000.0, radius=12.0, night_only=False,
               spot_pitch=None, cone=None, shadows=False, yaw=0.0):

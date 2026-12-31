@@ -564,6 +564,7 @@
   "SM_Int_Bananas": {
    "file": "polyhaven/models/bananas/bananas_1k.gltf",
    "scale": 1.0,
+   "turn_out": true,
    "collision": "none",
    "toon": true,
    "outline": 0.006,
@@ -784,6 +785,7 @@
   "SM_Int_Binoculars": {
    "file": "polyhaven/models/binoculars/binoculars_1k.gltf",
    "scale": 1.0,
+   "turn_out": true,
    "collision": "none",
    "toon": true,
    "outline": 0.006,
@@ -854,6 +856,7 @@
   "SM_Int_Candlestick": {
    "file": "polyhaven/models/wooden_candlestick/wooden_candlestick_1k.gltf",
    "scale": 1.0,
+   "max_tris": 5000,
    "collision": "none",
    "toon": true,
    "outline": 0.006

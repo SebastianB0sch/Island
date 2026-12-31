@@ -16,8 +16,8 @@ import math
 import os
 
 import numpy as np
-from scipy import ndimage
-from scipy.interpolate import CubicSpline, RectBivariateSpline
+import scipy                    # scipy.ndimage and scipy.interpolate load on first use: half a second for whoever only
+                                # samples a finished terrain
 
 from . import atomic, cache
 from . import config as C
@@ -51,8 +51,16 @@ def check_cache(*required, fix="python Tools/build_island.py terrain"):
 
 
 def smoothstep(e0, e1, x):
-    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
+    t = (x - e0) / (e1 - e0)
+    if getattr(t, "ndim", 0) == 0:
+        t = np.clip(t, 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+    np.clip(t, 0.0, 1.0, out=t)                # in place: on a whole map a new array costs more than the sum in it
+    k = t * -2.0
+    k += 3.0
+    t *= t
+    t *= k
+    return t
 
 
 def lerp(a, b, t):
@@ -67,25 +75,107 @@ def grid(res):
     return X.astype(np.float32), Y.astype(np.float32), sp
 
 
-def fbm(res, feature_m, octaves=5, persistence=0.5, seed=0):
-    """Smooth fractal noise, ~unit variance, first octave features of `feature_m` metres."""
-    rng = np.random.default_rng(seed)
-    out = np.zeros((res, res), np.float32)
-    amp, total = 1.0, 0.0
-    cells = max(2, int(C.WORLD_SIZE / feature_m))
-    u = np.linspace(0, 1, res)
-    for _ in range(octaves):
-        g = rng.standard_normal((cells + 4, cells + 4))
-        k = np.linspace(0, 1, cells + 4)
-        spl = RectBivariateSpline(k, k, g, kx=3, ky=3)
-        uu = (u * cells + 2) / (cells + 3)
-        out += amp * spl(uu, uu).astype(np.float32)
-        total += amp * amp
-        amp *= persistence
-        cells *= 2
-        if cells > res:
-            break
-    return out / math.sqrt(total)
+def window(X, Y, cx, cy, reach):
+    """The part of the grid (row slice, column slice) that holds every point within `reach` metres of (cx, cy): what
+    is local - a pad, a jetty, a bridge's end - need not be worked out for the whole island."""
+    xs, ys = X[0], -Y[:, 0]
+    c0, c1 = np.searchsorted(xs, cx - reach), np.searchsorted(xs, cx + reach, side="right")
+    r0, r1 = np.searchsorted(ys, -cy - reach), np.searchsorted(ys, -cy + reach, side="right")
+    return slice(int(r0), int(r1)), slice(int(c0), int(c1))
+
+
+class Noise:
+    """Smooth fractal noise on a res x res grid, ~unit variance, first octave features of `feature_m` metres.
+    noise[rows, columns] works out that part of it."""
+
+    def __init__(self, res, feature_m, octaves=5, persistence=0.5, seed=0):
+        rng = np.random.default_rng(seed)
+        self.u = np.linspace(0, 1, res)
+        self.octaves = []                        # (amplitude, cells across, spline)
+        amp, total = 1.0, 0.0
+        cells = max(2, int(C.WORLD_SIZE / feature_m))
+        for _ in range(octaves):
+            g = rng.standard_normal((cells + 4, cells + 4))
+            k = np.linspace(0, 1, cells + 4)
+            self.octaves.append((amp, cells, scipy.interpolate.RectBivariateSpline(k, k, g, kx=3, ky=3)))
+            total += amp * amp
+            amp *= persistence
+            cells *= 2
+            if cells > res:
+                break
+        self.scale = math.sqrt(total)
+
+    def __getitem__(self, part):
+        rows, cols = self.u[part[0]], self.u[part[1]]
+        out = np.zeros((len(rows), len(cols)), np.float32)
+        for amp, cells, spl in self.octaves:
+            v, u = (rows * cells + 2) / (cells + 3), (cols * cells + 2) / (cells + 3)
+            for i in range(0, len(v), 64):       # (the spline answers in float64: a band at a time stays in the cache)
+                out[i:i + 64] += amp * spl(v[i:i + 64], u).astype(np.float32)
+        return out / self.scale
+
+
+def fbm(res, feature_m, octaves=5, persistence=0.5, seed=0, part=np.s_[:, :]):
+    """The whole field of a Noise, or the `part` (row slice, column slice) of it that is wanted."""
+    return Noise(res, feature_m, octaves, persistence, seed)[part]
+
+
+SPLAT_ROWS = 64          # rows of the splat grid worked on at a time
+
+
+def enlarge(a, n):
+    """scipy.ndimage.zoom(a, n / len(a), order=1), to the bit, for a square float32 map: two rows of `a` serve several
+    rows of the result, so they are spread over its columns once."""
+    m = a.shape[0]
+    at = np.arange(n) * ((m - 1) / (n - 1))
+    i0 = np.floor(at).astype(int)
+    i1 = np.minimum(i0 + 1, m - 1)
+    t1 = at - i0
+    t0 = 1.0 - t1
+    out = np.empty((n, n), np.float32)
+    row = None
+    for i, (r, below, v0, v1) in enumerate(zip(i0.tolist(), i1.tolist(), t0.tolist(), t1.tolist())):
+        if r != row:
+            row, north, south = r, a[r].astype(np.float64), a[below].astype(np.float64)
+            nw, ne, sw, se = north[i0], north[i1], south[i0], south[i1]
+        out[i] = nw * v0 * t0 + ne * v0 * t1 + sw * v1 * t0 + se * v1 * t1
+    return out
+
+
+def soften(a, sigma, tile=64):
+    """scipy.ndimage.gaussian_filter(a, sigma, mode="nearest"), to the bit, for a square map that is mostly flat: a
+    splat layer is 0 on most of the island and the sea bed is one value. A tile that is one value together with its
+    neighbours stays one, whatever that is after the filter's rounding; only the others are filtered."""
+    n = a.shape[0] // tile
+    if a.shape != (n * tile, n * tile):
+        return scipy.ndimage.gaussian_filter(a, sigma, mode="nearest")
+    halo = int(4.0 * sigma + 0.5)                    # (the filter's own reach)
+    tiles = a.reshape(n, tile, n, tile)
+    around = np.pad(tiles.min(axis=(1, 3)), 1, mode="edge"), np.pad(tiles.max(axis=(1, 3)), 1, mode="edge")
+    low = np.min([around[0][i:i + n, j:j + n] for i in range(3) for j in range(3)], axis=0)
+    high = np.max([around[1][i:i + n, j:j + n] for i in range(3) for j in range(3)], axis=0)
+    flat, value = low == high, {}
+    out = np.empty_like(a)
+    for i in range(n):
+        rows = slice(i * tile, (i + 1) * tile)
+        r0, r1 = max(rows.start - halo, 0), min(rows.stop + halo, n * tile)
+        j = 0
+        while j < n:
+            k = j + 1
+            while k < n and flat[i, k] == flat[i, j] and not (flat[i, j] and low[i, k] != low[i, j]):
+                k += 1
+            cols = slice(j * tile, k * tile)
+            if flat[i, j]:
+                v = low[i, j]
+                if v not in value:
+                    value[v] = scipy.ndimage.gaussian_filter(np.full((1, 1), v), sigma, mode="nearest")[0, 0]
+                out[rows, cols] = value[v]
+            else:
+                c0, c1 = max(cols.start - halo, 0), min(cols.stop + halo, n * tile)
+                part = scipy.ndimage.gaussian_filter(a[r0:r1, c0:c1], sigma, mode="nearest")
+                out[rows, cols] = part[rows.start - r0:rows.stop - r0, cols.start - c0:cols.stop - c0]
+            j = k
+    return out
 
 
 def periodic_spline(points):
@@ -93,7 +183,7 @@ def periodic_spline(points):
     pts = sorted(points)
     xs = [p[0] for p in pts] + [pts[0][0] + 360.0]
     ys = [p[1] for p in pts] + [pts[0][1]]
-    cs = CubicSpline(xs, ys, bc_type="periodic")
+    cs = scipy.interpolate.CubicSpline(xs, ys, bc_type="periodic")
     def f(theta):
         d = np.degrees(theta) % 360.0
         return cs(d)
@@ -106,16 +196,13 @@ def road_has_ribbon(p):
     return p["surface"] == "paved" and p["id"] != "breakwater"
 
 
-def polyline_distance(X, Y, pts, max_dist):
-    """Distance from grid points to a polyline + arc-length parameter (metres). Returns (dist, s)."""
-    dist = np.full(X.shape, np.inf, np.float32)
-    s_out = np.zeros(X.shape, np.float32)
-    acc = 0.0
+def _segments(X, Y, pts, max_dist):
+    """[(ax, ay, bx, by, arc length at a, length, r0, r1, c0, c1)]: a polyline's segments, each with the box of the
+    grid that polyline_distance looks at for it."""
+    out, acc = [], 0.0
     x0g, y0g = X[0, 0], Y[0, 0]
     sp = X[0, 1] - X[0, 0]
-    for i in range(len(pts) - 1):
-        ax, ay = pts[i]
-        bx, by = pts[i + 1]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
         seg_len = math.hypot(bx - ax, by - ay)
         # bounding box in grid indices
         minx, maxx = min(ax, bx) - max_dist, max(ax, bx) + max_dist
@@ -124,8 +211,26 @@ def polyline_distance(X, Y, pts, max_dist):
         c1 = min(X.shape[1], int((maxx - x0g) / sp) + 2)
         r0 = max(0, int((y0g - maxy) / sp))
         r1 = min(X.shape[0], int((y0g - miny) / sp) + 2)
-        if c1 <= c0 or r1 <= r0:
-            acc += seg_len
+        if c1 > c0 and r1 > r0:
+            out.append((ax, ay, bx, by, acc, seg_len, r0, r1, c0, c1))
+        acc += seg_len
+    return out
+
+
+def _extent(segments):
+    """The box round all the segments' boxes: (r0, r1, c0, c1)."""
+    r0, r1, c0, c1 = zip(*(s[6:] for s in segments)) if segments else ((0,), (0,), (0,), (0,))
+    return min(r0), max(r1), min(c0), max(c1)
+
+
+def _nearest_segment(X, Y, segments, box, arc=True):
+    """(dist, s) of polyline_distance within `box` (r0, r1, c0, c1) of the grid; s is None unless `arc`."""
+    top, bottom, left, right = box
+    dist = np.full((bottom - top, right - left), np.inf, np.float32)
+    s_out = np.zeros(dist.shape, np.float32) if arc else None
+    for ax, ay, bx, by, acc, seg_len, r0, r1, c0, c1 in segments:
+        r0, r1, c0, c1 = max(r0, top), min(r1, bottom), max(c0, left), min(c1, right)
+        if r0 >= r1 or c0 >= c1:
             continue
         xs = X[r0:r1, c0:c1]
         ys = Y[r0:r1, c0:c1]
@@ -135,13 +240,21 @@ def polyline_distance(X, Y, pts, max_dist):
         px = ax + t * dx
         py = ay + t * dy
         d = np.hypot(xs - px, ys - py)
-        sub = dist[r0:r1, c0:c1]
-        m = d < sub
-        sub[m] = d[m]
-        s_sub = s_out[r0:r1, c0:c1]
-        s_sub[m] = (acc + t * seg_len)[m]
-        acc += seg_len
+        part = np.s_[r0 - top:r1 - top, c0 - left:c1 - left]
+        sub = dist[part]
+        if arc:
+            np.copyto(s_out[part], acc + t * seg_len, where=d < sub)
+        np.minimum(sub, d, out=sub)
     return dist, s_out
+
+
+def polyline_distance(X, Y, pts, max_dist, crop=False):
+    """Distance from grid points to a polyline + arc-length parameter (metres); inf farther away than max_dist or
+    so. Returns (dist, s), or with crop (dist, s, (row slice, column slice)): only the part round the line."""
+    segments = _segments(X, Y, pts, max_dist)
+    r0, r1, c0, c1 = box = _extent(segments) if crop else (0, X.shape[0], 0, X.shape[1])
+    dist, s = _nearest_segment(X, Y, segments, box)
+    return (dist, s, (slice(r0, r1), slice(c0, c1))) if crop else (dist, s)
 
 
 def resample_polyline(pts, step):
@@ -175,7 +288,7 @@ def solve_profile(raw, ds, grade, z0=None, z1=None, smooth=4, floor=0.6, lower=N
     if z0 is not None and z1 is not None:
         g = max(g, abs(z1 - z0) / total * 1.04)
     for _ in range(max(int(smooth), 0)):
-        prof = ndimage.uniform_filter1d(prof, size=21, mode="nearest")
+        prof = scipy.ndimage.uniform_filter1d(prof, size=21, mode="nearest")
     if lower is not None:
         prof = np.maximum(prof, lower)
     prof = np.maximum(prof, floor)
@@ -211,7 +324,7 @@ def solve_profile(raw, ds, grade, z0=None, z1=None, smooth=4, floor=0.6, lower=N
     # round the kinks into vertical curves (an average of g-Lipschitz profiles is g-Lipschitz), then the exact
     # pass: back into the cones of the fixed ends and one clamp along the profile
     for _ in range(2):
-        prof = ndimage.uniform_filter1d(prof, size=9, mode="nearest")
+        prof = scipy.ndimage.uniform_filter1d(prof, size=9, mode="nearest")
     prof = cone(np.maximum(prof, floor))
     for i in range(1, n):
         prof[i] = np.clip(prof[i], prof[i - 1] - step, prof[i - 1] + step)
@@ -268,8 +381,22 @@ class Field:
         self.a = arr
         self.res = arr.shape[0]
         self.sp = C.WORLD_SIZE / (self.res - 1)
+        self._cell = memoryview(arr)
+
+    def at(self, x, y):
+        """self(x, y) for one point, as a float: the same sums without numpy, which takes ten times as long to
+        handle a single number. The layout asks for hundreds of thousands of them."""
+        fc = min(max((float(x) + C.HALF) / self.sp, 0.0), self.res - 1.001)
+        fr = min(max((C.HALF - float(y)) / self.sp, 0.0), self.res - 1.001)
+        c0, r0 = int(fc), int(fr)
+        tc, tr = fc - c0, fr - r0
+        a = self._cell
+        return (a[r0, c0] * (1 - tc) * (1 - tr) + a[r0, c0 + 1] * tc * (1 - tr)
+                + a[r0 + 1, c0] * (1 - tc) * tr + a[r0 + 1, c0 + 1] * tc * tr)
 
     def __call__(self, x, y):
+        if isinstance(x, float) and isinstance(y, float):
+            return np.float64(self.at(x, y))
         x = np.asarray(x, np.float64)
         y = np.asarray(y, np.float64)
         fc = np.clip((x + C.HALF) / self.sp, 0, self.res - 1.001)
@@ -282,6 +409,21 @@ class Field:
         v = (a[r0, c0] * (1 - tc) * (1 - tr) + a[r0, c0 + 1] * tc * (1 - tr)
              + a[r0 + 1, c0] * (1 - tc) * tr + a[r0 + 1, c0 + 1] * tc * tr)
         return v
+
+    def grid(self, x, y):
+        """self() at every (row's y, column's x) of a grid, as float32, from one row of x and one column of y."""
+        x, y = np.asarray(x, np.float64), np.asarray(y, np.float64)
+        fc = np.clip((x + C.HALF) / self.sp, 0, self.res - 1.001)
+        fr = np.clip((C.HALF - y) / self.sp, 0, self.res - 1.001)
+        c0, r0 = np.floor(fc).astype(int), np.floor(fr).astype(int)
+        tc, tr = fc - c0, fr - r0
+        out = np.empty((len(y), len(x)), np.float32)
+        west, east = 1 - tc, tc
+        for i, (r, t) in enumerate(zip(r0.tolist(), tr.tolist())):
+            north, south = self.a[r], self.a[r + 1]
+            out[i] = (north[c0] * west * (1 - t) + north[c0 + 1] * east * (1 - t)
+                      + south[c0] * west * t + south[c0 + 1] * east * t)
+        return out
 
     def normal(self, x, y, eps=1.5):
         hx = (self(x + eps, y) - self(x - eps, y)) / (2 * eps)
@@ -318,8 +460,24 @@ class MeshField:
         self.n = self.hs.shape[0] - 1
         self.sp = C.WORLD_SIZE / self.n
         self.diag = mesh_diagonals(self.hs)
+        self._corner, self._split = memoryview(self.hs), memoryview(self.diag)
+
+    def at(self, x, y):
+        """self(x, y) for one point, as a float (see Field.at)."""
+        fc = min(max((float(x) + C.HALF) / self.sp, 0.0), self.n - 1e-9)
+        fr = min(max((C.HALF - float(y)) / self.sp, 0.0), self.n - 1e-9)
+        c, r = int(fc), int(fr)
+        u, v = fc - c, fr - r
+        hs = self._corner
+        nw, ne, sw, se = hs[r, c], hs[r, c + 1], hs[r + 1, c], hs[r + 1, c + 1]
+        if self._split[r, c]:
+            return nw + (sw - nw) * v + (se - sw) * u if v >= u else nw + (ne - nw) * u + (se - ne) * v
+        return (nw + (ne - nw) * u + (sw - nw) * v if u + v <= 1.0
+                else se + (sw - se) * (1.0 - u) + (ne - se) * (1.0 - v))
 
     def __call__(self, x, y):
+        if isinstance(x, float) and isinstance(y, float):
+            return np.array(self.at(x, y))
         x = np.asarray(x, np.float64)
         y = np.asarray(y, np.float64)
         fc = np.clip((x + C.HALF) / self.sp, 0.0, self.n - 1e-9)
@@ -392,6 +550,13 @@ def pad_weight(X, Y, spec):
     return core.astype(np.float32), inner
 
 
+def pad_window(X, Y, spec):
+    """The part of the grid outside of which pad_weight is 0."""
+    (rx, ry), f = spec["r"], spec["falloff"]
+    reach = math.hypot(rx, ry) + f if spec.get("shape") == "rect" else max(rx, ry) * (1.0 + f / min(rx, ry))
+    return window(X, Y, *spec["center"], reach + 1.0)
+
+
 # --------------------------------------------------------------------------- main build
 
 class Terrain:
@@ -430,8 +595,8 @@ class Terrain:
                          ("beach", 20.0), ("abandoned", 70.0)):
             px, py = C.LOCATIONS[key]["pos"]
             land0 |= np.hypot(X - px, Y - py) < rad
-        d_in = ndimage.distance_transform_edt(land0).astype(np.float32) * sp
-        d_out = ndimage.distance_transform_edt(~land0).astype(np.float32) * sp
+        d_in = scipy.ndimage.distance_transform_edt(land0).astype(np.float32) * sp
+        d_out = scipy.ndimage.distance_transform_edt(~land0).astype(np.float32) * sp
         self.d_in, self.d_out = d_in, d_out
         cf = np.clip(cliff_f(th) + fbm(res, 300.0, 3, seed=C.SEED + 2) * 0.12, 0.0, 1.0).astype(np.float32)
         ch = cliff_h(th).astype(np.float32)
@@ -477,11 +642,12 @@ class Terrain:
 
         # ------------------------------------------------------------------ sea stacks
         for (sx, sy, sr, stop) in C.SEA_STACKS:
-            ds = np.hypot(X - sx, Y - sy)
-            n = fbm(res, 30.0, 2, seed=int(abs(sx))) * 0.25
+            near = window(X, Y, sx, sy, sr * 3.5 + 1.0)
+            ds = np.hypot(X[near] - sx, Y[near] - sy)
+            n = fbm(res, 30.0, 2, seed=int(abs(sx)), part=near) * 0.25
             prof = stop * (1.0 - smoothstep(0.55, 1.0, ds / sr + n * 0.3))
             base = C.SEA_FLOOR * 0.6 * smoothstep(1.0, 3.0, ds / sr)
-            h = np.where(ds < sr * 3.5, np.maximum(h, prof + base * (prof <= 0)), h)
+            h[near] = np.where(ds < sr * 3.5, np.maximum(h[near], prof + base * (prof <= 0)), h[near])
 
         # ------------------------------------------------------------------ lake
         log("  lake")
@@ -512,29 +678,32 @@ class Terrain:
         log("  pads")
         specs = pad_specs()
         heights = {}
-        self.pad_masks = {}
+        self.pad_masks = {}                  # key -> (part of the grid, weight there, 1 on the pad proper)
         for key, spec in specs.items():
-            w, inner = pad_weight(X, Y, spec)
+            near = pad_window(X, Y, spec)
+            w, inner = pad_weight(X[near], Y[near], spec)
             if spec.get("h") is None:
                 sel = inner > 0
-                ph = float(np.median(h[sel])) + spec.get("h_add", 0.0)
+                ph = float(np.median(h[near][sel])) + spec.get("h_add", 0.0)
                 ph = round(ph * 2.0) / 2.0
             else:
                 ph = spec["h"]
             heights[key] = ph
             if spec.get("land_mask", True):
-                w = w * smoothstep(0.0, 25.0, d_in)
+                w = w * smoothstep(0.0, 25.0, d_in[near])
             # a pad's apron does not fill an arm of the lake (the pad proper is never in one)
-            w = np.where(inner > 0, w, w * smoothstep(0.98, 1.08, self.inlet_q)).astype(np.float32)
+            w = np.where(inner > 0, w, w * smoothstep(0.98, 1.08, self.inlet_q[near])).astype(np.float32)
             if key == "harbor":
                 # ... nor does the quay's: the quay wall drops straight into the dredged basin (its apron put a
                 # 3 m shelf in front of the wall, where the moored boats sat in the ground); beyond the ends of
                 # the wall the pad slopes into the sea as before
                 hx, hy, hhx, hhy = C.HARBOR_RECT
-                beyond = np.maximum(np.maximum((hx - hhx) - X, X - (hx + hhx)), 0.0)
-                w = (w * (1.0 - (Y < hy - hhy) * (1.0 - smoothstep(0.0, 15.0, beyond)))).astype(np.float32)
-            h = lerp(h, ph, w).astype(np.float32)
-            self.pad_masks[key] = (w, inner)
+                beyond = np.maximum(np.maximum((hx - hhx) - X[near], X[near] - (hx + hhx)), 0.0)
+                w = (w * (1.0 - (Y[near] < hy - hhy) * (1.0 - smoothstep(0.0, 15.0, beyond)))).astype(np.float32)
+            levelled = lerp(h[near], ph, w)
+            h = h.astype(np.float32, copy=False)
+            h[near] = levelled
+            self.pad_masks[key] = (near, w, inner)
         self.pad_heights = heights
         log("    " + ", ".join(f"{k}={v:.1f}" for k, v in heights.items()))
 
@@ -559,7 +728,7 @@ class Terrain:
         self.bridges = []
         path_paved = np.zeros_like(h)
         path_dirt = np.zeros_like(h)
-        path_bed = np.zeros_like(h)          # 1 on a road bed and its verge: the pads must not re-level it
+        path_bed = np.zeros(h.shape)         # 1 on a road bed and its verge: the pads must not re-level it
         ds = 2.0
         road_lock = np.zeros_like(h)         # 1 on the carriageway of every road laid so far
         for p in C.PATHS:
@@ -648,37 +817,38 @@ class Terrain:
             dike = bool(p.get("dike"))
             # cut / fill slopes: the shoulder widens with the height of the embankment or the depth of the cutting
             # (a 6 m fill on a 9 m shoulder was a 34 degree wall beside the road)
-            shoulder = np.full(len(prof), 30.0) if dike else np.clip(6.0 + 2.6 * ndimage.maximum_filter1d(dev, 9), 9.0, 46.0)
+            shoulder = np.full(len(prof), 30.0) if dike \
+                else np.clip(6.0 + 2.6 * scipy.ndimage.maximum_filter1d(dev, 9), 9.0, 46.0)
             reach = float(flat_s.max()) + float(shoulder.max()) + 2.0
-            dist, sarc = polyline_distance(X, Y, samples, reach)
+            dist, sarc, near = polyline_distance(X, Y, samples, reach, crop=True)
             sel = np.isfinite(dist)
+            ground = h[near]
             ph = np.interp(sarc[sel], arc, prof).astype(np.float32)
             if dike:
                 top = ph
                 slope_h = top - np.maximum(dist[sel] - hw, 0.0) * 0.7
-                h[sel] = np.where(dist[sel] <= hw + 0.5, top, np.maximum(h[sel], slope_h))
+                ground[sel] = np.where(dist[sel] <= hw + 0.5, top, np.maximum(ground[sel], slope_h))
             else:
                 sh = np.interp(sarc[sel], arc, shoulder).astype(np.float32)
                 fl = np.interp(sarc[sel], arc, flat_s).astype(np.float32)
                 w = 1.0 - smoothstep(fl, fl + sh, dist[sel])
                 # never reshape the carriageway of a road that is already there (a branch's wide shoulder
                 # used to drag the main road's bed towards its own profile for tens of metres)
-                w = w * (1.0 - road_lock[sel])
+                w = w * (1.0 - road_lock[near][sel])
                 # ... nor fill an arm of the lake round the end of a path that runs down to its jetty
-                w = w * smoothstep(0.98, 1.08, self.inlet_q[sel])
-                h[sel] = lerp(h[sel], ph, w)
+                w = w * smoothstep(0.98, 1.08, self.inlet_q[near][sel])
+                ground[sel] = lerp(ground[sel], ph, w)
             core = 1.0 - smoothstep(hw - 0.5, hw + 1.5, dist)
             core = np.where(np.isfinite(core), core, 0.0)
             fl_all = np.interp(np.where(np.isfinite(dist), sarc, 0.0), arc, flat_s)
             bed = 1.0 - smoothstep(fl_all + 1.0, fl_all + 6.0, dist)
-            path_bed = np.maximum(path_bed, np.where(np.isfinite(bed), bed, 0.0))
+            np.maximum(path_bed[near], np.where(np.isfinite(bed), bed, 0.0), out=path_bed[near])
             # the whole level bed is the road's from now on: a later road may join it, not reshape it
             lock = 1.0 - smoothstep(fl_all, fl_all + 3.0, dist)
-            road_lock = np.maximum(road_lock, np.where(np.isfinite(lock), lock, 0.0))
-            if p["surface"] == "paved":
-                path_paved = np.maximum(path_paved, core)
-            else:
-                path_dirt = np.maximum(path_dirt, core)
+            road_lock = road_lock.astype(np.float64, copy=False)
+            np.maximum(road_lock[near], np.where(np.isfinite(lock), lock, 0.0), out=road_lock[near])
+            laid = path_paved if p["surface"] == "paved" else path_dirt
+            np.maximum(laid[near], core, out=laid[near])
             for cr in crossings:
                 self.add_bridge(p, cr, arr, arc, prof)
             g = np.abs(np.diff(prof)) / ds
@@ -702,23 +872,20 @@ class Terrain:
         # A road keeps its graded bed through a pad's apron (the fall-off band): re-levelling it there put the
         # approach ramps back on the old ground - up to 7 m under the road ribbon. The pad proper (w ~ 1) is
         # still flattened everywhere; the road's profile ends on it at pad height.
-        def pad_core(w, a, b):
-            core = np.clip(w * a - b, 0.0, 1.0)
-            return core * (1.0 - path_bed * (1.0 - smoothstep(0.99, 0.999, w)))
+        def flatten_pads(h, a, b):
+            for key, (near, w, _inner) in self.pad_masks.items():
+                core = np.clip(w * a - b, 0.0, 1.0) * (1.0 - path_bed[near] * (1.0 - smoothstep(0.99, 0.999, w)))
+                h[near] = lerp(h[near], heights[key], core)
 
-        for key, spec in specs.items():
-            w, inner = self.pad_masks[key]
-            h = lerp(h, heights[key], pad_core(w, 1.6, 0.6)).astype(np.float32)
+        flatten_pads(h, 1.6, 0.6)
 
         # ------------------------------------------------------------------ domain edge + smoothing
         edge = C.HALF - np.maximum(np.abs(X), np.abs(Y))
         we = smoothstep(0.0, 160.0, edge)
         h = lerp(C.SEA_FLOOR, h, we)
-        h = ndimage.gaussian_filter(h, 0.7).astype(np.float32)
+        h = scipy.ndimage.gaussian_filter(h, 0.7).astype(np.float32)
         # keep pads perfectly flat after blur
-        for key in specs:
-            w, inner = self.pad_masks[key]
-            h = lerp(h, heights[key], pad_core(w, 2.0, 1.0)).astype(np.float32)
+        flatten_pads(h, 2.0, 1.0)
         h = np.where(dl < 15, 4.0, h).astype(np.float32)
         h = self.pin_landings(h)          # (again: the blur rounds them off by a few centimetres)
 
@@ -761,19 +928,19 @@ class Terrain:
             x = np.interp(arc, arc_c, ctrl[:, 0])
             y = np.interp(arc, arc_c, ctrl[:, 1])
             hw = np.interp(arc, arc_c, ctrl[:, 2])
-            ground = ndimage.uniform_filter1d(hf(x, y).astype(np.float64), size=9, mode="nearest")
+            ground = scipy.ndimage.uniform_filter1d(hf(x, y).astype(np.float64), size=9, mode="nearest")
             level = ground - 0.45
             lq = Field(self.lake_q)(x, y)
             in_lake = lq < 1.08
             if r.get("source") == "lake":
                 level = np.where(in_lake, C.LAKE_LEVEL - 0.03, np.minimum(level, C.LAKE_LEVEL - 0.03))
             level = np.minimum.accumulate(level)
-            level = np.minimum(level, ndimage.uniform_filter1d(level, size=15, mode="nearest"))
+            level = np.minimum(level, scipy.ndimage.uniform_filter1d(level, size=15, mode="nearest"))
             level = np.minimum(level, level[0] - 0.0008 * arc)        # it always runs, however slightly
             level = np.maximum(level, C.SEA_LEVEL)
             pond = hw >= C.POND_MIN_HALF_WIDTH
             depth = np.where(pond, 1.25, float(r.get("depth", 1.0)))
-            depth = ndimage.uniform_filter1d(depth, size=9, mode="nearest")
+            depth = scipy.ndimage.uniform_filter1d(depth, size=9, mode="nearest")
             self.rivers.append(dict(id=r["id"], name=r["name"], x=x, y=y, arc=arc, hw=hw, level=level, depth=depth,
                                     in_lake=in_lake, pond=pond))
             fresh = level > 0.05
@@ -887,8 +1054,8 @@ class Terrain:
             self.river_bank[sel] = rb
             changed = np.zeros(h.shape, bool)
             changed[sel] = np.abs(new - cur) > 0.05
-            for key, (pw, inner) in self.pad_masks.items():
-                if (changed & (pw > 0.6)).any():
+            for key, (near, pw, _inner) in self.pad_masks.items():
+                if (changed[near] & (pw > 0.6)).any():
                     log(f"    !! {rv['id']} cuts into the {key} pad")
         self.water = water
         return h.astype(np.float32)
@@ -903,7 +1070,7 @@ class Terrain:
         down to the sea's level. Runs after carve_rivers, which marks them."""
         X, Y, sp = self.X, self.Y, self.sp
         sea = (h < C.SEA_LEVEL) & (self.lake_q > 1.6) & (np.hypot(X, Y) > 700.0) & (self.river_wet < 0.5)
-        d = ndimage.distance_transform_edt(sea).astype(np.float32) * sp
+        d = scipy.ndimage.distance_transform_edt(sea).astype(np.float32) * sp
         x0, x1, y0, y1 = C.HARBOR_BASIN
         away = np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0.0), np.maximum(np.maximum(y0 - Y, Y - y1), 0.0))
         w = smoothstep(45.0, 90.0, away) * (1.0 - smoothstep(60.0, 90.0, d)) * sea
@@ -913,17 +1080,18 @@ class Terrain:
         deeper = np.maximum(depth, even)
         # the step at the shelf's end is rounded off over some 12 m, by averaging within the sea alone
         near = sea.astype(np.float32)
-        mean = ndimage.gaussian_filter(deeper * near, 8.0 / sp) / np.maximum(ndimage.gaussian_filter(near, 8.0 / sp), 1e-3)
+        mean = scipy.ndimage.gaussian_filter(deeper * near, 8.0 / sp) \
+            / np.maximum(scipy.ndimage.gaussian_filter(near, 8.0 / sp), 1e-3)
         smooth = lerp(deeper, np.maximum(mean, 0.7 * even), smoothstep(3.0, 14.0, d))
         # (at most 1.2 m off what was there, but for the slope itself: the foot of a cliff is not smoothed into a pit)
         smooth = np.clip(smooth, depth - 1.2, np.maximum(even, depth + 1.2))
         h = np.where(w > 0.0, lerp(h, C.SEA_LEVEL - smooth, w), h).astype(np.float32)
         # beaches: 1 : 20, 1.6 m deep at 30 m, 4 m at 75 m, 7.6 m at 140 m. By the highest ground within 25 m of the shore
         size = max(3, int(round(50.0 / sp)) | 1)
-        high = ndimage.maximum_filter(np.where(sea, C.SEA_LEVEL, h), size=size)
-        iy, ix = ndimage.distance_transform_edt(sea, return_distances=False, return_indices=True)
+        high = scipy.ndimage.maximum_filter(np.where(sea, C.SEA_LEVEL, h), size=size)
+        iy, ix = scipy.ndimage.distance_transform_edt(sea, return_distances=False, return_indices=True)
         beach = 1.0 - smoothstep(5.0, 11.0, high[iy, ix] - C.SEA_LEVEL)
-        beach = ndimage.gaussian_filter(beach.astype(np.float32), 14.0 / sp)
+        beach = scipy.ndimage.gaussian_filter(beach.astype(np.float32), 14.0 / sp)
         # (sand lies in tongues and hollows: an even slope draws the passage to deep water as a ruled contour)
         # (bounded: with the noise as it comes, hollows far out rose above the water as islands)
         far = d * np.clip(1.0 + 0.45 * fbm(self.res, 110.0, 3, seed=C.SEED + 77), 0.7, 1.4)
@@ -951,12 +1119,12 @@ class Terrain:
         dens *= 1.0 - smoothstep(30.0, 42.0, self.slope)      # no trees on cliffs
         dens *= 1.0 - smoothstep(140.0, 190.0, h)              # volcano upper slopes bare
         dens *= smoothstep(1.03, 1.2, self.lake_q)             # not in the lake
-        dens *= 1.0 - np.clip(ndimage.maximum_filter(self.river_wet, size=5), 0, 1)   # nor in the rivers
-        for key, (w, inner) in self.pad_masks.items():
+        dens *= 1.0 - np.clip(scipy.ndimage.maximum_filter(self.river_wet, size=5), 0, 1)   # nor in the rivers
+        for key, (near, w, inner) in self.pad_masks.items():
             if key in ("abandoned",):
-                dens *= 1.0 - inner * 0.85
+                dens[near] *= 1.0 - inner * 0.85
                 continue
-            dens *= 1.0 - np.clip(w * 1.3, 0, 1)
+            dens[near] *= 1.0 - np.clip(w * 1.3, 0, 1)
         dens *= 1.0 - np.clip((self.path_paved_lr + self.path_dirt_lr) * 1.5, 0, 1)
         self.forest = np.clip(dens, 0.0, 1.0).astype(np.float32)
         return self.forest
@@ -964,29 +1132,103 @@ class Terrain:
     # ------------------------------------------------------------------ splat maps
     SPLAT_SOFT = 1.1                # sigma (texels) of the final smoothing of the layer weights
 
+    LAYERS = ("Paving", "Dirt", "Rock", "Ash", "Sand", "WetSand", "ForestFloor", "Grass")   # by priority, grass the rest
+
     def splat(self, res=None, log=print):
+        ndimage = scipy.ndimage
         res = res or C.SPLAT_RES
         log(f"  splat {res}x{res}")
         X, Y, sp = grid(res)
-        f = self.field
-        H = f(X, Y).astype(np.float32)
-        z = res / self.res
+
+        def fine(a):
+            return enlarge(a, res)
         # the slope of a cliff's edge jumps from one height sample to the next: ease it over a few metres, so
         # rock runs out into the grass instead of switching to it from texel to texel
-        slope = ndimage.zoom(ndimage.gaussian_filter(self.slope, 1.2), z, order=1)[:res, :res]
+        eased = ndimage.gaussian_filter(self.slope, 1.2)
         # the trees stop where a slope gets steep, but their litter does not: it lies on up to the bare rock
         # (or a rim of grass, brighter than either, would outline every crag in the woods)
         litter = ndimage.maximum_filter(self.forest, size=int(round(26.0 / (C.WORLD_SIZE / self.res))) | 1)
-        litter = ndimage.gaussian_filter(litter, 2.0) * smoothstep(24.0, 31.0, ndimage.gaussian_filter(self.slope, 1.2))
-        forest = ndimage.zoom(np.maximum(self.forest, litter), z, order=1)[:res, :res]
-        d_in = ndimage.zoom(self.d_in, z, order=1)[:res, :res]
-        cf = ndimage.zoom(self.cliff_factor, z, order=1)[:res, :res]
-        rv = np.hypot(X - C.VOLCANO_CENTER[0], Y - C.VOLCANO_CENTER[1])
-        lake_q = ndimage.zoom(self.lake_q, z, order=1)[:res, :res]
-        n1 = fbm(res, 60.0, 4, seed=C.SEED + 30)
-        n2 = fbm(res, 15.0, 3, seed=C.SEED + 31)
-        n3 = fbm(res, 4.0, 3, seed=C.SEED + 32)
+        litter = ndimage.gaussian_filter(litter, 2.0) * smoothstep(24.0, 31.0, eased)
+        maps = dict(H=self.field.grid(X[0], Y[:, 0]), slope=fine(eased), forest=fine(np.maximum(self.forest, litter)),
+                    d_in=fine(self.d_in), cf=fine(self.cliff_factor), lake_q=fine(self.lake_q),
+                    r_wet=np.clip(fine(self.river_wet), 0, 1), r_bank=np.clip(fine(self.river_bank), 0, 1),
+                    n1=fbm(res, 60.0, 4, seed=C.SEED + 30), n2=fbm(res, 15.0, 3, seed=C.SEED + 31))
+        n3 = Noise(res, 4.0, 3, seed=C.SEED + 32)
+        shapes = self._splat_shapes(X, Y, float(np.abs(maps["n2"]).max()))
+        layers = {name: np.empty((res, res), np.float32) for name in self.LAYERS}
+        self.road_cover = np.empty((res, res), np.float32)
+        # a band of rows at a time: its arrays stay in the processor's cache, where whole maps - 60 MB each, and some
+        # forty of them on the way to one layer - would all go through main memory
+        for r0 in range(0, res, SPLAT_ROWS):
+            rows = slice(r0, min(r0 + SPLAT_ROWS, res))
+            band, cover = self._splat_band(X, Y, rows, {k: m[rows] for k, m in maps.items()}, n3, shapes)
+            self.road_cover[rows] = cover
+            for name, w in band.items():
+                layers[name][rows] = w
+        del maps
+        # no weight goes from nothing to all within one texel (75 cm): what the GPU's bilinear filter makes of
+        # such a step is a row of diamonds. One kernel for every layer, so the weights still add up to 1.
+        for name in layers:
+            layers[name] = soften(layers[name], self.SPLAT_SOFT)
+        self.splat_layers = layers
+        self.splat_res = res
+        return layers
 
+    def _splat_shapes(self, X, Y, noise):
+        """What is painted along lines and round places, each with the box of the splat grid it can reach:
+        `noise` is the farthest the edge noise n2 goes."""
+        from . import strips
+
+        def line(pts, reach):
+            segments = _segments(X, Y, pts, reach)
+            return segments, _extent(segments)
+
+        def spot(cx, cy, reach):
+            (rows, cols) = window(X, Y, cx, cy, reach)
+            return rows.start, rows.stop, cols.start, cols.stop
+
+        def pad(spec):
+            (rows, cols) = pad_window(X, Y, spec)
+            return spec, (rows.start, rows.stop, cols.start, cols.stop)
+
+        paths = []
+        for p in self.paths:
+            pts = [tuple(q[:2]) for q in p["samples"][::2]] + [tuple(p["samples"][-1][:2])]
+            ext = p.get("extend") or {}
+            # the last stretch to a door (config.PATH_EXTENSIONS) is painted like the path itself, on the curve
+            # the road's ribbon takes into it (layout.ribbon_line)
+            if ext.get("start") or ext.get("end"):
+                pts = strips.round_joints(*strips.extended_line(pts, ext), strips.ROAD_JOINT_RADIUS)
+            paths.append((p, *line(pts, p["width"] / 2.0 + 4.0)))
+        # a stone bridge on an earth path: its paving runs out onto the approaches and breaks up there
+        ends = [(b["path"], ex, ey, spot(ex, ey, 8.0)) for b in getattr(self, "bridges", [])
+                if b.get("kind") == "stone" and b.get("surface") != "paved" for ex, ey in (b["a"][:2], b["b"][:2])]
+        ax_, ay_ = C.LOCATIONS["academy"]["pos"]
+        margin = 1.0 + 0.5 * noise
+        return dict(
+            paths=paths, ends=ends, pads=[pad(spec) for spec in pad_specs().values()],
+            lawns=[(box, spot((box[0] + box[1]) / 2.0, (box[2] + box[3]) / 2.0,
+                              max(box[1] - box[0], box[3] - box[2]) / 2.0 + margin)) for box in C.LAWNS],
+            aprons=[pad(spec) for spec in C.APRONS],
+            footways=[(width, *line(pts, width / 2.0 + 4.0)) for pts, width in C.FOOTWAYS],
+            # academy apron: paving around the building footprint only (lawns elsewhere)
+            academy=pad(dict(center=(ax_, ay_ - 10.0), r=(128.0, 92.0), yaw=0.0, falloff=4.0, shape="rect")))
+
+    def _splat_band(self, X, Y, rows, m, n3, shapes):
+        """The layers' weights (before their smoothing) and the stone that road ribbons lay, in a slice of rows of the
+        splat grid; m: the maps of splat(), cut to these rows; n3: the finest noise, only wanted beside paved roads."""
+        H, slope, cf, d_in, lake_q, r_wet, n1, n2 = (m[k] for k in ("H", "slope", "cf", "d_in", "lake_q", "r_wet", "n1",
+                                                                    "n2"))
+        BX, BY = X[rows], Y[rows]
+
+        def here(box):
+            """A box of the grid cut to these rows, and the same as slices of the band; None where it misses them."""
+            r0, r1 = max(box[0], rows.start), min(box[1], rows.stop)
+            if r0 >= r1 or box[2] >= box[3]:
+                return None, None
+            return (r0, r1, box[2], box[3]), np.s_[r0 - rows.start:r1 - rows.start, box[2]:box[3]]
+
+        rv = np.hypot(BX - C.VOLCANO_CENTER[0], BY - C.VOLCANO_CENTER[1])
         beach_w = lerp(70.0, 6.0, cf)
         # (under a cliff the beach is a few metres wide: the noise may not pull its outer edge past the inner one)
         beach_e = np.maximum(beach_w * 1.2 + n1 * 10, beach_w * 0.6 + 6.0)
@@ -996,110 +1238,105 @@ class Terrain:
         wet = (1.0 - smoothstep(0.2, 1.4, np.abs(H - 0.3))) * smoothstep(-1, 1, beach_w - 20) \
             * (1.0 - smoothstep(beach_w * 1.1, beach_w * 1.7, d_in))
         rock = smoothstep(29.0 + n2 * 4, 43.0 + n2 * 4, slope)
-        rock = np.maximum(rock, (1.0 - smoothstep(0.9, 1.0, lake_q)) * 0.0)
         ash = (1.0 - smoothstep(170.0, 320.0, rv + n1 * 40.0)) * smoothstep(60.0, 120.0, H)
         ash = np.maximum(ash, (1.0 - smoothstep(130.0, 180.0, rv)) * 1.0)
-        forest_floor = smoothstep(0.25, 0.7, forest + n2 * 0.1)
+        forest_floor = smoothstep(0.25, 0.7, m["forest"] + n2 * 0.1)
         # rivers: a gravelly wet bed, bare earth on the cut banks (rock where they are steep comes from `rock`)
-        r_wet = np.clip(ndimage.zoom(self.river_wet, z, order=1)[:res, :res], 0, 1)
-        r_bank = np.clip(ndimage.zoom(self.river_bank, z, order=1)[:res, :res], 0, 1)
         wet = np.maximum(wet, r_wet * 0.85)
         rock = np.maximum(rock, r_wet * np.clip(0.35 + n2 * 0.5, 0, 0.7))
-        river_dirt = r_bank * (1.0 - r_wet) * np.clip(0.55 + n1 * 0.3, 0.2, 0.8)
+        river_dirt = m["r_bank"] * (1.0 - r_wet) * np.clip(0.55 + n1 * 0.3, 0.2, 0.8)
         # paths at full resolution
         paved = np.zeros_like(H)
         dirt = np.zeros_like(H)
         road = np.zeros_like(H)                  # stone a road ribbon lays (colour map only, see below)
         cores = {}
-        for p in self.paths:
+
+        def lay(layer, at, w):
+            np.maximum(layer[at], w, out=layer[at])
+
+        for p, segments, box in shapes["paths"]:
+            box, at = here(box)
+            if box is None:
+                continue
             hw = p["width"] / 2.0
-            line = [tuple(q[:2]) for q in p["samples"][::2]] + [tuple(p["samples"][-1][:2])]
-            ext = p.get("extend") or {}
-            # the last stretch to a door (config.PATH_EXTENSIONS) is painted like the path itself, on the curve
-            # the road's ribbon takes into it (layout.ribbon_line)
-            if ext.get("start") or ext.get("end"):
-                from . import strips
-                line = strips.round_joints(*strips.extended_line(line, ext), strips.ROAD_JOINT_RADIUS)
-            dist, _ = polyline_distance(X, Y, line, hw + 4.0)
-            dist = np.where(np.isfinite(dist), dist, 1e9)
-            edge_noise = n2 * 0.7
+            dist, _ = _nearest_segment(X, Y, segments, box, arc=False)
+            dist[np.isinf(dist)] = 1e9
+            edge_noise = n2[at] * 0.7
             core = 1.0 - smoothstep(hw - 0.4 + edge_noise, hw + 0.9 + edge_noise, dist)
             wear = (1.0 - smoothstep(hw, hw + 3.5, dist)) * 0.5
-            cores[p["id"]] = core
+            cores[p["id"]] = box, core
             if road_has_ribbon(p):
                 # The stone of these roads is laid by their ribbon mesh (layout.road_ribbon: the terrain's own
                 # Paving layer by vertex colour, with an edge no splat texel could hold). The ground carries
                 # the road's bed instead - bare earth under the ribbon and a verge beside it - which is what
                 # the ribbon's rim breaks up into and what the grass then grows over: stone -> earth -> grass
                 # without a line anywhere.
-                ragged = edge_noise + n3 * 0.45          # here the verge is wide, there grass reaches the stones
+                # (here the verge is wide, there grass reaches the stones)
+                ragged = edge_noise + n3[box[0]:box[1], box[2]:box[3]] * 0.45
                 bed = 1.0 - smoothstep(hw - 0.1 + ragged, hw + 1.5 + ragged, dist)
-                dirt = np.maximum(dirt, np.maximum(bed * 0.92, wear * 0.5))
-                road = np.maximum(road, 1.0 - smoothstep(hw - 0.75, hw + 0.75, dist))
+                lay(dirt, at, np.maximum(bed * 0.92, wear * 0.5))
+                lay(road, at, 1.0 - smoothstep(hw - 0.75, hw + 0.75, dist))
             elif p["surface"] == "paved":
-                paved = np.maximum(paved, core)
-                dirt = np.maximum(dirt, wear * 0.5)
+                lay(paved, at, core)
+                lay(dirt, at, wear * 0.5)
             else:
-                dirt = np.maximum(dirt, np.maximum(core, wear))
-        # a stone bridge on an earth path: its paving runs out onto the approaches and breaks up there
-        for b in getattr(self, "bridges", []):
-            if b.get("kind") != "stone" or b.get("surface") == "paved" or b["path"] not in cores:
+                lay(dirt, at, np.maximum(core, wear))
+        for path, ex, ey, box in shapes["ends"]:
+            if path not in cores:
                 continue
-            for ex, ey in (b["a"][:2], b["b"][:2]):
-                paved = np.maximum(paved, cores[b["path"]] * (1.0 - smoothstep(1.5, 7.0, np.hypot(X - ex, Y - ey))))
+            (r0, r1, c0, c1), core = cores[path]
+            box, at = here((max(box[0], r0), min(box[1], r1), max(box[2], c0), min(box[3], c1)))
+            if box is not None:
+                part = core[box[0] - r0:box[1] - r0, box[2] - c0:box[3] - c0]
+                lay(paved, at, part * (1.0 - smoothstep(1.5, 7.0, np.hypot(BX[at] - ex, BY[at] - ey))))
         dirt = np.maximum(dirt, river_dirt)
         paved = paved * (1.0 - r_wet)            # a road ends at the water; the bridge carries it over
-        self.road_cover = np.clip(road * (1.0 - r_wet), 0, 1)
+        cover = np.clip(road * (1.0 - r_wet), 0, 1)
         # pads
-        specs = pad_specs()
-        for key, spec in specs.items():
-            w, inner = pad_weight(X, Y, spec)
-            w = np.clip(w * 1.4 - 0.4, 0, 1)
+        for spec, box in shapes["pads"]:
+            box, at = here(box)
+            if box is None:
+                continue
+            w = np.clip(pad_weight(BX[at], BY[at], spec)[0] * 1.4 - 0.4, 0, 1)
             if spec.get("paving"):
-                paved = np.maximum(paved, w * spec["paving"])
+                lay(paved, at, w * spec["paving"])
             if spec.get("dirt"):
-                dirt = np.maximum(dirt, w * spec["dirt"] * smoothstep(-0.3, 0.3, n1))
+                lay(dirt, at, w * spec["dirt"] * smoothstep(-0.3, 0.3, n1[at]))
             if spec.get("turf"):
-                sand = sand * (1.0 - w * spec["turf"])
+                sand[at] *= 1.0 - w * spec["turf"]
         # lawns in the paving, with aprons and footways on them; the edge is trodden, not ruled
-        for x0, x1, y0, y1 in C.LAWNS:
-            inside = np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Y - y0, y1 - Y))
-            w = smoothstep(-0.6, 0.6, inside + n2 * 0.5)
-            paved, sand, dirt = paved * (1.0 - w), sand * (1.0 - w), dirt * (1.0 - w)
-        for spec in C.APRONS:
-            paved = np.maximum(paved, np.clip(pad_weight(X, Y, spec)[0] * 1.4 - 0.4, 0, 1))
-        for pts, width in C.FOOTWAYS:
-            dist = polyline_distance(X, Y, pts, width / 2.0 + 4.0)[0]
-            dist = np.where(np.isfinite(dist), dist, 1e9)
-            paved = np.maximum(paved, 1.0 - smoothstep(width / 2.0 - 0.4, width / 2.0 + 0.6, dist + n2 * 0.4))
-        # academy apron: paving around the building footprint only (lawns elsewhere)
-        ax_, ay_ = C.LOCATIONS["academy"]["pos"]
-        w, inner = pad_weight(X, Y, dict(center=(ax_, ay_ - 10.0), r=(128.0, 92.0), yaw=0.0, falloff=4.0, shape="rect"))
-        paved = np.maximum(paved, w)
+        for (x0, x1, y0, y1), box in shapes["lawns"]:
+            box, at = here(box)
+            if box is None:
+                continue
+            x, y = BX[at], BY[at]
+            inside = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y))
+            w = 1.0 - smoothstep(-0.6, 0.6, inside + n2[at] * 0.5)
+            for layer in (paved, sand, dirt):
+                layer[at] *= w
+        for spec, box in shapes["aprons"]:
+            box, at = here(box)
+            if box is not None:
+                lay(paved, at, np.clip(pad_weight(BX[at], BY[at], spec)[0] * 1.4 - 0.4, 0, 1))
+        for width, segments, box in shapes["footways"]:
+            box, at = here(box)
+            if box is not None:
+                dist, _ = _nearest_segment(X, Y, segments, box, arc=False)
+                dist[np.isinf(dist)] = 1e9
+                lay(paved, at, 1.0 - smoothstep(width / 2.0 - 0.4, width / 2.0 + 0.6, dist + n2[at] * 0.4))
+        spec, box = shapes["academy"]
+        box, at = here(box)
+        if box is not None:
+            lay(paved, at, pad_weight(BX[at], BY[at], spec)[0])
 
         # Priority: paving > dirt > rock > ash > sand > wet > forest > grass(implicit)
         layers = {}
         remaining = np.ones_like(H)
-        def take(name, w):
-            nonlocal remaining
-            w = np.clip(w, 0, 1) * remaining
-            layers[name] = w
-            remaining = remaining - w
-        take("Paving", paved)
-        take("Dirt", dirt)
-        take("Rock", rock)
-        take("Ash", ash)
-        take("Sand", sand)
-        take("WetSand", wet)
-        take("ForestFloor", forest_floor * 0.9)
+        for name, w in zip(self.LAYERS, (paved, dirt, rock, ash, sand, wet, forest_floor * 0.9)):
+            layers[name] = np.clip(w, 0, 1) * remaining
+            remaining = remaining - layers[name]
         layers["Grass"] = remaining
-        # no weight goes from nothing to all within one texel (75 cm): what the GPU's bilinear filter makes of
-        # such a step is a row of diamonds. One kernel for every layer, so the weights still add up to 1.
-        for name in layers:
-            layers[name] = ndimage.gaussian_filter(layers[name], self.SPLAT_SOFT, mode="nearest")
-        self.splat_layers = layers
-        self.splat_res = res
-        return layers
+        return layers, cover
 
     # ------------------------------------------------------------------ outputs
     def colour_map(self, res=None):
@@ -1108,7 +1345,6 @@ class Terrain:
         into with distance is then the average of the ground itself."""
         layers = self.splat_layers
         res = self.splat_res
-        col = np.zeros((res, res, 3), np.float32)
         tints = dict(palette.TERRAIN_LAYERS)
         # the photo layers' own mean colours: from this machine's textures stage, else the committed ones (a
         # fresh checkout has no cache; with the palette's stand-in colours the ground would change colour with
@@ -1119,23 +1355,63 @@ class Terrain:
             for k, v in jsonio.read_json(info_path).items():
                 tints[k] = tuple(v["mean_srgb"])
         rng_n = fbm(res, 25.0, 3, seed=C.SEED + 40)
-        for name, w in layers.items():
-            col += w[..., None] * np.array(palette.srgb_to_linear(tints[name]), np.float32)
+        linear = {name: np.array(palette.srgb_to_linear(tints[name]), np.float32) for name in layers}
         # the roads whose stone is a ribbon mesh: on the map (and in the far-distance tint, which the ribbons
         # share with the ground) they are paved like any other
         cover = getattr(self, "road_cover", None)
-        if cover is not None:
-            col += (cover * (1.0 - layers["Paving"]))[..., None] \
-                * (np.array(palette.srgb_to_linear(tints["Paving"]), np.float32) - col)
-        col = np.clip(col * (1.0 + rng_n[..., None] * 0.1), 0.0, 1.0)
-        return np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1.0 / 2.4) - 0.055).astype(np.float32)
+        out = np.empty((res, res, 3), np.float32)
+        for r0 in range(0, res, SPLAT_ROWS):
+            rows = slice(r0, r0 + SPLAT_ROWS)
+            col = np.zeros(out[rows].shape, np.float32)
+            for name, w in layers.items():
+                col += w[rows][..., None] * linear[name]
+            if cover is not None:
+                col += (cover[rows] * (1.0 - layers["Paving"][rows]))[..., None] * (linear["Paving"] - col)
+            col = np.clip(col * (1.0 + rng_n[rows][..., None] * 0.1), 0.0, 1.0)
+            out[rows] = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1.0 / 2.4) - 0.055)
+        return out
 
     def save_outputs(self, log=print):
         from PIL import Image
         os.makedirs(C.OUT_TEXTURES, exist_ok=True)
         os.makedirs(C.OUT_HEIGHTMAP, exist_ok=True)
-        os.makedirs(C.CACHE_DIR, exist_ok=True)
         os.makedirs(C.OUT_DATA, exist_ok=True)
+
+        h = self.h
+        # UE Landscape heightmap (16 bit)
+        v = np.clip((h - C.HEIGHT_MIN) / (C.HEIGHT_MAX - C.HEIGHT_MIN), 0, 1) * 65535.0
+        atomic.update_image(Image.fromarray(v.astype(np.uint16)),
+                            os.path.join(C.OUT_HEIGHTMAP, "T_IslandHeight16.png"))
+        # splats
+        L = self.splat_layers
+        def u8(a):
+            return (np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8)
+        A = np.stack([u8(L["Sand"]), u8(L["Rock"]), u8(L["Dirt"]), u8(L["Paving"])], axis=-1)
+        B = np.stack([u8(L["Ash"]), u8(L["ForestFloor"]), u8(L["WetSand"]), np.full_like(u8(L["Ash"]), 255)], axis=-1)
+        atomic.update_image(Image.fromarray(A, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatA.png"), optimize=True)
+        atomic.update_image(Image.fromarray(B, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatB.png"), optimize=True)
+        col = self.colour_map()
+        col_img = Image.fromarray((col * 255 + 0.5).astype(np.uint8), "RGB")
+        atomic.update_image(col_img.resize((2048, 2048), Image.LANCZOS),
+                            os.path.join(C.OUT_TEXTURES, "T_TerrainColor.png"), optimize=True)
+        self.colour = col
+        # water maps + water.json (wave sets, wave mask, rivers) for the engine
+        from . import water as W
+        rivers = self.river_records()
+        mask = W.save_maps(h, self.water, self.sp, C.OUT_TEXTURES, rivers)
+        jsonio.write_json(os.path.join(C.OUT_DATA, "water.json"),
+                          W.water_json(mask, [(r["id"], r["name"], r["points"][::2]) for r in rivers],
+                                       [(a["id"], a["name"], [(x, y, C.LAKE_LEVEL, hw) for (x, y), hw
+                                                              in zip(a["pts"], a["half"])])
+                                        for a in C.lake_inlets()]),
+                          separators=(",", ":"))
+        self.save_caches()
+        log(f"  saved heightmap, splats, colour map, water maps, caches ({len(rivers)} rivers, "
+            f"{len(self.bridges)} bridges)")
+
+    def save_caches(self):
+        """What the later stages and the tests read (Tools/.cache); needs neither splat() nor anything in SourceAssets."""
+        os.makedirs(C.CACHE_DIR, exist_ok=True)
 
         def save_npy(path, array):
             # numpy.save appends ".npy" unless the filename already ends with it;
@@ -1143,25 +1419,7 @@ class Terrain:
             with atomic.atomic_path(path) as temp_path:
                 np.save(temp_path, array)
 
-        h = self.h
-        # UE Landscape heightmap (16 bit)
-        v = np.clip((h - C.HEIGHT_MIN) / (C.HEIGHT_MAX - C.HEIGHT_MIN), 0, 1) * 65535.0
-        atomic.save_image(Image.fromarray(v.astype(np.uint16)),
-                          os.path.join(C.OUT_HEIGHTMAP, "T_IslandHeight16.png"))
-        # splats
-        L = self.splat_layers
-        def u8(a):
-            return (np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8)
-        A = np.stack([u8(L["Sand"]), u8(L["Rock"]), u8(L["Dirt"]), u8(L["Paving"])], axis=-1)
-        B = np.stack([u8(L["Ash"]), u8(L["ForestFloor"]), u8(L["WetSand"]), np.full_like(u8(L["Ash"]), 255)], axis=-1)
-        atomic.save_image(Image.fromarray(A, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatA.png"), optimize=True)
-        atomic.save_image(Image.fromarray(B, "RGBA"), os.path.join(C.OUT_TEXTURES, "T_TerrainSplatB.png"), optimize=True)
-        col = self.colour_map()
-        col_img = Image.fromarray((col * 255 + 0.5).astype(np.uint8), "RGB")
-        atomic.save_image(col_img.resize((2048, 2048), Image.LANCZOS),
-                          os.path.join(C.OUT_TEXTURES, "T_TerrainColor.png"), optimize=True)
-        self.colour = col
-        save_npy(os.path.join(C.CACHE_DIR, "height.npy"), h)
+        save_npy(os.path.join(C.CACHE_DIR, "height.npy"), self.h)
         save_npy(os.path.join(C.CACHE_DIR, "forest.npy"), self.forest)
         save_npy(os.path.join(C.CACHE_DIR, "slope.npy"), self.slope)
         occ = np.clip(self.path_paved_lr + self.path_dirt_lr, 0, 1)
@@ -1175,29 +1433,17 @@ class Terrain:
                 line = strips.round_joints(*strips.extended_line(line, ext), strips.ROAD_JOINT_RADIUS)
                 dist, _ = polyline_distance(self.X, self.Y, line, p["width"] / 2.0 + 4.0)
                 occ = np.maximum(occ, (np.where(np.isfinite(dist), dist, 1e9) < p["width"] / 2.0 + 1.5).astype(occ.dtype))
-        occ = ndimage.maximum_filter(occ, size=3)
-        for key, (w, inner) in self.pad_masks.items():
-            occ = np.maximum(occ, inner)
+        occ = scipy.ndimage.maximum_filter(occ, size=3)
+        for near, _w, inner in self.pad_masks.values():
+            occ[near] = np.maximum(occ[near], inner)
         occ = np.maximum(occ, (self.lake_q < 1.04).astype(np.float32))
-        occ = np.maximum(occ, ndimage.maximum_filter(self.river_wet, size=5))     # nothing grows in the rivers
+        occ = np.maximum(occ, scipy.ndimage.maximum_filter(self.river_wet, size=5))     # nothing grows in the rivers
         save_npy(os.path.join(C.CACHE_DIR, "occupied.npy"), occ.astype(np.float32))
         save_npy(os.path.join(C.CACHE_DIR, "d_in.npy"), self.d_in.astype(np.float32))
         save_npy(os.path.join(C.CACHE_DIR, "water.npy"), self.water.astype(np.float32))
-        # water maps + water.json (wave sets, wave mask, rivers) for the engine
-        from . import water as W
-        rivers = self.river_records()
-        mask = W.save_maps(h, self.water, self.sp, C.OUT_TEXTURES, rivers)
-        jsonio.write_json(os.path.join(C.OUT_DATA, "water.json"),
-                          W.water_json(mask, [(r["id"], r["name"], r["points"][::2]) for r in rivers],
-                                       [(a["id"], a["name"], [(x, y, C.LAKE_LEVEL, hw) for (x, y), hw
-                                                              in zip(a["pts"], a["half"])])
-                                        for a in C.lake_inlets()]),
-                          separators=(",", ":"))
         jsonio.write_json(os.path.join(C.CACHE_DIR, "terrain_info.json"),
-                          dict(info=self.info, paths=self.paths, rivers=rivers, bridges=self.bridges))
+                          dict(info=self.info, paths=self.paths, rivers=self.river_records(), bridges=self.bridges))
         write_cache_stamp()
-        log(f"  saved heightmap, splats, colour map, water maps, caches ({len(rivers)} rivers, "
-            f"{len(self.bridges)} bridges)")
 
     def pin_landings(self, h):
         """The ground where a path meets a jetty's landing (config.LAKE_INLETS "landing") lies just under the
@@ -1232,8 +1478,8 @@ class Terrain:
 
     def minimap(self, size=2048):
         """Stylised top-down map (no labels; the HUD draws names). Returns float RGB array."""
-        h = ndimage.zoom(self.h, size / self.res, order=1)[:size, :size]
-        col = ndimage.zoom(self.colour, (size / self.splat_res, size / self.splat_res, 1), order=1)[:size, :size]
+        h = scipy.ndimage.zoom(self.h, size / self.res, order=1)[:size, :size]
+        col = scipy.ndimage.zoom(self.colour, (size / self.splat_res, size / self.splat_res, 1), order=1)[:size, :size]
         sp = C.WORLD_SIZE / size
         gy, gx = np.gradient(h, sp)
         # hillshade, light from north-west
@@ -1248,16 +1494,16 @@ class Terrain:
         depth = np.clip(-h / 45.0, 0, 1)
         sea_col = np.stack([lerp(0.35, 0.05, depth), lerp(0.75, 0.25, depth), lerp(0.85, 0.50, depth)], -1)
         img = np.where(sea[..., None], sea_col, img)
-        lake_q = ndimage.zoom(self.lake_q, size / self.res, order=1)[:size, :size]
+        lake_q = scipy.ndimage.zoom(self.lake_q, size / self.res, order=1)[:size, :size]
         lake = (lake_q < 1.0) & (h < C.LAKE_LEVEL)
         img = np.where(lake[..., None], np.array([0.2, 0.55, 0.65]), img)
-        fresh = ndimage.zoom(self.river_wet, size / self.res, order=1)[:size, :size] > 0.3
+        fresh = scipy.ndimage.zoom(self.river_wet, size / self.res, order=1)[:size, :size] > 0.3
         img = np.where(fresh[..., None], np.array([0.2, 0.55, 0.65]), img)
         # shoreline outline
-        coast = ndimage.binary_dilation(sea, iterations=2) & ~sea
+        coast = scipy.ndimage.binary_dilation(sea, iterations=2) & ~sea
         img = np.where(coast[..., None], img * 0.75 + 0.25, img)
         # contour lines every 25 m
-        c = (np.floor(h / 25.0) != np.floor(ndimage.uniform_filter(h, 3) / 25.0)) & (h > 2)
+        c = (np.floor(h / 25.0) != np.floor(scipy.ndimage.uniform_filter(h, 3) / 25.0)) & (h > 2)
         img = np.where(c[..., None], img * 0.85, img)
         return np.clip(img, 0, 1).astype(np.float32)
 
@@ -1268,6 +1514,19 @@ def build_terrain(log=print):
     t.forest_density()
     t.splat(log=log)
     t.save_outputs(log)
+    return t
+
+
+def build_caches(log=print):
+    """The terrain stage without its pictures: only Tools/.cache, in a fifth of the time and with SourceAssets left as it
+    is. Enough for the layout stage's audits and the tests that are skipped without a terrain:
+
+        python -c "import sys; sys.path.insert(0, 'Tools'); from dai import terrain; terrain.build_caches()"
+    """
+    t = Terrain()
+    t.build(log)
+    t.forest_density()
+    t.save_caches()
     return t
 
 

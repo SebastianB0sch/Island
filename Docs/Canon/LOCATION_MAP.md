@@ -38,30 +38,30 @@
 | `academy_chancellor_office` | Chancellor's office | Chancellor Sheppard's Office | `academy` | needs_interior | (8770, -13100, 3600) | `chancellor_office_desk` | `academy_chancellor_office` |
 | `academy_card_shop` | Card shop | Academy Card Shop | `academy` | existing | (2130, -10500, 3600) | `academy_card_shop_player` | — |
 | `slifer_front` | Slifer Red - front | Slifer Red Dorm Exterior | `slifer` | existing | (-103300, 26200, 2900) | `slifer_front_gate` | — |
-| `slifer_cafeteria` | Slifer Red - cafeteria | Slifer Dining Hall | `slifer` | existing | (-106500, 27800, 2945) | `slifer_cafeteria_player` | — |
-| `slifer_common_room` | Slifer Red - common room | Slifer Common Room | `slifer` | merged | (-106500, 27800, 2945) | `slifer_cafeteria_player` | → `slifer_cafeteria` |
+| `slifer_cafeteria` | Slifer Red - cafeteria | Slifer Dining Hall | `slifer` | existing | (-106540, 27800, 2947) | `slifer_cafeteria_player` | — |
+| `slifer_common_room` | Slifer Red - common room | Slifer Common Room | `slifer` | merged | (-106540, 27800, 2947) | `slifer_cafeteria_player` | → `slifer_cafeteria` |
 | `slifer_player_room` | Slifer Red - your room | Slifer Room 101 (Player) | `slifer` | needs_interior | (-106800, 24505, 3025) | `slifer_player_room_save` | `slifer_player_room` |
 | `slifer_banner_room` | Slifer Red - Banner's room | Banner's Room | `slifer` | needs_interior | (-106800, 26671.7, 3025) | `slifer_banner_room_desk` | `slifer_banner_room` |
 | `slifer_jaden_room` | Slifer Red - Jaden's room | Jaden / Syrus / Chumley Bunk Room | `slifer` | needs_interior | (-106800, 24505, 3300) | `slifer_jaden_room_jaden` | `slifer_jaden_room` |
-| `ra_front` | Ra Yellow - front | Ra Yellow Dorm Exterior | `ra` | existing | (-63000, 60000, 2365.5) | `ra_front_gate` | — |
+| `ra_front` | Ra Yellow - front | Ra Yellow Dorm Exterior | `ra` | existing | (-63000, 60000, 2275.2) | `ra_front_gate` | — |
 | `ra_cafeteria` | Ra Yellow - cafeteria | Ra Cafeteria | `ra` | existing | (-71259.8, 64103.8, 2295) | `ra_cafeteria_player` | — |
 | `ra_common_room` | Ra Yellow - common room | Ra Common Room | `ra` | merged | (-71259.8, 64103.8, 2295) | `ra_cafeteria_player` | → `ra_cafeteria` |
 | `ra_player_room` | Ra Yellow - your room | Ra Room (Player) | `ra` | needs_interior | (-68013.6, 65835.6, 2425) | `ra_player_room_bed` | `ra_player_room` |
-| `obelisk_boys_front` | Obelisk Blue boys - front | Obelisk Blue Boys' Dorm Exterior | `obelisk_boys` | existing | (-50000, -44000, 3413.5) | `obelisk_front_gate` | — |
+| `obelisk_boys_front` | Obelisk Blue boys - front | Obelisk Blue Boys' Dorm Exterior | `obelisk_boys` | existing | (-50000, -44000, 3140.2) | `obelisk_front_gate` | — |
 | `obelisk_dining` | Obelisk Blue boys - dining | Obelisk Dining Room | `obelisk_boys` | needs_interior | (-59846.8, -51871.4, 3150) | `obelisk_dining_player` | `obelisk_dining` |
 | `obelisk_common_room` | Obelisk Blue boys - common room | Obelisk Common Room | `obelisk_boys` | merged | (-59846.8, -51871.4, 3150) | `obelisk_dining_player` | → `obelisk_dining` |
 | `obelisk_player_room` | Obelisk Blue boys - your room | Obelisk Room (Player) | `obelisk_boys` | needs_interior | (-62283.0, -53916.0, 3150) | `obelisk_player_room_bed` | `obelisk_player_room` |
-| `obelisk_girls_front` | Obelisk Blue girls - front | Obelisk Blue Girls' Dorm | `obelisk_girls` | existing | (-12000, -84000, 2945.3) | `obelisk_girls_gate` | — |
-| `harbor` | Harbor | Duel Academy Harbor | `harbor` | existing | (4000, 104000, 420) | `harbor_dock` | — |
+| `obelisk_girls_front` | Obelisk Blue girls - front | Obelisk Blue Girls' Dorm | `obelisk_girls` | existing | (-12000, -84000, 3138.7) | `obelisk_girls_gate` | — |
+| `harbor` | Harbor | Duel Academy Harbor | `harbor` | existing | (4000, 104000, 300) | `harbor_dock` | — |
 | `ocean_shore` | Ocean / next to ocean | Shoreline / Lake Overlook | `beach` | merged | (82000, 56000, 791.1) | `beach_shore` | → `beach` |
 | `beach` | Ocean / next to ocean (beach) | South-East Beach | `beach` | existing | (82000, 56000, 791.1) | `beach_shore` | — |
-| `lake` | Ocean / next to ocean (lake) | Academy Lake | `lake` | existing | (-4000, -76000, 2824.5) | `lake_shore` | — |
+| `lake` | Ocean / next to ocean (lake) | Academy Lake | `lake` | existing | (-4000, -76000, 2704.6) | `lake_shore` | — |
 | `volcano_crater` | Volcano - near crater | Volcano Crater Rim | `volcano` | existing | (82419.2, -69198.5, 30428) | `volcano_crater` | — |
 | `abandoned_dorm` | Abandoned dorm | Abandoned Dorm | `abandoned` | existing | (91930, 6000, 1960) | `abandoned_dorm_hall` | — |
-| `hot_springs` | Hot springs | Volcanic Hot Springs | `hotsprings` | existing | (103500, -30000, 5971.7) | `hot_springs` | — |
-| `forest` | Forest | Duel Academy Forest | `forest` | existing | (71392.8, -35029.8, 12865.1) | `forest_shrine` | — |
-| `lighthouse` | Lighthouse | Harbor Lighthouse | `lighthouse` | existing | (25500, 119500, 500) | `lighthouse_view` | — |
-| `cliffs` | West cliffs / sunset point | West Cliffs - Sunset Point | `cliffs` | existing | (-105850, -15350, 3084.1) | `cliffs_sunset` | — |
+| `hot_springs` | Hot springs | Volcanic Hot Springs | `hotsprings` | existing | (103500, -30000, 5852.5) | `hot_springs` | — |
+| `forest` | Forest | Duel Academy Forest | `forest` | existing | (71038, -34526, 12763.4) | `forest_shrine` | — |
+| `lighthouse` | Lighthouse | Harbor Lighthouse | `lighthouse` | existing | (26480, 118790, 405) | `lighthouse_view` | — |
+| `cliffs` | West cliffs / sunset point | West Cliffs - Sunset Point | `cliffs` | existing | (-105950, -15270, 2955.5) | `cliffs_sunset` | — |
 | `academy_arena_backstage` | Duel Arena - backstage | Arena Backstage / Threshold | `academy` | merged | (0, -12773, 3700) | `academy_arena_field_player` | → `academy_arena` |
 | `harbor_office` | Harbor office | Harbor Terminal / Warehouse Office | `harbor` | merged | (6000, 107000, 300) | `harbor_office` | → `harbor` |
 
@@ -168,13 +168,13 @@ These ids are the minimum A03/A09 contract for the opening hour. They all exist 
 | Anchor | Name | Location | Kind | UE position (cm) | Yaw |
 |---|---|---|---|---|---|
 | `gym_assembly_stage` | Gym Assembly Stage | `academy_gym` | stage | (68263.6, 72312.6, 620) | -23 |
-| `academy_registration_player` | Registration Player | `academy_lobby` | player | (-1500, -10500, 3600) | 180 |
-| `academy_registration_camera` | Registration Camera | `academy_lobby` | camera | (-700, -7600, 5000) | 0 |
-| `slifer_cafeteria_player` | Slifer Cafeteria Player | `slifer_cafeteria` | player | (-106500, 27800, 2945) | 0 |
-| `slifer_player_room_save` | Player Room Save Point | `slifer_player_room` | player | (329895, 300060, -29900) | 180 |
-| `slifer_banner_room_desk` | Banner Desk | `slifer_banner_room` | npc | (330045, 315208, -29900) | -90 |
-| `slifer_jaden_room_jaden` | Jaden Room Jaden | `slifer_jaden_room` | npc | (329900, 329950, -29900) | 0 |
-| `academy_classroom_teacher` | Classroom Teacher | `academy_classroom` | npc | (300000, 300300, -29900) | -90 |
+| `academy_registration_player` | Registration Player | `academy_lobby` | player | (-1500, -10500, 3600) | -165.3 |
+| `academy_registration_camera` | Registration Camera | `academy_lobby` | camera | (-1080, -10250, 3835) | 0 |
+| `slifer_cafeteria_player` | Slifer Cafeteria Player | `slifer_cafeteria` | player | (-106540, 27800, 2947) | 0 |
+| `slifer_player_room_save` | Player Room Save Point | `slifer_player_room` | player | (329895, 300060, -29995.5) | 180 |
+| `slifer_banner_room_desk` | Banner Desk | `slifer_banner_room` | npc | (330045, 315208, -29998) | -90 |
+| `slifer_jaden_room_jaden` | Jaden Room Jaden | `slifer_jaden_room` | npc | (329900, 329950, -29995) | 0 |
+| `academy_classroom_teacher` | Classroom Teacher | `academy_classroom` | npc | (300068.5, 300269.5, -29998) | -90 |
 | `academy_card_shop_player` | Card Shop Player | `academy_card_shop` | player | (1500, -10500, 3600) | 0 |
 | `academy_arena_field_player` | Arena Duelist | `academy_arena` | player | (-1060, -16500, 3650) | 0 |
 
@@ -187,7 +187,7 @@ python Tools/world/validate_layout.py --strict # warnings are failures
 python Tools/world/test_interiors.py           # portal route + optional bpy mesh check
 ```
 
-Current result: **PASS** — 36 locations, 10 interiors, 20 portals, 89 anchors, 28 spawns, 0 missing anchors.
+Current result: **PASS** — 36 locations, 10 interiors, 20 portals, 140 anchors, 46 spawns, 0 missing anchors.
 
 ## 9. Merge decisions (explicit)
 

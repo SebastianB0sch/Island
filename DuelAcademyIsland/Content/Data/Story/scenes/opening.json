@@ -899,26 +899,27 @@
       "location": "academy",
       "interior": true,
       "anchor": "academy_registration_desk",
-      "camera_anchor": "academy_registration_desk",
+      "camera_anchor": "academy_registration_camera",
       "cast": [
         "mimicry",
         "player"
       ],
       "required_anchors": [
         "academy_registration_desk",
-        "academy_registration_player"
+        "academy_registration_player",
+        "academy_registration_camera"
       ],
       "entry_conditions": [],
       "commands": [
         {
           "type": "camera",
-          "anchor": "academy_registration_desk",
+          "anchor": "academy_registration_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b03_registration.cmd000",
           "skippable": true,
           "args": [
-            "academy_registration_desk"
+            "academy_registration_camera"
           ]
         },
         {
@@ -1015,25 +1016,26 @@
       "location": "academy",
       "interior": true,
       "anchor": "academy_registration_desk",
-      "camera_anchor": "academy_registration_desk",
+      "camera_anchor": "academy_registration_camera",
       "cast": [
         "mimicry",
         "player"
       ],
       "required_anchors": [
-        "academy_registration_desk"
+        "academy_registration_desk",
+        "academy_registration_camera"
       ],
       "entry_conditions": [],
       "commands": [
         {
           "type": "camera",
-          "anchor": "academy_registration_desk",
+          "anchor": "academy_registration_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b03_name_entry.cmd000",
           "skippable": true,
           "args": [
-            "academy_registration_desk"
+            "academy_registration_camera"
           ]
         },
         {
@@ -1097,25 +1099,26 @@
       "location": "academy",
       "interior": true,
       "anchor": "academy_registration_desk",
-      "camera_anchor": "academy_registration_desk",
+      "camera_anchor": "academy_registration_camera",
       "cast": [
         "mimicry",
         "player"
       ],
       "required_anchors": [
-        "academy_registration_desk"
+        "academy_registration_desk",
+        "academy_registration_camera"
       ],
       "entry_conditions": [],
       "commands": [
         {
           "type": "camera",
-          "anchor": "academy_registration_desk",
+          "anchor": "academy_registration_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b03_name_accepted.cmd000",
           "skippable": true,
           "args": [
-            "academy_registration_desk"
+            "academy_registration_camera"
           ]
         },
         {
@@ -1457,7 +1460,7 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_cafeteria_table",
-      "camera_anchor": "slifer_cafeteria_table",
+      "camera_anchor": "slifer_cafeteria_camera",
       "cast": [
         "banner",
         "jaden",
@@ -1470,7 +1473,8 @@
         "slifer_cafeteria_seat_01",
         "slifer_cafeteria_seat_02",
         "slifer_cafeteria_seat_03",
-        "slifer_cafeteria_table"
+        "slifer_cafeteria_table",
+        "slifer_cafeteria_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -1487,13 +1491,13 @@
         },
         {
           "type": "camera",
-          "anchor": "slifer_cafeteria_table",
+          "anchor": "slifer_cafeteria_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b05_banner_dp.cmd001",
           "skippable": true,
           "args": [
-            "slifer_cafeteria_table"
+            "slifer_cafeteria_camera"
           ]
         },
         {
@@ -1902,13 +1906,14 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_cafeteria_table",
-      "camera_anchor": "slifer_cafeteria_table",
+      "camera_anchor": "slifer_cafeteria_camera",
       "cast": [
         "syrus",
         "player"
       ],
       "required_anchors": [
-        "slifer_cafeteria_table"
+        "slifer_cafeteria_table",
+        "slifer_cafeteria_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -1925,13 +1930,13 @@
         },
         {
           "type": "camera",
-          "anchor": "slifer_cafeteria_table",
+          "anchor": "slifer_cafeteria_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b06_tutorial.cmd001",
           "skippable": true,
           "args": [
-            "slifer_cafeteria_table"
+            "slifer_cafeteria_camera"
           ]
         },
         {
@@ -2072,13 +2077,14 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_cafeteria_table",
-      "camera_anchor": "slifer_cafeteria_table",
+      "camera_anchor": "slifer_cafeteria_camera",
       "cast": [
         "syrus",
         "player"
       ],
       "required_anchors": [
-        "slifer_cafeteria_table"
+        "slifer_cafeteria_table",
+        "slifer_cafeteria_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -2538,12 +2544,13 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_player_room_bed",
-      "camera_anchor": "slifer_player_room_bed",
+      "camera_anchor": "slifer_player_room_camera",
       "cast": [
         "player"
       ],
       "required_anchors": [
-        "slifer_player_room_bed"
+        "slifer_player_room_bed",
+        "slifer_player_room_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -2571,13 +2578,13 @@
         },
         {
           "type": "camera",
-          "anchor": "slifer_player_room_bed",
+          "anchor": "slifer_player_room_camera",
           "transition": "cut",
           "duration": 0.0,
           "command_id": "opening.b07_first_free_roam.cmd002",
           "skippable": true,
           "args": [
-            "slifer_player_room_bed"
+            "slifer_player_room_camera"
           ]
         },
         {
@@ -2717,12 +2724,13 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_player_room_bed",
-      "camera_anchor": "slifer_player_room_bed",
+      "camera_anchor": "slifer_player_room_camera",
       "cast": [
         "player"
       ],
       "required_anchors": [
-        "slifer_player_room_bed"
+        "slifer_player_room_bed",
+        "slifer_player_room_camera"
       ],
       "entry_conditions": [],
       "commands": [
@@ -2797,12 +2805,13 @@
       "location": "slifer",
       "interior": true,
       "anchor": "slifer_player_room_bed",
-      "camera_anchor": "slifer_player_room_bed",
+      "camera_anchor": "slifer_player_room_camera",
       "cast": [
         "player"
       ],
       "required_anchors": [
-        "slifer_player_room_bed"
+        "slifer_player_room_bed",
+        "slifer_player_room_camera"
       ],
       "entry_conditions": [],
       "commands": [

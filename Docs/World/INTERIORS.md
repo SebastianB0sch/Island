@@ -205,7 +205,7 @@ Each interior is a pair: an **entrance** trigger at the exterior door and an **e
 
 ### Academy classroom (first class)
 1. Add the **academy classroom** cell (14 × 10 × 4 m): 30 desks, blackboard, teacher desk, banners.
-2. Portal at the existing east-wing door `(6400, -15200, 3700)`; arrival `(300000, 299750, -29900)`; exit back outside `(6400, -14700, 3700)`.
+2. Portal at the existing east-wing door `(6400, -15200, 3700)`; arrival `(300000, 299750, -29900)`; exit back outside `(6400, -15040, 3700)`.
 3. Anchors: teacher at the board, player desk, back-of-room camera. Spawn one teacher + two students.
 4. Test: registration → classroom → exit; camera framing; no desk blocking the door.
 

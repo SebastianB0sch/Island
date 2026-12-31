@@ -214,23 +214,22 @@ def _anchor(tree, tris, co, pts, reach=REACH, held=None):
     """Rest-pose covering triangle of each point: (point index, triangle, barycentric) for the points that lie
     under an outer surface (within reach, below it along its normal, not past its edge). held: points that count as
     covered wherever they are now (they were before they were moved)."""
-    keep, tri_of, bary = [], [], []
-    for i, q in enumerate(pts):
-        loc, nrm, ti, dist = tree.find_nearest(q, reach)
-        if loc is None:
-            continue
-        d = q - np.array(loc)
-        ln = float(np.linalg.norm(d))
-        h = float(d @ np.array(nrm))
-        if (held is None or not held[i]) and ln >= EPS and (h > EPS or abs(h) / ln < COS_ABOVE):
-            continue
-        a, b, c = co[tris[ti]]
-        m = np.array([b - a, c - a]).T
-        uv, *_ = np.linalg.lstsq(m, np.array(loc) - a, rcond=None)
-        keep.append(i)
-        tri_of.append(tris[ti])
-        bary.append((1 - uv[0] - uv[1], uv[0], uv[1]))
-    return np.array(keep, np.int64), np.array(tri_of, np.int64).reshape(-1, 3), np.array(bary).reshape(-1, 3)
+    near = [tree.find_nearest(q, reach) for q in pts]
+    keep = np.array([i for i, hit in enumerate(near) if hit[0] is not None], np.int64)
+    if not len(keep):
+        return keep, np.zeros((0, 3), np.int64), np.zeros((0, 3))
+    loc, nrm = (np.array([near[i][k] for i in keep], float) for k in (0, 1))
+    hit = np.array([near[i][2] for i in keep], np.int64)
+    d = pts[keep] - loc
+    ln, h = np.linalg.norm(d, axis=1), np.einsum("ij,ij->i", d, nrm)
+    away = (ln >= EPS) & ((h > EPS) | (np.abs(h) < COS_ABOVE * ln))
+    if held is not None:
+        away &= ~np.asarray(held, bool)[keep]
+    keep, loc, tri_of = keep[~away], loc[~away], np.asarray(tris, np.int64)[hit[~away]].reshape(-1, 3)
+    a, b, c = (co[tri_of[:, k]] for k in range(3))
+    # least squares, as a sliver of a triangle has no unique answer
+    uv = (np.linalg.pinv(np.stack([b - a, c - a], axis=2), rcond=3 * np.finfo(float).eps) @ (loc - a)[:, :, None])[:, :, 0]
+    return keep, tri_of, np.column_stack([1 - uv[:, 0] - uv[:, 1], uv])
 
 
 def _edge_tris(obj, faces, tris):

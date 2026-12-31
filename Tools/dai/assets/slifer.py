@@ -127,7 +127,8 @@ def window(mb, u, z, w, h, frame=TRIM, glass=GLASS, mullion=True, sill=True):
     mb.box((u, -0.05, z + h + fw / 2), (w, 0.1, fw), frame, skip=("+y",))
     mb.box((u, -0.05, z - fw / 2), (w, 0.1, fw), frame, skip=("+y",))
     if mullion:
-        mb.box((u, -0.05, z + h / 2), (0.05, 0.08, h), frame, skip=("+y",))
+        # (before a real opening the bar is seen from the room as well: it keeps its back)
+        mb.box((u, -0.05, z + h / 2), (0.05, 0.08, h), frame, skip=("+y",) if glass else ())
     if sill:
         mb.box((u, -0.1, z - fw - 0.03), (w + 0.3, 0.2, 0.06), frame, skip=("+y",))
 
@@ -250,7 +251,8 @@ def _rooms(aset, mb, nc):
                 mb.box_mm((rx0, 0.35, zr), (rx0 + 0.42, 1.35, zr + 0.42), K.WOOD_DARK)
                 aset.prop("SM_Int_TV", (rx0 + 0.22, 0.85, zr + 0.42), 90.0)
                 if rng.random() < 0.6:
-                    aset.prop("SM_Int_Box", (rx1 - 0.3, -1.35, zr + 0.03), rng.uniform(-20, 20))
+                    # (on top of the mini fridge that _room_more puts here: on the floor it stuck in the fridge)
+                    aset.prop("SM_Int_Box", (rx1 - 0.3, -1.4, zr + 0.83), rng.uniform(-20, 20))
             # (rooms 101 / 201 have the west window at y -2.1 .. -1.1: clock and mirror over the tansu instead)
             aset.prop("SM_Int_WallClock", (rx0 + 0.02, 0.1 if i == 0 else -0.6, zr + 1.75), 90.0) if i % 2 == 0 else None
             # posters on the party wall above the bunk / bookcase side
@@ -286,6 +288,7 @@ def _rooms(aset, mb, nc):
                 DT.floor_clutter(nc, aset, rx0, gy1 + 0.1, rx1, 2.9, zr + 0.03, "dorm", n=4, seed=i * 3 + floor,
                                  clear=[(x0 + 1.0, -0.2, x0 + 2.9, 1.9), (rx1 - 1.1, 0.7, rx1, 2.8),
                                         (rx0, 0.3, rx0 + 0.5, 1.4), (rx0, 1.45, rx0 + 0.7, 2.9),
+                                        (rx0, -0.7, rx0 + 0.45, 0.25),       # (the tansu of _room_more)
                                         (x0 + 0.6, 1.95, wx1 + 0.1, 2.95),
                                         (wx1 - 0.1, 1.95, rx1 - 0.9, 3.0),   # (the way past the WC)
                                         (x0 + 2.2, gy1, x0 + 3.7, gy1 + 0.9)])
@@ -297,7 +300,9 @@ def _rooms(aset, mb, nc):
                 if jaden:
                     DT.deck_box(nc, x0 + 2.15, 0.95, zr + 0.415, 20.0, "M_IntFabricRed")
             else:
-                DT.shelf_fill(nc, aset, rx0 + 0.18, 0.9, [zr + 0.45, zr + 0.85], 90.0, 0.85, 0.28, "decor", seed=55)
+                # (on top of his second book case: the shelves are full of books)
+                aset.prop("SM_Int_PhotoFrame", (rx0 + 0.17, -0.95, zr + 1.8), 80.0)
+                aset.prop("SM_Int_Candlestick", (rx0 + 0.17, -0.55, zr + 1.8), 0.0)
                 aset.prop("SM_Int_CatStatue", (x0 + 3.0, 0.55, zr + 0.06), 160.0)    # Pharaoh dozing in the basket
             # light: flush ceiling lamp (+ a ceiling fan upstairs, where the ceiling is higher)
             K.panel_light(aset, nc, x0 + 2.4, 0.4, ceil, w=0.55, d=0.55, intensity=2600.0, radius=6.5,
@@ -393,10 +398,11 @@ def _room_more(aset, mb, nc, i, floor, x0, rx0, rx1, zf, zr, ceil, rng):
         nc.box((tx, 0.2, zr + 1.25), (0.08, 0.06, 0.2), "M_IntFabricYellow")             # figure
         mb.box_mm((rx1 - 0.48, -1.65, zr), (rx1 - 0.02, -1.15, zr + 0.82), K.TRIM_WHITE)   # mini fridge
         nc.box((rx1 - 0.485, -1.4, zr + 0.6), (0.01, 0.03, 0.2), K.METAL)
-        nc.cylinder((rx1 - 0.25, -1.35, zr + 0.82), 0.033, 0.12, "M_IntFabricOrange", seg=8)   # soda can
+        nc.cylinder((tx, -0.62, zr + 1.15), 0.033, 0.12, "M_IntFabricOrange", seg=8)       # soda can
         # a guest futon spread out on the tatami (somebody always sleeps over)
         K.futon(nc, x0 + 3.3, -0.45, 90.0, mat=("M_IntFabricRed", "M_SliferLaundryBlue")[i % 2])
-        K.poster(nc, aset, x0 + 4.0, ry0, zr + 1.65, 180.0, 0.38, 0.52, K.POSTERS[(i + 3) % 4],
+        pw, px = (0.3, x0 + 4.01) if i < NROOMS - 1 else (0.17, x0 + 3.942)   # (between curtain and corner post)
+        K.poster(nc, aset, px, ry0, zr + 1.65, 180.0, pw, pw * 1.37, K.POSTERS[(i + 3) % 4],
                  text=("DRAW", "WIN", "GX", "ACE")[i % 4], text_size=0.05)
         aset.prop("SM_Int_Mirror", (rx0, -0.82 if i == 0 else -1.25, zr + 1.0), 90.0)
         # tansu chest against the left wall with a few things on top
@@ -1025,7 +1031,7 @@ def _sockets(aset):
     aset.prop("SM_TrashBin", (10.55, -0.35, 0.0), -90.0)
     aset.prop("SM_Crate", (21.2, 3.6, 0.0), 0.0)
     aset.prop("SM_Crate", (21.2, 2.3, 0.0), 8.0)
-    aset.prop("SM_Crate", (21.25, 3.5, 1.2), -6.0, 0.85)
+    aset.prop("SM_Crate", (21.25, 3.5, 0.96), -6.0, 0.85)
     aset.prop("SM_Barrel", (21.1, 0.9, 0.0), 0.0)
     aset.prop("SM_Crate", (-6.4, -20.6, 0.0), 12.0, 0.7)
     aset.prop("SM_PicnicTable", (16.0, -12.0, 0.0), 0.0)

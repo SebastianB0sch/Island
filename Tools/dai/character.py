@@ -31,7 +31,7 @@ import numpy as np
 from mathutils import Matrix
 
 from . import config as C
-from . import atomic, jsonio, thirdparty
+from . import atomic, blend, jsonio, palette, thirdparty
 
 OUT_REL = "Meshes/Characters"
 
@@ -203,6 +203,12 @@ def build(log=print):
         if os.path.exists(stale):
             os.remove(stale)
         log("  character: none registered (procedural avatar only)")
+        return None
+    # (DAI_EXPORT_ONLY does not name the student: the last export stands, with its materials)
+    if (os.path.exists(os.path.join(C.OUT_DATA, "character.json"))
+            and not blend.export_wanted(os.path.join(C.OUT_MESHES, "Characters", "SK_Student.fbx"))
+            and palette.recall("MT_Student_")):
+        log("  character: left as it was exported")
         return None
     s = spec()
     before_actions = set(bpy.data.actions)

@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -21,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import process_tree  # noqa: E402
 from Tools.integration import run_smoke  # noqa: E402  (path setup)
 
 
@@ -29,51 +29,6 @@ def _step(name: str, log_dir: Path, text: str, *, status: str = "pass", returnco
     log_path.write_text(text, encoding="utf-8")
     return run_smoke.Step(name=name, command=["demo"], status=status,
                           returncode=returncode, log=str(log_path))
-
-
-def _pid_alive(pid: int) -> bool:
-    """Cross-platform liveness check for the process-tree fixture."""
-    if os.name == "nt":
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        try:
-            exit_code = ctypes.c_ulong()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
-                return False
-            return exit_code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel32.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _wait_until_dead(pid: int, timeout: float = 5.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if not _pid_alive(pid):
-            return True
-        time.sleep(0.05)
-    return not _pid_alive(pid)
-
-
-def _force_kill(pid: int) -> None:
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        else:
-            os.kill(pid, signal.SIGKILL)
-    except OSError:
-        pass
 
 
 class DuelSelftestParsingTests(unittest.TestCase):
@@ -411,22 +366,18 @@ class RunStepTests(unittest.TestCase):
             self.assertIn("stderr-line", log)
 
     def test_timeout_writes_command_and_partial_output(self) -> None:
-        code = (
-            "import sys, time; "
-            "print('partial stdout', flush=True); "
-            "print('partial stderr', file=sys.stderr, flush=True); "
-            "time.sleep(60)"
-        )
         with tempfile.TemporaryDirectory() as tmp:
-            step = run_smoke.Step(name="demo", command=[sys.executable, "-c", code])
-            result = run_smoke._run_step(step, timeout=2, log_dir=Path(tmp), dry_run=False)
+            ready = Path(tmp) / "ready"
+            step = run_smoke.Step(name="demo", command=process_tree.sleeper(ready))
+            with process_tree.patient_popen(ready):
+                result = run_smoke._run_step(step, timeout=process_tree.TIMEOUT, log_dir=Path(tmp), dry_run=False)
             self.assertEqual(result.status, "fail")
             self.assertIsNone(result.returncode)
             log = Path(result.log).read_text(encoding="utf-8")
             self.assertIn(f"COMMAND: {subprocess.list2cmdline(step.command)}", log)
-            self.assertIn("TIMEOUT after 2s", log)
-            self.assertIn("partial stdout", log)
-            self.assertIn("partial stderr", log)
+            self.assertIn(f"TIMEOUT after {process_tree.TIMEOUT}s", log)
+            self.assertIn("parent-ready", log)
+            self.assertIn("parent-stderr", log)
 
     def test_missing_executable_is_blocked_and_logged(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -444,16 +395,6 @@ class RunStepTests(unittest.TestCase):
 
 
 class ProcessTreeTests(unittest.TestCase):
-    _TREE_SCRIPT = """
-import subprocess, sys, time
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-with open(sys.argv[1], "w", encoding="utf-8") as handle:
-    handle.write(str(child.pid))
-print("parent-ready", flush=True)
-print("parent-stderr", file=sys.stderr, flush=True)
-time.sleep(60)
-"""
-
     def test_popen_tree_kwargs_isolate_the_child(self) -> None:
         self.assertEqual(run_smoke._popen_tree_kwargs("posix"), {"start_new_session": True})
         nt_kwargs = run_smoke._popen_tree_kwargs("nt")
@@ -466,23 +407,22 @@ time.sleep(60)
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             pid_file = tmp_path / "child.pid"
-            step = run_smoke.Step(
-                name="tree",
-                command=[sys.executable, "-c", self._TREE_SCRIPT, str(pid_file)],
-            )
-            result = run_smoke._run_step(
-                step, timeout=4, log_dir=tmp_path / "logs", dry_run=False
-            )
+            ready = tmp_path / "ready"
+            step = run_smoke.Step(name="tree", command=process_tree.tree(ready, pid_file))
+            with process_tree.patient_popen(ready):
+                result = run_smoke._run_step(
+                    step, timeout=process_tree.TIMEOUT, log_dir=tmp_path / "logs", dry_run=False
+                )
             self.assertEqual(result.status, "fail")
-            self.assertIn("timeout after 4s", result.note)
+            self.assertIn(f"timeout after {process_tree.TIMEOUT}s", result.note)
             log = Path(result.log).read_text(encoding="utf-8")
-            self.assertIn("TIMEOUT after 4s", log)
+            self.assertIn(f"TIMEOUT after {process_tree.TIMEOUT}s", log)
             self.assertIn("parent-ready", log)
             self.assertIn("parent-stderr", log)
             self.assertTrue(pid_file.exists(), "child fixture did not start")
             child_pid = int(pid_file.read_text(encoding="utf-8").strip())
-            self.addCleanup(_force_kill, child_pid)
-            self.assertTrue(_wait_until_dead(child_pid),
+            self.addCleanup(process_tree.force_kill, child_pid)
+            self.assertTrue(process_tree.wait_until_dead(child_pid),
                             f"child process {child_pid} survived the timeout")
 
 

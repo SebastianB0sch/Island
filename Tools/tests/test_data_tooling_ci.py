@@ -9,12 +9,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import signal
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -26,11 +22,13 @@ TOOLS = REPO / "Tools"
 for folder in ("canon", "effects", "economy", "opponents", "puzzles", "validate", "tooling", "world"):
     sys.path.insert(0, str(TOOLS / folder))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import atomic  # noqa: E402
 import effect_data as effect_data  # noqa: E402
 import generate_scripts  # noqa: E402
 import fetch_guides  # noqa: E402
 import import_canon_decks  # noqa: E402
+import process_tree  # noqa: E402
 import run_engine_selftests  # noqa: E402
 import schema_lite  # noqa: E402
 import sync_canon  # noqa: E402
@@ -245,40 +243,31 @@ class EngineSelftestTimeoutTests(unittest.TestCase):
     """9b: the kill path must be the shared process-tree strategy.
 
     The fixture spawns a long-lived grandchild and records its PID, so the
-    test fails if only the direct child is killed.  It mirrors the portable
-    fixture in Tools/tests/test_run_smoke.py so both runners are covered the
-    same way.
+    test fails if only the direct child is killed.  It is the one of
+    Tools/tests/test_run_smoke.py, so both runners are covered the same way.
     """
-
-    _TREE_SCRIPT = """
-import subprocess, sys, time
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-with open(sys.argv[1], "w", encoding="utf-8") as handle:
-    handle.write(str(child.pid))
-print("parent-ready", flush=True)
-print("parent-stderr", file=sys.stderr, flush=True)
-time.sleep(60)
-"""
 
     def test_execute_kills_the_full_process_tree_on_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             pid_file = tmp_path / "child.pid"
-            returncode, output, timed_out = run_engine_selftests._execute(
-                [sys.executable, "-c", self._TREE_SCRIPT, str(pid_file)],
-                tmp_path,
-                4,
-            )
+            ready = tmp_path / "ready"
+            with process_tree.patient_popen(ready):
+                returncode, output, timed_out = run_engine_selftests._execute(
+                    process_tree.tree(ready, pid_file),
+                    tmp_path,
+                    process_tree.TIMEOUT,
+                )
             self.assertIsNone(returncode)
             self.assertTrue(timed_out)
-            self.assertIn("TIMEOUT after 4s", output)
+            self.assertIn(f"TIMEOUT after {process_tree.TIMEOUT}s", output)
             self.assertIn("parent-ready", output)
             self.assertIn("parent-stderr", output)
             self.assertTrue(pid_file.exists())
             child_pid = int(pid_file.read_text(encoding="utf-8").strip())
-            self.addCleanup(_force_kill, child_pid)
+            self.addCleanup(process_tree.force_kill, child_pid)
             self.assertTrue(
-                _wait_until_dead(child_pid),
+                process_tree.wait_until_dead(child_pid),
                 f"child process {child_pid} survived the timeout",
             )
 
@@ -291,54 +280,6 @@ time.sleep(60)
         self.assertEqual(returncode, 3)
         self.assertFalse(timed_out)
         self.assertIn("fast", output)
-
-
-def _pid_alive(pid: int) -> bool:
-    """Cross-platform liveness check (fixture helper from test_run_smoke.py)."""
-    if os.name == "nt":
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        try:
-            exit_code = ctypes.c_ulong()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
-                return False
-            return exit_code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel32.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _wait_until_dead(pid: int, timeout: float = 5.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if not _pid_alive(pid):
-            return True
-        time.sleep(0.05)
-    return not _pid_alive(pid)
-
-
-def _force_kill(pid: int) -> None:
-    try:
-        if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        else:
-            os.kill(pid, signal.SIGKILL)
-    except OSError:
-        pass
 
 
 class WorldLayoutMissingTests(unittest.TestCase):
@@ -530,6 +471,17 @@ class SchemaLiteSemanticsTests(unittest.TestCase):
 
     def test_multiple_of_zero_stays_ignored(self) -> None:
         self.assertEqual(schema_lite.validate(2.0, {"type": "number", "multipleOf": 0}), [])
+
+    def test_equality_is_that_of_the_json_text(self) -> None:
+        distinct = [1, 1.0, True, "1", 0, False, None, "", [1], [True], {"a": 1}]
+        self.assertEqual(schema_lite.validate(distinct, {"uniqueItems": True}), [])
+        for item in distinct:
+            self.assertEqual(
+                schema_lite.validate([None, "x", item, item], {"uniqueItems": True}),
+                ["$[2]: duplicate item", "$[3]: duplicate item"] if item is None else ["$[3]: duplicate item"],
+            )
+            accepted = [other for other in distinct if not schema_lite.validate(other, {"enum": [item]})]
+            self.assertEqual(json.dumps(accepted), json.dumps([item]))
 
 
 class AuditStoryScriptTests(unittest.TestCase):

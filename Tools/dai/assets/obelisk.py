@@ -365,10 +365,11 @@ def window(mb, u, z, w, h, frame=FRAME, glass=GLASS, arch=False, head=None, head
         mb.box((u + s * (w / 2 + fw / 2), -fd / 2, z + h / 2), (fw, fd, h), frame, skip=("+y",))
     if not (cut and as_door):
         mb.box((u, -0.13, z - 0.07), (w + 2 * fw + 0.2, 0.26, 0.14), sill_mat or frame, skip=("+y",))
+    back = () if cut or glass == CLEAR else ("+y",)      # (in a real opening the bars are seen from the room as well)
     if mullion:
         mh = h + (r if arch else 0.0)
-        mb.box((u, -0.05, z + mh / 2), (0.07, 0.05, mh), frame, skip=("+y",))
-        mb.box((u, -0.05, z + h * 0.68), (w, 0.05, 0.07), frame, skip=("+y",))
+        mb.box((u, -0.05, z + mh / 2), (0.07, 0.05, mh), frame, skip=back)
+        mb.box((u, -0.05, z + h * 0.68), (w, 0.05, 0.07), frame, skip=back)
     if head in ("lintel", "pediment"):
         mb.box((u, -0.15, top_ext + 0.09), (w + 2 * fw + 0.4, 0.3, 0.18), hm, skip=("+y",))
         if head == "pediment":
@@ -380,7 +381,7 @@ def window(mb, u, z, w, h, frame=FRAME, glass=GLASS, arch=False, head=None, head
             segmental_arc(mb, w / 2 + fw + 0.12, top_ext - 0.05, 0.32, 0.2, -0.22, 0.0, hm, seg=6)
     if keystone:
         kz = top_ext if not arch else top + r + fw
-        mb.box((u, -0.1, kz - 0.05), (0.32, 0.2, 0.46), keystone, skip=("+y",))
+        mb.box((u, -0.1, kz - 0.05), (0.32, 0.2, 0.46), keystone, skip=back)       # (its foot hangs in the arch)
     if shutter_mat:
         for s in (-1, 1):
             mb.box((u + s * (w / 2 + fw + w * 0.27), -0.05, z + h / 2), (w * 0.5, 0.06, h), shutter_mat,
@@ -643,6 +644,10 @@ def pavilion_roof(mb, x0, y0, x1, y1, z0, ov, h1, in1, h2, mat, kink_mat=None, c
             j = (i + 1) % 4
             quad = [(B[i][0], B[i][1], z0), (B[j][0], B[j][1], z0), (T[j][0], T[j][1], z1), (T[i][0], T[i][1], z1)]
             _face_holes(mb, quad, mat, want, axis, holes.get(key, ()))
+            # the eaves' underside, as far as it juts out over the cornice (from the windows below one saw through it)
+            I = [(b[0] + 0.12, b[1] + 0.12), (b[2] - 0.12, b[1] + 0.12), (b[2] - 0.12, b[3] - 0.12), (b[0] + 0.12, b[3] - 0.12)]
+            _face_holes(mb, [(*I[i], z0), (*I[j], z0), (*B[j], z0), (*B[i], z0)], mat, (0, 0, -1), axis,
+                        [(h[0], h[1], -1e3, 1e3) for h in holes.get(key, ()) if h[2] <= z0], axis2=1 - axis)
         if flat_mat:
             for (a, b_, c, d) in _cells(t[0], t[1], t[2], t[3], holes.get("cap", ())):
                 mb.poly([(a, b_, z1), (c, b_, z1), (c, d, z1), (a, d, z1)], flat_mat)
@@ -1040,8 +1045,9 @@ def _plank_seams(mb, r, mat, pitch=0.22):
 
 
 def _cells(x0, y0, x1, y1, holes):
-    xs = sorted({x0, x1, *[v for h in holes for v in (h[0], h[2])]})
-    ys = sorted({y0, y1, *[v for h in holes for v in (h[1], h[3])]})
+    # (a hole may reach past the rectangle: its edges out there made cells outside, ceilings over the hip roof)
+    xs = sorted({x0, x1, *[v for h in holes for v in (h[0], h[2]) if x0 < v < x1]})
+    ys = sorted({y0, y1, *[v for h in holes for v in (h[1], h[3]) if y0 < v < y1]})
     out = []
     for i in range(len(xs) - 1):
         for j in range(len(ys) - 1):
@@ -1436,17 +1442,20 @@ def _portrait(f, x, y, z, side, scale=1.2, kind=None):
     """Gilded painting hung on the wall `side` with its centre line at (x, y), bottom at height z; a simple
     painted canvas fills the catalog frame."""
     f.prop("SM_Int_Painting", x, y, _wall_yaw(side), z=z, scale=scale)
+    if scale > 1.4:                # large enough that its own landscape can be made out
+        return
     k = kind if kind is not None else int(abs(x * 7.0 + y * 3.0 + z)) % len(_CANVAS)
     top, low, spot = _CANVAS[k]
     s = scale
+    d = 0.0055 * s + 0.003        # just before the catalog painting's own canvas (4.7 mm deep, times the scale)
     with f.nc.at((x, y, z), rot=_wall_yaw(side)):
-        f.nc.box((0.0, -0.006, 0.28 * s), (0.5 * s, 0.006, 0.26 * s), top)
-        f.nc.box((0.0, -0.008, 0.1 * s), (0.5 * s, 0.006, 0.1 * s), low)
+        f.nc.box((0.0, -d, 0.28 * s), (0.5 * s, 0.006, 0.26 * s), top)
+        f.nc.box((0.0, -d - 0.002, 0.1 * s), (0.5 * s, 0.006, 0.1 * s), low)
         if k == 2:
-            f.nc.box((0.0, -0.01, 0.25 * s), (0.1 * s, 0.006, 0.18 * s), spot)
-            f.nc.box((0.0, -0.01, 0.28 * s), (0.2 * s, 0.006, 0.035 * s), spot)
+            f.nc.box((0.0, -d - 0.004, 0.25 * s), (0.1 * s, 0.006, 0.18 * s), spot)
+            f.nc.box((0.0, -d - 0.004, 0.28 * s), (0.2 * s, 0.006, 0.035 * s), spot)
         else:
-            f.nc.box((0.08 * s, -0.01, 0.27 * s), (0.08 * s, 0.006, 0.07 * s), spot)
+            f.nc.box((0.08 * s, -d - 0.004, 0.27 * s), (0.08 * s, 0.006, 0.07 * s), spot)
 
 
 def _long_table(mb, nc, x, y, length, width, cloth="M_IntFabricWhite", runner=None, mat=K.WOOD_DARK, h=0.76):
@@ -1917,7 +1926,8 @@ def _boys_courtyard(mb, nc, aset):
         mb.box((sx * 20.8, -25.0, 0.6), (1.0, 1.0, 1.2), MARBLE)
         mb.box((sx * 20.8, -25.0, 1.25), (1.2, 1.2, 0.1), TRIM)
         urn(mb, sx * 20.8, -25.0, 1.3, 1.1, MARBLE)
-        aset.prop("SM_FlowerBush_Blue", (sx * 20.8, -25.0, 2.35), 0.0, 0.6)
+        disc(mb, sx * 20.8, -25.0, 2.50, 0.42, SOIL, seg=14)
+        aset.prop("SM_FlowerBush_Blue", (sx * 20.8, -25.0, 2.48), 0.0, 0.6)
 
     # ---- props: lamps, benches, flags, trees, flowers
     lamps = [(sx * 6.4, y) for sx in (-1, 1) for y in (-80.0, -70.0, -36.0)]
@@ -1926,7 +1936,9 @@ def _boys_courtyard(mb, nc, aset):
     lamps += [(sx * 47.0, fy - 3.6) for sx in (-1, 1)]
     lamps += [(sx * 33.0, -10.0 - 2.6) for sx in (-1, 1)]
     for (x, y) in lamps:
-        aset.prop("SM_LampPost", (x, y, 0.05), 0.0)
+        # (four of them stand on the lawn, 5 to 10 cm lower than the paving)
+        lawn = (x > 11.0 and abs(y - fy) > 10.0 and y < -30.0) or (x, y) in ((6.4, -36.0), (-47.0, fy - 3.6))
+        aset.prop("SM_LampPost", (x, y, -0.05 if lawn else 0.05), 0.0)
     for ang in (30, 60, 120, 150, 210, 240, 300, 330):
         a = math.radians(ang)
         bx, by = fx + math.cos(a) * 13.9, fy + math.sin(a) * 13.9
@@ -2435,7 +2447,17 @@ def _boys_attic(aset, mb, R):
             _attic_side(mb, (xo, 30.6), (xo, -2.6), (1, 0), 16.6, B_K3P, B_C3P, 1.0, k("pfront"), side, (True, True))
         _attic_upright(mb, (sx * 29.4, -2.6), (sx * 29.4, 30.6), (sx, 0), 16.6, B_C3P, k("pcorr"),
                        [(12.1, 15.7, 16.5, 17.4)])
-        _attic_upright(mb, (sx * 12.6, -1.6), (sx * 12.6, 29.6), (-sx, 0), 17.4, B_C3C, R["hall3"]["wall"])
+        # (the pavilion roof leans in over the top 0.3 m of the end walls: they follow it, 7 cm under its sheet)
+        _attic_upright(mb, (sx * 12.6, -1.6), (sx * 12.6, 29.6), (-sx, 0), 17.4, B_C3C - 0.35, R["hall3"]["wall"])
+        _face(mb, [(sx * 12.6, -1.6, B_C3C - 0.35), (sx * 12.6, 29.6, B_C3C - 0.35), (sx * 12.45, 29.6, B_C3C),
+                   (sx * 12.45, -1.6, B_C3C)], R["hall3"]["wall"], (-sx, 0, -0.4))
+        # the wells of the flights up into the centre and the pavilion attic: their sides, and the upper side of the
+        # ceiling below them (beside the steps one saw into the space between ceiling and floor and through both)
+        for (xa, xb, zf, w_) in ((9.0, 12.6, B_Z3C, R["hall3"]["wall"]), (29.4, 31.88, B_Z3P, k("pcorr"))):
+            for (y, n_) in ((13.28, 1), (14.52, -1)):
+                _attic_upright(mb, (sx * xa, y), (sx * xb, y), (0, n_), B_C2, zf - 0.3, w_)
+            xw = sorted((sx * (xa - 0.1), sx * (xb + 0.1)))
+            mb.poly([(xw[0], 13.2, B_C2), (xw[1], 13.2, B_C2), (xw[1], 14.6, B_C2), (xw[0], 14.6, B_C2)], K.CEIL)
         # flights: second floor corridor -> wing attic, wing attic -> pavilion attic / centre attic
         _flight(mb, sx * 19.0, 15.0, B_Z2, B_Z3W, 0.0 if sx > 0 else 180.0, 1.1, run=0.28, carpet="M_IntCarpetRed",
                 cw=0.7, base=B_Z2, nose=K.TRIM_GOLD)
@@ -2471,6 +2493,10 @@ def _boys_attic(aset, mb, R):
         p = [(math.cos(a) * 1.3, 14.0 + math.sin(a) * 1.3) for a in (a0_, a1_)]
         _face(mb, [(p[0][0], p[0][1], B_C3C), (p[1][0], p[1][1], B_C3C), (p[1][0], p[1][1], B_CUP - 0.1),
                    (p[0][0], p[0][1], B_CUP - 0.1)], WALL_IVORY, (-(p[0][0] + p[1][0]), 28.0 - p[0][1] - p[1][1], 0))
+        # the ceiling between the round shaft and its square cut (one looked up behind the shaft's wall)
+        q = [(u * 1.35 / max(abs(u), abs(v)), 14.0 + v * 1.35 / max(abs(u), abs(v)))
+             for (u, v) in ((math.cos(a), math.sin(a)) for a in (a0_, a1_))]
+        _face(mb, [(*p[0], B_C3C), (*p[1], B_C3C), (*q[1], B_C3C), (*q[0], B_C3C)], K.CEIL, (0, 0, -1))
 
 
 def _boys_stairs(aset, mb, nc):
@@ -2549,7 +2575,7 @@ def _curtains(nc, r, mat, rod=K.TRIM_GOLD, open_frac=0.3):
             w = o["w"]
             cw = (w + 0.4) * open_frac
             with nc.at((p0[0], p0[1], 0.0), rot=yaw):
-                nc.box((u, 0.12, z1 + 0.04), (w + 0.6, 0.03, 0.03), rod, skip=("-z", "+z"))
+                nc.box((u, 0.12, z1 + 0.04), (w + 0.6, 0.03, 0.03), rod, skip=("+z",))
                 for s_ in (-1, 1):
                     cx = u + s_ * (w / 2 + 0.2 - cw / 2)
                     for k, dy in ((0, -0.02), (1, 0.02)):
@@ -2693,13 +2719,14 @@ def _console(f, x, y, side, mirror=True, flowers=("M_FlowerWhite", "M_IntFabricB
 
 
 def _chess_table(f, x, y, yaw=0.0, chair="SM_Int_DiningChair"):
-    """Small round table with a chess set (on a cloth) and two chairs facing each other along local x."""
+    """Small round table with a chess set (on a cloth) and two chairs facing each other along local x (a chair's
+    back is at its own +y)."""
     f.prop("SM_Int_RoundTableB", x, y, yaw)
     zt = _doily(f, x, y, 0.75, 0.36, mat="M_IntFabricNavy")
     f.prop("SM_Int_Chess", x, y, yaw + 12.0, z=zt)
     a = math.radians(yaw)
     for k in (-1, 1):
-        f.prop(chair, x + math.cos(a) * k * 0.72, y + math.sin(a) * k * 0.72, yaw + (90.0 if k > 0 else -90.0))
+        f.prop(chair, x + math.cos(a) * k * 0.72, y + math.sin(a) * k * 0.72, yaw + (-90.0 if k > 0 else 90.0))
 
 
 def _plant(f, x, y, big=True):
@@ -2723,6 +2750,27 @@ def _wall_shelf(f, x, y, side, w=1.0, z=1.45, seed=0, kind="books"):
                         ("M_IntFabricNavy", "M_IntFabricBlue", K.TRIM_GOLD, "M_IntFabricRed", "M_IntFabricWhite")[k])
     tx, ty = _off(x + math.cos(a) * (w / 2 - 0.16), y + math.sin(a) * (w / 2 - 0.16), side, 0.12)
     DT.trophy(f.nc, tx, ty, z, 0.9)
+
+
+def _tile_runs(f, axis, at, lo, hi, h=1.45):
+    """[(a, b, top)] of the tiles on the outer wall at local x (axis "x") or y = at, from lo to hi: h high, under
+    a window only up to its sill (they ran across the glass)."""
+    c, s = math.cos(math.radians(-f.rot)), math.sin(math.radians(-f.rot))
+    cuts = []
+    for o in _P["open"]:
+        z0 = o["z0"] - f.z
+        if not 0.3 < z0 < h:
+            continue
+        ox, oy = o["x"] - f.cx, o["y"] - f.cy
+        p = (c * ox - s * oy, s * ox + c * oy)
+        (d, u) = p if axis == "x" else p[::-1]
+        if abs(d - at) < 0.5 and (o["axis"] == "y") == (axis == "x"):
+            cuts.append((max(lo, u - o["w"] / 2 - 0.12), min(hi, u + o["w"] / 2 + 0.12), z0 - 0.06))
+    out, v = [], lo
+    for (a, b, t) in sorted(q for q in cuts if q[1] > q[0]):
+        out += [(v, a, h), (a, b, t)]
+        v = b
+    return [q for q in out + [(v, hi, h)] if q[1] - q[0] > 0.02]
 
 
 def _ensuite(f, mb, nc, xa, xb, ya, yb, door_wall, door_c, zc, room_wall, tile="M_IntTileBlue", wall_in=K.TILE):
@@ -2749,10 +2797,12 @@ def _ensuite(f, mb, nc, xa, xb, ya, yb, door_wall, door_c, zc, room_wall, tile="
     fy0, fy1 = sorted((ya + dy * T, yb - dy * tw))
     mb.box_mm((fx0, fy0, 0.0), (fx1, fy1, 0.012), tile, skip=("-z",))
     # (no faces against the walls: they lay on the walls' skirting backs)
-    mb.box_mm((min(xa, xa + dx * tw), iy0, 0.0), (max(xa, xa + dx * tw), iy1, 1.45), wall_in,
-              skip=("-z", "-x" if dx > 0 else "+x"))
-    mb.box_mm((ix0, min(yb, yb - dy * tw), 0.0), (ix1, max(yb, yb - dy * tw), 1.45), wall_in,
-              skip=("-z", "+y" if dy > 0 else "-y"))
+    for (a, b, h) in _tile_runs(f, "x", xa, iy0, iy1):
+        mb.box_mm((min(xa, xa + dx * tw), a, 0.0), (max(xa, xa + dx * tw), b, h), wall_in,
+                  skip=("-z", "-x" if dx > 0 else "+x"))
+    for (a, b, h) in _tile_runs(f, "y", yb, ix0, ix1):
+        mb.box_mm((a, min(yb, yb - dy * tw), 0.0), (b, max(yb, yb - dy * tw), h), wall_in,
+                  skip=("-z", "+y" if dy > 0 else "-y"))
     tl = min(1.7, abs(yb - ya) - 0.35)
     tx, ty = xa + dx * 0.54, yb - dy * (tl / 2 + 0.08)       # (the rim clear of the window sill over it)
     K.bath_tub(mb, tx, ty, 90.0, l=tl, w=0.78, water="M_IntWater")
@@ -2848,8 +2898,8 @@ def _bedroom(aset, mb, nc, r, door_side, door_v, bed_side, rng, curtain="M_IntFa
             tx_, ty_ = -b * max(hw - 3.6, 0.6), by + 0.9
             _rug(mb, tx_ - 1.3, ty_ - 1.2, tx_ + 1.3, ty_ + 1.2, 0.0, "M_ObIntRugIvory", K.TRIM_GOLD)
             f.prop("SM_Int_RoundTableB", tx_, ty_, 0.0)
-            f.prop("SM_Int_DiningChair", tx_ - 0.75, ty_, -90.0)
-            f.prop("SM_Int_DiningChair", tx_ + 0.75, ty_, 90.0)
+            f.prop("SM_Int_DiningChair", tx_ - 0.75, ty_, 90.0)
+            f.prop("SM_Int_DiningChair", tx_ + 0.75, ty_, -90.0)
             mb.cylinder((tx_, ty_, 0.75), 0.36, 0.006, "M_IntFabricWhite", seg=16)     # cloth (things rest on it)
             f.prop("SM_Int_Chess", tx_, ty_, 15.0, z=0.756)
             clear.append((tx_ - 1.4, ty_ - 1.3, tx_ + 1.4, ty_ + 1.3))
@@ -3049,8 +3099,8 @@ def _boys_foyer(aset, mb, nc, r):
         f.light(0.0, 3.5, 5.0, 6000.0, 16.0)
         f.light(0.0, 12.0, 6.5, 3000.0, 10.0)
     emblem(mb, 0.0, 15.79, 9.55, 1.15)
-    aset.text("OBELISK BLUE", (0.0, 15.7, 8.05), 0.0, size=0.55, color=GOLD_RGB)
-    aset.text("Noblesse oblige - duel with honour", (0.0, 15.7, 7.75), 0.0, size=0.16, color=NAVY_TXT)
+    aset.text("OBELISK BLUE", (0.0, 15.78, 8.05), 0.0, size=0.55, color=GOLD_RGB)
+    aset.text("Noblesse oblige - duel with honour", (0.0, 15.78, 7.75), 0.0, size=0.16, color=NAVY_TXT)
     aset.npc((-4.0, 2.5, r["z"]), 30.0, dorm="obelisk", wander=4.0)
     aset.npc((5.0, 5.0, r["z"]), -120.0, dorm="obelisk", wander=4.0)
     _dress(aset, mb, nc, r, 2)
@@ -3523,7 +3573,7 @@ def _boys_duel(aset, mb, nc, r):
         DT.duel_disk(nc, -36.9, 1.5, 0.0, 200.0)
         f.prop("SM_Int_Bench", -32.4, 11.7, 0.0)
         f.prop("SM_Int_Armchair", -38.9, 9.8, 230.0)
-        f.prop("SM_Int_Armchair", -30.5, 11.15, 160.0)      # (clear of the arrival spot and the door's swing)
+        f.prop("SM_Int_Armchair", -39.5, -1.9, 135.0)       # (clear of the arrival spot, its camera, the door's swing)
         f.prop("SM_Int_PottedPlantB", -40.1, 11.5, 0.0)
         f.prop("SM_Int_PottedPlantB", -29.9, -2.1, 0.0)
         _chandelier(f, -35.0, 2.6, zc, 1.0)
@@ -3884,8 +3934,8 @@ def _boys_attic_furnish(aset, mb, nc, R):
                     _sheeted(nc, x, y, w, d, h, rng.uniform(-15, 15))
                 for k in range(7):
                     f.prop("SM_Int_Box", 39.9 - (k % 2) * 0.55, -1.6 + k * 0.62, rng.uniform(-15, 15))
-                for k in range(4):
-                    f.prop("SM_Int_Suitcase", 30.0 + k * 0.0, 7.8 + k * 0.7, 90.0)
+                for k in range(2):          # (each is a pair of cases, 1.61 m long)
+                    f.prop("SM_Int_Suitcase", 30.0, 8.0 + k * 1.66, 90.0)
                 for k in range(3):          # rolled carpets stood in the corner (clear of the door's swing)
                     nc.cylinder((40.3, 11.6 - k * 0.35, 0.0), 0.15, 1.9, ("M_IntFabricRed", "M_IntFabricBlue",
                                                                        "M_IntFabricBeige")[k], seg=10)
@@ -3938,7 +3988,7 @@ def _boys_attic_furnish(aset, mb, nc, R):
             nc.box((0, -0.02, 0.0), (1.8, 0.04, 0.7), K.WOOD_DARK)
             for k in range(12):
                 nc.cylinder((-0.75 + (k % 6) * 0.3, -0.07, -0.15 + (k // 6) * 0.3), 0.06, 0.05, K.TRIM_GOLD, seg=8)
-        aset.text("ROOM BELLS", f.P(-2.4, 17.82, 1.95), 180.0, size=0.06, color=(0.95, 0.85, 0.5))
+        aset.text("ROOM BELLS", f.P(-2.4, 17.84, 1.775), 0.0, size=0.06, color=(0.95, 0.85, 0.5))
         _plant(f, 12.0, 10.6)
         _plant(f, -12.0, 17.3)
     _gallery(f, r, ("s", "n"), z=1.4, scale=1.4, skip=[("n", -3.4, -1.4), ("n", 4.0, 6.0), ("n", -6.0, -4.0),
@@ -4015,8 +4065,8 @@ def _boys_attic_furnish(aset, mb, nc, R):
                      "M_IntFabricBlue" if x > 0 else "M_IntFabricWhite", 12, center=(x, y, 1.03), cap_top=True)
         DT.floor_clutter(nc, f.a, -12.6, 18.1, 12.6, 29.6, 0.0, "dorm", n=6, seed=9,
                          clear=[(-12.6, 18.1, 12.6, 19.0), (-12.6, 20.0, -11.8, 24.4), (-6.0, 28.8, -9.0, 29.6)])
-        for k in range(4):
-            f.prop("SM_Int_Suitcase", 9.0, 21.0 + k * 0.7, 90.0)
+        for k in range(2):
+            f.prop("SM_Int_Suitcase", 9.0, 21.2 + k * 1.66, 90.0)
         _sheeted(nc, 6.0, 26.6, 1.8, 0.9, 1.0, 10.0)
         _sheeted(nc, -8.0, 22.6, 1.4, 1.4, 0.8, -5.0)
         for x in (-6.0, 0.0, 6.0):
@@ -4291,6 +4341,9 @@ def _turret(mb, cx, cy, r, angles, top=15.2, roof_h=8.6, hollow=False):
     mb.lathe([(r + 0.75, top - 0.05), (r + 0.5, top + 0.4), (r * 0.62, top + roof_h * 0.45),
               (r * 0.2, top + roof_h * 0.88), (0.08, top + roof_h)], GROOF, 28, cap_bottom=not hollow,
              center=(cx, cy, 0.0))
+    if hollow:          # the eaves' underside alone, over the open turret
+        mb.lathe([(r + 0.4, top - 0.05), (r + 0.75, top - 0.05)], GROOF, 28, cap_top=False, cap_bottom=False,
+                 center=(cx, cy, 0.0), smooth=False)
     finial(mb, cx, cy, top + roof_h - 0.15, 1.3)
     for a_deg in angles:
         a = math.radians(a_deg)
@@ -4323,7 +4376,8 @@ def _bay_canted(mb, xc, yw, depth=1.4, wb=4.6, wf=2.8, z0=-1.0, z1=9.4):
     mb.prism(e, z1 - 0.35, z1, GTRIM, cap_top=False)
     F0, F1 = (e[0][0], e[0][1], z1), (e[1][0], e[1][1], z1)
     B1, B0 = (e[2][0], e[2][1], z1), (e[3][0], e[3][1], z1)
-    T0, T1 = (xc - wf / 2 - 0.2, yw, z1 + 1.2), (xc + wf / 2 + 0.2, yw, z1 + 1.2)
+    # (under the sill of the window over it: 1.2 m high it stood before the glass)
+    T0, T1 = (xc - wf / 2 - 0.2, yw, z1 + 0.45), (xc + wf / 2 + 0.2, yw, z1 + 0.45)
     mb.quad(F0, F1, T1, T0, GROOF)
     mb.poly([F1, B1, T1], GROOF)
     mb.poly([B0, F0, T0], GROOF)
@@ -4359,6 +4413,12 @@ def _girls_building(mb, nc, aset):
     _hip_roof_walk(mb, 0.0, (y0 + y1) / 2, G_TOP, x1 - x0, y1 - y0, rh, GROOF, 0.8, 0.3, {"s": dh, "n": dh})
     mb.box_mm((-11.0, 14.93, G_TOP + rh - 0.02), (11.0, 15.07, G_TOP + rh + 0.18), GOLD)
     gh = 6.0
+    # over the pavilion the hip roof runs on to the valleys, where it meets the gable roof (it ended open at x = +-7)
+    yv = y0 + (ptop - G_TOP) / (rh / ((y1 - y0) / 2))
+    ym = (y0 + y1) / 2
+    for sx in (-1, 1):
+        for (yy, n_) in ((yv, -1), (2 * ym - yv, 1)):
+            _face(mb, [(sx * px1, yy, ptop), (sx * px1, ym, G_TOP + rh), (0.0, ym, G_TOP + rh)], GROOF, (0, n_, 1))
     _gable_roof_walk(mb, 0.0, py0, py1, px1 - px0, ptop, gh, GROOF, 0.38, 0.3)   # (eaves inside the wing attics' walls)
     for (yw, rot) in ((py0, 0.0), (py1, 180.0)):
         with mb.at((0.0, yw, 0.0), rot=rot):
@@ -4441,7 +4501,7 @@ def _girls_building(mb, nc, aset):
     lathe_arc(mb, [(br + 0.1, 5.55), (br, 5.55)], GTRIM, *hp, 12, center=(bx, by, 0.0))
     lathe_arc(mb, [(br, 9.05), (br + 0.4, 9.05)], GTRIM, *hp, 12, center=(bx, by, 0.0))
     lathe_arc(mb, [(br + 0.4, 9.05), (br + 0.4, 9.4)], GTRIM, *hp, 12, center=(bx, by, 0.0))
-    lathe_arc(mb, [(br + 0.5, 9.4), (br * 0.6, 10.4), (0.05, 11.0)], GROOF, *hp, 12, center=(bx, by, 0.0))
+    lathe_arc(mb, [(br + 0.5, 9.4), (br * 0.6, 9.7), (0.05, 9.85)], GROOF, *hp, 12, center=(bx, by, 0.0))
     for a_deg in (-55.0, 0.0, 55.0):
         a = math.radians(a_deg)
         with mb.at((bx + math.cos(a) * br, by + math.sin(a) * br, 0.0), rot=a_deg + 90):
@@ -4465,7 +4525,11 @@ def _girls_building(mb, nc, aset):
 
     # ------------------------------------------------------------ front terrace + steps
     tx0, ty0, tx1, ty1 = -16.4, -10.0, 16.4, y0
-    mb.box_mm((tx0, ty0, -4.0), (tx1, ty1, FL), WALL, skip=("-z", "+y"), mats={"+z": FLOOR})
+    mb.box_mm((tx0, ty0, -4.0), (tx1, ty1, FL), WALL, skip=("-z", "+y", "+z"))
+    # (its paving stops at the pavilion and the bays: run under them it lay in the plane of their floors)
+    _face_holes(mb, [(tx0, ty0, FL), (tx1, ty0, FL), (tx1, ty1, FL), (tx0, ty1, FL)], FLOOR, (0, 0, 1), 0,
+                [(px0, px1, py0, ty1)] if _P is not None else (), axis2=1,
+                cuts=[[a for (a, b) in _bay_facets(xc)] + [(xc + 2.3, y0)] for xc in (-12.8, 12.8)] if _P is not None else ())
     sw = 4.35                                              # half width of the front steps
     for (a, b) in (((tx0 - 0.12, ty0 - 0.12), (-sw, ty0)), ((sw, ty0 - 0.12), (tx1 + 0.12, ty0)),
                    ((tx0 - 0.12, ty0), (tx0, ty1)), ((tx1, ty0), (tx1 + 0.12, ty1))):  # pink coping strips
@@ -4492,6 +4556,14 @@ def _girls_building(mb, nc, aset):
     aset.light((0.0, py1 + 1.0, 4.4), WARM, 3000, 8, night_only=True)
 
     _girls_conservatory(mb, aset)
+
+
+def _soil_bed(mb, x, y, z, r, h=0.34):
+    """Raised bed on the glasshouse floor (the plants grew out of the bare marble)."""
+    mb.box_mm((x - r, y - r, z), (x + r, y + r, z + h), MARBLE, skip=("-z", "+z"))
+    mb.poly([(x + sx * r, y + sy * r, z + h) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], MARBLE)
+    q = r - 0.1
+    mb.box_mm((x - q, y - q, z + h), (x + q, y + q, z + h + 0.02), SOIL, skip=("-z",))
 
 
 def _girls_conservatory(mb, aset):
@@ -4544,10 +4616,12 @@ def _girls_conservatory(mb, aset):
     for (x, y) in ((-31.6, 12.0), (-31.6, 18.0), (-24.0, 19.9)):
         aset.prop("SM_Planter", (x, y, zf), 0.0)
     for i, (x, y) in enumerate(((-31.0, 10.2), (-23.6, 10.4), (-31.6, 15.0), (-27.0, 20.2))):
+        _soil_bed(mb, x, y, zf, 0.6)
         aset.prop(("SM_FlowerBush_Red", "SM_FlowerBush_White", "SM_Fern_A", "SM_FlowerBush_Yellow")[i],
-                  (x, y, zf), 0.0)
+                  (x, y, zf + 0.33), 0.0)
     aset.prop("SM_Bench", (-27.5, 17.4, zf), 180.0)
-    aset.prop("SM_BroadTree_C", (-27.5, 14.2, zf), 0.0, 0.7)
+    _soil_bed(mb, -27.5, 14.2, zf, 0.8, 0.14)      # (low: the crown still hides the garden from the entrance)
+    aset.prop("SM_BroadTree_C", (-27.5, 14.2, zf + 0.15), 0.0, 0.7)
     aset.light((-27.5, 15.0, 3.6), WARM, 3500, 10, night_only=True)
     aset.npc((-24.4, 11.8, zf), 120.0, dorm="obelisk", wander=2.0)
 
@@ -4662,10 +4736,10 @@ def _girls_garden(mb, nc, aset):
     lamps = [(sx * 3.7, y) for sx in (-1, 1) for y in (-17.0, -31.0)]
     lamps += [(x, gy - 2.7) for x in (-28.0, -18.0, 18.0, 30.0)]
     for (x, y) in lamps:
-        aset.prop("SM_LampPost", (x, y, 0.05), 0.0)
+        aset.prop("SM_LampPost", (x, y, -0.05 if x in (-18.0, 30.0) else 0.05), 0.0)       # (those two on the lawn)
     for sx in (-1, 1):
         aset.prop("SM_Bench", (sx * 5.6, gy - 7.6, 0.05), 0.0)
-        bx, by = sx * 7.0, gy + 4.4
+        bx, by = sx * 7.6, gy - 3.6         # (north of the gazebo they stood in the flower beds)
         aset.prop("SM_Bench", (bx, by, 0.05), face_yaw(bx, by, gx, gy))
     for ang in (-60, 0, 60):
         a = math.radians(ang - 90)
@@ -4748,17 +4822,19 @@ def _girls_jetty(mb, nc, aset):
             mb.sign_board((0.0, 0.0, 2.25), 1.9, 0.6, PIER, GTRIM, thick=0.08, posts=False)
     # mooring ropes (no collision)
     boats = [(2.9, moor[0] - 1.2), (-2.9, moor[1] - 1.2), (2.9, moor[1] - 1.2)] if len(moor) > 1 else []
+    first = len(nc.faces)
     with nc.at(O, rot=Y):
         for (bx, by) in boats:
             sx = 1 if bx > 0 else -1
             my = by + 1.2
             nc.beam((sx * 1.45, my, dz + 0.55), (sx * 2.3, my + 0.4, LAKE_Z + 0.45), 0.04, 0.04, "M_Fabric")
+    nc.soft.update(range(first, len(nc.faces)))
     aset.light(xf(O, Y, (lx - 0.75, ly, dz + 2.4)), WARM, 4000, 14, night_only=True)
     aset.light(xf(O, Y, (0.0, 4.0, lz + 2.6)), WARM, 2000, 8, night_only=True)
     tz = lz + 2.25
-    aset.text("GIRLS' DORM PIER", xf(O, Y, (-1.85, 8.75 + 0.04 + 0.025, tz + 0.12)), Y + 180.0, size=0.16,
+    aset.text("GIRLS' DORM PIER", xf(O, Y, (-1.85, 8.75 + 0.04 + 0.045, tz + 0.12)), Y + 180.0, size=0.16,
               color=(0.95, 0.66, 0.74))
-    aset.text("NO BOYS ALLOWED", xf(O, Y, (-1.85, 8.75 + 0.04 + 0.025, tz - 0.14)), Y + 180.0, size=0.16,
+    aset.text("NO BOYS ALLOWED", xf(O, Y, (-1.85, 8.75 + 0.04 + 0.045, tz - 0.14)), Y + 180.0, size=0.16,
               color=(0.95, 0.66, 0.74))
     for (bx, by) in boats:
         aset.prop("SM_Rowboat", xf(O, Y, (bx, by, LAKE_Z)), Y + 90.0)
@@ -4778,7 +4854,9 @@ G_C1 = 9.15
 G_Z2 = 9.5
 G_C2 = 12.85
 G_Z3, G_C3 = 13.15, 16.0         # attic storey under the hip roof (wings) and the pavilion's gable roof
-G_ZT, G_CT2 = 12.85, 12.55       # turret top rooms (floor) / second-floor turret ceiling under them
+# turret top rooms (floor) / second-floor turret ceiling under them: a thin floor, as the heads of those who come down
+# the lookout spirals pass its edge at 12.73 (with 0.3 m one could climb up but not down again)
+G_ZT, G_CT2 = 12.85, 12.76
 # Attic stair (second floor hall -> attic landing, climbing +y beside the hall's west wall) and its stairwell.
 # Centred 1.3 m off the wall: against the wall (x = -6.0) its top treads ran under the eaves of the pavilion's
 # gable roof, 1.72 m over the attic floor - too low for the 1.84 m character capsule.  The opening starts where
@@ -4828,6 +4906,7 @@ def _girls_base_gaps():
     g = []
     for side in ("s", "n"):
         g += [(side, -22.3, -22.0 + rr), (side, -7.0, 7.0), (side, 22.0 - rr, 22.3)]
+    g += [("s", sx * 12.8 - 1.8, sx * 12.8 + 1.8) for sx in (-1, 1)]     # (the way into the canted bays)
     for side in ("w", "e"):
         g += [(side, 3.7, 4.0 + rr), (side, 26.0 - rr, 26.3)]
     g.append(("w", 14.05, 15.95))
@@ -5264,7 +5343,8 @@ def _girls_rooms():
                       skirting=None, slab=False)
     # attic storey: artist's studio + landing under the pavilion's gable roof (rose windows), four rooms under the
     # hip roof of the wings (dormers)
-    att = dict(cornice=None, dado=(K.WOOD, K.TRIM_WOOD), dado_h=0.75, skirting=K.TRIM_WOOD, seams=K.WOOD_DARK)
+    # (dado_h: at 0.75 m its cap came out through the foot of the hip roof)
+    att = dict(cornice=None, dado=(K.WOOD, K.TRIM_WOOD), dado_h=0.62, skirting=K.TRIM_WOOD, seams=K.WOOD_DARK)
     # (gaps: the studio door in the partition is cut later, in _girls_attic - without them the dado and skirting
     # ran across it on both faces and shut it)
     R["att_studio"] = _room("att_studio", 3, (-6.6, 1.4, 6.6, 13.4), G_Z3, 17.35, WALL_LILAC, K.WOODFLOOR, ceil=None,
@@ -5479,7 +5559,10 @@ def _girls_attic(aset, mb, R):
             _attic_side(mb, (xo, 4.4), (xo, 25.6), (-1, 0), 13.6, 13.61, G_C3, inset, fr, (), (True, True))
         else:
             _attic_side(mb, (xo, 25.6), (xo, 4.4), (1, 0), 13.6, 13.61, G_C3, inset, fr, (), (True, True))
-        _attic_upright(mb, (sx * 7.4, 4.4), (sx * 7.4, 25.6), (sx, 0), 14.4, G_C3, fr, [(13.0, 17.0, 14.3, 15.4)])
+        # (its ends follow the sloping ceilings: square, they stood out through the roof beside the pavilion)
+        yl = 4.4 + inset * (14.4 - 13.61) / (G_C3 - 13.61)
+        _face_holes(mb, [(sx * 7.4, yl, 14.4), (sx * 7.4, 30.0 - yl, 14.4), (sx * 7.4, 25.6 - inset, G_C3),
+                         (sx * 7.4, 4.4 + inset, G_C3)], fr, (sx, 0, 0), 1, [(13.0, 17.0, 14.3, 15.4)])
         a, b = (sx * 7.4, 15.0), (sx * 21.6, 15.0)
         if sx < 0:
             a, b = b, a
@@ -5548,8 +5631,8 @@ def _girls_attic_furnish(aset, mb, nc, R):
         _rug(mb, -2.0, 14.2, 2.0, 24.0, 0.0, "M_IntCarpetBlue", K.TRIM_GOLD)
         for (x, y, w, d, h) in ((4.6, 21.5, 1.6, 0.9, 1.0), (3.8, 25.2, 1.8, 0.8, 0.8), (-3.6, 25.4, 1.2, 0.8, 1.3)):
             _sheeted(nc, x, y, w, d, h, rng.uniform(-10, 10))
-        for k in range(4):        # trunks along the east wall, north of the wing attic doors (y 14.2 / 15.8)
-            f.prop("SM_Int_Suitcase", 5.9, 22.8 + k * 0.75, 90.0)
+        for k in range(2):        # trunks along the east wall, north of the wing attic doors (y 14.2 / 15.8)
+            f.prop("SM_Int_Suitcase", 5.9, 23.1 + k * 1.66, 90.0)
         for (x, y) in ((-1.6, 24.8), (1.0, 25.2)):
             nc.cylinder((x, y, 0.0), 0.12, 0.03, K.WOOD_DARK, seg=10)
             nc.cylinder((x, y, 0.03), 0.02, 1.0, K.WOOD_DARK, seg=6)
@@ -5582,15 +5665,15 @@ def _girls_attic_furnish(aset, mb, nc, R):
                     yw = r["y1"] if front else r["y0"]
                     for x in (10.6, 17.8):
                         f.prop("SM_Int_Drawers", sx * x, yw - (0.37 if front else -0.37), 0.0 if front else 180.0)
-                        f.prop("SM_Int_PottedPlant", sx * x, yw - (0.37 if front else -0.37), 0.0, z=1.88)
+                        f.prop("SM_Int_PottedPlant", sx * x, yw - (0.37 if front else -0.37), 0.0, z=1.76)
                     _portrait(f, sx * 14.4, yw, 1.4, "n" if front else "s", 1.6)
                 else:                                                 # box room: trunks, dust sheets, a dress rail
                     for (x, dy, w, d, h) in ((10.0, -1.6, 1.6, 0.9, 0.9), (13.2, 1.8, 1.2, 1.0, 1.3), (16.6, -1.2, 2.0, 0.9, 0.8),
                                              (18.6, 2.0, 1.0, 0.8, 1.1)):
                         # (mirrored in the back rooms: one stood in the back dormer niche's mouth)
                         _sheeted(nc, sx * x, cy + (dy if front else -dy), w, d, h, rng.uniform(-12, 12))
-                    for k in range(5):
-                        f.prop("SM_Int_Suitcase", sx * (8.0 + 0.0 * k), cy - 2.4 + k * 0.7, 90.0)
+                    for k in range(2):
+                        f.prop("SM_Int_Suitcase", sx * 8.0, cy - 1.8 + k * 1.66, 90.0)
                     for k in range(6):
                         f.prop("SM_Int_Box", sx * (11.0 + k * 0.6), cy + (3.2 if front else -3.2), rng.uniform(-15, 15))
                     mb.box((sx * 14.8, cy, 1.6), (2.0, 0.04, 0.04), K.METAL)
@@ -5639,7 +5722,10 @@ def _girls_attic_furnish(aset, mb, nc, R):
             for (dx, dy, yaw) in ((-qx * 0.0 + qx * 1.4, -qy * 0.19, 180.0 if qy < 0 else 0.0),
                                   (-qx * 0.19, qy * 1.4, 90.0 if qx < 0 else -90.0)):
                 f.prop("SM_Int_Shelves", dx, dy, yaw)
-                DT.shelf_fill(nc, f.a, dx, dy, [0.3, 0.62], yaw, 0.42, 0.3, "books", seed=int(dx * 10))
+                # (its boards at 0.47 and 0.75 m, 0.2 m deep, against the back)
+                a_ = math.radians(yaw)
+                DT.shelf_fill(nc, f.a, dx - math.sin(a_) * 0.066, dy + math.cos(a_) * 0.066, [0.47, 0.75], yaw, 0.42,
+                              0.2, "books", seed=int(dx * 10))
             _portrait(f, qx * 2.3, 0.0, 1.2, "n" if qy > 0 else "s", 1.3)
             _portrait(f, 0.0, qy * 2.3, 1.2, "e" if qx > 0 else "w", 1.3)
             m3 = math.radians((a0 + a1) / 2 + 95.0)
@@ -5869,7 +5955,7 @@ def _girls_tearoom(aset, mb, nc, r):
         _chandelier(f, 11.5, 8.8, zc, 1.0)
         _chandelier(f, 17.6, 8.8, zc, 1.0)
     _curtains(nc, r, "M_IntFabricPink", rod=K.TRIM_GOLD)
-    _gallery(f, r, ("n",), z=1.6, scale=1.6, skip=[("n", 15.0, 17.0)])
+    _gallery(f, r, ("n",), z=1.6, scale=1.6, skip=[("n", 8.2, 10.4), ("n", 15.0, 17.0)])
     _dress(aset, mb, nc, r, 36)
     aset.npc((15.3, 6.2, r["z"]), 0.0, dorm="obelisk", wander=0.6)
     aset.npc((13.4, 9.5, r["z"]), 150.0, dorm="obelisk", wander=0.6)
@@ -5974,7 +6060,7 @@ def _girls_salon(aset, mb, nc, r, rc, rg):
         for sx in (-1, 1):
             _chandelier(f, sx * 3.1, 21.8, zc, 0.9)
     _curtains(nc, rg, "M_IntFabricPink", rod=K.TRIM_GOLD)
-    _gallery(f, rg, ("n",), z=1.2, scale=1.5, skip=[("n", -6.6, -5.0), ("n", 5.0, 6.6)])
+    _gallery(f, rg, ("n",), z=1.2, scale=1.5, skip=[("n", -6.6, -5.0), ("n", -3.4, -1.2), ("n", 1.2, 3.4), ("n", 5.0, 6.6)])
     _dress(aset, mb, nc, rg, 43, clear=[(-6.6, 16.4, -4.8, 23.7), (4.8, 16.4, 6.6, 23.7), G_HOLE])
     K.camera(aset, "gallery", (0.0, 13.9, rg["z"] + 1.7), (0.0, 25.0, rg["z"] + 0.6), 15.0)
 

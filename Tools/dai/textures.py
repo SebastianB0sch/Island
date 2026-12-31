@@ -424,13 +424,44 @@ def _dx_normal(arr, gl):
 
 
 # --------------------------------------------------------------------------- closing and levelling photo tiles
+def line_steps(a, axis):
+    """Mean step (0..1) from every line along `axis` to the one before it; [0]: from the last line to the first, across
+    the wrap edge. Pictures of bytes are added up as whole numbers, a few rows at a time: exact, and most of the shipped
+    tiles have millions of texels."""
+    a = np.asarray(a)
+    if a.dtype != np.uint8:
+        b = np.moveaxis(a.astype(np.float32), axis, 0)
+        return np.abs(b - np.roll(b, 1, axis=0)).reshape(b.shape[0], -1).mean(1)
+    a = np.ascontiguousarray(a).reshape(a.shape[0], a.shape[1], -1)
+    rows, cols, chans = a.shape
+    flat = a.reshape(rows, -1)
+
+    def apart(p, q):
+        return np.maximum(p, q) - np.minimum(p, q)
+    total = np.zeros(a.shape[axis], np.uint64)
+    block = 64
+    if axis == 0:
+        total[0] = apart(flat[0], flat[-1]).sum(dtype=np.uint64)
+        for r in range(1, rows, block):
+            total[r:r + block] = apart(flat[r:r + block], flat[r - 1:min(r + block, rows) - 1]).sum(1, dtype=np.uint32)
+    else:
+        total[0] = apart(a[:, 0], a[:, -1]).sum(dtype=np.uint64)
+        for r in range(0, rows, block):
+            step = apart(flat[r:r + block, chans:], flat[r:r + block, :-chans]).sum(0, dtype=np.uint32)
+            total[1:] += step.reshape(cols - 1, chans).sum(1)
+    return total / (255.0 * a.size / a.shape[axis])
+
+
+def step_ratio(step):
+    """seam_ratio from the line_steps of a tile."""
+    return float(step[0] / max(step[1:].max(), 1e-9))
+
+
 def seam_ratio(a, axis):
     """How much a tile jumps across its wrap edge: the mean step between the last and the first line along
     `axis` over the largest step between any two neighbouring lines inside the tile. <= 1: the edge is no
     more visible than the texture itself."""
-    b = np.moveaxis(np.asarray(a, np.float32), axis, 0)
-    step = np.abs(b - np.roll(b, 1, axis=0)).reshape(b.shape[0], -1).mean(1)
-    return float(step[0] / max(step[1:].max(), 1e-9))
+    return step_ratio(line_steps(a, axis))
 
 
 def _cut(cost):

@@ -294,8 +294,8 @@ def _crater_summit(a, vpx, vpy, base, yaw):
             st.box((0, 0, 0), (0.55, 0.16, 0.16), "M_ShipStripe")
             st.box((0.3, 0, 0), (0.08, 0.2, 0.2), "M_Black")
     ox, oy = rot2(-1.6, 3.49, yaw)
-    a.text("CRATER RIM", (lx + ox, ly + oy, z_top + 1.45), yaw + 180.0, size=0.3, color=(1, 1, 1))
-    a.text(f"{z_top:.0f} m - DO NOT CLIMB THE RAILING", (lx + ox, ly + oy, z_top + 1.1), yaw + 180.0, size=0.12,
+    a.text("CRATER RIM", (lx + ox, ly + oy, z_top + 1.45), yaw, size=0.3, color=(1, 1, 1))
+    a.text(f"{z_top:.0f} m - DO NOT CLIMB THE RAILING", (lx + ox, ly + oy, z_top + 1.1), yaw, size=0.12,
            color=(1.0, 0.85, 0.3))
     ox, oy = rot2(-2.2, -3.4, yaw)
     a.prop("SM_Bench", (lx + ox, ly + oy, z_top), yaw)
@@ -337,6 +337,10 @@ def rockfall(at, sheet):
             while at(along, across) < dry and along > -20.0:
                 along -= 0.25
             sink = (0.38 if asset == "SM_Rock_C" else 0.18) * tall[asset] * scale      # (C stands like a slab)
+            if asset == "SM_Rock_D":            # flat: on the steep bank its lower edge hung in the air
+                rim = 0.6 * scale
+                low = min(at(along + rim * math.cos(TAU * q / 8), across + rim * math.sin(TAU * q / 8)) for q in range(8))
+                sink += max(0.0, at(along, across) - low - 0.1)
             if abs(across) < 8.0 and at(along, across) - sink + tall[asset] * scale > sheet(along) - 1.5:
                 continue
             out.append((asset, along, across, sink, yaw, scale))
@@ -417,7 +421,11 @@ def build_waterfall():
         return pad_h + 0.25 - (drop + 0.8) * max(0.0, (reach + along) / reach) ** 1.8
     for asset, along, across, sink, yaw, scale in rockfall(under, sheet):
         q = pp + d * along + side * across
-        a.prop(asset, (*L(a, q.x, q.y), H(q.x, q.y) - sink), yaw, scale)
+        z = H(q.x, q.y) - sink
+        if asset == "SM_Rock_D":         # it touches down with one corner first: that must reach the bank as well
+            cx, cy = rot2(1.2 * scale, -2.05 * scale, yaw)
+            z = min(z, H(q.x + cx, q.y + cy) - 0.05)
+        a.prop(asset, (*L(a, q.x, q.y), z), yaw, scale)
     # rocks: spring source + lip boulders
     blx, bly = L(a, back.x, back.y)
     rocks = a.mesh("Waterfall_Rocks")
@@ -487,6 +495,8 @@ def build_lake():
                text="Fed by Volcano Falls. Rowing boats are available at the girls' dorm jetty - with permission.")
     a.prop("SM_Signpost", ground(a, -146.0, 712.0), 30.0)
     a.audio("A_Forest", (0, 0, C.LAKE_LEVEL + 5), radius=220.0, volume=0.6)
+    # on the lake walk, looking over the water (at the walk's beginning by the sign one is still outside the lake's zone)
+    a.special("arrival", ground(a, -42.5, 646.3), math.degrees(math.atan2(lcy - 646.3, lcx + 42.5)))
     return a
 
 
@@ -527,7 +537,7 @@ def build_cliffs():
     for bx in (-2.0, 2.0):
         ox, oy = rot2(bx, -3.0, yaw)
         a.prop("SM_Bench", (lx + ox, ly + oy, base + 0.1), yaw)
-    for (px_, py_, asset, pyaw) in ((0.0, 0.2, "SM_TrashBin", 0.0), (4.2, -2.0, "SM_LampPost", 0.0)):
+    for (px_, py_, asset, pyaw) in ((3.3, 0.1, "SM_TrashBin", 0.0), (4.2, -2.0, "SM_LampPost", 0.0)):
         ox, oy = rot2(px_, py_, yaw)
         a.prop(asset, (lx + ox, ly + oy, base + 0.1), yaw + pyaw)
     ox, oy = rot2(-3.2, -6.47, yaw)
@@ -537,7 +547,7 @@ def build_cliffs():
     tx, ty = rot2(0.0, -7.0, yaw)
     a.special("camera", (lx + ox, ly + oy, base + 1.75), target=(lx + tx, ly + ty, base + 0.8), lens=20.0,
               label="sunset_point")
-    ox, oy = rot2(-3.5, 1.5, yaw)
+    ox, oy = rot2(-5.4, 1.5, yaw)          # (beside the way: 1.9 m further in stood right on the story's mark)
     a.interact("sign", (lx + ox, ly + oy, base + 1.4), yaw + 180.0, title="Sunset Point",
                text="The best sunset on the island. On a clear day you can almost see Domino City.")
     a.prop("SM_Signpost", (lx + ox, ly + oy, H(ex + ox, ey + oy)), yaw + 180.0)
@@ -587,7 +597,11 @@ def build_beach():
         for s in (-1, 1):
             cxp = lx + math.cos(math.radians(yaw_sea + 90)) * 1.4 * s
             cyp = ly + math.sin(math.radians(yaw_sea + 90)) * 1.4 * s
-            a.prop("SM_BeachChair", (cxp, cyp, H(px + cxp - lx, py + cyp - ly)), yaw_sea + 90)
+            # on a steep beach it lies on the slope, not level with its legs in the air (its length runs towards the sea)
+            wx, wy = px + cxp - lx, py + cyp - ly
+            ux, uy = 0.6 * math.cos(math.radians(yaw_sea)), 0.6 * math.sin(math.radians(yaw_sea))
+            lean = math.degrees(math.atan2(H(wx - ux, wy - uy) - H(wx + ux, wy + uy), 1.2))
+            a.prop("SM_BeachChair", (cxp, cyp, H(wx, wy)), yaw_sea + 90, lean=lean if abs(lean) > 8.0 else 0.0)
         a.special("clearing", (lx, ly, z), radius=5.0)
     # lifeguard tower + volleyball net near the middle of the beach
     if spots:
@@ -729,39 +743,42 @@ def build_forest():
         sh.box((0, -3.6, 3.25), (4.8, 0.3, 0.3), "M_LighthouseRed")
         sh.box((0, -3.6, 2.7), (4.0, 0.2, 0.2), "M_LighthouseRed")
     # sacred rope with paper streamers on the shrine front, a bell rope, fox guardians, a water basin,
-    # an ema rack where students hang cards instead of wooden plaques, a broom, leaves (no collision)
+    # an ema rack where students hang cards instead of wooden plaques, a broom, leaves (no collision; the stone
+    # and the timber among them belong to the shrine's own mesh, or one walked through them)
     shn = a.mesh("Forest_Shrine_NoCol")
     with shn.at((lx, ly, base), rot=-40):
-        for (x0_, x1_) in ((-1.45, 0.0), (0.0, 1.45)):
-            shn.beam((x0_, 0.24, 1.75 if x0_ < 0 else 1.62), (x1_, 0.24, 1.62 if x0_ < 0 else 1.75), 0.08, 0.08, "M_Bamboo")
-        for k, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
-            for j in range(3):
-                shn.box((x + (0.03 if j % 2 else -0.03), 0.22, 1.5 - 0.09 * j), (0.07, 0.006, 0.09), "M_ShojiPaper")
-        shn.cylinder((0.0, 0.18, 1.32), 0.02, 0.32, "M_RedFelt", seg=6)
-        shn.sphere((0.0, 0.18, 1.62), 0.09, "M_Gold", seg=10, rings=6)
-        for k in range(3):
-            shn.cylinder((0.0, 0.16 - 0.005 * k, 0.55 + 0.25 * k), 0.025, 0.25, ("M_RedFelt", "M_ShojiPaper", "M_NorenBlue")[k],
-                         seg=6)
+        with shn.at((0, 0, -0.22)):                              # (hung under the eaves, not through the roof)
+            for (x0_, x1_) in ((-1.45, 0.0), (0.0, 1.45)):
+                shn.beam((x0_, 0.24, 1.75 if x0_ < 0 else 1.62), (x1_, 0.24, 1.62 if x0_ < 0 else 1.75), 0.08, 0.08, "M_Bamboo")
+            for k, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
+                for j in range(3):
+                    shn.box((x + (0.03 if j % 2 else -0.03), 0.22, 1.5 - 0.09 * j), (0.07, 0.006, 0.09), "M_ShojiPaper")
+            shn.cylinder((0.0, 0.18, 1.32), 0.02, 0.32, "M_RedFelt", seg=6)
+            shn.sphere((0.0, 0.18, 1.62), 0.09, "M_Gold", seg=10, rings=6)
+            for k in range(3):
+                shn.cylinder((0.0, 0.16 - 0.005 * k, 0.55 + 0.25 * k), 0.025, 0.25, ("M_RedFelt", "M_ShojiPaper", "M_NorenBlue")[k],
+                             seg=6)
         for sx in (-1, 1):                                       # kitsune on plinths
-            with shn.at((sx * 1.6, -1.6, 0.0), rot=180 + sx * 15):
-                shn.box((0, 0, 0.3), (0.45, 0.45, 0.6), "M_OnsenRock")
-                shn.box((0, 0.02, 0.8), (0.22, 0.34, 0.4), "M_RaTrim")
-                shn.box((0, -0.12, 1.05), (0.16, 0.18, 0.16), "M_RaTrim")
+            fox = dict(offset=(sx * 1.6, -1.6, 0.0), rot=180 + sx * 15)
+            with sh.at((lx, ly, base), rot=-40), sh.at(**fox), shn.at(**fox):
+                sh.box((0, 0, 0.3), (0.45, 0.45, 0.6), "M_OnsenRock")
+                sh.box((0, 0.02, 0.8), (0.22, 0.34, 0.4), "M_RaTrim")
+                sh.box((0, -0.12, 1.05), (0.16, 0.18, 0.16), "M_RaTrim")
                 for e in (-1, 1):
                     shn.cone((e * 0.05, -0.1, 1.13), 0.03, 0.09, "M_RaTrim", seg=4)
                 shn.beam((0, 0.18, 0.62), (0.05, 0.3, 0.95), 0.06, 0.06, "M_RaTrim")
                 shn.box((0, -0.14, 0.82), (0.24, 0.02, 0.14), "M_RedFelt")    # bib
-        with shn.at((-2.6, -2.6, 0.0)):                         # chozubachi
-            shn.box((0, 0, 0.35), (0.9, 0.55, 0.7), "M_OnsenRock")
+        with sh.at((lx, ly, base), rot=-40), sh.at((-2.6, -2.6, 0.0)), shn.at((-2.6, -2.6, 0.0)):      # chozubachi
+            sh.box((0, 0, 0.35), (0.9, 0.55, 0.7), "M_OnsenRock")
             for k in range(2):
                 with shn.at((-0.2 + 0.3 * k, 0.0, 0.72), rot=15):
                     shn.cylinder((0, 0, 0), 0.045, 0.06, "M_Bamboo", seg=8)
                     shn.box((0.18, 0, 0.04), (0.32, 0.02, 0.02), "M_Bamboo")
-        with shn.at((2.6, -2.2, 0.0), rot=-10):                 # ema rack
+        with sh.at((lx, ly, base), rot=-40), sh.at((2.6, -2.2, 0.0), rot=-10), shn.at((2.6, -2.2, 0.0), rot=-10):  # ema rack
             for sx in (-1, 1):
-                shn.box((sx * 0.6, 0, 0.75), (0.08, 0.08, 1.5), "M_DarkWood")
-            shn.box((0, 0, 1.45), (1.4, 0.1, 0.08), "M_DarkWood")
-            shn.box((0, 0, 1.12), (1.2, 0.04, 0.03), "M_DarkWood")
+                sh.box((sx * 0.6, 0, 0.75), (0.08, 0.08, 1.5), "M_DarkWood")
+            sh.box((0, 0, 1.45), (1.4, 0.1, 0.08), "M_DarkWood")
+            sh.box((0, 0, 1.12), (1.2, 0.04, 0.03), "M_DarkWood")
             for k in range(7):
                 with shn.at((-0.48 + 0.16 * k, -0.04, 1.32 - 0.31 * (k % 2)), rot_y=(k % 3 - 1) * 6):
                     shn.box((0, 0, -0.06), (0.11, 0.01, 0.15), "M_CardBack" if k % 2 else "M_Wood")

@@ -60,7 +60,7 @@ bool FDAEffectRuntime::IsHarmfulStep(const TSharedPtr<FJsonObject>& Step, const 
 	if (Op == TEXT("equip"))
 	{
 		// An Equip Spell that weakens or locks its bearer belongs on an enemy.
-		const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Source.Data.Id);
+		const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Source.Data.Id);
 		if (Scripts)
 		{
 			for (const FDEffectScript& Script : *Scripts)
@@ -225,7 +225,7 @@ bool FDAEffectRuntime::CanStartScript(const FDEffectScript& Script, const FDuelC
 
 bool FDAEffectRuntime::CanInherentSummon(const FDuelCard& Card) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Engine || !Scripts || IsSummonLocked(Card.Controller, true))
 	{
 		return false;
@@ -533,7 +533,7 @@ int32 FDAEffectRuntime::EstimateEquip(const FDuelCard& Equip, const FDuelCard& B
 {
 	const bool bOwn = Bearer.Controller == Equip.Controller;
 	int32 Total = 0;
-	if (const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Equip.Data.Id))
+	if (const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Equip.Data.Id))
 	{
 		for (const FDEffectScript& Script : *Scripts)
 		{
@@ -621,7 +621,7 @@ TArray<int32> FDAEffectRuntime::BestTargets(const FDEffectScript& Script, const 
 
 bool FDAEffectRuntime::IsBattleTrick(const FDuelCard& Card) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Scripts) return false;
 	bool bChangesStats = false;
 	for (const FDEffectScript& Script : *Scripts)
@@ -643,7 +643,7 @@ bool FDAEffectRuntime::ProjectBattleTrick(const FDuelCard& Card, int32 AttackerU
 	OutAttackerAtk = OutTargetAtk = OutTargetDef = OutCost = 0;
 	if (!Engine || !IsBattleTrick(Card)) return false;
 	const FDEffectEvent Event = MakeOwnEvent(Card, EDEffectTrigger::OnActivate);
-	for (const FDEffectScript& Script : *ScriptsByCard.Find(Card.Data.Id))
+	for (const FDEffectScript& Script : *ScriptsByCard->Find(Card.Data.Id))
 	{
 		if (Script.Trigger != EDEffectTrigger::OnActivate || !CanStartScript(Script, Card, Event)) continue;
 		FDEffectContext Context;
@@ -710,14 +710,14 @@ bool FDAEffectRuntime::ProjectBattleTrick(const FDuelCard& Card, int32 AttackerU
 
 int32 FDAEffectRuntime::EstimateManualScript(const FDuelCard& Card, int32 ScriptIndex) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	return Scripts && Scripts->IsValidIndex(ScriptIndex)
 		? EstimateScript((*Scripts)[ScriptIndex], Card, MakeOwnEvent(Card, EDEffectTrigger::Manual)) : 0;
 }
 
 int32 FDAEffectRuntime::EstimateActivation(const FDuelCard& Card, EDEffectTrigger Trigger) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Engine || !Scripts)
 	{
 		return 0;
@@ -764,7 +764,7 @@ int32 FDAEffectRuntime::EstimateActivation(const FDuelCard& Card, EDEffectTrigge
 
 int32 FDAEffectRuntime::EstimateSummonEffect(const FDuelCard& Card) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	if (!Engine || !Scripts)
 	{
 		return 0;
@@ -792,7 +792,7 @@ int32 FDAEffectRuntime::EstimateSummonEffect(const FDuelCard& Card) const
 
 int32 FDAEffectRuntime::EstimateCosts(const FDuelCard& Card, EDEffectTrigger Trigger) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(Card.Data.Id);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(Card.Data.Id);
 	int32 Total = 0;
 	if (Engine && Scripts)
 	{
@@ -811,7 +811,7 @@ int32 FDAEffectRuntime::EstimateCosts(const FDuelCard& Card, EDEffectTrigger Tri
 
 EDEffectRole FDAEffectRuntime::GetEffectRole(int32 CardId) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	if (!Scripts)
 	{
 		return EDEffectRole::Other;
@@ -840,7 +840,7 @@ EDEffectRole FDAEffectRuntime::GetEffectRole(int32 CardId) const
 
 bool FDAEffectRuntime::ReturnsToDeckTop(int32 CardId) const
 {
-	const TArray<FDEffectScript>* Scripts = ScriptsByCard.Find(CardId);
+	const TArray<FDEffectScript>* Scripts = ScriptsByCard->Find(CardId);
 	return Scripts && Scripts->ContainsByPredicate([](const FDEffectScript& Script)
 	{
 		return Script.Trigger == EDEffectTrigger::OnSentToGraveyard && Script.Costs.Num() == 0

@@ -12,6 +12,7 @@ of Tools/alignment_check.py (it needs Blender's bpy).
     python -m unittest Tools.tests.test_connections -v
 """
 
+import importlib.util
 import json
 import math
 import sys
@@ -147,12 +148,8 @@ class CommittedLayoutTests(unittest.TestCase):
         self.assertEqual(palette["M_FootPath"]["kind"], "road")
 
 
-try:
-    import bpy  # noqa: F401
-    import scipy  # noqa: F401
-    HAVE_PIPELINE = CACHE.exists()
-except ImportError:
-    HAVE_PIPELINE = False
+# (looked for, not imported: Blender takes longer to load than the tests above to run)
+HAVE_PIPELINE = CACHE.exists() and all(importlib.util.find_spec(name) for name in ("bpy", "scipy"))
 
 
 @unittest.skipUnless(HAVE_PIPELINE, "needs Blender's bpy, scipy and a built terrain (Tools/.cache)")

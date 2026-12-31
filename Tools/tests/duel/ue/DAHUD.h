@@ -33,11 +33,16 @@ class UFont : public UObject
 public:
 	float Em;
 	explicit UFont(float InEm) : Em(InEm) {}
-	int32 GetStringSize(const TCHAR* Text) const
+	int32 GetStringSize(const TCHAR* Text) const { return GetStringSize(Text, std::strlen(Text)); }
+	int32 GetStringSize(const TCHAR* Text, size_t Length) const
 	{
 		static const uint16 Widths[95] = { 278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584 };
 		int32 Sum = 0;
-		for (; *Text; ++Text) Sum += *Text >= 32 && *Text < 127 ? Widths[*Text - 32] : 556;
+		for (size_t I = 0; I < Length; ++I)
+		{
+			const uint32 Letter = (uint8)Text[I] - 32u;
+			Sum += Letter < 95 ? Widths[Letter] : 556;
+		}
 		return (int32)std::ceil(Sum * Em / 1000.f);
 	}
 	int32 GetStringHeightSize(const TCHAR*) const { return (int32)std::ceil(Em * 1.17f); }
@@ -66,7 +71,7 @@ struct FCanvasTextItem : FCanvasItem
 	FText Text;
 	const UFont* Font;
 	FVector2D Scale{ 1, 1 };
-	FCanvasTextItem(const FVector2D& P, const FText& T, const UFont* F, const FLinearColor& C) : Text(T), Font(F) { Position = P; Color = C; }
+	FCanvasTextItem(const FVector2D& P, FText T, const UFont* F, const FLinearColor& C) : Text(MoveTemp(T)), Font(F) { Position = P; Color = C; }
 	void EnableShadow(const FLinearColor&) {}
 };
 struct FCanvasLineItem : FCanvasItem
@@ -90,6 +95,8 @@ class UCanvas : public UObject
 public:
 	float ClipX = 1600, ClipY = 900;
 	std::vector<FDrawCommand> Commands;
+	const UFont* LastFont = nullptr;
+	int32 LastWidth = 0;
 	void DrawItem(const FCanvasTileItem& I)
 	{
 		const auto It = UTexture::ByResource().find(I.Texture);
@@ -99,7 +106,13 @@ public:
 	void DrawItem(const FCanvasTextItem& I)
 	{
 		const FString& T = I.Text.ToString();
-		Commands.push_back({ FDrawCommand::Text, I.Position.X, I.Position.Y, I.Font->GetStringSize(*T) * I.Scale.X,
+		// An outline is the same line several times over: measured once.
+		if (I.Font != LastFont || Commands.empty() || Commands.back().Kind != FDrawCommand::Text || Commands.back().Label != T.S)
+		{
+			LastFont = I.Font;
+			LastWidth = I.Font->GetStringSize(*T, T.S.size());
+		}
+		Commands.push_back({ FDrawCommand::Text, I.Position.X, I.Position.Y, LastWidth * I.Scale.X,
 			I.Font->GetStringHeightSize(*T) * I.Scale.Y, I.Color, T.S, I.Font->Em * I.Scale.Y });
 	}
 	void DrawItem(const FCanvasLineItem& I)

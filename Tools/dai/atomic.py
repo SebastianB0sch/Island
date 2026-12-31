@@ -88,3 +88,19 @@ def save_image(image, path: str | os.PathLike[str], **save_kwargs) -> str:
     with atomic_path(path) as temp_path:
         image.save(temp_path, **save_kwargs)
     return os.fspath(path)
+
+
+def update_image(image, path: str | os.PathLike[str], **save_kwargs) -> str:
+    """:func:`save_image`, unless ``path`` already shows exactly this picture.
+
+    For large lossless textures: packing one tightly takes several seconds, reading it back a fraction of one.
+    An unchanged picture also keeps its bytes, which differ from one zlib to the next.
+    """
+    from PIL import Image
+    try:
+        with Image.open(path) as old:
+            if old.mode == image.mode and old.size == image.size and old.tobytes() == image.tobytes():
+                return os.fspath(path)
+    except (OSError, ValueError, SyntaxError):      # none there, a Git LFS pointer, or a damaged one
+        pass
+    return save_image(image, path, **save_kwargs)

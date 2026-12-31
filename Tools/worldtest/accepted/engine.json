@@ -1,0 +1,6 @@
+{
+ "cut-out | MT_LampPost_1": "The alpha of its texture is solid everywhere: there is nothing to cut",
+ "cut-out | MT_StoneLantern_0": "The alpha of its texture is solid everywhere: there is nothing to cut",
+ "kind | DAInteractable clock": "Shown as a sign, which is what it is for: a text to read; EDAInteractKind has no clock",
+ "kind | DAInteractable diary": "Shown as a sign, which is what it is for: a text to read; EDAInteractKind has no diary"
+}

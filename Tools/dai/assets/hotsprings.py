@@ -162,8 +162,10 @@ def stool(mb, pos, yaw=0.0):
             mb.box((s * 0.16, 0, 0.14), (0.05, 0.28, 0.28), WOOD)
 
 
-def jp_roof(mb, c, hw, hd, ze, rise, wall_hw, wall_hd, wall_top, m=12, rings=6, lift=0.45, ribs=True, ridge=True):
-    """Hipped Japanese roof: concave slopes, upturned flared corners, fascia, soffit, ribs, ridge."""
+def jp_roof(mb, c, hw, hd, ze, rise, wall_hw, wall_hd, wall_top, m=12, rings=6, lift=0.45, ribs=True, ridge=True,
+            under=False):
+    """Hipped Japanese roof: concave slopes, upturned flared corners, fascia, soffit, ribs, ridge.
+    under: boards under the slopes, for an open pavilion without a ceiling."""
     cx, cy = c
     rh = max(hw - hd, 0.0) + 0.06
 
@@ -189,6 +191,10 @@ def jp_roof(mb, c, hw, hd, ze, rise, wall_hw, wall_hd, wall_top, m=12, rings=6, 
         rows.append(ring(ax, ay, ze + rise * t ** 1.5, lift * (1 - t) ** 2, 0.05 * (1 - t) ** 2))
     mb.grid_faces(rows, RTILE, smooth=False, closed_u=True)
     mb.poly(rows[-1], RTILE)
+    if under:
+        boards = [[(x, y, z - 0.05) for (x, y, z) in row] for row in rows]
+        mb.grid_faces(boards, DARK, smooth=False, closed_u=True, flip=True)
+        mb.poly(list(reversed(boards[-1])), DARK)
     low = [(p[0], p[1], p[2] - 0.24) for p in rows[0]]
     mb.grid_faces([low, rows[0]], DARK, smooth=False, closed_u=True)
     wall = ring(wall_hw, wall_hd, wall_top, 0.0, 0.0)
@@ -426,7 +432,7 @@ def _bathhouse(mb, nc, rng):
     for i in range(len(xs) - 1):
         xa, xb = xs[i], xs[i + 1]
         if i % 2 == 1:   # alcove column
-            mb.box_mm((xa, BY0, NAGESHI), (xb, BY0 + gd, BTOP), "M_CreamWall", mats={"-z": DARK})
+            mb.box_mm((xa, BY0, NAGESHI), (xb, BY0 + gd, BTOP), "M_CreamWall", mats={"-z": DARK, "+y": K.PLASTER_CREAM})
         else:
             mb.box_mm((xa, BY0, BFL), (xb, BY0 + gd, BTOP), "M_CreamWall", mats={"+y": K.PLASTER_CREAM})
 
@@ -580,8 +586,9 @@ def _washi_light(aset, nc, x, y, z=CEIL_Z):
     aset.light((x, y, z - 0.6), (1.0, 0.85, 0.62), 2600.0, 7.0, night_only=False)
 
 
-def _jp_room(mb, x0, y0, x1, y1, z_rail=BFL + 2.2):
-    """Japanese room trim: wooden ceiling with battens, corner posts and a nageshi rail."""
+def _jp_room(mb, x0, y0, x1, y1, z_rail=BFL + 2.2, open_e=0.0, open_w=0.0):
+    """Japanese room trim: wooden ceiling with battens, corner posts and a nageshi rail. open_e, open_w: length
+    at the south end of that side without a wall (over the reception booth), where no rail runs."""
     K.ceiling(mb, x0, y0, x1, y1, CEIL_Z, "M_IntCeilingWood")
     x = x0 + 0.6
     while x < x1 - 0.3:
@@ -590,7 +597,8 @@ def _jp_room(mb, x0, y0, x1, y1, z_rail=BFL + 2.2):
     for (cx, cy) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         mb.box((cx + (0.05 if cx == x0 else -0.05), cy + (0.05 if cy == y0 else -0.05), (BFL + CEIL_Z) / 2),
                (0.1, 0.1, CEIL_Z - BFL), DARK)
-    for (a, b, c, d) in ((x0, y0, x1, y0 + 0.05), (x0, y1 - 0.05, x1, y1), (x0, y0, x0 + 0.05, y1), (x1 - 0.05, y0, x1, y1)):
+    for (a, b, c, d) in ((x0, y0, x1, y0 + 0.05), (x0, y1 - 0.05, x1, y1), (x0, y0 + open_w, x0 + 0.05, y1),
+                         (x1 - 0.05, y0 + open_e, x1, y1)):
         mb.box_mm((a, b, z_rail), (c, d, z_rail + 0.1), DARK)
 
 
@@ -657,7 +665,9 @@ def _bath_interior(aset, mb, nc):
     rooms = {"men_ch": (BX0 + WT, gy1, pxw, DIV_Y), "wom_ch": (pxe, gy1, BX1 - WT, DIV_Y),
              "men_wa": (BX0 + WT, DIV_Y + WT, pxw, BY1 - WT), "wom_wa": (pxe, DIV_Y + WT, BX1 - WT, BY1 - WT)}
     for key, (x0, y0, x1, y1) in rooms.items():
-        _jp_room(mb, x0, y0, x1, y1)
+        # (the partition begins at y -10: before it the rail crossed the booth at the height of the attendant's head)
+        _jp_room(mb, x0, y0, x1, y1, open_e=-10.0 - gy1 if key == "men_ch" else 0.0,
+                 open_w=-10.0 - gy1 if key == "wom_ch" else 0.0)
         if key.endswith("ch"):
             K.floor_planks(mb, x0, y0, x1, y1, BFL + 0.004, mat=K.WOODFLOOR, seam="M_IntWoodDark")
             K.wainscot(mb, (x0, y0), (x1, y0), BFL, 0.1, DARK, gaps=[(1.0, 5.2)])
@@ -718,7 +728,7 @@ def _bath_interior(aset, mb, nc):
     for (x, txt, col) in ((-14.75, "BATH MANNERS", "M_IntPoster2"), (mx(-14.75, 1), "BATH MANNERS", "M_IntPoster4")):
         K.poster(nc, aset, x, gy1, BFL + 2.0, 180.0, 0.62, 0.42, col, txt, (1, 1, 1), 0.06)
         for k, line in enumerate(("1. Wash before you soak", "2. No towels in the water", "3. No duel disks in the bath!")):
-            aset.text(line, K.wall_point(x, gy1, 180.0, 0.02, BFL + 1.92 - k * 0.06), 180.0, size=0.035, color=(1, 1, 1))
+            aset.text(line, K.wall_point(x, gy1, 180.0, 0.02, BFL + 1.93 - k * 0.05), 180.0, size=0.035, color=(1, 1, 1))
 
     # ---------------- bandai: the raised reception booth overlooking both changing rooms
     bx0, bx1, by0, by1 = PART_X - 1.15, PART_X + 1.15, gy1, -10.0
@@ -730,12 +740,12 @@ def _bath_interior(aset, mb, nc):
     aset.prop("SM_Int_TeaSet", (PART_X + 0.45, -10.45, BFL + 0.75), 10.0)
     aset.prop("SM_Int_Kettle", (PART_X - 0.65, -11.05, BFL + 0.75), 0.0)
     aset.prop("SM_Int_Register", (PART_X - 0.55, -10.35, BFL + 0.75), 0.0)
-    mb.box((PART_X, by1 - 0.05, BFL + 2.45), (0.04, 0.04, 0.5), DARK)
-    # (the sign hangs over the booth's front edge: over the attendant's seat it ran through the attendant's head)
-    nc.box((PART_X, -9.8, BFL + 2.3), (0.04, 1.2, 0.32), WOOD)
+    # the sign hangs under the ceiling, over the attendant's head and in front of the end of the partition
+    mb.box((PART_X, -10.66, BFL + 2.96), (0.03, 0.9, 0.08), DARK)
+    nc.box((PART_X, -10.66, BFL + 2.78), (0.04, 1.2, 0.3), WOOD)
     for (dx, yaw) in ((-0.03, -90.0), (0.03, 90.0)):
-        aset.text("RECEPTION", (PART_X + dx, -9.8, BFL + 2.24), yaw, size=0.14, color=(0.2, 0.1, 0.05))
-    aset.text("Towel 100 DP - Coffee milk 120 DP", (PART_X - 0.62, -10.7, BFL + 1.12), -90.0, size=0.05,
+        aset.text("RECEPTION", (PART_X + dx, -10.66, BFL + 2.72), yaw, size=0.14, color=(0.2, 0.1, 0.05))
+    aset.text("Towel 100 DP - Coffee milk 120 DP", (bx0 - 0.015, -10.7, BFL + 0.88), -90.0, size=0.05,
               color=(0.2, 0.1, 0.05))
     aset.npc((PART_X, -10.8, BFL + 0.75), 0.0, "white", 0.0)
 
@@ -862,6 +872,8 @@ def _bath_more(aset, mb, nc):
             nc.box((mx(-12.7 + 0.2 * j, side), -8.55, BFL + 0.02), (0.02, 0.58, 0.004), "M_IntWoodDark")
         with mb.at((mx(-11.2, side), -10.95, BFL)):
             mb.cylinder((0, 0, 0), 0.24, 0.55, "M_Bamboo", seg=12, cap_top=False)
+            for (qo, qi, za, zb) in ((0.24, 0.22, 0.55, 0.55), (0.22, 0.22, 0.55, 0.03)):          # rim and inside
+                mb.lathe([(qo, za), (qi, zb)], "M_Bamboo", seg=12, cap_top=zb < 0.1, cap_bottom=False)
             nc.sphere((0, 0, 0.52), 0.2, "M_IntFabricWhite", seg=8, rings=5)
     # women: a drinks vending fridge in the corner (the men have the coffee-milk fridge)
     with mb.at((mx(-14.75, 1), -11.07, BFL)), nc.at((mx(-14.75, 1), -11.07, BFL)):
@@ -894,7 +906,7 @@ def _bath_more(aset, mb, nc):
             nc.cylinder((-0.7 + 0.155 * k, 0.1, 0.015), 0.035, 0.15 + 0.03 * (k % 3),
                         ("M_IntFabricPink", "M_IntFabricGreen", "M_IntTrimWhite", "M_IntFabricBlue", "M_IntFabricOrange")[k % 5],
                         seg=8)
-    K.poster(nc, aset, PART_X, gy1, BFL + 2.25, 180.0, 0.9, 0.3, "M_IntPaper", "SHAMPOO 80 DP", (0.2, 0.1, 0.05), 0.05)
+    K.poster(nc, aset, PART_X + 0.42, gy1, BFL + 2.0, 180.0, 0.52, 0.3, "M_IntPaper", "SHAMPOO 80 DP", (0.2, 0.1, 0.05), 0.05)
     for dx, mat, txt in ((-1.75, "M_IntPoster2", "BATH RULES"), (1.75, "M_IntPoster3", "ADULTS 450 DP")):
         K.poster(nc, aset, PART_X + dx, gy1, BFL + 1.75, 180.0, 0.7, 0.95, mat, txt, (0.15, 0.08, 0.04), 0.06)
     with nc.at((PART_X, gy1 - 0.02, BFL + 2.6)):                    # noren-style banner over the booth
@@ -938,7 +950,7 @@ def _bath_more(aset, mb, nc):
                      (0.15, 0.08, 0.05) if m == "M_IntPaper" else (1, 1, 1), 0.045)
         for j, xa in enumerate((-15.1, -11.0)):
             txt, m = ads[(j + 3 + (side > 0)) % len(ads)]
-            K.poster(nc, aset, mx(xa, side), y0, BFL + 2.45, 180.0, 0.7, 0.32, m, txt,
+            K.poster(nc, aset, mx(xa, side), y0, BFL + 1.98, 180.0, 0.7, 0.32, m, txt,
                      (0.15, 0.08, 0.05) if m == "M_IntPaper" else (1, 1, 1), 0.045)
         # slatted ranma (ventilation transom) above the rail: steam escapes into the roof space
         for (p0, p1) in (((x1, y1), (x0, y1)), ((x0, y1), (x0, y0)) if side < 0 else ((x1, y0), (x1, y1)),
@@ -1111,7 +1123,7 @@ def _garden(mb, nc, rng):
     for (dx, dy, w, d) in ((0, 1.35, 3.0, 0.45), (1.35, 0, 0.45, 2.2)):
         mb.box((ax + dx, ay + dy, DECK + 0.42), (w, d, 0.06), WOOD)
         mb.box((ax + dx, ay + dy, DECK + 0.2), (w - 0.2, d - 0.1, 0.4), DARK)
-    jp_roof(mb, (ax, ay), 2.6, 2.6, DECK + 2.85, 1.7, 1.7, 1.7, DECK + 2.7, m=6, rings=5, lift=0.3, ridge=False)
+    jp_roof(mb, (ax, ay), 2.6, 2.6, DECK + 2.85, 1.7, 1.7, 1.7, DECK + 2.7, m=6, rings=5, lift=0.3, ridge=False, under=True)
 
     # red tea umbrella + felt bench overlooking the sea
     ux, uy = 20.5, -2.0
@@ -1199,5 +1211,6 @@ def build():
 
 
 PLACEMENTS = {"hotsprings": with_travel(build, [
-    ("bandai", "onsen_entrance", "Bathhouse Entrance", "Pay at the bandai, then men to the left, women to the right."),
+    (None, "onsen_entrance", "Bathhouse Entrance", "Pay at the bandai, then men to the left, women to the right.",
+     dict(spot=(-12.3, -10.1, BFL), yaw=-5.0)),
 ])}

@@ -6735,7 +6735,7 @@
   "opacity": 1.0
  },
  "MT_Signpost_1": {
-  "kind": "pbr",
+  "kind": "pbr_foliage",
   "color": [
    1.0,
    1.0,
@@ -7539,30 +7539,6 @@
   "strength": 1.0,
   "opacity": 1.0
  },
- "MT_Rock_C_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "rock_face_02",
-  "base": "ThirdParty/Rock_C/T_Rock_C_0_BC",
-  "normal": "ThirdParty/Rock_C/T_Rock_C_0_N",
-  "orm": "ThirdParty/Rock_C/T_Rock_C_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
  "MT_Driftwood_A_0": {
   "kind": "pbr",
   "color": [
@@ -7602,30 +7578,6 @@
   "masked": true,
   "normal": "ThirdParty/Bush_A/T_Bush_A_0_N",
   "orm": "ThirdParty/Bush_A/T_Bush_A_0_ORM",
-  "rough_channel": "G",
-  "color_linear": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "tiling": 1.0,
-  "strength": 1.0,
-  "opacity": 1.0
- },
- "MT_CliffRock_A_0": {
-  "kind": "pbr",
-  "color": [
-   1.0,
-   1.0,
-   1.0
-  ],
-  "rough": 0.8,
-  "metallic": 0.0,
-  "detail": null,
-  "source_material": "mountainside",
-  "base": "ThirdParty/CliffRock_A/T_CliffRock_A_0_BC",
-  "normal": "ThirdParty/CliffRock_A/T_CliffRock_A_0_N",
-  "orm": "ThirdParty/CliffRock_A/T_CliffRock_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,
@@ -7833,6 +7785,54 @@
   "masked": true,
   "normal": "ThirdParty/GrassClump_A/T_GrassClump_A_0_N",
   "orm": "ThirdParty/GrassClump_A/T_GrassClump_A_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_Rock_C_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "rock_face_02",
+  "base": "ThirdParty/Rock_C/T_Rock_C_0_BC",
+  "normal": "ThirdParty/Rock_C/T_Rock_C_0_N",
+  "orm": "ThirdParty/Rock_C/T_Rock_C_0_ORM",
+  "rough_channel": "G",
+  "color_linear": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "tiling": 1.0,
+  "strength": 1.0,
+  "opacity": 1.0
+ },
+ "MT_CliffRock_A_0": {
+  "kind": "pbr",
+  "color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "rough": 0.8,
+  "metallic": 0.0,
+  "detail": null,
+  "source_material": "mountainside.001",
+  "base": "ThirdParty/CliffRock_A/T_CliffRock_A_0_BC",
+  "normal": "ThirdParty/CliffRock_A/T_CliffRock_A_0_N",
+  "orm": "ThirdParty/CliffRock_A/T_CliffRock_A_0_ORM",
   "rough_channel": "G",
   "color_linear": [
    1.0,

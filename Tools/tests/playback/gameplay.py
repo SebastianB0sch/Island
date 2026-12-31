@@ -16,7 +16,7 @@ MOVE = ("RotationRate", "MaxWalkSpeed", "MinAnalogWalkSpeed", "MaxAcceleration",
 def one(pattern, text, what):
     found = re.findall(pattern, text, re.M | re.S)
     if len(found) != 1:
-        raise SystemExit("gameplay.py: %s found %d times (moved or renamed?)" % (what, len(found)))
+        raise ValueError("gameplay.py: %s found %d times (moved or renamed?)" % (what, len(found)))
     return found[0]
 
 
@@ -32,7 +32,7 @@ def setup(cls, text):
     ctor = one(r"^%s::%s\(\)\n\{\n.*?^\}\n" % (cls, cls), text, cls + "'s constructor")
     lines = re.findall(r"^\t(Move->(?:%s) = [^;]+;)" % "|".join(MOVE), ctor, re.M)
     if len(lines) < 5:
-        raise SystemExit("gameplay.py: only %d movement settings in %s" % (len(lines), cls))
+        raise ValueError("gameplay.py: only %d movement settings in %s" % (len(lines), cls))
     return "\tvoid Setup() { UCharacterMovementComponent* Move = GetCharacterMovement();\n\t\t%s }\n" % "\n\t\t".join(lines)
 
 

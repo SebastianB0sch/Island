@@ -515,13 +515,10 @@ def main(argv: list[str]) -> int:
         if kind == "player":
             report.warn(f"spawn '{spawn_id}' uses player anchor '{spawn.get('anchor_id')}'; "
                         "give the NPC its own mark")
-        interior_id = as_str(spawn.get("interior_id")) or anchor_interior
         offset = spawn.get("spawn_z_offset_cm")
         if isinstance(offset, (int, float)):
-            expected = 0.0 if interior_id else 90.0
-            if abs(float(offset) - expected) > 0.1:
-                report.warn(f"spawn '{spawn_id}': spawn_z_offset_cm is {offset}, expected {expected:.0f} "
-                            f"for an {'interior' if interior_id else 'exterior'} mark")
+            if abs(float(offset) - 90.0) > 0.1:        # (every mark lies on the floor, indoors as well)
+                report.warn(f"spawn '{spawn_id}': spawn_z_offset_cm is {offset}, expected 90")
 
     spawn_ids = sorted(marked_spawns)
     for i, left_id in enumerate(spawn_ids):

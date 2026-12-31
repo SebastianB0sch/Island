@@ -551,8 +551,8 @@ def single_bed(mb, nc, x, y, yaw, blanket="M_IntFabricBlue", frame=WOOD, length=
         mb.box((-(length / 2 - 0.03), 0, head / 2), (0.06, width + 0.04, head), frame)
         mb.box((length / 2 - 0.03, 0, 0.3), (0.06, width + 0.04, 0.6), frame)
         mb.box((0, 0, 0.42), (length - 0.1, width - 0.06, 0.18), "M_IntFabricWhite")
-        nc.box((0.25, 0, 0.53), (length - 0.55, width + 0.02, 0.07), blanket)
-        nc.box((0.25, 0, 0.36), (length - 0.55, width + 0.04, 0.3), blanket)
+        nc.box((0.2325, 0, 0.53), (length - 0.585, width + 0.02, 0.07), blanket)     # (up to the foot board)
+        nc.box((0.2325, 0, 0.36), (length - 0.585, width + 0.04, 0.3), blanket)
         nc.box((-(length / 2 - 0.3), 0, 0.56), (0.35, width - 0.3, 0.12), "M_IntFabricWhite")
 
 

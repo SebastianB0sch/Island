@@ -43,7 +43,7 @@ def main() -> int:
             "npc_class": "ADAStudentNPC",
             "display_name": "Brier",
             "notes": "E16 talk contact (quiz duel).",
-            "spawn_z_offset_cm": 0.0,
+            "spawn_z_offset_cm": 90.0,
         },
         {
             "id": "ra_cafeteria_sartyr",
@@ -79,7 +79,7 @@ def main() -> int:
             "npc_class": "ADAStudentNPC",
             "display_name": "Nurse Fontaine",
             "notes": "E29 talk contact after a failed exam.",
-            "spawn_z_offset_cm": 0.0,
+            "spawn_z_offset_cm": 90.0,
         },
     ]
     for entry in new_spawns:

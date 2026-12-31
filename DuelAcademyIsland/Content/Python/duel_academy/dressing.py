@@ -68,6 +68,13 @@ def _mesh(name, asset_names, where):
         raise ValueError(f"dressing: {where} uses {name}, which is not in assets.json")
 
 
+def _sound(item):
+    """Whether an item is certainly in order. Asked first, because the ground cover alone is 45 000 of them; one that
+    is not goes through the checks below, which say what is wrong."""
+    return (len(item) in (5, 7) and {*map(type, item)} <= {int, float} and math.isfinite(sum(item)) and item[4] > 0
+            and -WORLD_LIMIT <= item[0] <= WORLD_LIMIT and -WORLD_LIMIT <= item[1] <= WORLD_LIMIT)
+
+
 def _group(key, group, base, asset_names):
     """The merged instance group: the layout's own items first (the Fab variants are dealt by index)."""
     unknown = set(group) - GROUP_KEYS
@@ -77,6 +84,8 @@ def _group(key, group, base, asset_names):
     if not isinstance(items, list) or not items:
         raise ValueError(f"dressing: instances.{key} has no items")
     for it in items:
+        if type(it) is list and _sound(it):
+            continue
         _numbers(it, (5, 7), f"instances.{key} item")
         if it[4] <= 0:
             raise ValueError(f"dressing: instances.{key} has an item of scale {it[4]}")

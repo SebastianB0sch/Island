@@ -32,17 +32,34 @@ except ImportError:
 
 @unittest.skipUnless(HAVE_TERRAIN, "terrain helpers need scipy")
 class MeshFieldTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         rng = np.random.default_rng(5)
-        self.h = rng.normal(0.0, 3.0, (C.FIELD_RES, C.FIELD_RES)).astype(np.float32)
-        self.mf = terrain.MeshField(self.h)
-        self.sp = C.WORLD_SIZE / C.MESH_QUADS
+        cls.h = rng.normal(0.0, 3.0, (C.FIELD_RES, C.FIELD_RES)).astype(np.float32)
+        cls.mf = terrain.MeshField(cls.h)
+        cls.sp = C.WORLD_SIZE / C.MESH_QUADS
+
+    def ground(self, x, y):
+        """The ground at a point, asked for alone and as an array of one: they are worked out by different code."""
+        one = float(self.mf(x, y))
+        self.assertEqual(one, float(self.mf(np.array([x]), np.array([y]))[0]))
+        return one
+
+    def test_a_single_point_gives_what_an_array_of_points_does(self):
+        rng = np.random.default_rng(6)
+        x, y = rng.uniform(-C.HALF - 5.0, C.HALF + 5.0, (2, 4000))      # (a few off the map: they get its edge)
+        x[:4], y[:4] = (-C.HALF, C.HALF, 0.0, -C.HALF), (C.HALF, -C.HALF, 0.0, -C.HALF)
+        for field in (self.mf, terrain.Field(self.h)):
+            want = field(x, y).tolist()
+            points = list(zip(x.tolist(), y.tolist()))
+            self.assertEqual([field.at(*p) for p in points], want)
+            self.assertEqual([float(field(*p)) for p in points], want)
 
     def test_exact_at_the_mesh_vertices(self):
         st = terrain.mesh_step()
         for r, c in ((0, 0), (17, 400), (503, 9), (C.MESH_QUADS - 1, C.MESH_QUADS - 1)):
             x, y = -C.HALF + c * self.sp, C.HALF - r * self.sp
-            self.assertAlmostEqual(float(self.mf(x, y)), float(self.h[r * st, c * st]), places=4)
+            self.assertAlmostEqual(self.ground(x, y), float(self.h[r * st, c * st]), places=4)
 
     def test_planar_inside_each_triangle_and_split_on_the_chosen_diagonal(self):
         st = terrain.mesh_step()
@@ -52,7 +69,7 @@ class MeshFieldTests(unittest.TestCase):
         for r, c in ((10, 10), (200, 731), (640, 77), (901, 500)):
             nw, ne, sw, se = hs[r, c], hs[r, c + 1], hs[r + 1, c], hs[r + 1, c + 1]
             x0, y0 = -C.HALF + c * self.sp, C.HALF - r * self.sp
-            mid = float(self.mf(x0 + self.sp / 2, y0 - self.sp / 2))
+            mid = self.ground(x0 + self.sp / 2, y0 - self.sp / 2)
             # the centre of the quad lies on the diagonal: the mean of the two corners it joins
             want = (nw + se) / 2 if diag[r, c] else (ne + sw) / 2
             self.assertAlmostEqual(mid, want, places=6)
@@ -65,7 +82,7 @@ class MeshFieldTests(unittest.TestCase):
             else:
                 tris = ((nw, sw, ne, (1 / 3, 1 / 3)), (sw, se, ne, (2 / 3, 2 / 3)))
             for a, b, d, (u, v) in tris:
-                got = float(self.mf(x0 + u * self.sp, y0 - v * self.sp))
+                got = self.ground(x0 + u * self.sp, y0 - v * self.sp)
                 self.assertAlmostEqual(got, (a + b + d) / 3.0, places=6)
 
     def test_road_bed_is_wider_than_the_ribbon_by_a_mesh_cell(self):

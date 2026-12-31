@@ -668,8 +668,8 @@ def _cloth(mb, x, z, w, h, mat, bow=0.06, sleeves=False):
             t = j / 4
             rows.append([(cx + ww * (i / 4 - 0.5) * (1.0 - 0.06 * t) + tilt * t, bow * math.sin(t * 2.2) * (1.0 + 0.5 * math.sin(i * 1.9 + cx * 5)),
                           top - hh * t) for i in range(5)])
-        mb.grid_faces(rows, mat, smooth=True)
-        mb.grid_faces([[(p[0], p[1] + 0.012, p[2]) for p in r] for r in rows], mat, smooth=True, flip=True)
+        mb.grid_faces(rows, mat, smooth=True, flip=True)
+        mb.grid_faces([[(p[0], p[1] + 0.012, p[2]) for p in r] for r in rows], mat, smooth=True)
     panel(x, z, w, h)
     if sleeves:
         panel(x - w * 0.62, z, w * 0.32, h * 0.45, -0.1)
@@ -1165,10 +1165,16 @@ def collision_objects(name, obj):
 
 
 def export_all(out_dir, log=print):
-    """Export every prop as SM_<name>.fbx with UCX collision hulls."""
+    """Export every prop as SM_<name>.fbx with UCX collision hulls. With DAI_EXPORT_ONLY set, props it does not name stay as
+    they are: they are not even imported (which took most of a layout run), their materials come from the last materials.json.
+    So a changed registry entry or prop function needs its prop named there."""
     os.makedirs(out_dir, exist_ok=True)
-    n_tp = 0
+    n_tp = kept = 0
     for name in REGISTRY:
+        if not blend.export_wanted(os.path.join(out_dir, name + ".fbx")) and (
+                not is_thirdparty(name) or palette.recall(f"MT_{name.replace('SM_', '')}_")):
+            kept += 1
+            continue
         obj = build_object(name, name)
         objs = [obj]
         for i, co in enumerate(collision_objects(name, obj)):
@@ -1180,7 +1186,7 @@ def export_all(out_dir, log=print):
         finally:
             blend.delete(objs)
         n_tp += is_thirdparty(name)
-    log(f"  props: {len(REGISTRY)} meshes exported ({n_tp} from curated third-party packs)")
+    log(f"  props: {len(REGISTRY) - kept} meshes exported ({n_tp} from curated third-party packs), {kept} left as they are")
 
 
 def instance_props_for_preview(aset):

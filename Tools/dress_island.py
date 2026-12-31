@@ -46,6 +46,7 @@ TILE = 16.0
 
 TREES = {"SM_BroadTree_A", "SM_BroadTree_B", "SM_BroadTree_C", "SM_PineTree_A", "SM_PalmTree_A", "SM_PalmTree_B", "SM_DeadTree_A"}
 CLUMPS = {"SM_GrassClump_A", "SM_Fern_A", "SM_Pebbles_A"}
+ROOTED = {"SM_Stump_A", "SM_Rock_A", "SM_Rock_B"}      # what may be deep in the ground on its uphill side
 
 # how much the ground may rise and fall under an item before it hovers or drowns, m
 STEP = {"SM_PicnicTable": 0.25, "SM_Int_RoundTable": 0.15, "SM_Int_CafeTable": 0.15, "SM_Bench": 0.4, "SM_Stump_A": 0.45,
@@ -170,16 +171,23 @@ class Site:
             self.H[j, i] = v[:, 2]
         if np.isnan(self.H).any():
             raise SystemExit("dress_island: the terrain chunks are not the regular grid this script samples")
+        from dai import terrain              # (needs scipy, which the tests of the scene table do without)
+
+        self.split = terrain.mesh_diagonals(self.H)
+        t = self.w.static_tris(chunks[0])                       # which way round a face that looks up is given
+        self.winding = float(np.sign(np.median(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 2])))
 
     def ground(self, x, y):
-        """Height of the drawn terrain triangles (each quad is split from its south-west to its north-east corner)."""
+        """Height of the drawn terrain triangles (each quad is split between the corners nearer in height)."""
         fx = np.clip((np.asarray(x, float) + HALF) / self.cell, 0, self.H.shape[1] - 1.001)
         fy = np.clip((HALF - np.asarray(y, float)) / self.cell, 0, self.H.shape[0] - 1.001)
         i, j = fx.astype(int), fy.astype(int)
         u, v = fx - i, fy - j
         H = self.H
         nw, ne, sw, se = H[j, i], H[j, i + 1], H[j + 1, i], H[j + 1, i + 1]
-        return np.where(u + v <= 1.0, nw + u * (ne - nw) + v * (sw - nw), se + (1 - u) * (sw - se) + (1 - v) * (ne - se))
+        return np.where(self.split[j, i],
+                        np.where(v >= u, nw + v * (sw - nw) + u * (se - sw), nw + u * (ne - nw) + v * (se - ne)),
+                        np.where(u + v <= 1.0, nw + u * (ne - nw) + v * (sw - nw), se + (1 - u) * (sw - se) + (1 - v) * (ne - se)))
 
     def slope(self, x, y, d=0.8):
         """Steepness in degrees over a step's length."""
@@ -339,6 +347,22 @@ class Site:
             out[m] = np.minimum(out[m], np.hypot(x[m] - q[0], y[m] - q[1]) - q[3])
         return out
 
+    def flooded(self, x, y):
+        """Where the edge of a river's sheet lies over lower ground beyond its bank."""
+        g, out = self.ground(x, y), np.zeros(len(x), bool)
+        for q in self.river:
+            out |= (np.hypot(x - q[0], y - q[1]) < q[3] + 2.5) & (g < q[2] - 0.1)
+        return out
+
+    def doubled(self, mesh, x, y, near=0.15):
+        """Where the layout has already dealt a plant of this mesh: a second one in it would only flicker."""
+        def cells(px, py, di=0, dj=0):
+            return (np.floor(px / near).astype(np.int64) + di) * 1000003 + np.floor(py / near).astype(np.int64) + dj
+        items = self.layout["instances"].get(mesh, {}).get("items", ())
+        there = np.array([it[:2] for it in items], float).reshape(-1, 2) / 100
+        there = np.unique(cells(there[:, 0], -there[:, 1]))
+        return np.any([np.isin(cells(x, y, di, dj), there) for di in (-1, 0, 1) for dj in (-1, 0, 1)], axis=0)
+
     def wet(self, x, y, sea=1.6):
         """Where the terrain is under water, or low enough for the waves to reach it."""
         g = self.ground(x, y)
@@ -452,6 +476,9 @@ class Checker:
             if zs.max() - zs.min() > step:
                 return it, f"the ground falls {zs.max() - zs.min():.2f} m under it (at most {step:.2f})"
             it.z = float(zs.min()) - 0.02
+            deep = float(np.median(zs)) - it.z              # (it stands level at the height of its lowest corner)
+            if mesh not in TREES | SOFT | CLUMPS | ROOTED and deep > max(0.075, 0.19 * (hi[2] - lo[2]) * scale):
+                return it, f"it would stand {deep:.2f} m deep in the slope"
         it.top = it.z + hi[2] * scale
         return it, self.clear(it, g)
 
@@ -842,7 +869,23 @@ class Cover:
             r = s.roads[sid[m]]
             self.road[j[r], i[r]] = True
             self.built[j[~r], i[~r]] = True
-        self.shut = grow(self.built, 1) | grow(self.road, 1)
+        self.shut = grow(self.built, 1) | grow(self.road, 1) | self._housed()
+
+    def _housed(self):
+        """Cells below a house or a rock that is closed underneath: the lowest face over the ground there looks up, so it is
+        seen from its inside. A lawn under a balcony or a bridge has their underside over it."""
+        s, n = self.s, int(C.WORLD_SIZE / self.FINE)
+        rise = np.cross(s.tri[:, 1] - s.tri[:, 0], s.tri[:, 2] - s.tri[:, 0])[:, 2]
+        low = {1: np.full((n, n), np.inf, np.float32), -1: np.full((n, n), np.inf, np.float32)}
+        for side, z in low.items():
+            faces = np.flatnonzero(rise * side * s.winding > 1e-4)
+            for k in range(0, len(faces), 150000):
+                sel = faces[k:k + 150000]
+                p, _ = Site._scatter(s.tri[sel], s.sid[sel], self.FINE * 0.7)
+                p = p[p[:, 2] > s.ground(p[:, 0], p[:, 1]) + 0.4]
+                j, i = self._cell(p[:, 0], p[:, 1], self.FINE)
+                np.minimum.at(z, (j, i), p[:, 2])
+        return low[1] < low[-1] - 0.3
 
     # -------------------------------------------------------------- how much
     def _fields(self):
@@ -916,6 +959,8 @@ class Cover:
         ok &= self.free(mesh, x, y, foot)
         x, y, scale, yaw = x[ok], y[ok], scale[ok], yaw[ok]
         ok = self.spaced(mesh, x, y, gap)
+        x, y, scale, yaw = x[ok], y[ok], scale[ok], yaw[ok]
+        ok = ~s.flooded(x, y) & ~s.doubled(mesh, x, y)
         x, y, scale, yaw = x[ok], y[ok], scale[ok], yaw[ok]
         r = foot * scale
         z = np.min([s.ground(x + a * r, y + b * r) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))], axis=0) - 0.03

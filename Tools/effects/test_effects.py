@@ -93,10 +93,36 @@ class EffectDataTests(unittest.TestCase):
         errors = validate_effects.validate_json_schema(payload, schema)
         self.assertTrue(any("teleport" in error for error in errors))
 
+    @unittest.skipIf(validate_effects.Draft202012Validator is None, "jsonschema is not installed")
+    def test_compiled_schema_agrees_with_jsonschema(self) -> None:
+        """What the quick check accepts is never shown to jsonschema, so it must not accept more (or less)."""
+        schema = data.load_json(data.SCHEMA_PATH)
+        accepts = validate_effects.compile_schema(schema)
+        self.assertIsNotNone(accepts, "the schema uses a keyword compile_schema does not know")
+        slow = validate_effects.Draft202012Validator(schema)
+        script = data.load_json(data.SCRIPTS_DIR / "29.json")
+        self.assertTrue(accepts(script))
+
+        def places(node):
+            for key in list(node) if isinstance(node, dict) else range(len(node)):
+                yield node, key
+                if isinstance(node[key], (dict, list)):
+                    yield from places(node[key])
+
+        verdicts = set()
+        for node, key in list(places(script)):
+            kept = node[key]
+            for odd in (None, True, 1, 1.0, 2.5, -1, "", "all", "$self", [], {}, {"min": 1, "max": 2}):
+                node[key] = odd
+                quick = accepts(script)
+                verdicts.add(quick)
+                self.assertEqual(quick, slow.is_valid(script), f"{key} = {odd!r}")
+            node[key] = kept
+        self.assertEqual(verdicts, {True, False})
+        self.assertIsNone(validate_effects.compile_schema({"type": "string", "format": "date"}))
+
     def test_manifest_build_is_deterministic(self) -> None:
-        first = build_manifest.build(write=False)
-        second = build_manifest.build(write=False)
-        self.assertEqual(first, second)
+        self.assertEqual(self.manifest, build_manifest.build(write=False))
 
     def test_ids_from_only_reads_card_fields(self) -> None:
         self.assertEqual(data._ids_from([1, 2, 1200]), {1, 2, 1200})
