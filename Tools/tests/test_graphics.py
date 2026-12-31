@@ -117,6 +117,10 @@ class LevelsTests(unittest.TestCase):
             self.assertNotEqual({k: v for k, v in low.items() if k != "Applied"}, {k: v for k, v in high.items() if k != "Applied"})
         self.assertEqual((steps[0]["Percent"], steps[3]["Percent"]), (50.0, 100.0))
 
+    def test_nothing_in_it_has_a_bare_name(self):
+        """Unreal compiles many files as one: a nameless namespace with a "Key" in it hides behind other files' variables, an error there."""
+        self.assertNotRegex((MODULE / "Private" / "DAGraphics.cpp").read_text(encoding="utf-8"), r"(?m)^namespace\s*\{")
+
     def test_the_choice_is_kept_and_the_command_line_goes_first(self):
         self.assertEqual((self.said["kept"], self.said["line"], self.said["nonsense"]), (3.0, 0.0, 1.0))
 

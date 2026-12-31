@@ -31,5 +31,5 @@ namespace DAGraphics
 	DUELACADEMYISLAND_API void Start();
 
 	/** Percent of the screen's rows and columns that are drawn; the temporal upscaler makes the rest. */
-	DUELACADEMYISLAND_API float ScreenPercentage(EDAGraphics Level, int32 ScreenRows);
+	DUELACADEMYISLAND_API float ScreenPercentage(EDAGraphics Level, int32 Rows);
 }

@@ -13,10 +13,11 @@
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
 
-namespace
+// (a name of its own: Unreal builds many files as one, and a bare "Key" would hide behind the variables of the others)
+namespace DAGraphicsPrivate
 {
-	const TCHAR* Section = TEXT("DuelAcademy.Graphics");
-	const TCHAR* Key = TEXT("Level");
+	const TCHAR* IniSection = TEXT("DuelAcademy.Graphics");
+	const TCHAR* IniKey = TEXT("Level");
 
 	/** 0 low, 1 medium, 2 high, 3 epic, by group. */
 	struct FLevel
@@ -48,7 +49,7 @@ namespace
 		return GEngine && FApp::CanEverRender() && !IsRunningCommandlet();
 	}
 
-	int32 ScreenRows(UGameUserSettings& Settings)
+	int32 RowsOfScreen(UGameUserSettings& Settings)
 	{
 		if (GEngine->GameViewport && GEngine->GameViewport->Viewport)
 		{
@@ -81,7 +82,7 @@ namespace
 		Settings->SetShadingQuality(Want.Rest);
 		Settings->SetViewDistanceQuality(Want.Rest);
 		Settings->SetAntiAliasingQuality(Want.Rest);
-		const int32 Rows = ScreenRows(*Settings);
+		const int32 Rows = RowsOfScreen(*Settings);
 		const float Percentage = DAGraphics::ScreenPercentage(Level, Rows);
 		Settings->SetResolutionScaleValueEx(Percentage);
 		Settings->ApplyNonResolutionSettings();
@@ -109,42 +110,42 @@ EDAGraphics DAGraphics::Get()
 	FString Name;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("DAGraphics="), Name) && GConfig)
 	{
-		GConfig->GetString(Section, Key, Name, GGameUserSettingsIni);
+		GConfig->GetString(DAGraphicsPrivate::IniSection, DAGraphicsPrivate::IniKey, Name, GGameUserSettingsIni);
 	}
-	return FromName(Name);
+	return DAGraphicsPrivate::FromName(Name);
 }
 
 void DAGraphics::Set(EDAGraphics Level)
 {
 	if (GConfig)
 	{
-		GConfig->SetString(Section, Key, *Names()[static_cast<int32>(Level)], GGameUserSettingsIni);
+		GConfig->SetString(DAGraphicsPrivate::IniSection, DAGraphicsPrivate::IniKey, *Names()[static_cast<int32>(Level)], GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
-	Apply();
+	DAGraphicsPrivate::Apply();
 }
 
 void DAGraphics::Start()
 {
 	static bool bListening = false;
-	if (!HasPicture())
+	if (!DAGraphicsPrivate::HasPicture())
 	{
 		return;
 	}
 	if (!bListening)
 	{
 		bListening = true;
-		FViewport::ViewportResizedEvent.AddStatic(&OnResized);
+		FViewport::ViewportResizedEvent.AddStatic(&DAGraphicsPrivate::OnResized);
 	}
-	Apply();
+	DAGraphicsPrivate::Apply();
 }
 
-float DAGraphics::ScreenPercentage(EDAGraphics Level, int32 ScreenRows)
+float DAGraphics::ScreenPercentage(EDAGraphics Level, int32 Rows)
 {
-	const FLevel& Want = Levels[static_cast<int32>(Level)];
-	if (Want.Rows <= 0 || ScreenRows <= 0)
+	const DAGraphicsPrivate::FLevel& Want = DAGraphicsPrivate::Levels[static_cast<int32>(Level)];
+	if (Want.Rows <= 0 || Rows <= 0)
 	{
 		return 100.f;
 	}
-	return FMath::Clamp(100.f * static_cast<float>(Want.Rows) / static_cast<float>(ScreenRows), Want.Least, 100.f);
+	return FMath::Clamp(100.f * static_cast<float>(Want.Rows) / static_cast<float>(Rows), Want.Least, 100.f);
 }
