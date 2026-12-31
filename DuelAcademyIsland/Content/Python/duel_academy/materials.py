@@ -314,7 +314,10 @@ def build_master():
     tint = g.vector("Tint", (1, 1, 1))
     det = g.tex("DetailTex", T("T_Grunge_D"), S_LIN, uvt)
     det2 = g.mul(det, g.const(2.0), "R")
-    strength = g.scalar("DetailStrength", 1.0)
+    # Farther than 15 m the grain loses most of its contrast up to 75 m: there its repetition shows, not the grain. (All
+    # detail textures are 0.5 on average, so the colour stays.)
+    far = g.sat(g.div(g.sub(g.node(unreal.MaterialExpressionPixelDepth), g.const(1500.0)), g.const(6000.0)))
+    strength = g.mul(g.scalar("DetailStrength", 1.0), g.sub(g.const(1.0), g.mul(far, g.const(0.65))))
     detail = g.lerp(g.const(1.0), det2, strength)
     # Weather: blotches of 9 m and of 2 m, and streaks down the walls, laid over the whole building, so that a wall is not
     # one even colour and its tile not seen to repeat. Measured from the object, or it would swim over whatever moves.
@@ -326,6 +329,7 @@ def build_master():
     blotch = g.tex("WeatherTex", T("T_Grunge_D"), S_LIN, g.mul(face, g.const(1.0 / 2900.0)))
     spot = g.tex("WeatherTex2", T("T_Grunge_D"), S_LIN, g.mul(face, g.const(1.0 / 610.0)))
     weather = g.add(g.mul(blotch, g.const(0.65), "R"), g.mul(spot, g.const(0.35), "R"))             # 0.5 on average
+    weather = g.sat(g.add(g.mul(g.sub(weather, g.const(0.5)), g.const(2.0)), g.const(0.5)))
     strong = g.scalar("Weather", 0.0)
     dirt = g.lerp(g.const3((0.80, 0.78, 0.73)), g.const3((1.16, 1.17, 1.19)), weather)               # dirt is warm, clean is not
     base = g.mul(g.mul(tint, detail), g.lerp(g.const3((1.0, 1.0, 1.0)), dirt, strong))

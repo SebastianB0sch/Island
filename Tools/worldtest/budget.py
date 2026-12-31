@@ -20,7 +20,7 @@ nearer left out, as Unreal does:
   most       lamps that reach the worst pixel at night
   shadows    lamps in reach that cast shadows: each one draws its surroundings once more
   layers     translucent surfaces over a pixel, on average; deepest: over the worst pixel
-  swaying    plants whose material still moves them: drawn the slow way, and their shadow with them
+  swaying    plants whose material still moves them: drawn the slow way
 """
 
 from __future__ import annotations

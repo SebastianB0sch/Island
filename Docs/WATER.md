@@ -219,8 +219,11 @@ metres high. It stops at the water: stones in the lake have a decal of their own
 
 * `SM_Ocean` - a 5 m grid over the whole terrain domain wherever there is sea, then rings of doubling cell
   size out to 20 km, stitched 2:1 so the displaced part has no T-junctions. Where breakers stand (`water.surf_zone`) each
-  cell is split six ways, under a metre, with fans in the neighbours: about 1 million triangles in all. Frame times did
-  not change (medians 12.8 to 15.5 ms over the eight views of `Tools/tour/perf.json`).
+  cell is split six ways, under a metre, with fans in the neighbours: about 1 million triangles in all.
+* All sheets lie in tiles (`terrain_mesh.WATER_TILE_M`: sea 384 m, lake and spray 192 m, rivers 96 m), named
+  `<sheet>_<column>_<row>`, so that only those in the picture are drawn: as one mesh each, the whole sea was drawn whenever a
+  corner of it was. Neighbours share the places and normals of their edges; no wave opens them. `SM_Ocean` itself is
+  only the far rings.
 * `SM_SurfSpray` - 37 893 tiny quads in the same zone; the material opens them.
 * `SM_LakeSurface` - a 1.5 m grid over the lake and its arms.
 * `SM_River_<Name>` - a 1.5 m grid over each river (a grid cannot fold over itself in a tight bend or a round

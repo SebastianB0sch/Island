@@ -5,6 +5,7 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "DuelAcademyIsland" / "Content" / "Python"))
@@ -102,6 +103,55 @@ class WindTests(unittest.TestCase):
         self.assertLess(b[2] / a[2], 0.92)
         self.assertLess(self.color("MT_GrassClump_A_0", 0.5, 0.0)[1], 0.7 * self.color("MT_GrassClump_A_0", 0.5, 60.0)[1])
         self.assertEqual(self.color("M_FlagRed", 0.0, 700.0), self.color("M_FlagRed", 1.0, 700.0))
+
+
+class WallTests(unittest.TestCase):
+    """The weather on walls and floors (materials.py build_master)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import masters
+        cls.unreal, cls.assets = masters.graphs()
+
+    def wall(self, name, at, grunge, what="MP_BASE_COLOR", depth=500.0, built_at=(0.0, 0.0, 0.0)):
+        i = self.assets[name]
+        textures = {e.props["texture"].name: lambda u, v: (0.5,) * 3 + (1.0,) for e in i.parent.expressions if "texture" in e.props}
+        textures["T_Grunge_D"] = grunge
+        return self.unreal.evaluate(i, getattr(self.unreal.MaterialProperty, what), world_position=tuple(a + b for a, b in zip(at, built_at)),
+                                    object_position=built_at, vertex_normal=(0.0, -1.0, 0.0), uvs={0: (0.2, 0.3)}, textures=textures, pixel_depth=depth)
+
+    @staticmethod
+    def stain(u, v):
+        return (0.5 + 0.5 * math.sin(6.283 * (u + v)),) * 3 + (1.0,)
+
+    def test_a_wall_is_stained_in_metres_and_the_stain_goes_where_the_wall_goes(self):
+        name = "M_Asphalt" if "M_Asphalt" in self.assets else "M_AcademyRoof"
+        here = [self.wall(name, (x, 0.0, 300.0), self.stain)[0] for x in range(0, 4000, 250)]
+        self.assertGreater(max(here) / min(here), 1.2)
+        self.assertLess(max(here) / min(here), 1.7)
+        moved = [self.wall(name, (x, 0.0, 300.0), self.stain, built_at=(70000.0, -300.0, 90.0))[0] for x in range(0, 4000, 250)]
+        for a, b in zip(here, moved):
+            self.assertAlmostEqual(a, b, 4)
+
+    def test_on_average_the_palette_keeps_its_colours(self):
+        def even(u, v):
+            return (0.5, 0.5, 0.5, 1.0)
+        for name in ("M_WhiteWall", "M_AcademyWall"):
+            tint = self.assets[name].vectors["Tint"]
+            tint = (tint.r, tint.g, tint.b) if hasattr(tint, "r") else tuple(tint)[:3]
+            for got, want in zip(self.wall(name, (0.0, 0.0, 100.0), even), tint):
+                self.assertAlmostEqual(got / want, 1.0, delta=0.05)
+
+    def test_the_grain_fades_with_distance(self):
+        name = next(n for n, i in self.assets.items() if i.parent.name == "M_DA_Master" and i.scalars.get("DetailStrength", 0) > 0.4
+                    and getattr(i.textures.get("DetailTex"), "name", "") == "T_Concrete_D")
+
+        def grain(depth):                                               # (evaluate() reads the master's own texture)
+            with mock.patch.dict(self.assets[name].scalars, Weather=0.0):
+                a, b = (self.wall(name, (0.0, 0.0, 100.0), lambda u, v: (d,) * 3 + (1.0,), depth=depth)[0] for d in (0.3, 0.7))
+            return b / a - 1.0
+        self.assertGreater(grain(500.0), 2.0 * grain(9000.0))
+        self.assertGreater(grain(9000.0), 0.0)
 
 
 class LevelTests(unittest.TestCase):

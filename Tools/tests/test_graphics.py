@@ -3,6 +3,7 @@ the choice is kept, that a new window size counts. And the renderer's settings i
 
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -118,6 +119,26 @@ class LevelsTests(unittest.TestCase):
 
     def test_the_choice_is_kept_and_the_command_line_goes_first(self):
         self.assertEqual((self.said["kept"], self.said["line"], self.said["nonsense"]), (3.0, 0.0, 1.0))
+
+
+class BenchTests(unittest.TestCase):
+    """Tools/tour/bench.py: from the game's log to the table."""
+
+    def test_a_log_becomes_a_table(self):
+        sys.path.insert(0, str(REPO / "Tools" / "tour"))
+        try:
+            import bench
+        finally:
+            sys.path.pop(0)
+        source = (MODULE / "Private" / "DATourSubsystem.cpp").read_text(encoding="utf-8")
+        said = re.search(r'TEXT\("(DATour: %s frame[^"]+)"\)', source).group(1).replace("%d", "%s")
+        new = bench.times(["[1]LogDATour: Display: " + said % ("plaza", 8.0, 9.5, 150), "LogDATour: DATour: PASS 1 shots"])
+        self.assertEqual(new, {"plaza": [8.0, 9.5]})
+        text = bench.table({"Balanced": new}, {"Balanced": {"plaza": [16.0, 20.0]}})
+        self.assertIn("8.0 (9.5) -50%", text)
+        self.assertRegex(text, r"frames a second\s+125")
+        names = re.search(r"All = \{([^}]+)\}", (MODULE / "Private" / "DAGraphics.cpp").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', names)), bench.LEVELS)
 
 
 class RendererTests(unittest.TestCase):

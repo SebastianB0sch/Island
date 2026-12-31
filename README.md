@@ -392,8 +392,8 @@ its hatch ladder (its glass is clear). `Tools/storey_report.py` lists them per f
 * **Automatic doors** (`ADADoor`, C++): one actor per doorway with a leaf in the building's door style
   (`Tools/dai/assets/doors.py`); opens away from whoever approaches, shoji and glass doors slide. The leaves
   never block anyone.
-* **Performance**: dense furnished meshes go on **Nanite** automatically (their glass is split into small
-  classic meshes), furniture is instanced, and the Academy keeps one in four of its indoor students.
+* **Performance**: every opaque mesh of 200 triangles or more goes on **Nanite** automatically (the glass of large ones is
+  split into small classic meshes), furniture is instanced, and the Academy keeps one in four of its indoor students.
 
 | Building | Inside |
 |---|---|
@@ -727,8 +727,9 @@ them with the required CC BY attribution text (also shown in-game on the F1 cont
 
 * The C++ module and editor scripts target the UE 5.8 API and are built and run with it; other engine versions
   are untested.
-* Performance: the island uses Nanite foliage, MegaLights for ~300 small lights and Lumen; on low-end
-  GPUs lower *Settings → Engine Scalability*.
+* Performance: PDA → *Options* → *Graphics* has four levels (Performance, Balanced, High, Native); a new player starts at
+  Balanced. `python Tools/tour/bench.py --size 3840x2160` measures them on your machine. What the game spares itself, and
+  what that saves, is in [Docs/PERFORMANCE.md](Docs/PERFORMANCE.md).
 * Non-commercial fan project. *Yu-Gi-Oh! GX* and its characters, names and settings belong to their
   respective owners. The duel card database uses card names and scans for identification and commentary;
   the character busts in `Content/Data/Portraits` are Konami *Duel Links* fan-reference renders and must

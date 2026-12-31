@@ -3,7 +3,7 @@
     python Tools/tour/run_tour.py Tools/tour/areas.json --out <folder> [--only sea_open,plaza] [--size 1600x900]
     python Tools/tour/run_tour.py Tools/tour/gaits.json --out <folder>
     ... faces.json (blinking and lip-sync, close and from a distance), player_view.json (the player's own camera at the
-    water), perf.json (frame times), water.json
+    water), perf.json (frame times, see also bench.py), water.json
 
 Fixed 30 Hz steps, so a busy machine makes it slower but not different. Live Coding is switched off for the
 run: its lock belongs to UnrealEditor.exe and would block builds of every other project on the machine.
@@ -19,6 +19,38 @@ import tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROJECT = os.path.join(REPO, "DuelAcademyIsland", "DuelAcademyIsland.uproject")
 ENGINE = os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.8")
+
+
+def fly(tour, out, size="1600x900", fps=30, commands="", extra=(), timeout=1500):
+    """Runs the game through the shots of a tour. Returns (exit code, the lines of its log that matter)."""
+    out = os.path.abspath(out)
+    os.makedirs(out, exist_ok=True)
+    fd, path = tempfile.mkstemp(suffix=".json", prefix="datour_")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(tour, fh)
+    w, h = size.lower().split("x")
+    log = os.path.join(out, "tour.log")
+    if os.path.exists(log):
+        os.unlink(log)
+    cmd = [os.path.join(ENGINE, "Engine", "Binaries", "Win64", "UnrealEditor.exe"), PROJECT, "-game",
+           f"-DATour={path}", f"-DATourOut={out}", "-windowed", f"-ResX={w}", f"-ResY={h}",
+           "-benchmark", f"-fps={fps}", "-unattended", "-nosplash", "-nosound", f"-abslog={log}",
+           "-ini:EditorPerProjectUserSettings:[/Script/LiveCoding.LiveCodingSettings]:bEnabled=False"]
+    if commands:
+        cmd.append(f"-ExecCmds={commands}")
+    try:
+        code = subprocess.run(cmd + list(extra), timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        code = -1
+        print("timed out")
+    finally:
+        os.unlink(path)
+    lines = []
+    if os.path.exists(log):
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            lines = [line.rstrip() for line in fh
+                     if "DATour:" in line or "Graphics:" in line or "Fatal error" in line or "Error: Failed to compile Material" in line]
+    return code, lines
 
 
 def main():
@@ -41,32 +73,8 @@ def main():
     if not tour["shots"]:
         sys.exit("no shots selected")
     out = os.path.abspath(a.out)
-    os.makedirs(out, exist_ok=True)
-    fd, path = tempfile.mkstemp(suffix=".json", prefix="datour_")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(tour, fh)
-
-    w, h = a.size.lower().split("x")
-    log = os.path.join(out, "tour.log")
-    cmd = [os.path.join(ENGINE, "Engine", "Binaries", "Win64", "UnrealEditor.exe"), PROJECT, "-game",
-           f"-DATour={path}", f"-DATourOut={out}", "-windowed", f"-ResX={w}", f"-ResY={h}",
-           "-benchmark", f"-fps={a.fps}", "-unattended", "-nosplash", "-nosound", f"-abslog={log}",
-           "-ini:EditorPerProjectUserSettings:[/Script/LiveCoding.LiveCodingSettings]:bEnabled=False"]
-    if a.exec:
-        cmd.append(f"-ExecCmds={a.exec}")
-    cmd += a.extra
-    try:
-        code = subprocess.run(cmd, timeout=a.timeout).returncode
-    except subprocess.TimeoutExpired:
-        code = -1
-        print("timed out")
-    finally:
-        os.unlink(path)
-    if os.path.exists(log):
-        with open(log, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if "DATour:" in line or "Fatal error" in line or "Error: Failed to compile Material" in line:
-                    print(line.rstrip())
+    code, lines = fly(tour, out, a.size, a.fps, a.exec, a.extra, a.timeout)
+    print("\n".join(lines))
     print(f"exit {code}, {len([f for f in os.listdir(out) if f.endswith('.png')])} pictures in {out}")
     return 0 if code == 0 else 1
 
