@@ -10,6 +10,7 @@
 #include "DAIslandManager.h"
 #include "DAIslandSubsystem.h"
 #include "DATypes.h"
+#include "DAViewDistance.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/OverlapResult.h"
@@ -94,6 +95,13 @@ void ADAFloatingActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
+	// every hull is five looks at the waves and a moved collision body: far away a few times a second will do
+	CheckTimer -= DeltaSeconds;
+	if (CheckTimer <= 0.f)
+	{
+		CheckTimer = 0.5f;
+		DAView::SetInterval(PrimaryActorTick, DAView::MoveInterval(DAView::Distance(GetWorld(), GetActorLocation()) - HullHalfLength, 8000.0));
+	}
 	if (!TickBuoyancy(DeltaSeconds))
 	{
 		TickSineBob();
@@ -393,7 +401,7 @@ void ADAEmitter::TickFireflies(float DeltaSeconds)
 	{
 		Puffs->SetVisibility(bShow);
 	}
-	if (!bShow)
+	if (!bShow || !Puffs->WasRecentlyRendered(0.5f))
 	{
 		return;
 	}
@@ -480,25 +488,38 @@ void ADAEmitter::Tick(float DeltaSeconds)
 	{
 		CheckTimer = 0.5f;
 		bVisibleToPlayer = true;
+		const double Away = DAView::Distance(GetWorld(), GetActorLocation());
 		// The volcano's plumes (scale > 1) are landmarks and never pause; a chimney or a campfire may.
 		if (Kind != EDAEmitterKind::Smoke || EffectScale < 1.f)
 		{
-			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-			const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 			// droplets and fireflies are specks: nobody sees them past ~80 m (a jet's stream a little further)
 			const float Range = Kind == EDAEmitterKind::Spray || Kind == EDAEmitterKind::Fireflies ? 8000.f
 				: Kind == EDAEmitterKind::Jet || Kind == EDAEmitterKind::Sparks ? 12000.f : 25000.f;
-			bVisibleToPlayer = !Pawn || FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) < Range * FMath::Max(EffectScale, 1.f);
+			bVisibleToPlayer = Away < Range * FMath::Max(EffectScale, 1.f);
 		}
+		// Out of range it is not only still but gone: spheres hanging in the air cost as much as moving ones.
+		if (Kind != EDAEmitterKind::Fireflies && Puffs->GetVisibleFlag() != bVisibleToPlayer)
+		{
+			Puffs->SetVisibility(bVisibleToPlayer);
+		}
+		DAView::SetInterval(PrimaryActorTick, bVisibleToPlayer ? DAView::MoveInterval(Away, 4000.0 * FMath::Max(EffectScale, 1.f)) : 0.5f);
 	}
 	if (!bVisibleToPlayer)
 	{
+		if (Kind == EDAEmitterKind::Fireflies && Puffs->GetVisibleFlag())
+		{
+			Puffs->SetVisibility(false);
+		}
 		return;
 	}
 	if (Kind == EDAEmitterKind::Fireflies)
 	{
 		TickFireflies(DeltaSeconds);
 		return;
+	}
+	if (!Puffs->WasRecentlyRendered(0.5f))
+	{
+		return;   // behind the camera or a wall: it goes on from here when somebody looks
 	}
 
 	Transforms.SetNum(Particles.Num(), EAllowShrinking::No);
@@ -658,10 +679,20 @@ void ADALighthouseBeam::Tick(float DeltaSeconds)
 	Night = FMath::IsFinite(Night) ? FMath::Clamp(Night, 0.f, 1.f) : 1.f;
 	Intensity = FMath::FInterpTo(Intensity, Night, DeltaSeconds, 1.5f);
 	const bool bOn = Intensity > 0.05f;
-	SpotA->SetIntensity(300000.f * Intensity);
-	SpotB->SetIntensity(300000.f * Intensity);
-	BeamA->SetVisibility(bOn);
-	BeamB->SetVisibility(bOn);
+	if (bOn)
+	{
+		SpotA->SetIntensity(300000.f * Intensity);
+		SpotB->SetIntensity(300000.f * Intensity);
+	}
+	// By day the two 600 m spot lights are out of the scene, not just dark, and nothing turns.
+	for (USceneComponent* C : { static_cast<USceneComponent*>(BeamA), static_cast<USceneComponent*>(BeamB), static_cast<USceneComponent*>(SpotA), static_cast<USceneComponent*>(SpotB) })
+	{
+		if (C->GetVisibleFlag() != bOn)
+		{
+			C->SetVisibility(bOn);
+		}
+	}
+	DAView::SetInterval(PrimaryActorTick, bOn || Night > 0.f ? 0.f : 0.5f);
 }
 
 // ======================================================================== ADAAmbientSound
@@ -789,6 +820,12 @@ bool ADADoor::FindPawn(FVector& OutLocalPos) const
 void ADADoor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// (a closed door sleeps between two looks: what it slept is not part of the swing)
+	if (PrimaryActorTick.TickInterval > 0.f)
+	{
+		DeltaSeconds = FMath::Min(DeltaSeconds, GetWorld()->GetDeltaSeconds());
+		CheckTimer = 0.f;
+	}
 	CheckTimer -= DeltaSeconds;
 	if (CheckTimer <= 0.f)
 	{
@@ -799,6 +836,7 @@ void ADADoor::Tick(float DeltaSeconds)
 			const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 			bCheck = !Player || FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) < FMath::Square(ActiveDistance);
 		}
+		bPlayerNear = bCheck;
 		if (bCheck)
 		{
 			FVector Local;
@@ -817,6 +855,8 @@ void ADADoor::Tick(float DeltaSeconds)
 		Alpha = Target > Alpha ? FMath::Min(Alpha + Step, Target) : FMath::Max(Alpha - Step, Target);
 		ApplyPose();
 	}
+	// At rest there is nothing to do between two looks, and far from the player hardly anything to look for.
+	DAView::SetInterval(PrimaryActorTick, !FMath::IsNearlyEqual(Alpha, Target) ? 0.f : bPlayerNear ? 0.15f : 0.4f);
 }
 
 void ADADoor::ApplyPose()

@@ -11,6 +11,7 @@
 #include "DALivingMotion.h"
 #include "DAStorySubsystem.h"
 #include "DAStudentCharacter.h"
+#include "DAViewDistance.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -33,6 +34,21 @@ namespace
 	/** Degrees off the way to go that are turned on the spot, and how few are left when the walk begins. */
 	constexpr float TurnOnTheSpot = 40.f;
 	constexpr float TurnedEnough = 12.f;
+
+	/** What a student gets at a distance: up to From cm, one update every Interval seconds, a shadow and the cel outline. */
+	struct FDetail
+	{
+		double UpTo;
+		float Interval;
+		bool bShadow;
+	};
+	constexpr FDetail Details[] = {
+		{ 3000.0, 0.f, true },            // in talking range and around: every frame
+		{ 7000.0, 1.f / 30.f, true },
+		{ 12000.0, 1.f / 15.f, true },
+		{ 1.0e12, 1.f / 5.f, false } };    // thirty pixels tall on a 4K screen, or not there at all
+	/** Farther away a student is under twenty pixels tall on a 4K screen, and is not drawn. */
+	constexpr float DrawDistance = 22000.f;
 
 	FString DuelistIdFromName(const FString& Name)
 	{
@@ -76,6 +92,8 @@ ADAStudentNPC::ADAStudentNPC()
 	Avatar = CreateDefaultSubobject<UDAAvatarComponent>(TEXT("Avatar"));
 	Avatar->SetupAttachment(GetCapsuleComponent());
 	Avatar->SetRelativeLocation(FVector(0.0, 0.0, -92.0));
+	Avatar->bCrowd = true;
+	Avatar->MaxDrawDistance = DrawDistance;
 
 	GetMesh()->SetVisibility(false);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -164,6 +182,7 @@ void ADAStudentNPC::BeginPlay()
 
 	Home = GetActorLocation();
 	Target = Home;
+	DetailTimer = Rng.FRandRange(0.f, 0.25f);   // (not all of them in the same frame)
 	IdleTime = Rng.FRandRange(0.5f, 4.f);
 	LineIndex = Rng.RandRange(0, 100);
 	// Nobody walks at quite the same pace; short legs are slower, and nobody strolls faster than the walk take is
@@ -207,6 +226,8 @@ void ADAStudentNPC::SetWanderHome(const FVector& NewHome)
 	}
 	Home = NewHome;
 	Target = NewHome;
+	ProbeTimer = 0.f;
+	SetWalking(true);
 	IdleTime = Rng.FRandRange(0.5f, 2.f);
 	StuckTime = 0.f;
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
@@ -303,6 +324,7 @@ bool ADAStudentNPC::WalkTowards(const FVector& Dir, float DeltaSeconds)
 		return false;
 	}
 	bTurning = false;
+	SetWalking(true);
 	const FFindFloorResult& Floor = GetCharacterMovement()->CurrentFloor;
 	const float Hill = Floor.bBlockingHit ? DALiving::SlopePace(DALiving::GradeAlong(Floor.HitResult.ImpactNormal, Dir)) : 1.f;
 	AddMovementInput(Dir, FMath::Max(0.3f, FMath::Cos(FMath::DegreesToRadians(Off)) * Hill));
@@ -313,6 +335,7 @@ void ADAStudentNPC::PickNewTarget()
 {
 	IdleTime = 0.f;
 	StuckTime = 0.f;
+	ProbeTimer = 0.f;
 	bTurning = false;
 	if (bWanderPointsOnly || WanderPoints.Num() > 0)
 	{
@@ -396,9 +419,76 @@ bool ADAStudentNPC::IsSafeAhead(const FVector& Dir) const
 	return true;
 }
 
+void ADAStudentNPC::SetWalking(bool bOn)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (Move->IsComponentTickEnabled() != bOn)
+	{
+		Move->SetComponentTickEnabled(bOn);
+	}
+	RestLocation = GetActorLocation();
+	AwakeTicks = 0;
+}
+
+void ADAStudentNPC::RestFeet()
+{
+	// Somebody who stands still on firm ground needs no character movement: it would look for the same floor, with a
+	// capsule sweep, every frame for each of two hundred students.
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move->IsComponentTickEnabled())
+	{
+		if (!GetActorLocation().Equals(RestLocation, 1.0))
+		{
+			SetWalking(true);   // carried off by the schedule or the story: find the floor there
+		}
+		return;
+	}
+	// (the movement gets a few updates of its own first: until then its floor may be the one of before)
+	if (++AwakeTicks < 4 || Move->MovementMode != MOVE_Walking || !Move->CurrentFloor.bBlockingHit || GetVelocity().SizeSquared() > 1.0)
+	{
+		return;
+	}
+	const UPrimitiveComponent* Ground = Move->CurrentFloor.HitResult.GetComponent();
+	if (!Ground || Ground->Mobility != EComponentMobility::Movable)   // (a deck in the waves moves on under the feet)
+	{
+		SetWalking(false);
+	}
+}
+
+void ADAStudentNPC::UpdateDetail(float DeltaSeconds)
+{
+	DetailTimer -= DeltaSeconds;
+	if (DetailTimer > 0.f)
+	{
+		return;
+	}
+	DetailTimer = 0.25f;
+	const double Away = DAView::Distance(GetWorld(), GetActorLocation());
+	int32 Wanted = 0;
+	// (a tenth farther before it is let go again, so that nobody flickers between two)
+	while (Away > Details[Wanted].UpTo * (Wanted >= Detail ? 1.1 : 1.0))
+	{
+		++Wanted;
+	}
+	if (Wanted == Detail)
+	{
+		return;
+	}
+	Detail = Wanted;
+	const FDetail& Now = Details[Detail];
+	DAView::SetInterval(PrimaryActorTick, Now.Interval);
+	DAView::SetInterval(GetCharacterMovement()->PrimaryComponentTick, Now.Interval);
+	if (Avatar)
+	{
+		DAView::SetInterval(Avatar->PrimaryComponentTick, Now.Interval);
+		Avatar->SetFineDetail(Now.bShadow);
+	}
+}
+
 void ADAStudentNPC::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateDetail(DeltaSeconds);
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -410,13 +500,19 @@ void ADAStudentNPC::Tick(float DeltaSeconds)
 	const APawn* Player = PC ? PC->GetPawn() : nullptr;
 	const bool bTalking = World->GetTimeSeconds() - TalkTime < 6.f;
 	const bool bNear = Player && FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < 260.f;
-	if (Avatar)
+	const bool bAttend = Player && (bTalking || bNear);
+	if (!bAttend && (IdleTime > 0.f || WanderRadius <= 1.f || (bWanderPointsOnly && WanderPoints.Num() == 0)))
+	{
+		RestFeet();
+	}
+	if (Avatar && (bAttend || bTalking || bAttended))   // (and once more to look away again)
 	{
 		// anime cast: speak for the first seconds of a conversation, look the player in the eye while
 		// talking or standing close, smile while chatting
 		const bool bSpeaking = bHasTalked && World->GetTimeSeconds() - TalkTime < SpeakSeconds;
 		Avatar->SetTalking(bSpeaking);
-		Avatar->SetEmotion(TEXT("Joy"), bTalking ? 0.25f : 0.f);
+		static const FName Joy(TEXT("Joy"));
+		Avatar->SetEmotion(Joy, bTalking ? 0.25f : 0.f);
 		if (Player)
 		{
 			Avatar->SetLookAt(Player->GetPawnViewLocation(), bTalking || bNear);
@@ -426,6 +522,7 @@ void ADAStudentNPC::Tick(float DeltaSeconds)
 			Avatar->SetLookAt(FVector::ZeroVector, false);
 		}
 	}
+	bAttended = bAttend || bTalking;
 	if (Player && (bTalking || bNear))
 	{
 		const FVector To = Player->GetActorLocation() - GetActorLocation();
@@ -470,10 +567,17 @@ void ADAStudentNPC::Tick(float DeltaSeconds)
 		return;
 	}
 	const FVector Dir = To.GetSafeNormal();
-	if (!IsSafeAhead(Dir))
+	// The probe looks 1.2 m ahead, a second's walk: a few looks a second see every ledge in time.
+	ProbeTimer -= DeltaSeconds;
+	if (ProbeTimer <= 0.f)
 	{
-		IdleTime = Rng.FRandRange(0.5f, 2.f);
-		return;
+		ProbeTimer = 0.2f;
+		if (!IsSafeAhead(Dir))
+		{
+			ProbeTimer = 0.f;
+			IdleTime = Rng.FRandRange(0.5f, 2.f);
+			return;
+		}
 	}
 	if (!WalkTowards(Dir, DeltaSeconds))
 	{

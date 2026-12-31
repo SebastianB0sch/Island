@@ -970,14 +970,17 @@ struct ConstructorHelpers
 };
 class UMaterialInterface : public UObject { SHIM_CLASS(UMaterialInterface, UObject) };
 class UMaterial : public UMaterialInterface { SHIM_CLASS(UMaterial, UMaterialInterface) };
+/** What the game asked of the engine since the count was last read: the work a frame costs, whatever machine it runs on. */
+struct FShimWork { long long ActorTicks = 0, ComponentTicks = 0, Rays = 0, Sweeps = 0, Overlaps = 0, Moves = 0, SunTurns = 0, LightChanges = 0, InstanceUploads = 0, MaterialWrites = 0; };
+inline FShimWork GWork;
 class UMaterialInstanceDynamic : public UMaterialInterface
 {
 	SHIM_CLASS(UMaterialInstanceDynamic, UMaterialInterface)
 	std::map<std::string, float> Scalars;
 	std::map<std::string, FLinearColor> Vectors;
 	static UMaterialInstanceDynamic* Create(UMaterialInterface*, UObject* Outer, const FName& = FName()) { return ShimMake<UMaterialInstanceDynamic>(Outer, FString()); }
-	void SetScalarParameterValue(const FName& N, float V) { Scalars[*N] = V; }
-	void SetVectorParameterValue(const FName& N, const FLinearColor& V) { Vectors[*N] = V; }
+	void SetScalarParameterValue(const FName& N, float V);
+	void SetVectorParameterValue(const FName& N, const FLinearColor& V);
 	void SetTextureParameterValue(const FName&, UObject*) {}
 };
 class UMaterialParameterCollection : public UObject
@@ -987,8 +990,8 @@ class UMaterialParameterCollection : public UObject
 };
 struct UKismetMaterialLibrary
 {
-	static void SetScalarParameterValue(const UObject*, UMaterialParameterCollection* C, const FName& N, float V) { if (C) C->Values[*N] = FLinearColor(V, 0, 0, 0); }
-	static void SetVectorParameterValue(const UObject*, UMaterialParameterCollection* C, const FName& N, const FLinearColor& V) { if (C) C->Values[*N] = V; }
+	static void SetScalarParameterValue(const UObject*, UMaterialParameterCollection* C, const FName& N, float V) { ++GWork.MaterialWrites; if (C) C->Values[*N] = FLinearColor(V, 0, 0, 0); }
+	static void SetVectorParameterValue(const UObject*, UMaterialParameterCollection* C, const FName& N, const FLinearColor& V) { ++GWork.MaterialWrites; if (C) C->Values[*N] = V; }
 };
 class UTexture : public UObject { SHIM_CLASS(UTexture, UObject) };
 class UTexture2D : public UTexture { SHIM_CLASS(UTexture2D, UTexture) };
@@ -1011,10 +1014,12 @@ class UDataAsset : public UObject { SHIM_CLASS(UDataAsset, UObject) };
 class UDeveloperSettings : public UObject { SHIM_CLASS(UDeveloperSettings, UObject) };
 
 // ---- components ---------------------------------------------------------------------------------------------------------
+inline void UMaterialInstanceDynamic::SetScalarParameterValue(const FName& N, float V) { ++GWork.MaterialWrites; Scalars[*N] = V; }
+inline void UMaterialInstanceDynamic::SetVectorParameterValue(const FName& N, const FLinearColor& V) { ++GWork.MaterialWrites; Vectors[*N] = V; }
 enum ELevelTick { LEVELTICK_All };
 namespace EEndPlayReason { enum Type { Destroyed, LevelTransition, EndPlayInEditor, RemovedFromWorld, Quit }; }
 enum ETickingGroup { TG_PrePhysics, TG_StartPhysics, TG_DuringPhysics, TG_EndPhysics, TG_PostPhysics, TG_PostUpdateWork, TG_LastDemotable };
-struct FTickFunction { bool bCanEverTick = false, bStartWithTickEnabled = true, bShimOn = true, bTickEvenWhenPaused = false; float TickInterval = 0.f; ETickingGroup TickGroup = TG_PrePhysics; };
+struct FTickFunction { bool bCanEverTick = false, bStartWithTickEnabled = true, bShimOn = true, bTickEvenWhenPaused = false; float TickInterval = 0.f, ShimLeft = 0.f; ETickingGroup TickGroup = TG_PrePhysics; void UpdateTickIntervalAndCoolDown(float S) { TickInterval = S; ShimLeft = 0.f; } };
 struct FActorTickFunction : FTickFunction {};
 struct FActorComponentTickFunction : FTickFunction {};
 class UActorComponent : public UObject
@@ -1085,10 +1090,10 @@ class USceneComponent : public UActorComponent
 	FRotator GetRelativeRotation() const { return RelRotator; }
 	FVector GetRelativeScale3D() const { return RelScale; }
 	virtual void OnUpdateTransform() {}
-	void SetRelativeLocation(const FVector& L, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelLocation = L; OnUpdateTransform(); }
-	void SetRelativeRotation(const FRotator& R, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelRotator = R; RelRotation = FQuat(R); OnUpdateTransform(); }
-	void SetRelativeRotation(const FQuat& Q, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelRotation = Q; RelRotator = FRotator(Q); OnUpdateTransform(); }
-	void SetRelativeScale3D(const FVector& S) { RelScale = S; OnUpdateTransform(); }
+	void SetRelativeLocation(const FVector& L, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelLocation = L; ++GWork.Moves; OnUpdateTransform(); }
+	void SetRelativeRotation(const FRotator& R, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelRotator = R; RelRotation = FQuat(R); ++GWork.Moves; OnUpdateTransform(); }
+	void SetRelativeRotation(const FQuat& Q, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelRotation = Q; RelRotator = FRotator(Q); ++GWork.Moves; OnUpdateTransform(); }
+	void SetRelativeScale3D(const FVector& S) { RelScale = S; ++GWork.Moves; OnUpdateTransform(); }
 	void SetRelativeLocationAndRotation(const FVector& L, const FRotator& R, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelLocation = L; SetRelativeRotation(R); }
 	void SetRelativeLocationAndRotation(const FVector& L, const FQuat& Q, bool = false, FHitResult* = nullptr, ETeleportType = ETeleportType::None) { RelLocation = L; SetRelativeRotation(Q); }
 	void SetRelativeTransform(const FTransform& T) { RelLocation = T.T; RelScale = T.S; SetRelativeRotation(T.Q); }
@@ -1113,7 +1118,8 @@ class USceneComponent : public UActorComponent
 	void DetachFromComponent(const FDetachmentTransformRules&) { if (Parent) { auto& C = Parent->Children; C.erase(std::remove(C.begin(), C.end(), this), C.end()); } Parent = nullptr; ParentSocket = FName(); }
 	USceneComponent* GetAttachParent() const { return Parent; }
 	void SetMobility(EComponentMobility::Type M) { Mobility = M; }
-	void SetVisibility(bool b, bool bChildren = false) { bVisible = b; if (bChildren) for (USceneComponent* C : Children) C->SetVisibility(b, true); }
+	virtual void ShimVisibility(bool) {}
+	void SetVisibility(bool b, bool bChildren = false) { if (b != bVisible) ShimVisibility(b); bVisible = b; if (bChildren) for (USceneComponent* C : Children) C->SetVisibility(b, true); }
 	void SetHiddenInGame(bool b, bool = false) { bHiddenInGame = b; }
 	bool IsVisible() const { return bVisible && !bHiddenInGame; }
 	bool GetVisibleFlag() const { return bVisible; }
@@ -1157,6 +1163,7 @@ class UPrimitiveComponent : public USceneComponent
 	void SetRenderCustomDepth(bool b) { bRenderCustomDepth = b; }
 	void SetCustomDepthStencilValue(int32) {}
 	void SetCullDistance(float V) { LDMaxDrawDistance = V; }
+	bool WasRecentlyRendered(float = 0.2f) const;
 	void SetSimulatePhysics(bool) {}
 	void SetEnableGravity(bool) {}
 	void SetScalarParameterValueOnMaterials(const FName&, float) {}
@@ -1191,7 +1198,7 @@ class UInstancedStaticMeshComponent : public UStaticMeshComponent
 	void SetNumCustomDataFloats(int32 N) { NumCustomDataFloats = N; }
 	bool SetCustomDataValue(int32 I, int32 J, float V, bool = false) { Custom[{ I, J }] = V; return true; }
 	bool UpdateInstanceTransform(int32 I, const FTransform& T, bool = false, bool = false, bool = false) { if (!Instances.IsValidIndex(I)) return false; Instances[I] = T; return true; }
-	bool BatchUpdateInstancesTransforms(int32 At, const TArray<FTransform>& T, bool = false, bool = false, bool = false) { for (int32 I = 0; I < T.Num(); ++I) if (Instances.IsValidIndex(At + I)) Instances[At + I] = T[I]; return true; }
+	bool BatchUpdateInstancesTransforms(int32 At, const TArray<FTransform>& T, bool = false, bool = false, bool = false) { GWork.InstanceUploads += T.Num(); for (int32 I = 0; I < T.Num(); ++I) if (Instances.IsValidIndex(At + I)) Instances[At + I] = T[I]; return true; }
 	bool GetInstanceTransform(int32 I, FTransform& Out, bool bWorld = false) const { if (!Instances.IsValidIndex(I)) return false; Out = bWorld ? Instances[I] * GetComponentTransform() : Instances[I]; return true; }
 };
 class UHierarchicalInstancedStaticMeshComponent : public UInstancedStaticMeshComponent { SHIM_CLASS(UHierarchicalInstancedStaticMeshComponent, UInstancedStaticMeshComponent) };
@@ -1228,8 +1235,9 @@ class ULightComponentBase : public USceneComponent
 	SHIM_CLASS(ULightComponentBase, USceneComponent)
 	float Intensity = 3.14159f, IndirectLightingIntensity = 1.f, VolumetricScatteringIntensity = 1.f;
 	bool CastShadows = true;
+	void ShimVisibility(bool) override { ++GWork.LightChanges; }
 	FLinearColor Colour = FLinearColor(1, 1, 1);
-	void SetIntensity(float V) { Intensity = V; }
+	void SetIntensity(float V) { if (V != Intensity) ++GWork.LightChanges; Intensity = V; }
 	void SetCastShadows(bool b) { CastShadows = b; }
 	void SetCastVolumetricShadow(bool) {}
 	void SetVolumetricScatteringIntensity(float V) { VolumetricScatteringIntensity = V; }
@@ -1262,7 +1270,7 @@ class USpotLightComponent : public UPointLightComponent
 	void SetInnerConeAngle(float V) { InnerConeAngle = V; }
 	void SetOuterConeAngle(float V) { OuterConeAngle = V; }
 };
-class UDirectionalLightComponent : public ULightComponent { SHIM_CLASS(UDirectionalLightComponent, ULightComponent) void SetAtmosphereSunLight(bool) {} void SetAtmosphereSunLightIndex(int32) {} void SetEnableLightShaftOcclusion(bool) {} void SetEnableLightShaftBloom(bool) {} void SetBloomScale(float) {} void SetShadowAmount(float) {} };
+class UDirectionalLightComponent : public ULightComponent { SHIM_CLASS(UDirectionalLightComponent, ULightComponent) void OnUpdateTransform() override { ++GWork.SunTurns; } void SetAtmosphereSunLight(bool) {} void SetAtmosphereSunLightIndex(int32) {} void SetEnableLightShaftOcclusion(bool) {} void SetEnableLightShaftBloom(bool) {} void SetBloomScale(float) {} void SetShadowAmount(float) {} };
 class USkyLightComponent : public ULightComponentBase { SHIM_CLASS(USkyLightComponent, ULightComponentBase) void RecaptureSky() {} void SetLowerHemisphereColor(const FLinearColor&) {} };
 class UExponentialHeightFogComponent : public USceneComponent
 {
@@ -1381,7 +1389,7 @@ class UCharacterMovementComponent : public UPawnMovementComponent
 {
 	SHIM_CLASS(UCharacterMovementComponent, UPawnMovementComponent)
 	UCharacterMovementComponent() { PrimaryComponentTick.bCanEverTick = true; }
-	bool bOrientRotationToMovement = false, bUseControllerDesiredRotation = false, bUseSeparateBrakingFriction = false, bMaintainHorizontalGroundVelocity = true, bConstrainToPlane = false, bCanWalkOffLedges = true, bRunPhysicsWithNoController = false;
+	bool bOrientRotationToMovement = false, bUseControllerDesiredRotation = false, bUseSeparateBrakingFriction = false, bMaintainHorizontalGroundVelocity = true, bConstrainToPlane = false, bCanWalkOffLedges = true, bRunPhysicsWithNoController = false, bAlwaysCheckFloor = true;
 	FRotator RotationRate = FRotator(0, 360, 0);
 	float MaxWalkSpeed = 600.f, MinAnalogWalkSpeed = 0.f, MaxAcceleration = 2048.f, JumpZVelocity = 420.f, AirControl = 0.05f, BrakingDecelerationWalking = 2048.f,
 		BrakingFriction = 0.f, BrakingFrictionFactor = 2.f, BrakingDecelerationFalling = 0.f, BrakingDecelerationFlying = 0.f, MaxStepHeight = 45.f, MaxFlySpeed = 600.f, GroundFriction = 8.f,
@@ -1422,7 +1430,7 @@ class AActor : public UObject
 	AActor* Owner = nullptr;
 	APawn* Instigator = nullptr;
 	bool bHidden = false, bBegun = false, bConstructed = false, bReplicates = false, bNetLoadOnClient = true, bAllowTickBeforeBeginPlay = false, bEnableCollision = true;
-	float ShimTickLeft = 0.f, ShimBirth = 0.f, ShimLife = 0.f, CustomTimeDilation = 1.f;
+	float ShimBirth = 0.f, ShimLife = 0.f, CustomTimeDilation = 1.f;
 	int32 ShimRow = -1;                                   // number of the actor in the level Python handed over
 	virtual void BeginPlay();                             // (begins the components first)
 	virtual void EndPlay(const EEndPlayReason::Type) {}

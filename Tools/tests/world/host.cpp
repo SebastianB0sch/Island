@@ -24,6 +24,7 @@ void UDAAvatarComponent::TickComponent(float, ELevelTick, FActorComponentTickFun
 void UDAAvatarComponent::SetDorm(EDADorm D) { Dorm = D; }
 float UDAAvatarComponent::GetStandingHeight() const { return 175.f * BodyScale; }
 void UDAAvatarComponent::SetSkeletalTickEnabled(bool) {}
+void UDAAvatarComponent::SetFineDetail(bool) {}
 void UDAAvatarComponent::SetTalking(bool b) { bSpeaking = b; }
 void UDAAvatarComponent::SetLookAt(const FVector&, bool b) { bAttending = b; }
 void UDAAvatarComponent::SetEmotion(FName, float) {}
@@ -158,8 +159,10 @@ static std::string Begin(FArgs)
 	return "true";
 }
 /** A new world with its subsystems; the old one is left behind. */
+extern bool GShimSight;
 static std::string World(FArgs A)
 {
+	GShimSight = false;
 	GObjects.clear();
 	GNumber.clear();
 	FTSTicker::GetCoreTicker().Entries.clear();
@@ -598,12 +601,26 @@ static std::string Assets(FArgs A)
 	return "true";
 }
 
+/** The work asked of the engine since this was last called, and the time the game's own code took for it. */
+extern bool GShimSight;
+static std::string Work(FArgs A)
+{
+	GShimSight = Flag(A, "sight", GShimSight);
+	const FShimWork W = GWork;
+	GWork = FShimWork();
+	std::string S = "{";
+	const std::pair<const char*, long long> Rows[] = { { "actor_ticks", W.ActorTicks }, { "component_ticks", W.ComponentTicks }, { "rays", W.Rays }, { "sweeps", W.Sweeps }, { "overlaps", W.Overlaps },
+		{ "moves", W.Moves }, { "sun_turns", W.SunTurns }, { "light_changes", W.LightChanges }, { "instance_uploads", W.InstanceUploads }, { "material_writes", W.MaterialWrites } };
+	for (const auto& [K, V] : Rows) S += (S.size() > 1 ? ",\"" : "\"") + std::string(K) + "\":" + std::to_string(V);
+	return S + "}";
+}
+
 static const std::map<std::string, std::string (*)(FArgs)> Commands = {
 	{ "assets", Assets }, { "world", World }, { "begin", Begin }, { "player", MakePlayer }, { "tick", Tick }, { "watch", Watch }, { "read", Read }, { "write", Write },
 	{ "spawn", [](FArgs A) { return std::to_string(NumberOf(Spawn(A))); } }, { "destroy", [](FArgs A) { return std::string(The<AActor>(A).Destroy() ? "true" : "false"); } },
 	{ "place", Place }, { "input", Input }, { "walk", Walk }, { "camera", Camera }, { "log", Log }, { "all", All }, { "query", Query }, { "transform", Transform }, { "leaves", Leaves }, { "try_doors", TryDoors }, { "pass_doors", PassDoors },
 	{ "manager", Manager }, { "water", Water }, { "light", Light }, { "beam", Beam }, { "hours", Hours }, { "hull", Hull }, { "birds", Birds }, { "audio", Audio }, { "schedule", Schedule }, { "focus", Focus }, { "reach", Reach },
-	{ "interactables", Interactables }, { "zone", Zone }, { "travel", Travel }, { "ride", Ride }, { "message", Message }, { "music", Music }, { "track", Track }, { "asked", Asked }, { "console", Console }, { "sounds", Sounds },
+	{ "interactables", Interactables }, { "zone", Zone }, { "travel", Travel }, { "ride", Ride }, { "message", Message }, { "music", Music }, { "track", Track }, { "asked", Asked }, { "console", Console }, { "sounds", Sounds }, { "work", Work },
 };
 
 #ifdef _WIN32

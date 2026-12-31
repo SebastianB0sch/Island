@@ -164,6 +164,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
 	float MaxSunElevation = 64.f;
 
+	/** The sun and the moon turn in steps of this many degrees (0 = every frame): each turn draws all shadows anew. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky", meta = (ClampMin = "0", ClampMax = "1"))
+	float SunStepDegrees = 0.125f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Duel Academy|Sky")
 	float SkyLightDay = 1.f;
 
@@ -311,9 +315,16 @@ public:
 	FString GetClockText() const;
 
 private:
-	void ApplyTimeOfDay();
+	/** Sky, sun, moon and lamps for the hour. bAtOnce: after a jump; else the sun and the moon turn in small steps. */
+	void ApplyTimeOfDay(bool bAtOnce = true);
+	/** Brightness of the sun or the moon; without any it leaves the scene. */
+	static void SetSkyBody(ADirectionalLight* Body, float Brightness);
+	/** Degrees between two directions given as elevation and yaw (small angles). */
+	static float TurnBetween(float ElevationA, float YawA, float ElevationB, float YawB);
 	void GatherNightLights();
-	void SetNightLights(bool bOn);
+	void UpdateNightLights(bool bAtOnce);
+	/** Bring the lamps that are still to be switched to what the hour wants, a part of them each frame. */
+	void SwitchNightLights(float DeltaSeconds);
 	void SanitizeTimeSettings();
 	const FDARiver* FindRiverAt(const FVector& WorldLocation, DAWater::FRiverHit& OutHit) const;
 	DAWater::FWaveField MakeWaveField(bool bLake) const;
@@ -333,6 +344,16 @@ private:
 	float NightFactor = 0.f;
 	bool bNightLightsOn = false;
 	bool bNightLightsInitialised = false;
+	/** Seconds the lamps of the island take to come on (or go out), and how far they are. */
+	static constexpr float LightsSwitchSeconds = 3.f;
+	int32 LightsSwitched = 0;
+	float SwitchTime = 0.f;
+
+	/** Where the sun and the moon stand in the scene, as opposed to where the clock has them. */
+	bool bSkyShown = false;
+	float ShownElevation = 0.f;
+	float ShownYaw = 0.f;
+	float ShownMoonElevation = 0.f;
 	int32 Day = 1;
 
 	TWeakObjectPtr<UDACalendarSubsystem> BoundCalendar;

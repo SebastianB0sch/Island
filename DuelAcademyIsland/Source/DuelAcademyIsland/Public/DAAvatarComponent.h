@@ -151,6 +151,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy")
 	void SetSkeletalTickEnabled(bool bEnabled);
 
+	/** One of the many students of the island and not the player: posed only while in the picture. Set before BeginPlay. */
+	bool bCrowd = false;
+	/** Farther away (cm) the figure is not drawn; 0 = always. Set before BeginPlay. */
+	float MaxDrawDistance = 0.f;
+	/** Shadow and the cel outline's stencil: off for a figure of a few pixels. */
+	void SetFineDetail(bool bFine);
+
 	/** Anime cast only: mouth visemes while talking (UDAAvatarAnimInstance face layer). */
 	UFUNCTION(BlueprintCallable, Category = "Duel Academy")
 	void SetTalking(bool bTalking);

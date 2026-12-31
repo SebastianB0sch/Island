@@ -210,7 +210,8 @@ void ADAIslandManager::Tick(float DeltaSeconds)
 			Hour = static_cast<float>(FMath::Fmod(NewHour, 24.0));
 		}
 	}
-	ApplyTimeOfDay();
+	ApplyTimeOfDay(false);
+	SwitchNightLights(DeltaSeconds);
 }
 
 void ADAIslandManager::SetHour(float NewHour)
@@ -281,7 +282,7 @@ void ADAIslandManager::AdjustTimeSpeed(float Factor)
 	TimeSpeed = FMath::Clamp(TimeSpeed * Factor, 1.f, 240.f);
 }
 
-void ADAIslandManager::ApplyTimeOfDay()
+void ADAIslandManager::ApplyTimeOfDay(bool bAtOnce)
 {
 	// OnConstruction can run before BeginPlay, so keep this safe for authored
 	// or serialized values that were never sanitised yet.
@@ -293,33 +294,45 @@ void ADAIslandManager::ApplyTimeOfDay()
 	const float Elevation = SafeMaxElevation * FMath::Sin(Phase);
 	const float SunYaw = 180.f + (SafeHour - 6.f) / 12.f * 180.f;
 
-	if (Sun)
-	{
-		Sun->SetActorRotation(FRotator(-Elevation, SunYaw, 0.f));
-		if (ULightComponent* LC = Sun->GetLightComponent())
-		{
-			LC->SetIntensity(SunIlluminance * SmoothStep01(-4.f, 6.f, Elevation));
-		}
-	}
-
 	const float MoonElevation = FMath::Clamp(-Elevation * 0.8f + 8.f, -60.f, 70.f);
-	if (Moon)
-	{
-		Moon->SetActorRotation(FRotator(-MoonElevation, SunYaw + 160.f, 0.f));
-		if (ULightComponent* LC = Moon->GetLightComponent())
-		{
-			LC->SetIntensity(MoonIlluminance * SmoothStep01(-2.f, 10.f, MoonElevation) * (1.f - SmoothStep01(-6.f, 4.f, Elevation)));
-		}
-	}
-
 	NightFactor = 1.f - SmoothStep01(-6.f, 5.f, Elevation);
 
+	// Brightness follows the clock all the time: it costs next to nothing and must not step.
+	const float SunBright = SunIlluminance * SmoothStep01(-4.f, 6.f, Elevation);
+	const float MoonBright = MoonIlluminance * SmoothStep01(-2.f, 10.f, MoonElevation) * (1.f - SmoothStep01(-6.f, 4.f, Elevation));
+	SetSkyBody(Sun, SunBright);
+	SetSkyBody(Moon, MoonBright);
 	if (SkyLight)
 	{
 		if (USkyLightComponent* SC = SkyLight->GetLightComponent())
 		{
 			SC->SetIntensity(FMath::Lerp(SkyLightDay, SkyLightNight, NightFactor));
 		}
+	}
+	UpdateNightLights(bAtOnce);
+
+	// Turning a directional light throws away every cached page of its virtual shadow map, so all shadows of the island
+	// would be drawn anew each frame. They are turned in steps far below the width of the sun's own disc (0.53 degrees),
+	// which is what the edge of a shadow is blurred by: the step is not to be seen, and the frames between are free.
+	const float Turned = FMath::Max(SunBright > 0.f ? TurnBetween(ShownElevation, ShownYaw, Elevation, SunYaw) : 0.f,
+		MoonBright > 0.f ? TurnBetween(ShownMoonElevation, ShownYaw, MoonElevation, SunYaw) : 0.f);
+	const float Step = FMath::IsFinite(SunStepDegrees) ? FMath::Clamp(SunStepDegrees, 0.f, 1.f) : 0.125f;
+	if (!bAtOnce && bSkyShown && Turned < Step)
+	{
+		return;
+	}
+	bSkyShown = true;
+	ShownElevation = Elevation;
+	ShownYaw = SunYaw;
+	ShownMoonElevation = MoonElevation;
+
+	if (Sun)
+	{
+		Sun->SetActorRotation(FRotator(-Elevation, SunYaw, 0.f));
+	}
+	if (Moon)
+	{
+		Moon->SetActorRotation(FRotator(-MoonElevation, SunYaw + 160.f, 0.f));
 	}
 
 	if (SkyAtmosphere)
@@ -359,15 +372,29 @@ void ADAIslandManager::ApplyTimeOfDay()
 		UKismetMaterialLibrary::SetVectorParameterValue(this, ParameterCollection, TEXT("SunDirection"),
 			FLinearColor(ToKey.X, ToKey.Y, ToKey.Z, 1.f - 0.6f * NightFactor));
 	}
+}
 
-	if (HasActorBegunPlay())
+void ADAIslandManager::SetSkyBody(ADirectionalLight* Body, float Brightness)
+{
+	ULightComponent* LC = Body ? Body->GetLightComponent() : nullptr;
+	if (!LC)
 	{
-		const bool bWantLights = NightFactor > 0.45f;
-		if (!bNightLightsInitialised || bWantLights != bNightLightsOn)
-		{
-			SetNightLights(bWantLights);
-		}
+		return;
 	}
+	LC->SetIntensity(Brightness);
+	// Below the horizon it lights nothing, but would still have its shadow maps: out of the scene until it rises.
+	const bool bUp = Brightness > 0.f;
+	if (LC->GetVisibleFlag() != bUp)
+	{
+		LC->SetVisibility(bUp);
+	}
+}
+
+float ADAIslandManager::TurnBetween(float ElevationA, float YawA, float ElevationB, float YawB)
+{
+	const float Up = ElevationB - ElevationA;
+	const float Round = FMath::FindDeltaAngleDegrees(YawA, YawB) * FMath::Cos(FMath::DegreesToRadians(ElevationB));
+	return FMath::Sqrt(Up * Up + Round * Round);
 }
 
 void ADAIslandManager::GatherNightLights()
@@ -387,17 +414,51 @@ void ADAIslandManager::GatherNightLights()
 			NightLights.Add({ L });
 		}
 	}
+	// In no order: lamps come on here and there, as they do in a street, and not along the list of the level.
+	FRandomStream Order(20041006);
+	for (int32 i = NightLights.Num() - 1; i > 0; --i)
+	{
+		NightLights.Swap(i, Order.RandRange(0, i));
+	}
 }
 
-void ADAIslandManager::SetNightLights(bool bOn)
+void ADAIslandManager::UpdateNightLights(bool bAtOnce)
 {
-	bNightLightsOn = bOn;
-	bNightLightsInitialised = true;
-	for (const FNightLight& NL : NightLights)
+	if (!HasActorBegunPlay())
 	{
-		if (ULightComponent* L = NL.Light.Get())
+		return;
+	}
+	const bool bWantLights = NightFactor > 0.45f;
+	if (!bNightLightsInitialised || bWantLights != bNightLightsOn)
+	{
+		bAtOnce |= !bNightLightsInitialised;
+		bNightLightsOn = bWantLights;
+		bNightLightsInitialised = true;
+		// (turned round half way: those that were not reached yet are as wanted already, and are passed over)
+		LightsSwitched = 0;
+		SwitchTime = 0.f;
+	}
+	if (bAtOnce)
+	{
+		SwitchNightLights(LightsSwitchSeconds);
+	}
+}
+
+void ADAIslandManager::SwitchNightLights(float DeltaSeconds)
+{
+	if (LightsSwitched >= NightLights.Num() || !bNightLightsInitialised)
+	{
+		return;
+	}
+	// Hundreds of lamps in one frame are a hitch each dusk and dawn: spread over a few seconds nobody pays for it.
+	SwitchTime += DeltaSeconds;
+	const int32 Until = FMath::Min(NightLights.Num(), FMath::CeilToInt(NightLights.Num() * SwitchTime / LightsSwitchSeconds));
+	for (; LightsSwitched < Until; ++LightsSwitched)
+	{
+		ULightComponent* L = NightLights[LightsSwitched].Light.Get();
+		if (L && L->GetVisibleFlag() != bNightLightsOn)
 		{
-			L->SetVisibility(bOn);
+			L->SetVisibility(bNightLightsOn);
 		}
 	}
 }

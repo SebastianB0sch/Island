@@ -102,6 +102,7 @@ private:
 	FRotator BaseRotation = FRotator::ZeroRotator;
 	float Phase = 0.f;
 	float Time = 0.f;
+	float CheckTimer = 0.f;
 
 	/** Hull footprint from the mesh bounds: centre offset and half length / half width (actor space, cm). */
 	FVector HullCenter = FVector::ZeroVector;
@@ -390,4 +391,6 @@ private:
 	float Target = 0.f;
 	float Side = 1.f;
 	float CheckTimer = 0.f;
+	/** Within ActiveDistance, or in the middle of something. */
+	bool bPlayerNear = true;
 };

@@ -224,6 +224,7 @@ uint32 UWorld::MaskOf(const FCollisionObjectQueryParams& P) { return P.Has(ECC_W
 
 bool UWorld::Ray(FHitResult& Hit, const FVector& A, const FVector& B, uint32 Mask) const
 {
+	++GWork.Rays;
 	Hit = FHitResult();
 	Hit.TraceStart = A;
 	Hit.TraceEnd = B;
@@ -262,6 +263,7 @@ bool UWorld::Sweep(FHitResult& Hit, const FVector& A, const FVector& B, const FC
 {
 	if (S.Type == FCollisionShape::Line) return Ray(Hit, A, B, Mask);
 	check(S.Type != FCollisionShape::Box);
+	++GWork.Sweeps;
 	Hit = FHitResult();
 	Hit.TraceStart = A;
 	Hit.TraceEnd = B;
@@ -331,6 +333,7 @@ static bool Touches(const APawn* P, const FVector& Centre, double Radius, double
 }
 bool UWorld::OverlapMultiByObjectType(TArray<FOverlapResult>& Out, const FVector& At, const FQuat&, const FCollisionObjectQueryParams& O, const FCollisionShape& S, const FCollisionQueryParams& P) const
 {
+	++GWork.Overlaps;
 	Out.Reset();
 	if (O.Has(ECC_Pawn)) for (APawn* A : Pawns) if (!P.Ignores(A) && A->bEnableCollision && Touches(A, At, S.Radius, S.HalfHeight - S.Radius)) Out.Add(FOverlapResult{ A, Cast<UPrimitiveComponent>(A->GetRootComponent()) });
 	double D;
@@ -582,6 +585,16 @@ void UWorld::ShimBeginPlay()
 	for (auto& [C, S] : Subsystems) static_cast<UWorldSubsystem*>(S)->OnWorldBeginPlay(*this);
 	for (AActor* A : std::vector<AActor*>(Actors)) A->ShimBegin();
 }
+/** Off, all counts as seen. On (perf.py): what lies within 60 degrees of where the camera looks. */
+bool GShimSight = false;
+bool UPrimitiveComponent::WasRecentlyRendered(float) const
+{
+	if (!GShimSight || !GWorld->PlayerController) return true;
+	const FMinimalViewInfo& V = GWorld->PlayerController->PlayerCameraManager->View;
+	const FVector To = GetComponentLocation() - V.Location;
+	const double Away = To.Size();
+	return Away < 1500.0 || FVector::DotProduct(To / Away, FQuat(V.Rotation).GetAxisX()) > 0.5;
+}
 void UWorld::ShimTick(float Dt)
 {
 	Delta = Dt;
@@ -596,14 +609,24 @@ void UWorld::ShimTick(float Dt)
 		{
 			if (Late && A->PrimaryActorTick.bCanEverTick && A->PrimaryActorTick.bShimOn && A != PlayerController)
 			{
-				A->ShimTickLeft += Dt;
-				if (A->ShimTickLeft >= A->PrimaryActorTick.TickInterval) { const float Since = A->ShimTickLeft; A->ShimTickLeft = 0.f; A->Tick(A->PrimaryActorTick.TickInterval > 0.f ? Since : Dt); }
+				float& Left = A->PrimaryActorTick.ShimLeft;
+				Left += Dt;
+				if (Left >= A->PrimaryActorTick.TickInterval) { const float Since = Left; Left = 0.f; ++GWork.ActorTicks; A->Tick(A->PrimaryActorTick.TickInterval > 0.f ? Since : Dt); }
 			}
 			for (size_t I = 0; I < A->Components.size() && !A->bShimGone; ++I)
 			{
 				UActorComponent* C = A->Components[I];
 				if (C->PrimaryComponentTick.bCanEverTick && C->PrimaryComponentTick.bShimOn && !C->bShimGone && (Cast<UMovementComponent>(C) == nullptr) == (Late == 1))
-					C->TickComponent(Dt, LEVELTICK_All, &C->PrimaryComponentTick);
+				{
+					// (as the engine does: a tick with an interval is given all the time since its last)
+					FTickFunction& F = C->PrimaryComponentTick;
+					F.ShimLeft += Dt;
+					if (F.ShimLeft < F.TickInterval) continue;
+					const float Since = F.TickInterval > 0.f ? F.ShimLeft : Dt;
+					F.ShimLeft = 0.f;
+					++GWork.ComponentTicks;
+					C->TickComponent(Since, LEVELTICK_All, &C->PrimaryComponentTick);
+				}
 			}
 		}
 		if (A->ShimLife > 0.f && GetTimeSeconds() - A->ShimBirth > A->ShimLife) A->Destroy();

@@ -407,6 +407,12 @@ class Game:
     def tick(self, dt=1 / 60, count=1):
         return self.call("tick", dt=dt, count=count)
 
+    def work(self, dt=1 / 60, count=60):
+        """{what: how often per frame} the game asked of the engine over so many frames (WorldShim.h: FShimWork)."""
+        self.call("work", sight=True)                      # (effects outside the picture need not move)
+        self.tick(dt, count)
+        return {k: v / count for k, v in self.call("work").items()}
+
     def get(self, who, *names):
         out = self.call("read", id=self.number(who), names=names)
         return out if len(names) > 1 else out[0]

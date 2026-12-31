@@ -334,7 +334,7 @@ void ADAInteractable::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	MarkerTime += DeltaSeconds;
-	if (Marker && Marker->IsVisible())
+	if (Marker && Marker->IsVisible() && Marker->WasRecentlyRendered(0.5f))
 	{
 		Marker->SetRelativeLocation(FVector(0.0, 0.0, 260.0 + 25.0 * FMath::Sin(MarkerTime * 2.0f)));
 		Marker->SetRelativeRotation(FRotator(180.f, MarkerTime * 90.f, 0.f));

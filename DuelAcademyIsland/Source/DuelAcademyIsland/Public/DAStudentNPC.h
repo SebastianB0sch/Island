@@ -126,4 +126,17 @@ private:
 	/** A number that belongs to this student (name and place): pace and stance. */
 	uint32 PersonalSeed() const;
 	FRandomStream Rng;
+
+	/** How often this student is updated and what it is drawn with, by the distance to the player (four a second). */
+	void UpdateDetail(float DeltaSeconds);
+	/** Lets the character movement sleep while the student stands; wakes it if the student was moved. */
+	void RestFeet();
+	void SetWalking(bool bOn);
+	int32 Detail = 0;
+	float DetailTimer = 0.f;
+	float ProbeTimer = 0.f;
+	FVector RestLocation = FVector::ZeroVector;
+	int32 AwakeTicks = 0;
+	/** Was looking at the player or talking in the last update. */
+	bool bAttended = false;
 };

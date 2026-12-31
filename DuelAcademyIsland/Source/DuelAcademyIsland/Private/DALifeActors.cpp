@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "DAIslandManager.h"
 #include "DAIslandSubsystem.h"
+#include "DAViewDistance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -18,14 +19,6 @@ namespace
 {
 	/** The palette master (Tint / Roughness / Metallic); it is flagged for instanced static meshes. */
 	const TCHAR* LifeMasterMaterial = TEXT("/Game/DuelAcademy/Materials/M_DA_Master.M_DA_Master");
-
-	/** Distance (cm) from the first player's pawn to a point; 0 (= "near") while there is no pawn yet. */
-	double PlayerDistance(const UWorld* World, const FVector& Point)
-	{
-		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-		const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-		return Pawn ? FVector::Dist(Pawn->GetActorLocation(), Point) : 0.0;
-	}
 
 	/** 0 by day, 1 at night (0 while there is no island manager, e.g. in a test map). */
 	float NightNow(const UObject* Context)
@@ -74,9 +67,11 @@ void ADASpinner::Tick(float DeltaSeconds)
 	if (CheckTimer <= 0.f)
 	{
 		CheckTimer = 0.5f;
-		bActive = ActiveDistance <= 0.f || PlayerDistance(GetWorld(), GetActorLocation()) < ActiveDistance;
+		const double Away = DAView::Distance(GetWorld(), GetActorLocation());
+		bActive = Rpm != 0.f && (ActiveDistance <= 0.f || Away < ActiveDistance);
+		DAView::SetInterval(PrimaryActorTick, bActive ? DAView::MoveInterval(Away, 10000.0) : 0.5f);
 	}
-	if (!bActive || Rpm == 0.f)
+	if (!bActive || !Mesh->WasRecentlyRendered(0.5f))
 	{
 		return;
 	}
@@ -196,7 +191,8 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 	if (CheckTimer <= 0.f)
 	{
 		CheckTimer = 0.5f;
-		const bool bNear = PlayerDistance(GetWorld(), GetActorLocation()) < ActiveDistance + Radius
+		const double Away = DAView::Distance(GetWorld(), GetActorLocation());
+		const bool bNear = Away < ActiveDistance + Radius
 			&& (Kind != EDABirdKind::Butterfly || NightNow(this) <= 0.3f);   // butterflies settle at dusk
 		if (bNear != bAwake)
 		{
@@ -204,8 +200,9 @@ void ADABirdFlock::Tick(float DeltaSeconds)
 			Bodies->SetVisibility(bAwake);
 			Wings->SetVisibility(bAwake);
 		}
+		DAView::SetInterval(PrimaryActorTick, bAwake ? DAView::MoveInterval(Away - Radius, 10000.0) : 0.5f);
 	}
-	if (!bAwake || Birds.Num() == 0)
+	if (!bAwake || Birds.Num() == 0 || !(Bodies->WasRecentlyRendered(0.5f) || Wings->WasRecentlyRendered(0.5f)))
 	{
 		return;
 	}

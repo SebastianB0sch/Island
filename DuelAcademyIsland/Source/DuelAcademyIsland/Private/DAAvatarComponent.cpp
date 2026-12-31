@@ -78,6 +78,16 @@ void UDAAvatarComponent::FinishSkeletal(USkeletalMesh* Mesh)
 	// tones); r.CustomDepth=3 (DefaultEngine.ini) enables the stencil buffer.
 	SkelComp->SetRenderCustomDepth(true);
 	SkelComp->SetCustomDepthStencilValue(DuelAcademy::CastStencil);
+	if (bCrowd)
+	{
+		// One of two hundred: no pose for who is not in the picture, and fewer poses for who is small in it.
+		SkelComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+		SkelComp->bEnableUpdateRateOptimizations = true;
+	}
+	if (MaxDrawDistance > 0.f)
+	{
+		SkelComp->SetCullDistance(MaxDrawDistance);
+	}
 	SkelComp->RegisterComponent();
 	// the duel disk is skinned into the mesh (slots MT_Student_Duel*); hide it for students without one
 	if (!bShowDuelDisk)
@@ -166,6 +176,10 @@ bool UDAAvatarComponent::SetupCast()
 			DiskComp->SetCanEverAffectNavigation(false);
 			DiskComp->SetRenderCustomDepth(true);
 			DiskComp->SetCustomDepthStencilValue(DuelAcademy::CastStencil);
+			if (MaxDrawDistance > 0.f)
+			{
+				DiskComp->SetCullDistance(MaxDrawDistance);
+			}
 			DiskComp->RegisterComponent();
 			DiskComp->SetLeaderPoseComponent(SkelComp);
 		}
@@ -232,6 +246,18 @@ float UDAAvatarComponent::GetStandingHeight() const
 	}
 	// Procedural fallback: the same nominal height as the generic cast with its size variation.
 	return 170.f * FieldScale;
+}
+
+void UDAAvatarComponent::SetFineDetail(bool bFine)
+{
+	for (USkeletalMeshComponent* C : { SkelComp.Get(), DiskComp.Get() })
+	{
+		if (C)
+		{
+			C->SetCastShadow(bFine);
+			C->SetRenderCustomDepth(bFine);
+		}
+	}
 }
 
 void UDAAvatarComponent::SetSkeletalTickEnabled(bool bEnabled)
