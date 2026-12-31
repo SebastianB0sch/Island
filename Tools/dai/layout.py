@@ -1933,7 +1933,7 @@ class Layout:
                 blend.delete([o])
             return cache[name]
 
-        objs, tris = terrain_mesh.export_rivers(self.meta, inst, outline)
+        objs, tris = terrain_mesh.export_rivers(self.meta, self.hf, inst, outline)
         wet = terrain_mesh.wet_solids(self.meta, inst, outline, terrain.load_water())
         jsonio.write_json(os.path.join(C.OUT_DATA, "wet_stones.json"),
                           {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]

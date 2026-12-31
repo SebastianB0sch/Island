@@ -50,8 +50,5 @@
  "plant on paving | SM_GrassClump_A at abandoned (91154, 5944, 1900)": "The slabs before the abandoned dorm are overgrown on purpose",
  "plant on paving | SM_GrassClump_A at abandoned (92752, 3845, 1900)": "The grass grows on soil, round a single loose stone 19 cm high that lies on its pivot",
  "smoke from nothing | smoke at volcano (72000, -70000, 31025)": "The plume of the volcano, high over the crater on purpose",
- "water ends in the air | SM_River_AcademyRiver at open country (28193, 44175, 846)": "Known defect: 38 edges of the river's surface end over its flat bank, seen as a straight rim on the sand",
- "water ends in the air | SM_River_ForestCreek at forest (63829, -10770, 3131)": "Known defect: 33 edges of the creek's surface hang over the outside of its bank",
- "water ends in the air | SM_River_ForestCreek at forest (66504, -8970, 2747)": "Known defect: 8 edges of the creek's surface hang over the outside of its bank",
  "water heard far from it | A_Ocean at gym (74523, 69656, 800)": "Distant surf at the terrace of the gym; the beach is in view 65 m away"
 }

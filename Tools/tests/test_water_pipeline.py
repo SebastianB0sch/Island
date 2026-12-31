@@ -302,6 +302,44 @@ class WaterTextureTests(unittest.TestCase):
         self.assertLess(float(below[:, 2].max()) - 20.0, 0.05)
 
     @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
+    def test_water_keeps_to_its_side_of_the_bank(self):
+        """In the west a low bank with a slope behind it, in the east ground that never rises above the water, or a bank that
+        stands a little farther out."""
+        from dai import terrain_mesh as TM
+        y = np.arange(0.0, 122.0, 2.0)
+        points = np.stack([np.zeros_like(y), y, np.full_like(y, 20.0), np.full_like(y, 5.0), np.ones_like(y)], 1)
+
+        def ground(x, y, east=99.0):
+            bank = np.interp(np.abs(x), (4.0, 5.0, 5.8, 6.4, 9.0), (19.4, 20.0, 20.3, 20.1, 17.0))
+            return np.where(x < 0, bank, np.where(x < east, np.minimum(bank, 19.8), 20.3))
+
+        def shown(ground_or_none):
+            """How far the water that is drawn over the ground reaches to the west and the east, and whether its rim does."""
+            v, t, _uv0, uv1 = TM.river_surface(points, ground=ground_or_none)
+            at = np.concatenate([v[t], (v[t] + v[t[:, [1, 2, 0]]]) / 2]).reshape(-1, 3)
+            at = at[(at[:, 2] > ground(at[:, 0], at[:, 1]) + 1e-6) & (at[:, 1] > 10) & (at[:, 1] < 110)]
+            edges = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+            lines, uses = np.unique(edges, axis=0, return_counts=True)
+            rim = v[lines[uses == 1]].mean(1)
+            rim = rim[(rim[:, 1] > 10) & (rim[:, 1] < 110)]              # (a river's ends lie in other water)
+            return at[:, 0].min(), at[:, 0].max(), int((rim[:, 2] > ground(rim[:, 0], rim[:, 1])).sum()), v[uv1[:, 1] < 0.9]
+        west, east, open_rim, within = shown(None)
+        self.assertLess(west, -6.4, "without the ground it does come out behind the bank")
+        self.assertGreater(open_rim, 50)
+        west, east, open_rim, kept = shown(ground)
+        self.assertGreater(west, -5.8)
+        self.assertLess(east, 7.6)
+        self.assertGreater(east, 5.0, "it still fills its bed")
+        self.assertEqual(open_rim, 0)
+        np.testing.assert_array_equal(kept, within, "the water between the banks is as it was")
+        for far in (6.5, 7.4, 8.2):                                       # (the last beyond the grid as it was)
+            v, t, _uv0, _uv1 = TM.river_surface(points, ground=lambda x, y: ground(x, y, far))
+            some = v[t].mean(1)
+            some = some[(some[:, 0] > 0) & (some[:, 0] < far - 0.6) & (some[:, 1] > 10) & (some[:, 1] < 110)]
+            self.assertLess(float(np.abs(some[:, 2] - 20.0).max()), 1e-6, f"a bank {far} m out holds the water: no dry strip")
+            self.assertGreater(float(some[:, 0].max()), far - 1.7)
+
+    @unittest.skipUnless(HAVE_SCIPY, "the meshes need scipy")
     def test_a_steep_brook_falls_from_pool_to_pool(self):
         from dai import terrain_mesh as TM
         y = np.arange(0.0, 82.0, 2.0)
