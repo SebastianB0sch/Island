@@ -364,6 +364,9 @@ class FromTheFilesToTheReport(unittest.TestCase):
                 for s in sides:
                     s.pool.shutdown()
         said = {(e["what"], e["kind"], e["name"], e["count"]) for e in r["events"]}
+        farther = {s for s in said if s[:3] == ("changed", "mesh", "SM_VendingMachine")}     # (of another size: drawn to another distance)
+        self.assertTrue(farther)
+        said -= farther
         self.assertEqual(said, {("moved", "mesh", "SM_Bench", 1), ("removed", "door", door, 1), ("changed", "material", "M_WhiteWall", 1),
                                 ("changed", "mesh file", "SM_VendingMachine", 1)})
         self.assertFalse(r["same"])
@@ -372,12 +375,12 @@ class FromTheFilesToTheReport(unittest.TestCase):
         self.assertEqual((cost["actors"], cost["instances"]), (-1, -1))
         self.assertGreater(cost["mesh_triangles"], 1000)
         self.assertIn("scene_academy_classroom_camera", r["views"])
-        self.assertEqual(len(pictures), 4)
+        self.assertEqual(len(pictures), 5)                               # (one of them of the machines that are drawn farther)
         for shot, _, _, _, share in pictures:
             self.assertGreater(share, 0.005, f"the picture of {shot.title} does not show {[e.name for e in shot.events]}")
         text, page = changes.as_text(r), changes.page(r, pictures)
         self.assertRegex(text, rf"moved    mesh SM_Bench at [a-z_ ]+ \({bench[0]:.0f}, {bench[1]:.0f}, -?\d+\): 350 cm east")
-        self.assertEqual(page.count("data:image/jpeg;base64,"), 12)
+        self.assertEqual(page.count("data:image/jpeg;base64,"), 15)
         self.assertEqual(re.findall(r"(?:src|href)=['\"](?!data:)|https?://|url\(|@import", page), [], "the report must need nothing from outside")
         self.assertIn("prefers-color-scheme:dark", page)
 

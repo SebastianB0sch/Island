@@ -13,6 +13,7 @@
 #include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DASaveGame.h"
+#include "DAGraphics.h"
 #include "DASettings.h"
 #include "DAStudentCharacter.h"
 #include "DAUIScreen.h"
@@ -682,6 +683,14 @@ void FDAPDAUI::BuildPlaceholderViewModel()
 	};
 	AddVolumeRow(TEXT("bgm_volume"), TEXT("BGM Volume"), true);
 	AddVolumeRow(TEXT("sfx_volume"), TEXT("SFX Volume"), false);
+
+	FDAPDAOptionRow Graphics;
+	Graphics.Id = TEXT("graphics");
+	Graphics.Label = TEXT("Graphics");
+	Graphics.Values = DAGraphics::Names();
+	Graphics.ValueIndex = static_cast<int32>(DAGraphics::Get());
+	Graphics.Help = TEXT("Light, shadows and how sharp the picture is drawn. Kept on this computer.");
+	ViewModel.Options.Add(Graphics);
 
 	// Records: live A02 profile counters where available.
 	ViewModel.Records.Reset();

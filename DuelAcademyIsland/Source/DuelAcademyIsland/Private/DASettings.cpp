@@ -2,6 +2,7 @@
 
 #include "DASettings.h"
 
+#include "DAGraphics.h"
 #include "DASaveGame.h"
 #include "DuelAcademyIsland.h"
 
@@ -178,6 +179,7 @@ void UDASettings::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	LoadDefaults();
+	DAGraphics::Start();
 }
 
 void UDASettings::BuildDefaultControls()

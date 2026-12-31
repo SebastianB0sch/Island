@@ -293,15 +293,32 @@ def welded(points):
             return same
 
 
-def rim(tris):
-    """Middles of the outer edges (N, 3) of a surface: those only one of its triangles has."""
+def rim(tris, whose=False):
+    """Middles of the outer edges (N, 3) of a surface: those only one of its triangles has; whose: with the numbers of those."""
     points = tris.reshape(-1, 3).astype(float)
     corner = welded(points).reshape(-1, 3)
     edges = np.sort(np.concatenate([corner[:, [0, 1]], corner[:, [1, 2]], corner[:, [2, 0]]]), axis=1)
-    edges = edges[edges[:, 0] != edges[:, 1]]
+    of = np.tile(np.arange(len(tris)), 3)
+    of, edges = of[edges[:, 0] != edges[:, 1]], edges[edges[:, 0] != edges[:, 1]]
     _, one, many = np.unique(edges[:, 0].astype(np.int64) * len(points) + edges[:, 1], return_index=True, return_counts=True)
     a, b = edges[one[many == 1]].T
-    return (points[a] + points[b]) / 2
+    middle = (points[a] + points[b]) / 2
+    return (middle, of[one[many == 1]]) if whose else middle
+
+
+def sheet(mesh):
+    """SM_River_AcademyRiver_17_22 -> SM_River_AcademyRiver: water lies in tiles (dai/terrain_mesh.py), and is one surface."""
+    return re.sub(r"_\d\d_\d\d$", "", str(mesh))
+
+
+def sheets(place, kinds):
+    """(triangles in the world, item of each triangle) of every surface of waters(), its tiles put together."""
+    whole = {}
+    for i, tris in waters(place, kinds):
+        name = sheet(place.mesh[i])
+        whole.setdefault(name if name != place.mesh[i] else (name, i), []).append((i, tris))
+    for tiles in whole.values():
+        yield np.concatenate([t for _, t in tiles]), np.concatenate([np.full(len(t), i) for i, t in tiles])
 
 
 def waters(place, kinds):
@@ -323,21 +340,25 @@ def rims(place, down=0.0):
     ground = place.part(place.seen & np.char.startswith(place.mesh.astype(str), "SM_Terrain"))
     water = place.part(place.seen & ((place.world.mask & island.WATER) != 0))
     sides = [(np.cos(a), np.sin(a), 0.0) for a in np.arange(8) * np.pi / 4]
-    for i, tris in waters(place, ("water", "river", "pool", "lava")):
-        edge = rim(tris) - down * UP
-        edge = edge[edge[:, 2] > 12]                                  # (the sea takes the rest)
+    for tris, item in sheets(place, ("water", "river", "pool", "lava")):
+        edge, of = rim(tris, whose=True)
+        edge, item = edge - down * UP, item[of]
+
+        def without(gone):
+            return edge[~gone], item[~gone]
+        edge, item = without(edge[:, 2] <= 12)                        # (the sea takes the rest)
         r = ground.rays(edge - 0.5 * UP, UP, far=3000)
-        edge = edge[~(r.hit & r.back)]
+        edge, item = without(r.hit & r.back)
         for d in (UP, DOWN):
             if len(edge):
-                edge = edge[~water.rays(edge, d, skip=np.full(len(edge), i), far=120).hit]
+                edge, item = without(water.rays(edge, d, skip=item, far=120).hit)
         if len(edge):
-            edge = edge[~place.firm.rays(edge + UP, DOWN, far=16).hit]
+            edge, item = without(place.firm.rays(edge + UP, DOWN, far=16).hit)
         for d in sides:
             for z in (0.5, 3.0):
                 if len(edge):
-                    edge = edge[~place.firm.rays(edge - z * UP, d, far=15).hit]
-        yield from ((i, e) for e in edge)
+                    edge, item = without(place.firm.rays(edge - z * UP, d, far=15).hit)
+        yield from zip(item, edge)
 
 
 def flocks(points, step):
@@ -535,7 +556,7 @@ HEARD = {"A_Waterfall": 250.0, "A_HotSpring": 250.0, "A_Ocean": 6000.0}
 
 def sounds(place, wet, names, points):
     """Numbers of the ambient sounds of water that play where there is none."""
-    sea = place.part(place.mesh == "SM_Ocean")
+    sea = place.part(np.char.startswith(place.mesh.astype(str), "SM_Ocean"))
     for k, name in enumerate(names):
         if name in HEARD:
             part = sea if name == "A_Ocean" else wet.part

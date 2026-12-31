@@ -16,6 +16,7 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -138,7 +139,7 @@ class WrittenBudgets(unittest.TestCase):
             found.add("room", what, detail)
         props = {n for n in self.load.used if self.world.meshes.entry[n]["folder"].split("/")[0] in ("Props", "Doors")
                  and not self.world.meshes.entry[n]["nanite"]}
-        self.assertGreater(len(props), 100)
+        self.assertLess(len(props), 60)                                  # glass, plants, signs: the rest is Nanite
         for what, detail in self.dense_props({n: self.load.used[n][0] for n in props}, props):
             found.add("dense prop", what, detail)
         for what, detail in self.always_drawn(self.world, self.load.used):
@@ -192,8 +193,9 @@ class WrittenBudgets(unittest.TestCase):
         some = next(iter(limits))
         self.assertEqual([n for n, _ in self.dense_props({"SM_New": most * 2, some: limits[some] * 3, "SM_Fine": 500}, ["SM_New", some, "SM_Fine"])],
                          sorted(["SM_New", some]))
-        used = {n: (t * 1000, *rest) for n, (t, *rest) in self.load.used.items()}
-        self.assertIn("SM_Bench", dict(self.always_drawn(self.world, used)))
+        crowd = (engine.StaticMesh("SM_Bench", {}), [None] * 400, 0, 0, False, True)
+        island_of = SimpleNamespace(of=lambda kind: [SimpleNamespace(instances=crowd)], meshes=SimpleNamespace(entry={"SM_Bench": {"nanite": False}}))
+        self.assertIn("SM_Bench", dict(self.always_drawn(island_of, {"SM_Bench": (50000,)})))
 
 
 class _World:
@@ -263,6 +265,7 @@ class TheCounterItself(unittest.TestCase):
         more = copy.copy(self.load)
         spot = [*(self.view.eye + self.view.axes[0] * 600), 0, 0, -1, 3000, -2]
         more.lamps, more.lamp_kind = np.concatenate([self.load.lamps, [spot] * 14]), np.concatenate([self.load.lamp_kind, [1] * 13 + [3]]).astype(np.uint8)
+        more.lamp_reach = np.concatenate([self.load.lamp_reach, [np.inf] * 14])
         self.assertEqual(self.over(more), {"night", "most", "shadows"})
         cone = copy.copy(more)
         cone.lamps = more.lamps.copy()

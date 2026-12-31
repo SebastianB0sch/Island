@@ -20,6 +20,7 @@ nearer left out, as Unreal does:
   most       lamps that reach the worst pixel at night
   shadows    lamps in reach that cast shadows: each one draws its surroundings once more
   layers     translucent surfaces over a pixel, on average; deepest: over the worst pixel
+  swaying    plants whose material still moves them: drawn the slow way, and their shadow with them
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ MB = 1024.0 * 1024.0
 # metric -> (share it may grow by, amount it may grow by) before somebody has to look. The amounts are what one more prop
 # or lamp in a small room costs, so that a single careful addition passes and a row of them does not.
 SLACK = {
+    "swaying": (0.05, 40), "lumen": (0.05, 40),
     "plain": (0.05, 20000), "nanite": (0.05, 50000), "instances": (0.05, 40), "draws": (0.05, 10), "people": (0.10, 60000),
     "day": (0.10, 0.4), "night": (0.10, 0.4), "most": (0.0, 2), "shadows": (0.0, 0), "layers": (0.10, 0.05), "deepest": (0.0, 1),
     "lamps": (0.05, 1), "lamps_by_night": (0.05, 2), "lamps_with_shadow": (0.0, 0), "emitters": (0.05, 1), "students": (0.05, 1),
@@ -162,6 +164,14 @@ def importer_facts():
     return space["texture_kind"], space["CAST_LODS"]
 
 
+def people_distance():
+    """cm to which the game draws a student (DrawDistance of DAStudentNPC.cpp); 0 = always (or in a checkout without the source)."""
+    path = engine.PROJECT / "Source" / "DuelAcademyIsland" / "Private" / "DAStudentNPC.cpp"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    m = re.search(r"constexpr float DrawDistance = ([\d.]+)f;", text)
+    return float(m.group(1)) if m else 0.0
+
+
 # --------------------------------------------------------------------------- the load
 class Load:
     """What the renderer is given, as arrays: one row per drawn item (bounds, cull, tris, nanite, sections, component), per lamp
@@ -180,7 +190,13 @@ class Load:
         self.seen = np.flatnonzero(world.mask & island.SEEN)
         items = [world.items[i] for i in self.seen]
         self.bounds = np.ascontiguousarray(world.scene.bounds[self.seen].reshape(-1, 6))
-        self.cull = np.array([i.actor.instances[3] if i.actor.instances else 0 for i in items], np.float32)
+        def part(actor, name):
+            return next((p.props[name] for p in actor.parts.values() if name in p.props), None)
+        far = {id(a): float(a.instances[3] if a.instances else part(a, "ld_max_draw_distance") or 0) for a in {id(i.actor): i.actor for i in items}.values()}
+        self.cull = np.array([far[id(i.actor)] for i in items], np.float32)
+        # how far its leaves sway (inf: as far as it is drawn), and whether it is in the distance field that lights the world
+        self.sway = np.array([(part(i.actor, "world_position_offset_disable_distance") or np.inf) if self.plant(i.mesh) else 0.0 for i in items])
+        self.lumen = np.array([part(i.actor, "affect_distance_field_lighting") is not False for i in items])
         self.tris = np.array([used[i.mesh][0] for i in items], np.int64)
         self.nanite = np.array([bool(world.meshes.entry[i.mesh]["nanite"]) for i in items])
         self.sections = np.array([used[i.mesh][2] for i in items], np.int64)
@@ -194,17 +210,19 @@ class Load:
         for m, k in self.mesh_number.items():
             self.paints[k, [where[n] for n in used[m][1]]] = True
 
-        lamps, kind = [], []
+        lamps, kind, reach = [], [], []
         for a in world.actors:
             if a.kind not in ("PointLight", "SpotLight"):
                 continue
             c = a.parts[a.kind + "Component"]
             cone = math.cos(math.radians(c.props["outer_cone_angle"])) if a.kind == "SpotLight" else -2.0
             lamps.append([*a.location, *engine.axes(a.rotation)[0], c.calls["set_attenuation_radius"][0], cone])
+            reach.append(c.props.get("max_draw_distance") or np.inf)
             kind.append(("DA_NightOnly" in a.props.get("tags", [])) | bool(c.calls["set_cast_shadows"][0]) << 1)
         self.lamps, self.lamp_kind = np.array(lamps, np.float64).reshape(-1, 8), np.array(kind, np.uint8)
+        self.lamp_reach = np.array(reach)
 
-        flat = []
+        flat, far = [], []
         for a in world.actors:
             if a.kind == "TextRenderActor":
                 c = a.parts["TextRenderComponent"].calls
@@ -214,8 +232,9 @@ class Load:
                 e = np.abs(np.array(engine.axes(a.rotation))).T @ np.array(s)
             else:
                 continue
+            far.append(next(iter(a.parts.values())).props.get("ld_max_draw_distance") or 0.0)
             flat.append(np.concatenate([np.array(list(a.location)) - e, np.array(list(a.location)) + e]))
-        self.flat = np.array(flat, np.float32).reshape(-1, 6)
+        self.flat, self.flat_cull = np.array(flat, np.float32).reshape(-1, 6), np.array(far, np.float32)
 
         self.texture_kind, self.lods = importer_facts()
         folder = island.SOURCE / "Meshes" / "Characters" / "Anime"
@@ -226,6 +245,11 @@ class Load:
         models = [self.cast.get(a.props.get("cast_mesh"), [0, 0, 1.0]) for a in self.npcs]
         self.people_tris = np.array([m[0] for m in models], np.float64)
         self.people_radius = np.array([m[2] for m in models])
+        self.people_cull = np.full(len(self.npcs), people_distance(), np.float32)
+
+    def plant(self, mesh):
+        """Whether one of its materials sways (materials.py: the two foliage masters)."""
+        return any(self.world.materials.get(m, {}).get("kind") in ("foliage", "pbr_foliage") for m in self.used[mesh][1])
 
     # ------------------------------------------------------------------ one camera
     def visible(self, view, bounds, cull=None, depth=None):
@@ -247,7 +271,7 @@ class Load:
         plain, nanite = shown & ~self.nanite, shown & self.nanite
         _, first = np.unique(self.component[plain], return_index=True)
         paints = self.paints[np.unique(self.mesh[nanite])].any(0).sum() if nanite.any() else 0
-        there = self.visible(view, self.people, None, depth)
+        there = self.visible(view, self.people, self.people_cull, depth)
         share = np.ones(len(there))
         wide = max(1.0, SIZE[0] / SIZE[1]) / math.tan(math.radians(view.fov) / 2)
         away = np.maximum(1.0, np.linalg.norm((self.people[:, :3] + self.people[:, 3:]) / 2 - view.eye, axis=1))
@@ -259,20 +283,26 @@ class Load:
             + ((1 - 2 * (np.arange(h) + 0.5) / h) * tan * h / w)[:, None, None] * view.axes[2]
         d /= np.linalg.norm(d, axis=2, keepdims=True)
         point = view.eye + d * np.where(depth > 0, depth, np.nan)[..., None]
-        count, reaches = self.lights(point.reshape(-1, 3))
+        count, reaches = self.lights(point.reshape(-1, 3), np.linalg.norm(self.lamps[:, :3] - view.eye, axis=1) < self.lamp_reach)
+        off = np.linalg.norm((self.bounds[:, :3] + self.bounds[:, 3:]) / 2 - view.eye, axis=1)
         layers = np.round(np.log(np.maximum(px["glass"], 1e-9)) / math.log(0.6))
         return {"plain": int(self.tris[plain].sum()), "nanite": int(self.tris[nanite].sum()), "instances": int(shown.sum()),
-                "draws": int(self.sections[plain][first].sum() + paints + self.visible(view, self.flat, None, depth).sum()),
+                "draws": int(self.sections[plain][first].sum() + paints + self.visible(view, self.flat, self.flat_cull, depth).sum()),
                 "people": int((self.people_tris * share)[there].sum()),
                 "day": round(float(count[:, 0].mean()), 2), "night": round(float(count[:, 1].mean()), 2),
                 "most": int(count[:, 1].max(initial=0)), "shadows": int(((self.lamp_kind & 2) > 0)[reaches].sum()),
-                "layers": round(float(layers.mean()), 3), "deepest": int(layers.max(initial=0))}
+                "layers": round(float(layers.mean()), 3), "deepest": int(layers.max(initial=0)),
+                "swaying": int((shown & (off < self.sway)).sum())}
 
-    def lights(self, points):
+    def lights(self, points, burning=None):
         """(per point: lamps by day, by night, with shadows), and which lamps reach any."""
-        count, reaches = np.zeros((len(points), 3), np.int32), np.zeros(len(self.lamps), np.uint8)
-        library().wb_lights(len(points), np.ascontiguousarray(points, np.float64), len(self.lamps), self.lamps, self.lamp_kind, count, reaches)
-        return count, reaches.astype(bool)
+        on = np.arange(len(self.lamps)) if burning is None else np.flatnonzero(burning)
+        count, reaches = np.zeros((len(points), 3), np.int32), np.zeros(len(on), np.uint8)
+        library().wb_lights(len(points), np.ascontiguousarray(points, np.float64), len(on), np.ascontiguousarray(self.lamps[on]),
+                            np.ascontiguousarray(self.lamp_kind[on]), count, reaches)
+        out = np.zeros(len(self.lamps), bool)
+        out[on] = reaches.astype(bool)
+        return count, out
 
     # ------------------------------------------------------------------ boxes and sums
     def box(self, lo, hi):
@@ -310,14 +340,14 @@ class Load:
                 "texture_mb": round(sum(textures.values()) - cast, 1), "cast_texture_mb": round(cast, 1),
                 "lamps": int(((self.lamp_kind & 1) == 0).sum()), "lamps_by_night": len(self.lamps),
                 "lamps_with_shadow": int(((self.lamp_kind & 2) > 0).sum()), "signs": len(self.flat), "emitters": len(w.of("DAEmitter")),
-                "students": len(self.npcs)}
+                "students": len(self.npcs), "lumen": int(self.lumen.sum())}
 
     def plus(self, bounds, tris, sections=1, cull=0.0, nanite=False):
         """A copy with more meshes in it, each a component of its own: (for trying out what something would cost)."""
         more = copy.copy(self)
         n = len(bounds)
         more.bounds = np.ascontiguousarray(np.concatenate([self.bounds, np.asarray(bounds, np.float32).reshape(-1, 6)]))
-        for name, value in (("tris", tris), ("sections", sections), ("cull", cull), ("nanite", nanite), ("mesh", 0)):
+        for name, value in (("tris", tris), ("sections", sections), ("cull", cull), ("nanite", nanite), ("mesh", 0), ("sway", 0.0), ("lumen", True)):
             old = getattr(self, name)
             setattr(more, name, np.concatenate([old, np.full(n, value, old.dtype)]))
         more.component = np.concatenate([self.component, self.component.max(initial=-1) + 1 + np.arange(n)])

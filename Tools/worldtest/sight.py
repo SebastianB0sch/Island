@@ -140,7 +140,7 @@ def bare(shots):
 
 def sea_items(world):
     if not hasattr(world, "_sea"):
-        world._sea = [i for i, t in enumerate(world.items) if t.mesh in ("SM_Ocean", "SM_SeaFloor")]
+        world._sea = [i for i, t in enumerate(world.items) if t.mesh.startswith(("SM_Ocean", "SM_SeaFloor"))]
     return world._sea
 
 

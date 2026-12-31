@@ -9,6 +9,7 @@ import sys
 import unreal
 
 from . import common as C
+from . import draw_rules
 from . import fab_materials
 
 EAS = None
@@ -108,6 +109,24 @@ class Placer:
                 if m:
                     break
         return m
+
+    @staticmethod
+    def size_m(mesh, scale=1.0):
+        """The longest side of a mesh in metres."""
+        e = mesh.get_bounds().box_extent
+        return 2.0 * max(float(e.x), float(e.y), float(e.z)) * scale / 100.0
+
+    @staticmethod
+    def across_m(mesh):
+        """From corner to corner of a mesh's box, in metres."""
+        e = mesh.get_bounds().box_extent
+        return 2.0 * math.sqrt(float(e.x) ** 2 + float(e.y) ** 2 + float(e.z) ** 2) / 100.0
+
+    @staticmethod
+    def quiet_shadow(component):
+        """Nothing here moves but by its material (ivy, flags, leaves), and that would throw away the cached shadow of
+        the whole mesh every frame."""
+        C.set_props(component, shadow_cache_invalidation_behavior=unreal.ShadowCacheInvalidationBehavior.RIGID)
 
     @staticmethod
     def mesh_label(name):
@@ -289,6 +308,14 @@ class Placer:
             smc = a.static_mesh_component
             smc.set_static_mesh(mesh)
             smc.set_mobility(unreal.ComponentMobility.STATIC)
+            self.quiet_shadow(smc)
+            size = self.size_m(mesh, float(e.get("scale", 1.0)))
+            far = draw_rules.drawn_to(size)[1] or draw_rules.sheet_drawn_to(e["mesh"], self.across_m(mesh))
+            if far > 0.0 and not e.get("hidden"):
+                C.set_props(smc, ld_max_draw_distance=float(far))
+            if e.get("folder") != "Water":
+                # flags, nets and ivy; the water moves by the same means and has to go on
+                C.set_props(smc, world_position_offset_disable_distance=draw_rules.wind_off(e["mesh"]))
             if e.get("collision") == "none":
                 smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
                 if e.get("group") == "water":
@@ -309,12 +336,14 @@ class Placer:
 
     def extend_water_bounds(self, mesh, name):
         """The sea and the lake are displaced by their material (Gerstner waves, up to ~1 m): grow the mesh
-        bounds by 2 m so a flat sheet seen edge-on is not culled while its crests are still in view."""
-        if name in self._bounds_done or not any(k in name for k in ("Ocean", "Lake")):
+        bounds by 2 m so a flat sheet seen edge-on is not culled while its crests are still in view. The cards of spray
+        open and fly higher than that."""
+        if name in self._bounds_done or not any(k in name for k in ("Ocean", "Lake", "SurfSpray")):
             return
         self._bounds_done.add(name)
         try:
-            grow = unreal.Vector(200.0, 200.0, 200.0)
+            much = 450.0 if "Spray" in name else 200.0
+            grow = unreal.Vector(much, much, much)
             mesh.set_editor_property("positive_bounds_extension", grow)
             mesh.set_editor_property("negative_bounds_extension", grow)
         except Exception as ex:  # noqa: BLE001 - cosmetic: worst case a wave crest pops at the screen edge
@@ -371,7 +400,7 @@ class Placer:
             a.set_actor_rotation(C.rot(pitch=-90.0), False)
             a.decal.set_decal_material(material)
             # half sizes: down, and to either side
-            C.set_props(a.decal, decal_size=unreal.Vector(150.0, 1.25 * r, 1.25 * r), fade_screen_size=0.004)
+            C.set_props(a.decal, decal_size=unreal.Vector(150.0, 1.25 * r, 1.25 * r), fade_screen_size=0.01)
         C.log(f"{len(stones)} boulders and piers are wet at the waterline")
 
     # ------------------------------------------------------------------ instances
@@ -445,10 +474,17 @@ class Placer:
                 folder = "Island/vegetation" if any(k in mesh_name for k in ("Tree", "Palm", "Bush", "Fern", "Grass", "Flower", "Rock")) else "Island/props"
             if cls is not None:
                 a = self.spawn(cls, unreal.Vector(0, 0, 0), 0.0, label, folder)
-                a.set_instances(mesh, xforms, int(g["cull"][0]), int(g["cull"][1]), bool(g["collision"]), bool(g["shadow"]))
+                size = self.size_m(mesh, max((float(it[4]) for it in items), default=1.0))
+                near, far = draw_rules.drawn_to(size, g["cull"][0], g["cull"][1])
+                a.set_instances(mesh, xforms, int(near), int(far), bool(g["collision"]), draw_rules.casts_shadow(size, g["shadow"]))
+                hism = a.get_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent)
+                self.quiet_shadow(hism)
+                if not draw_rules.lights_world(mesh_name, size):
+                    C.set_props(hism, affect_distance_field_lighting=False)
+                if draw_rules.is_plant(mesh_name):
+                    C.set_props(hism, world_position_offset_disable_distance=draw_rules.wind_off(mesh_name))
                 if mesh_name.startswith("/Game/"):
-                    dresser.dress(a.get_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent), mesh,
-                                  g.get("look", ""))
+                    dresser.dress(hism, mesh, g.get("look", ""))
             else:
                 # fallback without the C++ module: individual actors (slow, props only)
                 if len(xforms) > 600:
@@ -478,7 +514,11 @@ class Placer:
             lc.set_attenuation_radius(float(L["radius"]))
             lc.set_light_color(C.lc(L["color"]), True)
             lc.set_cast_shadows(bool(L.get("shadows", False)))
-            C.set_props(lc, source_radius=8.0)
+            far, fade = draw_rules.lamp_drawn_to(float(L["radius"]), bool(L.get("night_only")))
+            C.set_props(lc, source_radius=8.0, max_draw_distance=far, max_distance_fade_range=fade)
+            if not L.get("night_only"):
+                # a room has no fog worth lighting, and twelve hundred lamps were drawn into it
+                C.set_props(lc, volumetric_scattering_intensity=0.0)
             if spot:
                 C.set_props(lc, inner_cone_angle=float(spot["cone"]) * 0.5, outer_cone_angle=float(spot["cone"]))
             if L.get("night_only"):
@@ -494,6 +534,7 @@ class Placer:
             tr = a.get_component_by_class(unreal.TextRenderComponent)
             tr.set_text(T["text"])
             tr.set_world_size(float(T["size"]))
+            C.set_props(tr, cast_shadow=False, ld_max_draw_distance=draw_rules.sign_drawn_to(float(T["size"])))
             c = T.get("color", [1, 1, 1])
             tr.set_text_render_color(unreal.Color(r=int(min(1.0, c[0]) * 255), g=int(min(1.0, c[1]) * 255),
                                                   b=int(min(1.0, c[2]) * 255), a=255))

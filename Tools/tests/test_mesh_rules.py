@@ -63,8 +63,8 @@ class ExactUvTests(unittest.TestCase):
         import json
         data = Path(__file__).resolve().parents[2] / "DuelAcademyIsland" / "SourceAssets" / "Data" / "assets.json"
         exact = {e["name"] for e in json.loads(data.read_text(encoding="utf-8")) if MR.needs_exact_uvs(e)}
-        self.assertLessEqual({"SM_River_AcademyRiver", "SM_River_ForestCreek", "SM_Road_main_road", "SM_Bridge_ToGym",
-                              "SM_Bridge_ToGym_NoCol", "SM_Volcano_Summit"}, exact)
+        self.assertGreater(sum(n.startswith("SM_River_") for n in exact), 20)
+        self.assertIn("SM_Road_main_road", exact)                        # (Nanite keeps its own, finer than 16 bits)
         self.assertNotIn("SM_BroadTree_C", exact)
         self.assertNotIn("SM_Terrain_00_00", exact)
 

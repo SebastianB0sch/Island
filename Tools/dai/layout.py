@@ -74,7 +74,8 @@ def emitter_jet(pr, yaw, z0):
                 floor=round((z0 + float(pr.get("floor", 0.0))) * 100.0, 1), spread=float(pr.get("spread", 2.5)))
 
 
-NANITE_MIN_TRIS = 40000
+SPLIT_MIN_TRIS = 40000         # from here on the glass of a mesh is worth a mesh of its own
+NANITE_MIN_TRIS = 200          # (a few boxes gain nothing)
 # Nanite can't draw these (translucent / special shading)
 NANITE_BLOCKERS = {"glass", "water", "pool", "river", "smoke", "beam", "hologram", "waterfall", "flow", "lava"}
 
@@ -89,7 +90,7 @@ def split_translucent(meshes, skip=()):
     for name, mb in meshes.items():
         tris = sum(len(f) - 2 for f in mb.faces)
         kinds = [palette.MATERIALS.get(m, {}).get("kind", "opaque") in NANITE_BLOCKERS for m in mb.face_mats]
-        if name in skip or tris < NANITE_MIN_TRIS or not any(kinds) or all(kinds):
+        if name in skip or tris < SPLIT_MIN_TRIS or not any(kinds) or all(kinds):
             out[name] = mb
             continue
         opaque, trans = MeshBuilder(name), MeshBuilder(name + "_Glass")
@@ -225,13 +226,13 @@ class Layout:
     def split_translucent(self, meshes, skip=()):
         return split_translucent(meshes, skip)
 
-    NANITE_MIN_TRIS = NANITE_MIN_TRIS          # module constants (shared with split_translucent / render.py)
+    NANITE_MIN_TRIS = NANITE_MIN_TRIS          # module constants (shared with render.py)
     NANITE_BLOCKERS = NANITE_BLOCKERS
 
     def nanite_ok(self, mb):
-        """Dense, opaque location meshes (furnished interiors run to several 100k triangles) go on Nanite:
-        Unreal then streams and culls them per cluster, so the detail costs little. Meshes with translucent
-        materials (window glass, water ...) stay classic meshes."""
+        """Opaque location meshes go on Nanite: Unreal then streams and culls them per cluster, draws all of them with
+        one call per material and keeps their shadows cheap. Meshes with translucent materials (window glass, water
+        ...) stay classic meshes."""
         tris = sum(len(f) - 2 for f in mb.faces)
         if tris < self.NANITE_MIN_TRIS:
             return False
@@ -1644,12 +1645,15 @@ class Layout:
             for ci in range(C.CHUNKS):
                 self.static.append(dict(mesh=f"SM_Terrain_{ci:02d}_{cj:02d}", folder="Terrain", loc=[0, 0, 0], yaw=0.0,
                                         collision="complex", group="terrain", label=f"Terrain_{ci:02d}_{cj:02d}"))
-        for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface", "SM_SurfSpray", "SM_RapidSpray"] + self.river_meshes():
+        self.place_water()
+
+    def place_water(self):
+        """Every water mesh there is; again when the rivers were cut anew (shape_rivers)."""
+        from . import terrain_mesh
+        self.static = [s for s in self.static if s.get("group") != "water"]
+        for n in terrain_mesh.water_mesh_names():
             self.static.append(dict(mesh=n, folder="Water", loc=[0, 0, 0], yaw=0.0, collision="none", group="water",
                                     label=n.replace("SM_", "")))
-
-    def river_meshes(self):
-        return [waterways.mesh_name(r["id"]) for r in self.meta.get("rivers", [])]
 
     def on_bridge(self, path_id, s, margin=0.0):
         """Is arc length s of that path on (or within `margin` m of) one of its bridges?"""
@@ -1878,7 +1882,7 @@ class Layout:
             "SM_Bush_B": [12000, 20000], "SM_FlowerBush_Red": [8000, 14000], "SM_FlowerBush_Yellow": [8000, 14000],
             "SM_FlowerBush_Blue": [8000, 14000], "SM_FlowerBush_White": [8000, 14000],
             "SM_Pebbles_A": [4000, 7000], "SM_Stump_A": [9000, 15000],
-            "SM_LampPost": [30000, 40000],           # (translucent glass: no Nanite, which would thin them out by itself)
+            "SM_LampPost": [30000, 40000],
         }
         nocol = {"SM_GrassClump_A", "SM_Fern_A", "SM_FlowerBush_Red", "SM_FlowerBush_Yellow", "SM_FlowerBush_Blue",
                  "SM_FlowerBush_White", "SM_Bush_A", "SM_Bush_B", "SM_Pebbles_A"}
@@ -1891,6 +1895,7 @@ class Layout:
             inst[k] = dict(folder="Props", collision=k not in nocol, cull=cull.get(k, [0, 0]),
                            shadow=k not in ("SM_GrassClump_A", "SM_Fern_A"), items=v)
         start = [z for z in self.zones() if z["id"] == "harbor"][0]["spawn"]
+        self.shape_rivers(inst)
         layout = dict(
             version=1, units="cm", generator="Tools/build_island.py",
             axis_check=dict(mesh="SM_Terrain_00_00", expected_center_y=round((C.HALF - C.WORLD_SIZE / C.CHUNKS / 2) * 100 * Y_SIGN, 1)),
@@ -1910,7 +1915,6 @@ class Layout:
             zones=[{k: v for k, v in z.items() if not k.startswith("_")} for z in self.zones()],
         )
         jsonio.write_json(os.path.join(C.OUT_DATA, "layout.json"), layout, separators=(",", ":"))
-        self.shape_rivers(inst)
         jsonio.write_json(os.path.join(C.OUT_DATA, "materials.json"), palette.material_json(), indent=1)
         jsonio.write_json(os.path.join(C.OUT_DATA, "assets.json"), self.manifest, indent=1)
         n_inst = sum(len(v["items"]) for v in inst.values())
@@ -1939,6 +1943,8 @@ class Layout:
                           {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]
                            for key, some in zip(("stones", "piers"), wet)})
         blend.delete(list(objs.values()))
+        self.place_water()
+        water_manifest(self.manifest)
         self.log(f"  rivers: {tris} triangles, shaped round {', '.join(sorted(cache)) or 'no boulders'}; {len(wet[0])} stones and {len(wet[1])} piers stand in water")
 
 
@@ -1946,10 +1952,9 @@ class Layout:
 def export_props(manifest, log=print):
     out = os.path.join(C.OUT_MESHES, "Props")
     P.export_all(out, log)
-    nanite = {n for n in P.REGISTRY if any(t in n for t in ("Tree", "Palm", "Bush", "Rock", "Fern", "Grass", "Driftwood", "Stump", "Pebbles"))}
     for n in P.REGISTRY:
         manifest.append(dict(file=f"Meshes/Props/{n}.fbx", name=n, folder="Props", collision="simple",
-                             nanite=n in nanite, category="prop"))
+                             nanite=P.nanite(n), category="prop"))
 
 
 def export_avatar(manifest, log=print):
@@ -1973,8 +1978,13 @@ def terrain_manifest(manifest):
             n = f"SM_Terrain_{ci:02d}_{cj:02d}"
             manifest.append(dict(file=f"Meshes/Terrain/{n}.fbx", name=n, folder="Terrain", collision="complex",
                                  nanite=False, category="terrain"))
-    rivers = [waterways.mesh_name(r["id"]) for r in
-              jsonio.read_json(os.path.join(C.CACHE_DIR, "terrain_info.json")).get("rivers", [])]
-    for n in ["SM_Ocean", "SM_SeaFloor", "SM_LakeSurface", "SM_SurfSpray", "SM_RapidSpray"] + rivers:
+    water_manifest(manifest)
+
+
+def water_manifest(manifest):
+    """The entries of every water mesh there is, in the place of the old ones."""
+    from . import terrain_mesh
+    manifest[:] = [e for e in manifest if e.get("category") != "water"]
+    for n in terrain_mesh.water_mesh_names():
         manifest.append(dict(file=f"Meshes/Water/{n}.fbx", name=n, folder="Water", collision="none", nanite=False,
                              category="water"))

@@ -1164,6 +1164,12 @@ def collision_objects(name, obj):
     return [c.build("col") for c in cols]
 
 
+def nanite(name):
+    """Every prop is opaque or cut out (its glass too), so all of them go on Nanite: a classroom of chairs is then as cheap as
+    one. One with see-through faces would have to be named here; the import's audit reports it."""
+    return name not in ()
+
+
 def export_all(out_dir, log=print):
     """Export every prop as SM_<name>.fbx with UCX collision hulls. With DAI_EXPORT_ONLY set, props it does not name stay as
     they are: they are not even imported (which took most of a layout run), their materials come from the last materials.json.

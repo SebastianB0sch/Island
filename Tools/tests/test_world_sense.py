@@ -260,8 +260,9 @@ class PathTests(SenseCase):
             self.assertGreater(len(list(wrong(up))), 50)
         manager = self.world.of("DAIslandManager")[0].props
         for mesh, key in (("SM_Ocean", "sea_level"), ("SM_LakeSurface", "lake_level")):
-            item = self.place.group(mesh)
-            self.assertLess(abs(self.world.scene.bounds[item[0], 1, 2] - manager[key]), 5, mesh)
+            item = np.flatnonzero(np.char.startswith(self.place.mesh.astype(str), mesh + "_"))
+            self.assertGreater(len(item), 3)
+            self.assertLess(np.abs(self.world.scene.bounds[item, 1, 2] - manager[key]).max(), 5, mesh)
 
 
 class WallsTests(SenseCase):

@@ -16,6 +16,7 @@
 #include "DAOpponentSubsystem.h"
 #include "DAProfileSubsystem.h"
 #include "DASaveGame.h"
+#include "DAGraphics.h"
 #include "DASettings.h"
 #include "DAShopSubsystem.h"
 #include "DAMovementAudioComponent.h"
@@ -1003,6 +1004,15 @@ void ADAHUD::HandlePDAAction(FName ActionId, const FString& Payload)
 		FString Value;
 		if (Payload.Split(TEXT("="), &OptionId, &Value))
 		{
+			if (OptionId == TEXT("graphics"))
+			{
+				const int32 Level = DAGraphics::Names().IndexOfByKey(Value);
+				if (Level != INDEX_NONE)
+				{
+					DAGraphics::Set(static_cast<EDAGraphics>(Level));
+				}
+				return;
+			}
 			if (UDASettings* Settings = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDASettings>() : nullptr)
 			{
 				if (OptionId == TEXT("text_speed"))

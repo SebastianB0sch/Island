@@ -162,6 +162,7 @@ struct USceneComponent : UActorComponent {
   void SetRelativeRotation(const FQuat& r) { Rel.R = r; }
   void SetRelativeScale3D(const FVector& s) { Rel.S = s; }
   void SetCollisionEnabled(ECollisionEnabled::Type) {}
+  void SetCullDistance(float) {} void SetCastShadow(bool) {}
   void SetGenerateOverlapEvents(bool) {}
   void SetCanEverAffectNavigation(bool) {}
   bool WasRecentlyRendered(float) const { return true; }
@@ -247,11 +248,13 @@ struct UAnimInstance : UObject {
   AActor* GetOwningActor() const; APawn* TryGetPawnOwner() const { return dynamic_cast<APawn*>(GetOwningActor()); } UWorld* GetWorld() const { return GetOwningActor()->World; }
   template <class T> T& GetProxyOnGameThread() { return static_cast<T&>(*Proxy); }
 };
+enum class EVisibilityBasedAnimTickOption : uint8 { AlwaysTickPoseAndRefreshBones, OnlyTickPoseWhenRendered };
 enum class EAnimationMode { AnimationSingleNode, AnimationBlueprint };
 struct USkeletalMeshComponent;
 inline UAnimInstance* (*MakeAnimInstance)() = nullptr;
 inline USkeletalMeshComponent* LastSkel = nullptr;   // the mesh the avatar made (it is private there)
 struct USkeletalMeshComponent : USceneComponent {
+  EVisibilityBasedAnimTickOption VisibilityBasedAnimTickOption; bool bEnableUpdateRateOptimizations = false;
   USkeletalMesh* Mesh = nullptr; UAnimInstance* Inst = nullptr; TArray<FTransform> CS;
   void SetSkeletalMeshAsset(USkeletalMesh* m) { Mesh = m; } USkeletalMesh* GetSkeletalMeshAsset() const { return Mesh; }
   void SetAnimationMode(EAnimationMode) {} void SetRenderCustomDepth(bool) {} void SetCustomDepthStencilValue(int32) {}

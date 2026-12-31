@@ -4,7 +4,6 @@
  "room | academy_classroom: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | academy_crowler_office: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | academy_test_room: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
- "room | obelisk_dining: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | obelisk_player_room: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | ra_player_room: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",
  "room | slifer_banner_room: draws": "Known defect: the room uses more materials than the 12 draw calls INTERIORS.md allows a room (14 to 38); harmless for the frame rate while a room is the only thing in view",

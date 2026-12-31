@@ -54,8 +54,8 @@ def _reads(instance, switched):
     return sorted(channels), colours
 
 
-def build(palette):
-    """materials.build_all(palette), in the form built() describes."""
+def run(palette):
+    """materials.build_all(palette): (the stand-in of the editor, {master: Material}, {palette name: instance})."""
     from duel_academy_loader import scripts
     kept = sys.modules.pop("fake_unreal", None)
     sys.path.insert(0, str(FAKE.parent))
@@ -74,6 +74,19 @@ def build(palette):
             folder, _, base = name.rpartition("/")
             u.register_texture(base, kind(base), "/Game/DuelAcademy/Textures" + (f"/{folder}" if folder else ""))
         _, masters, instances = materials.build_all(palette)
+    return u, masters, instances
+
+
+@functools.lru_cache(maxsize=1)
+def graphs():
+    """(stand-in, {palette name: instance}) of the island's palette, for evaluate(): not cached on disk, some ten seconds."""
+    u, _, instances = run(json.loads((DATA / "materials.json").read_text(encoding="utf-8")))
+    return u, instances
+
+
+def build(palette):
+    """run(palette), in the form built() describes."""
+    u, masters, instances = run(palette)
     switched = {i.parent.name for i in instances.values() if i.textures}
     out = {}
     for name, i in instances.items():

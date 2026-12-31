@@ -85,7 +85,8 @@ MaterialSamplerType = _enum("MaterialSamplerType", "SAMPLERTYPE_COLOR", "SAMPLER
                             "SAMPLERTYPE_NORMAL", "SAMPLERTYPE_MASKS")
 SamplerSourceMode = _enum("SamplerSourceMode", "SSM_FROM_TEXTURE_ASSET", "SSM_WRAP_WORLD_GROUP_SETTINGS",
                           "SSM_CLAMP_WORLD_GROUP_SETTINGS")
-MaterialShadingModel = _enum("MaterialShadingModel", "MSM_UNLIT", "MSM_DEFAULT_LIT", "MSM_SINGLE_LAYER_WATER")
+MaterialShadingModel = _enum("MaterialShadingModel", "MSM_UNLIT", "MSM_DEFAULT_LIT", "MSM_SINGLE_LAYER_WATER",
+                             "MSM_TWO_SIDED_FOLIAGE")
 BlendMode = _enum("BlendMode", "BLEND_OPAQUE", "BLEND_MASKED", "BLEND_TRANSLUCENT", "BLEND_ADDITIVE")
 MaterialVectorCoordTransformSource = _enum("MaterialVectorCoordTransformSource", "TRANSFORMSOURCE_TANGENT",
                                            "TRANSFORMSOURCE_WORLD")
@@ -95,7 +96,7 @@ TranslucencyLightingMode = _enum("TranslucencyLightingMode", "TLM_VOLUMETRIC_NON
 TextureMipValueMode = _enum("TextureMipValueMode", "TMVM_NONE", "TMVM_MIP_LEVEL", "TMVM_MIP_BIAS")
 MaterialProperty = _enum("MaterialProperty", "MP_BASE_COLOR", "MP_METALLIC", "MP_SPECULAR", "MP_ROUGHNESS",
                          "MP_EMISSIVE_COLOR", "MP_OPACITY", "MP_OPACITY_MASK", "MP_NORMAL",
-                         "MP_WORLD_POSITION_OFFSET", "MP_AMBIENT_OCCLUSION", "MP_REFRACTION")
+                         "MP_WORLD_POSITION_OFFSET", "MP_AMBIENT_OCCLUSION", "MP_REFRACTION", "MP_SUBSURFACE_COLOR")
 
 RefractionMode = _enum("RefractionMode", "RM_NONE", "RM_INDEX_OF_REFRACTION", "RM_PIXEL_NORMAL_OFFSET")
 MaterialDomain = _enum("MaterialDomain", "MD_SURFACE", "MD_POST_PROCESS", "MD_DEFERRED_DECAL")
@@ -176,6 +177,8 @@ EXPRESSIONS = {
     "MaterialExpressionDepthFade": (("Opacity", "FadeDistance"), ("",), ("opacity_default", "fade_distance_default")),
     "MaterialExpressionObjectPositionWS": ((), ("",), ()),
     "MaterialExpressionDeltaTime": ((), ("",), ()),
+    "MaterialExpressionPerInstanceRandom": ((), ("",), ()),
+    "MaterialExpressionVertexInterpolator": (("VS",), ("PS",), ()),
     "MaterialExpressionMotionVectorWorldOffsetOutput": (("Input",), (), ()),
     "MaterialExpressionTemporalResponsivenessOutput": (("Input",), (), ()),
     "MaterialExpressionSingleLayerWaterMaterialOutput": (
@@ -246,7 +249,7 @@ for _name, (_ins, _outs, _props) in EXPRESSIONS.items():
 MATERIAL_PROPS = {"material_decal_response", "shading_model", "enable_responsive_aa", "blend_mode", "two_sided", "tangent_space_normal", "translucency_lighting_mode",
                   "used_with_instanced_static_meshes", "used_with_nanite", "used_with_skeletal_mesh",
                   "used_with_morph_targets", "material_domain", "blendable_location", "opacity_mask_clip_value",
-                  "refraction_method", "has_pixel_animation"}
+                  "refraction_method", "has_pixel_animation", "max_world_position_offset_displacement"}
 
 
 class Material:
@@ -551,7 +554,7 @@ _GIVEN = {"WorldPosition": (3, "world_position"), "VertexColor": (4, "vertex_col
           "PixelNormalWS": (3, "vertex_normal"), "CameraVectorWS": (3, "camera_vector"),
           "CameraPositionWS": (3, "camera_position"), "ObjectPositionWS": (3, "object_position"),
           "DeltaTime": (1, "(delta_time,)"), "EyeAdaptation": (1, "(exposure,)"), "Time": (1, "(time,)"),
-          "PixelDepth": (1, "(pixel_depth,)"),
+          "PixelDepth": (1, "(pixel_depth,)"), "PerInstanceRandom": (1, "(instance_random,)"),
           "SceneDepthWithoutWater": (1, "(pixel_depth if depth_behind is None else depth_behind,)")}
 # expression of one component; max and min as Python's own answer them, equal and unordered values included
 _PAIRS = {"Multiply": "{0} * {1}", "Add": "{0} + {1}", "Subtract": "{0} - {1}", "Divide": "{0} / {1}",
@@ -615,6 +618,8 @@ def _compile(material, target, packed_normals):
                        + number(node.props.get("const_default_value", 0.0)))
         if cls == "DepthFade":
             return pin(node, "Opacity")
+        if cls == "VertexInterpolator":
+            return pin(node, "VS")
         if cls == "SceneTexture":
             return let(*(f"float({v})" for v in unpack(4, f"scene[{node.props['scene_texture_id'].split('.')[1]!r}]")))
         if cls == "CrossProduct":
@@ -685,7 +690,7 @@ def _compile(material, target, packed_normals):
 
     result = value(*target)
     exec("def run(scalars, vectors, world_position, time, textures, uvs, pixel_depth, vertex_color, vertex_normal, tangents, scene, "
-         "exposure, camera_vector, custom_data, camera_position, object_position, delta_time, depth_behind):\n "
+         "exposure, camera_vector, custom_data, camera_position, object_position, delta_time, depth_behind, instance_random):\n "
          + "\n ".join([*lines, f"return ({', '.join(result)},)"]), names)
     return names["run"]
 
@@ -694,7 +699,7 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
              vertex_color=(1.0, 1.0, 1.0, 1.0), vertex_normal=(0.0, 0.0, 1.0),
              tangents=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), scene=None, exposure=1.0, camera_vector=(0.0, 0.0, 1.0),
              packed_normals=False, custom_data=(), camera_position=(0.0, 0.0, 300.0),
-             object_position=(0.0, 0.0, 0.0), delta_time=1.0 / 30.0, depth_behind=None):
+             object_position=(0.0, 0.0, 0.0), delta_time=1.0 / 30.0, depth_behind=None, instance_random=0.0):
     """Value (tuple of floats) the graph feeds into material property `prop`.
 
     asset: a Material, or a MaterialInstanceConstant (its parameter overrides are applied).
@@ -712,4 +717,4 @@ def evaluate(asset, prop, world_position=(0.0, 0.0, 0.0), time=0.0, textures=Non
                            lambda: _compile(material, target, packed_normals))
     return run(instance.scalars if instance else {}, instance.vectors if instance else {}, world_position, time, textures or {},
                uvs or {}, pixel_depth, vertex_color, vertex_normal, tangents, scene, exposure, camera_vector, custom_data,
-               camera_position, object_position, delta_time, depth_behind)
+               camera_position, object_position, delta_time, depth_behind, instance_random)

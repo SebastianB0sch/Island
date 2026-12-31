@@ -11,6 +11,7 @@
 #include "DAMotorcycleComponent.h"
 #include "DAMovementAudioComponent.h"
 #include "DAMusicSubsystem.h"
+#include "DAGraphics.h"
 #include "DANpcDirector.h"
 #include "DANpcSpawnPoint.h"
 #include "DAStudentCharacter.h"
@@ -30,6 +31,8 @@ void UDAAvatarComponent::SetLookAt(const FVector&, bool b) { bAttending = b; }
 void UDAAvatarComponent::SetEmotion(FName, float) {}
 float UDAAvatarComponent::GetLocomotionPhase() const { return 0.f; }
 float UDAAvatarComponent::GetLocomotionCadence() const { return 0.f; }
+// (the graphics card: Tools/tests/test_graphics.py)
+void DAGraphics::Start() {}
 bool UDAAvatarComponent::PlayGesture(FName State) { ActiveGesture = State; return true; }
 
 UDAMotorcycleComponent::UDAMotorcycleComponent() { RiderMount = CreateDefaultSubobject<USceneComponent>(TEXT("RiderMount")); RiderMount->SetupAttachment(this); }

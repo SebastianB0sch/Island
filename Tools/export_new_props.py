@@ -37,8 +37,7 @@ def load_palette():
 
 
 def entry(name):
-    nanite = any(t in name for t in ("Tree", "Palm", "Bush", "Rock", "Fern", "Grass", "Driftwood", "Stump", "Pebbles"))
-    return dict(file=f"Meshes/Props/{name}.fbx", name=name, folder="Props", collision="simple", nanite=nanite, category="prop")
+    return dict(file=f"Meshes/Props/{name}.fbx", name=name, folder="Props", collision="simple", nanite=P.nanite(name), category="prop")
 
 
 def export(names, manifest):

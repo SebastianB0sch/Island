@@ -142,11 +142,11 @@ def flat_square(name, half, z, cells, mat):
     return grid_mesh(name, xs, ys, zs, nrm, uv, mat)
 
 
-def tri_mesh(name, verts, tris, uvs, mat, uvs2=None):
-    """Triangle soup with shared vertices, flat-up normals, one or two UV sets (water surfaces)."""
+def tri_mesh(name, verts, tris, uvs, mat, uvs2=None, normals=None):
+    """Triangle soup with shared vertices, one or two UV sets (water surfaces). normals: per vertex, or Blender's own."""
     verts = np.asarray(verts, np.float64)
     tris = np.asarray(tris, np.int64).reshape(-1, 3)
-    obj = _mesh_from_arrays(name, verts, tris, np.asarray(uvs, np.float64), None, mat)
+    obj = _mesh_from_arrays(name, verts, tris, np.asarray(uvs, np.float64), normals, mat)
     mesh = obj.data
     if uvs2 is not None:
         uvl = mesh.uv_layers.new(name="UVData")
@@ -162,6 +162,67 @@ def _compact(verts, tris, *attrs):
     remap = np.full(len(verts), -1, dtype=np.int64)
     remap[used] = np.arange(len(used))
     return (verts[used], remap[tris]) + tuple(a[used] for a in attrs)
+
+
+# Water is cut into squares this wide (m), so that what is behind the camera or a hill is not drawn. The far sea, beyond the
+# terrain, stays one mesh: it is a few thousand triangles.
+WATER_TILE_M = {"SM_Ocean": 384.0, "SM_SurfSpray": 192.0, "SM_River": 96.0, "SM_LakeSurface": 192.0}
+
+
+def vertex_normals(verts, tris):
+    """Smooth normals of a triangle mesh, weighted by area: taken before it is cut, so that no seam shows in the light."""
+    a, b, c = (verts[tris[:, k]] for k in range(3))
+    face = np.cross(b - a, c - a)
+    out = np.zeros((len(verts), 3))
+    for k in range(3):
+        np.add.at(out, tris[:, k], face)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def water_tiles(name, verts, tris, *attrs):
+    """[(mesh name, vertices, triangles, *attributes)] of a sheet of water. Every triangle goes whole into the square its
+    middle lies in; vertices on a cut are in both pieces at the same place, so no wave can open it."""
+    size = next((w for key, w in WATER_TILE_M.items() if name.startswith(key)), None)
+    if size is None:
+        return [(name, verts, tris) + attrs]
+    middle = verts[tris][:, :, :2].mean(1)
+    at = np.floor((middle + C.HALF) / size).astype(int)
+    far = (np.abs(middle) > C.HALF).any(1) if name == "SM_Ocean" else np.zeros(len(tris), bool)
+    out = []
+    if far.any():
+        out.append((name,) + _compact(verts, tris[far], *attrs))
+    for i, j in np.unique(at[~far], axis=0):
+        mine = ~far & (at[:, 0] == i) & (at[:, 1] == j)
+        out.append((f"{name}_{i:02d}_{j:02d}",) + _compact(verts, tris[mine], *attrs))
+    return out
+
+
+def water_objects(name, verts, tris, uvs, mat, uvs2=None):
+    """{mesh name: object} of a sheet of water in tiles."""
+    verts, tris, uvs = np.asarray(verts, np.float64), np.asarray(tris, np.int64).reshape(-1, 3), np.asarray(uvs, np.float64)
+    attrs = [vertex_normals(verts, tris), uvs] + ([] if uvs2 is None else [np.asarray(uvs2, np.float64)])
+    return {n: tri_mesh(n, v, t, uv, mat, uvs2=more[0] if more else None, normals=nrm)
+            for n, v, t, nrm, uv, *more in water_tiles(name, verts, tris, *attrs)}
+
+
+def export_water(objs):
+    """Writes the water meshes and removes tiles of the same sheets that are no longer among them."""
+    folder = os.path.join(C.OUT_MESHES, "Water")
+    sheets = [key for key in WATER_TILE_M if any(n.startswith(key) for n in objs)]
+    for old in water_mesh_names(folder):
+        if old not in objs and any(old.startswith(key) for key in sheets):
+            os.remove(os.path.join(folder, old + ".fbx"))
+    for name, o in objs.items():
+        path = os.path.join(folder, name + ".fbx")
+        blend.export_fbx([o], path, force=not os.path.exists(path))
+
+
+def water_mesh_names(folder=None):
+    """The water meshes there are, as files (without the plants of the banks, which the layout places)."""
+    folder = folder or os.path.join(C.OUT_MESHES, "Water")
+    first = ("SM_Ocean", "SM_SeaFloor", "SM_LakeSurface", "SM_SurfSpray", "SM_RapidSpray", "SM_River_")
+    names = [n[:-4] for n in os.listdir(folder) if n.endswith(".fbx") and n.startswith(first)] if os.path.isdir(folder) else []
+    return sorted(names, key=lambda n: (next(k for k, f in enumerate(first) if n.startswith(f)), n))
 
 
 def _grid_tris(keep, nc):
@@ -676,15 +737,14 @@ def export_rivers(info, ground, instances=None, outline=None, export=True):
             solid += river_stones(rec["points"], instances, outline)
         v, t, uv0, uv1 = river_surface(rec["points"], piers=solid, ground=ground)
         name = river_mesh_name(rec["id"])
-        objs[name] = tri_mesh(name, v, t, uv0, "M_River", uvs2=uv1)
+        objs.update(water_objects(name, v, t, uv0, "M_River", uvs2=uv1))
         n += len(t)
         surfaces.append((rec["points"], v, uv1))
     v, t, uv0, uv1 = rapid_spray(surfaces)
     objs["SM_RapidSpray"] = tri_mesh("SM_RapidSpray", v, t, uv0, "M_RapidSpray", uvs2=uv1)
     n += len(t)
     if export:
-        for name, o in objs.items():
-            blend.export_fbx([o], os.path.join(C.OUT_MESHES, "Water", name + ".fbx"))
+        export_water(objs)
     return objs, n
 
 
@@ -696,21 +756,20 @@ def build_water(h, export=True, log=print):
     info = jsonio.read_json(os.path.join(C.CACHE_DIR, "terrain_info.json"))
     joins = W.river_joins(info.get("rivers", []))
     v, t, uv = ocean_surface(h, joins)
-    objs["SM_Ocean"] = tri_mesh("SM_Ocean", v, t, uv, "M_Ocean")
+    objs.update(water_objects("SM_Ocean", v, t, uv, "M_Ocean"))
     n_ocean = len(t)
     v, t, uv0, uv1 = surf_spray(h, joins)
-    objs["SM_SurfSpray"] = tri_mesh("SM_SurfSpray", v, t, uv0, "M_SurfSpray", uvs2=uv1)
+    objs.update(water_objects("SM_SurfSpray", v, t, uv0, "M_SurfSpray", uvs2=uv1))
     n_spray = len(t) // 2
     objs["SM_SeaFloor"] = flat_square("SM_SeaFloor", 20000.0, C.SEA_FLOOR - 0.4, 8, "M_Sand")
     level = terrain.load_water()
     v, t, uv = lake_surface(level)
-    objs["SM_LakeSurface"] = tri_mesh("SM_LakeSurface", v, t, uv, "M_LakeWater")
+    objs.update(water_objects("SM_LakeSurface", v, t, uv, "M_LakeWater"))
     n_lake = len(t)
     rivers, n_river = export_rivers(info, terrain.MeshField(h), export=False)      # (the layout stage: again, round its boulders)
     objs.update(rivers)
     if export:
-        for name, o in objs.items():
-            blend.export_fbx([o], os.path.join(C.OUT_MESHES, "Water", name + ".fbx"))
+        export_water(objs)
     log(f"  water: ocean {n_ocean} tris, {n_spray} cards of spray, lake {n_lake}, rivers {n_river} ({len(info.get('rivers', []))})")
     return objs
 

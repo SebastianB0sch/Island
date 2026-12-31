@@ -3,8 +3,8 @@ Builds the Duel Academy master materials (node graphs created in code) and one
 Material Instance per palette entry (Data/materials.json).
 
 Masters (in /Game/DuelAcademy/Materials):
-  M_DA_Master      opaque PBR: Tint * detail texture, detail normal
-  M_DA_Foliage     two-sided, wind sway (world position offset)
+  M_DA_Master      opaque PBR: Tint * detail texture * weather in metres of the world, detail normal
+  M_DA_Foliage     two-sided, light shines through; sways in gusts, near the camera only (world position offset)
   M_DA_Glass       translucent glass
   M_DA_Emissive    glowing surfaces; brighter at night (MPC NightFactor)
   M_DA_Water       single layer water of the sea and the lake: Gerstner waves from Data/water.json (world
@@ -47,6 +47,7 @@ import math
 import unreal
 
 from . import common as C
+from . import draw_rules
 
 MEL = unreal.MaterialEditingLibrary
 
@@ -315,9 +316,22 @@ def build_master():
     det2 = g.mul(det, g.const(2.0), "R")
     strength = g.scalar("DetailStrength", 1.0)
     detail = g.lerp(g.const(1.0), det2, strength)
-    base = g.mul(tint, detail)
+    # Weather: blotches of 9 m and of 2 m, and streaks down the walls, laid over the whole building, so that a wall is not
+    # one even colour and its tile not seen to repeat. Measured from the object, or it would swim over whatever moves.
+    at = g.sub(g.node(unreal.MaterialExpressionWorldPosition), g.node(unreal.MaterialExpressionObjectPositionWS))
+    lies = g.sat(g.mul(g.sub(g.one_input(unreal.MaterialExpressionAbs, g.mask(g.node(unreal.MaterialExpressionVertexNormalWS), "b")),
+                             g.const(0.6)), g.const(8.0)))
+    wall = g.append(g.dot(at, g.const3((0.8, 0.6, 0.0))), g.mul(g.mask(at, "b"), g.const(0.35)))
+    face = g.lerp(wall, g.mask(at, "rg"), lies)
+    blotch = g.tex("WeatherTex", T("T_Grunge_D"), S_LIN, g.mul(face, g.const(1.0 / 2900.0)))
+    spot = g.tex("WeatherTex2", T("T_Grunge_D"), S_LIN, g.mul(face, g.const(1.0 / 610.0)))
+    weather = g.add(g.mul(blotch, g.const(0.65), "R"), g.mul(spot, g.const(0.35), "R"))             # 0.5 on average
+    strong = g.scalar("Weather", 0.0)
+    dirt = g.lerp(g.const3((0.80, 0.78, 0.73)), g.const3((1.16, 1.17, 1.19)), weather)               # dirt is warm, clean is not
+    base = g.mul(g.mul(tint, detail), g.lerp(g.const3((1.0, 1.0, 1.0)), dirt, strong))
     g.out(base, unreal.MaterialProperty.MP_BASE_COLOR)
-    g.out(g.scalar("Roughness", 0.8), unreal.MaterialProperty.MP_ROUGHNESS)
+    rough = g.add(g.scalar("Roughness", 0.8), g.mul(g.mul(g.sub(g.const(0.5), weather), g.const(0.30)), strong))
+    g.out(g.sat(rough), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.scalar("Metallic", 0.0), unreal.MaterialProperty.MP_METALLIC)
     nrm = g.tex("DetailNormal", T("T_Plaster_N"), S_NRM, uvt)
     flat = g.const3((0, 0, 1))
@@ -326,39 +340,54 @@ def build_master():
     return g.finish()
 
 
+def _plant(g, color, out=""):
+    """What all leaves have in common: they sway, light shines through them, no two plants are the same green, and what is
+    near the ground or deep in the crown is darker. color: of the leaf itself. The numbers of a kind of plant are in
+    draw_rules.PLANTS (_set_plant)."""
+    g.settings(two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
+               max_world_position_offset_displacement=draw_rules.MOST_SWAY)
+    # ---- (vertices) each plant round its own foot. ObjectPositionWS is that of the instance here, and only here.
+    wp, foot = g.node(unreal.MaterialExpressionWorldPosition), g.node(unreal.MaterialExpressionObjectPositionWS)
+    t = g.node(unreal.MaterialExpressionTime)
+    over = g.mask(g.sub(wp, foot), "b")
+    high = g.sat(g.div(over, g.scalar("PlantHeight", 700.0)))
+    along = g.dot(wp, g.const3((0.83, 0.56, 0.0)))
+    # gusts some 60 m apart roll over the island; in them everything sways in its own time, and the leaves flutter
+    gust = g.add(g.const(0.62), g.mul(g.sin(g.sub(g.mul(along, g.const(1.0 / 6100.0)), g.mul(t, g.const(0.11)))), g.const(0.38)))
+    speed = g.scalar("WindSpeed", 0.3)
+    sway = g.sin(g.add(g.mul(t, speed), g.mul(along, g.const(1.0 / 1900.0))))
+    flutter = g.sin(g.add(g.mul(g.mul(t, speed), g.const(3.7)), g.mul(g.add(g.dot(wp, g.const3((1.0, 1.0, 1.0))), over), g.const(1.0 / 230.0))))
+    lean = g.add(g.add(g.const(0.35), g.mul(sway, g.const(0.65))), g.mul(flutter, g.const(0.22)))
+    # still from "WindReach" on, where the engine stops asking (world_position_offset_disable_distance): nothing jumps
+    way = g.sub(g.node(unreal.MaterialExpressionCameraPositionWS), foot)
+    near = g.sat(g.mul(g.sub(g.const(1.0), g.div(g.sqrt(g.dot(way, way)), g.scalar("WindReach", 5000.0))), g.const(3.0)))
+    amount = g.mul(g.mul(g.mul(lean, gust), g.scalar("WindAmount", 5.0)), g.mul(g.mul(high, high), near))
+    g.out(g.mul(amount, g.const3((0.83, 0.56, 0.0))), unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    # ---- (pixels) a warm, dry green, or a cool, deep one: by plant, and by the stretch of land it grows on
+    luck = g.node(unreal.MaterialExpressionPerInstanceRandom)
+    at = g.node(unreal.MaterialExpressionWorldPosition)
+    land = g.mul(g.sin(g.mul(g.mask(at, "r"), g.const(1.0 / 9700.0))), g.sin(g.mul(g.mask(at, "g"), g.const(1.0 / 7300.0))))
+    kind = g.sat(g.add(g.add(g.mul(luck, g.const(0.7)), g.const(0.15)), g.mul(land, g.const(0.22))))
+    hue = g.lerp(g.const3((0.80, 0.93, 0.98)), g.const3((1.26, 1.08, 0.72)), kind)
+    hue = g.lerp(g.const3((1.0, 1.0, 1.0)), hue, g.scalar("Variation", 0.0))
+    up = g.one_input(unreal.MaterialExpressionVertexInterpolator, high)
+    light = g.lerp(g.scalar("RootShade", 1.0), g.const(1.06), up)
+    leaf = g.mul(color, g.mul(hue, light), out)
+    g.out(leaf, unreal.MaterialProperty.MP_BASE_COLOR)
+    # what comes through a leaf is yellower than what it throws back
+    g.out(g.mul(g.mul(leaf, g.const3((1.0, 1.05, 0.45))), g.scalar("Translucency", 0.0)), unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    g.out(g.const(0.25), unreal.MaterialProperty.MP_SPECULAR)
+
+
+def _set_plant(mi, name):
+    for param, value in draw_rules.plant(name).items():
+        MEL.set_material_instance_scalar_parameter_value(mi, param, float(value))
+
+
 def build_foliage():
     g = Graph("M_DA_Foliage")
-    g.settings(two_sided=True)
-    tint = g.vector("Tint", (0.2, 0.5, 0.15))
-    # subtle per-object colour variation
-    obj = g.node(unreal.MaterialExpressionObjectPositionWS)
-    var = g.one_input(unreal.MaterialExpressionFrac, g.mul(obj, g.const(0.0013), "", ""), "")
-    varm = g.one_input(unreal.MaterialExpressionComponentMask, var, r=True, g=False, b=False, a=False)
-    shade = g.lerp(g.const(0.85), g.const(1.15), varm)
-    g.out(g.mul(tint, shade), unreal.MaterialProperty.MP_BASE_COLOR)
+    _plant(g, g.vector("Tint", (0.2, 0.5, 0.15)))
     g.out(g.scalar("Roughness", 0.85), unreal.MaterialProperty.MP_ROUGHNESS)
-    try:
-        g.out(g.const3((0.05, 0.12, 0.02)), unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    except Exception:  # noqa: BLE001
-        pass
-    # wind: sin(time + world xy) * amount * height above the object's pivot
-    wp = g.node(unreal.MaterialExpressionWorldPosition)
-    t = g.node(unreal.MaterialExpressionTime)
-    wpx = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=True, g=False, b=False, a=False)
-    wpy = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=False, g=True, b=False, a=False)
-    phase = g.add(g.mul(t, g.scalar("WindSpeed", 1.6)), g.mul(g.add(wpx, wpy), g.const(0.004)))
-    sway = g.mul(g.one_input(unreal.MaterialExpressionSine, phase), g.scalar("WindAmount", 7.0))
-    wpz = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=False, g=False, b=True, a=False)
-    objz = g.one_input(unreal.MaterialExpressionComponentMask, obj, r=False, g=False, b=True, a=False)
-    height = g.one_input(unreal.MaterialExpressionSaturate, g.mul(g.sub(wpz, objz), g.const(0.0015)))
-    amt = g.mul(sway, height)
-    xy = g.node(unreal.MaterialExpressionAppendVector)
-    g.link(amt, "", xy, "A")
-    g.link(g.mul(amt, g.const(0.6)), "", xy, "B")
-    xyz = g.node(unreal.MaterialExpressionAppendVector)
-    g.link(xy, "", xyz, "A")
-    g.link(g.const(0.0), "", xyz, "B")
-    g.out(xyz, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     return g.finish()
 
 
@@ -1948,11 +1977,14 @@ def build_pbr(name, foliage=False):
     """Textured PBR master for third-party assets (CC0 packs): BaseTex*Tint, NormalTex, ORM-style mask."""
     g = Graph(name)
     if foliage:
-        g.settings(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+        g.settings(blend_mode=unreal.BlendMode.BLEND_MASKED)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
-    tint = g.vector("Tint", (1, 1, 1))
-    g.out(g.mul(base, tint, "RGB", ""), unreal.MaterialProperty.MP_BASE_COLOR)
+    color = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
+    if foliage:
+        _plant(g, color)
+    else:
+        g.out(color, unreal.MaterialProperty.MP_BASE_COLOR)
     nrm = g.tex("NormalTex", T("T_FlatNormal"), S_NRM, uv)
     g.out(nrm, unreal.MaterialProperty.MP_NORMAL, "RGB")
     orm = g.tex("ORMTex", T("T_DefaultMask"), S_MSK, uv)
@@ -1973,25 +2005,6 @@ def build_pbr(name, foliage=False):
             g.settings(opacity_mask_clip_value=0.4)
         except Exception:  # noqa: BLE001
             pass
-        # same gentle wind sway as M_DA_Foliage
-        wp = g.node(unreal.MaterialExpressionWorldPosition)
-        obj = g.node(unreal.MaterialExpressionObjectPositionWS)
-        t = g.node(unreal.MaterialExpressionTime)
-        wpx = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=True, g=False, b=False, a=False)
-        wpy = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=False, g=True, b=False, a=False)
-        phase = g.add(g.mul(t, g.scalar("WindSpeed", 1.4)), g.mul(g.add(wpx, wpy), g.const(0.004)))
-        sway = g.mul(g.one_input(unreal.MaterialExpressionSine, phase), g.scalar("WindAmount", 6.0))
-        wpz = g.one_input(unreal.MaterialExpressionComponentMask, wp, r=False, g=False, b=True, a=False)
-        objz = g.one_input(unreal.MaterialExpressionComponentMask, obj, r=False, g=False, b=True, a=False)
-        height = g.one_input(unreal.MaterialExpressionSaturate, g.mul(g.sub(wpz, objz), g.const(0.0012)))
-        amt = g.mul(sway, height)
-        xy = g.node(unreal.MaterialExpressionAppendVector)
-        g.link(amt, "", xy, "A")
-        g.link(g.mul(amt, g.const(0.6)), "", xy, "B")
-        xyz = g.node(unreal.MaterialExpressionAppendVector)
-        g.link(xy, "", xyz, "A")
-        g.link(g.const(0.0), "", xyz, "B")
-        g.out(xyz, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     return g.finish()
 
 
@@ -2914,11 +2927,16 @@ def build_instances(palette, masters, only=None):
             if spec.get("kind") in WATER_KINDS:
                 # most of their keys are optional: a value taken out of the palette must leave the instance too
                 MEL.clear_all_material_instance_parameters(mi)
+            if kind in ("foliage", "pbr_foliage"):
+                _set_plant(mi, name)
             if kind in ("opaque", "foliage"):
                 MEL.set_material_instance_vector_parameter_value(mi, "Tint", col)
                 MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", float(spec.get("rough", 0.8)))
                 if kind == "opaque":
                     MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", float(spec.get("metallic", 0.0)))
+                    # (bare metal and what is meant to gleam stays clean)
+                    clean = float(spec.get("metallic", 0.0)) > 0.5 or float(spec.get("rough", 0.8)) < 0.3
+                    MEL.set_material_instance_scalar_parameter_value(mi, "Weather", 0.25 if clean else 1.0)
                     detail = spec.get("detail")
                     if detail and T(f"T_{detail}_D"):
                         MEL.set_material_instance_texture_parameter_value(mi, "DetailTex", T(f"T_{detail}_D"))

@@ -94,7 +94,7 @@
   "name": "SM_Plaza_Main",
   "folder": "Locations/plaza",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "b4ea0cc1d0af2c3e"
  },
@@ -130,7 +130,7 @@
   "name": "SM_Slifer_Yard",
   "folder": "Locations/slifer",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "21bc5f21c3159923"
  },
@@ -139,7 +139,7 @@
   "name": "SM_Slifer_NoCol",
   "folder": "Locations/slifer",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a87e352f32c204ff"
  },
@@ -148,7 +148,7 @@
   "name": "SM_Slifer_Interior",
   "folder": "Locations/slifer",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "5fe077b9a4c1ec74"
  },
@@ -211,7 +211,7 @@
   "name": "SM_Ra_Grounds",
   "folder": "Locations/ra",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "fab60462ab05c4d5"
  },
@@ -283,7 +283,7 @@
   "name": "SM_ObeliskBoys_Courtyard",
   "folder": "Locations/obelisk_boys",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "c36e355319693d24"
  },
@@ -292,7 +292,7 @@
   "name": "SM_ObeliskBoys_Gate",
   "folder": "Locations/obelisk_boys",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "d9450b84e58fd1c4"
  },
@@ -373,7 +373,7 @@
   "name": "SM_ObeliskGirls_Garden",
   "folder": "Locations/obelisk_girls",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "0a3d8198556d4198"
  },
@@ -382,7 +382,7 @@
   "name": "SM_ObeliskGirls_Gazebo",
   "folder": "Locations/obelisk_girls",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "1eb2f323b5300cec"
  },
@@ -391,7 +391,7 @@
   "name": "SM_ObeliskGirls_Jetty",
   "folder": "Locations/obelisk_girls",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "d99b87d687c71918"
  },
@@ -400,7 +400,7 @@
   "name": "SM_ObeliskGirls_NoCol",
   "folder": "Locations/obelisk_girls",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e2c7e01693afe3de"
  },
@@ -454,7 +454,7 @@
   "name": "SM_Harbor_Quay",
   "folder": "Locations/harbor",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "ea92d5561fddb114"
  },
@@ -463,7 +463,7 @@
   "name": "SM_Harbor_NoCol",
   "folder": "Locations/harbor",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "d6c3b290867ed1db"
  },
@@ -472,7 +472,7 @@
   "name": "SM_Harbor_Pier",
   "folder": "Locations/harbor",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "3fe8d8d349debda0"
  },
@@ -553,7 +553,7 @@
   "name": "SM_Harbor_Breakwater",
   "folder": "Locations/harbor",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "140b06cf9fdebe64"
  },
@@ -598,7 +598,7 @@
   "name": "SM_Lighthouse_Interior",
   "folder": "Locations/lighthouse",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "393cd672f26614a2"
  },
@@ -643,7 +643,7 @@
   "name": "SM_Abandoned_Hall",
   "folder": "Locations/abandoned",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "533a4960c4d0e274"
  },
@@ -652,7 +652,7 @@
   "name": "SM_Abandoned_Grounds",
   "folder": "Locations/abandoned",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "02d99e262a12f29a"
  },
@@ -661,7 +661,7 @@
   "name": "SM_Abandoned_NoCol",
   "folder": "Locations/abandoned",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "06a42cab399ea38c"
  },
@@ -724,7 +724,7 @@
   "name": "SM_Gym_Interior",
   "folder": "Locations/gym",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "b0cd7b58f20026d3"
  },
@@ -733,7 +733,7 @@
   "name": "SM_Gym_Grounds",
   "folder": "Locations/gym",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "6c4bbf3ec28832cd"
  },
@@ -751,7 +751,7 @@
   "name": "SM_Gym_Annex",
   "folder": "Locations/gym",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e29671ede38b87a5"
  },
@@ -778,7 +778,7 @@
   "name": "SM_Onsen_Terrace",
   "folder": "Locations/hotsprings",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "936312096279d437"
  },
@@ -787,7 +787,7 @@
   "name": "SM_Onsen_Bathhouse",
   "folder": "Locations/hotsprings",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "9b42e8cc0c006ad1"
  },
@@ -796,7 +796,7 @@
   "name": "SM_Onsen_Garden",
   "folder": "Locations/hotsprings",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "5ab4beef81b55562"
  },
@@ -814,7 +814,7 @@
   "name": "SM_Onsen_Interior",
   "folder": "Locations/hotsprings",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "2c114624226a9c28"
  },
@@ -850,7 +850,7 @@
   "name": "SM_Volcano_Viewpoint",
   "folder": "Locations/volcano",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "7237dc829d9e9567"
  },
@@ -859,7 +859,7 @@
   "name": "SM_Volcano_Summit",
   "folder": "Locations/volcano",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "f436cb41d45c9cdd"
  },
@@ -868,7 +868,7 @@
   "name": "SM_Volcano_Summit_NoCol",
   "folder": "Locations/volcano",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "080e438a857ee649"
  },
@@ -895,7 +895,7 @@
   "name": "SM_Waterfall_Rocks",
   "folder": "Locations/waterfall",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "b7d81375c986e29f"
  },
@@ -904,7 +904,7 @@
   "name": "SM_Lake_LilyPads_NoCol",
   "folder": "Locations/lake",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "60c5e017d7b38460"
  },
@@ -913,7 +913,7 @@
   "name": "SM_Cliffs_Viewpoint",
   "folder": "Locations/cliffs",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "dda2c9020df666d0"
  },
@@ -922,7 +922,7 @@
   "name": "SM_Beach_Lifeguard",
   "folder": "Locations/beach",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "002428a8ed39133b"
  },
@@ -967,7 +967,7 @@
   "name": "SM_Forest_Shrine",
   "folder": "Locations/forest",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "2d00b0d1210fc4fe"
  },
@@ -976,7 +976,7 @@
   "name": "SM_Forest_Shrine_NoCol",
   "folder": "Locations/forest",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4cc3804c9808ad92"
  },
@@ -1003,7 +1003,7 @@
   "name": "SM_Millbrook_Green",
   "folder": "Locations/millbrook",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4246e1e4b866daad"
  },
@@ -1012,7 +1012,7 @@
   "name": "SM_Millbrook_Mill",
   "folder": "Locations/millbrook",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "12eaa94d93ef5a18"
  },
@@ -1021,7 +1021,7 @@
   "name": "SM_Millbrook_MillWheel_NoCol",
   "folder": "Locations/millbrook",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "c2f4097b5fee1ae4"
  },
@@ -1084,7 +1084,7 @@
   "name": "SM_Millbrook_Paths_NoCol",
   "folder": "Locations/millbrook",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4a05349d2308f431"
  },
@@ -1111,7 +1111,7 @@
   "name": "SM_WillowPond_Square",
   "folder": "Locations/willow_pond",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "cb8c42fecad73b1f"
  },
@@ -1183,7 +1183,7 @@
   "name": "SM_WillowPond_Jetty",
   "folder": "Locations/willow_pond",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a661c76ad4477f83"
  },
@@ -1192,7 +1192,7 @@
   "name": "SM_WillowPond_Paths_NoCol",
   "folder": "Locations/willow_pond",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "8301af878ad06dbf"
  },
@@ -1210,7 +1210,7 @@
   "name": "SM_FishersCove_Detail_NoCol",
   "folder": "Locations/fishers_cove",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "9f76eb624485a3fe"
  },
@@ -1219,7 +1219,7 @@
   "name": "SM_FishersCove_Yard",
   "folder": "Locations/fishers_cove",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "ffa27206a0436f4a"
  },
@@ -1282,7 +1282,7 @@
   "name": "SM_FishersCove_Hut7",
   "folder": "Locations/fishers_cove",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "f3e11635efe4a3f7"
  },
@@ -1291,7 +1291,7 @@
   "name": "SM_FishersCove_Hut8",
   "folder": "Locations/fishers_cove",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a017b14609042a5f"
  },
@@ -1300,7 +1300,7 @@
   "name": "SM_FishersCove_Pier",
   "folder": "Locations/fishers_cove",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "dbbff0030154d239"
  },
@@ -1309,7 +1309,7 @@
   "name": "SM_FishersCove_Paths_NoCol",
   "folder": "Locations/fishers_cove",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "7956059e7ebccb6c"
  },
@@ -1327,7 +1327,7 @@
   "name": "SM_Door_abandoned_100x215",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "386732f8a140c6b6"
  },
@@ -1336,7 +1336,7 @@
   "name": "SM_Door_abandoned_110x300",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "82dc4a61511cf581"
  },
@@ -1345,7 +1345,7 @@
   "name": "SM_Door_abandoned_120x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e341421921f87b79"
  },
@@ -1354,7 +1354,7 @@
   "name": "SM_Door_abandoned_120x320",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "b6dc0184c75ee317"
  },
@@ -1363,7 +1363,7 @@
   "name": "SM_Door_abandoned_130x250",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "17f5e315bf3ef6fa"
  },
@@ -1372,7 +1372,7 @@
   "name": "SM_Door_abandoned_80x230",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "8e7f9380da019fd7"
  },
@@ -1381,7 +1381,7 @@
   "name": "SM_Door_abandoned_80x280",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e150dd05069e47c5"
  },
@@ -1390,7 +1390,7 @@
   "name": "SM_Door_abandoned_95x215",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "3b36d2433b504fbb"
  },
@@ -1462,7 +1462,7 @@
   "name": "SM_Door_academy_wood_100x210",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "90fc65bd30fe1e53"
  },
@@ -1471,7 +1471,7 @@
   "name": "SM_Door_academy_wood_100x280",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "92a87aca290af51a"
  },
@@ -1480,7 +1480,7 @@
   "name": "SM_Door_academy_wood_90x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "00068a9c3c7df8b3"
  },
@@ -1489,7 +1489,7 @@
   "name": "SM_Door_academy_wood_90x260",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "3632de6c2e8da4a5"
  },
@@ -1498,7 +1498,7 @@
   "name": "SM_Door_academy_wood_90x280",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "251a90161a96e6f2"
  },
@@ -1525,7 +1525,7 @@
   "name": "SM_Door_girls_100x280",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "c550106c2c1ab356"
  },
@@ -1534,7 +1534,7 @@
   "name": "SM_Door_girls_104x260",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4bbf27f29208d6ad"
  },
@@ -1543,7 +1543,7 @@
   "name": "SM_Door_girls_110x290",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "87f6953da523f971"
  },
@@ -1552,7 +1552,7 @@
   "name": "SM_Door_girls_75x292",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "ec22ab1c0c9c94d5"
  },
@@ -1561,7 +1561,7 @@
   "name": "SM_Door_girls_90x270",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "ace83195ac9ba624"
  },
@@ -1570,7 +1570,7 @@
   "name": "SM_Door_girls_inner_100x210",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "2d33ddcf79a53edc"
  },
@@ -1579,7 +1579,7 @@
   "name": "SM_Door_girls_inner_100x220",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "acf147efb895d7b0"
  },
@@ -1588,7 +1588,7 @@
   "name": "SM_Door_girls_inner_100x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "825cc1dd27217e31"
  },
@@ -1597,7 +1597,7 @@
   "name": "SM_Door_girls_inner_120x250",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "6f46346a628d3a54"
  },
@@ -1606,7 +1606,7 @@
   "name": "SM_Door_girls_inner_80x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "bfc529c9c518ec01"
  },
@@ -1615,7 +1615,7 @@
   "name": "SM_Door_girls_inner_80x260",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "56647419d25436ed"
  },
@@ -1624,7 +1624,7 @@
   "name": "SM_Door_girls_inner_80x270",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "1bf209c2f9515129"
  },
@@ -1768,7 +1768,7 @@
   "name": "SM_Door_obelisk_130x340",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "da2ee7876e0503b3"
  },
@@ -1777,7 +1777,7 @@
   "name": "SM_Door_obelisk_140x340",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "f013da2731ac8fd2"
  },
@@ -1786,7 +1786,7 @@
   "name": "SM_Door_obelisk_75x315",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "0cc926ceca855bf9"
  },
@@ -1795,7 +1795,7 @@
   "name": "SM_Door_obelisk_inner_100x210",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "f26232c7170e4c02"
  },
@@ -1804,7 +1804,7 @@
   "name": "SM_Door_obelisk_inner_100x220",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "2c219f9f4f181b87"
  },
@@ -1813,7 +1813,7 @@
   "name": "SM_Door_obelisk_inner_100x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "edf253a3f15fd737"
  },
@@ -1822,7 +1822,7 @@
   "name": "SM_Door_obelisk_inner_100x320",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "efcbf004d1afbaca"
  },
@@ -1831,7 +1831,7 @@
   "name": "SM_Door_obelisk_inner_120x210",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "8c377dfd3c49fb79"
  },
@@ -1840,7 +1840,7 @@
   "name": "SM_Door_obelisk_inner_120x220",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "12a4f6b1651c7802"
  },
@@ -1849,7 +1849,7 @@
   "name": "SM_Door_obelisk_inner_120x230",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e9d3d9b4a15aa668"
  },
@@ -1858,7 +1858,7 @@
   "name": "SM_Door_obelisk_inner_120x250",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "cc09dc5d5d634f3d"
  },
@@ -1867,7 +1867,7 @@
   "name": "SM_Door_obelisk_inner_120x300",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "679fb7814b032026"
  },
@@ -1876,7 +1876,7 @@
   "name": "SM_Door_obelisk_inner_70x230",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "1b035ddbaf18a23e"
  },
@@ -1885,7 +1885,7 @@
   "name": "SM_Door_obelisk_inner_70x250",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e4075b6560343097"
  },
@@ -1894,7 +1894,7 @@
   "name": "SM_Door_obelisk_inner_80x260",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "7fd2bb9435171387"
  },
@@ -1903,7 +1903,7 @@
   "name": "SM_Door_obelisk_inner_80x280",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e8ca8635c51b3c26"
  },
@@ -1912,7 +1912,7 @@
   "name": "SM_Door_obelisk_inner_90x210",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4a5d6f4b9cf506c9"
  },
@@ -1921,7 +1921,7 @@
   "name": "SM_Door_obelisk_inner_90x300",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4e789297ac578d0d"
  },
@@ -2020,7 +2020,7 @@
   "name": "SM_Door_ra_inner_100x215",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "becd9052d09ca91a"
  },
@@ -2029,7 +2029,7 @@
   "name": "SM_Door_ra_inner_70x230",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "d644725216987e3b"
  },
@@ -2038,7 +2038,7 @@
   "name": "SM_Door_ra_inner_80x240",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "38c6cb80fbca792e"
  },
@@ -2047,7 +2047,7 @@
   "name": "SM_Door_ra_inner_95x215",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "3005d2f0890d0856"
  },
@@ -2074,7 +2074,7 @@
   "name": "SM_Door_slifer_80x253",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "c0bfe0ae610d3774"
  },
@@ -2083,7 +2083,7 @@
   "name": "SM_Door_slifer_90x205",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "15de509e38ad5e7e"
  },
@@ -2092,7 +2092,7 @@
   "name": "SM_Door_slifer_inner_85x200",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "0c6f9059e99a34bf"
  },
@@ -2101,7 +2101,7 @@
   "name": "SM_Door_slifer_inner_90x208",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "79782a16045a8a9b"
  },
@@ -2110,7 +2110,7 @@
   "name": "SM_Door_wood_90x205",
   "folder": "Doors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "4e8d95da30f19f63"
  },
@@ -2119,7 +2119,7 @@
   "name": "SM_Interior_academy_classroom_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "629e94a6584aded2"
  },
@@ -2128,7 +2128,7 @@
   "name": "SM_Interior_academy_classroom_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "9209114d6f34d202"
  },
@@ -2137,7 +2137,7 @@
   "name": "SM_Interior_academy_classroom_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a74854bfe499c8dc"
  },
@@ -2146,7 +2146,7 @@
   "name": "SM_Interior_academy_test_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a1ff95bd11819af2"
  },
@@ -2155,7 +2155,7 @@
   "name": "SM_Interior_academy_test_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "c2a21ce3581aad1b"
  },
@@ -2173,7 +2173,7 @@
   "name": "SM_Interior_academy_crowler_office_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "02d4f5d82a55506a"
  },
@@ -2182,7 +2182,7 @@
   "name": "SM_Interior_academy_crowler_office_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "7e2e82f5cea6c1cd"
  },
@@ -2200,7 +2200,7 @@
   "name": "SM_Interior_academy_chancellor_office_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "a00ce63553591973"
  },
@@ -2209,7 +2209,7 @@
   "name": "SM_Interior_academy_chancellor_office_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "60cf31b8a48c5750"
  },
@@ -2227,7 +2227,7 @@
   "name": "SM_Interior_slifer_player_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e62ba6b51ccccaf6"
  },
@@ -2236,7 +2236,7 @@
   "name": "SM_Interior_slifer_player_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "e7ef9e6d0a63de65"
  },
@@ -2245,7 +2245,7 @@
   "name": "SM_Interior_slifer_player_room_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "68666584e53ec52c"
  },
@@ -2254,7 +2254,7 @@
   "name": "SM_Interior_slifer_banner_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "6bde3136eadf4218"
  },
@@ -2263,7 +2263,7 @@
   "name": "SM_Interior_slifer_banner_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "31b593dc1077f458"
  },
@@ -2281,7 +2281,7 @@
   "name": "SM_Interior_slifer_jaden_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "05c0d5b26a3bdf92"
  },
@@ -2290,7 +2290,7 @@
   "name": "SM_Interior_slifer_jaden_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "5f4183129bc27a38"
  },
@@ -2299,7 +2299,7 @@
   "name": "SM_Interior_slifer_jaden_room_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "587a9451e6420ad2"
  },
@@ -2308,7 +2308,7 @@
   "name": "SM_Interior_ra_player_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "318149016bb453f7"
  },
@@ -2317,7 +2317,7 @@
   "name": "SM_Interior_ra_player_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "07262f315aede1f4"
  },
@@ -2326,7 +2326,7 @@
   "name": "SM_Interior_ra_player_room_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "6e17348673111042"
  },
@@ -2335,7 +2335,7 @@
   "name": "SM_Interior_obelisk_dining_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "ee5811c6f821016a"
  },
@@ -2344,7 +2344,7 @@
   "name": "SM_Interior_obelisk_dining_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "06436a2ddae850b4"
  },
@@ -2353,7 +2353,7 @@
   "name": "SM_Interior_obelisk_dining_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "493b82878ef8f018"
  },
@@ -2362,7 +2362,7 @@
   "name": "SM_Interior_obelisk_player_room_Shell",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "f846871e0901c6e3"
  },
@@ -2371,7 +2371,7 @@
   "name": "SM_Interior_obelisk_player_room_Props",
   "folder": "Locations/interiors",
   "collision": "complex",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "bda3cea1f801aa1d"
  },
@@ -2380,7 +2380,7 @@
   "name": "SM_Interior_obelisk_player_room_NoCol",
   "folder": "Locations/interiors",
   "collision": "none",
-  "nanite": false,
+  "nanite": true,
   "category": "location",
   "sig": "5abee2b14724e9b3"
  },
@@ -2746,7 +2746,7 @@
   "name": "SM_LampPost",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2754,7 +2754,7 @@
   "name": "SM_LampPost_Old",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2762,7 +2762,7 @@
   "name": "SM_Bench",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2770,7 +2770,7 @@
   "name": "SM_Signpost",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2778,7 +2778,7 @@
   "name": "SM_TrashBin",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2786,7 +2786,7 @@
   "name": "SM_Fence_Wood",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2794,7 +2794,7 @@
   "name": "SM_Fence_Iron",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2802,7 +2802,7 @@
   "name": "SM_Bollard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2810,7 +2810,7 @@
   "name": "SM_Crate",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2818,7 +2818,7 @@
   "name": "SM_Barrel",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2826,7 +2826,7 @@
   "name": "SM_Container_Red",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2834,7 +2834,7 @@
   "name": "SM_Container_Blue",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2842,7 +2842,7 @@
   "name": "SM_Container_Yellow",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2850,7 +2850,7 @@
   "name": "SM_Rowboat",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2858,7 +2858,7 @@
   "name": "SM_Buoy",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2866,7 +2866,7 @@
   "name": "SM_BeachUmbrella",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2874,7 +2874,7 @@
   "name": "SM_BeachChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2882,7 +2882,7 @@
   "name": "SM_Flagpole_Red",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2890,7 +2890,7 @@
   "name": "SM_Flagpole_Yellow",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2898,7 +2898,7 @@
   "name": "SM_Flagpole_Blue",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2906,7 +2906,7 @@
   "name": "SM_VendingMachine",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2914,7 +2914,7 @@
   "name": "SM_StoneLantern",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2922,7 +2922,7 @@
   "name": "SM_PicnicTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2930,7 +2930,7 @@
   "name": "SM_Planter",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2938,7 +2938,7 @@
   "name": "SM_DuelDummy",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2946,7 +2946,7 @@
   "name": "SM_FishingBoat",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2978,7 +2978,7 @@
   "name": "SM_MarketStall_Fruit",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2986,7 +2986,7 @@
   "name": "SM_MarketStall_Bread",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -2994,7 +2994,7 @@
   "name": "SM_MarketStall_Fish",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3002,7 +3002,7 @@
   "name": "SM_BeachedBoat",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3010,7 +3010,7 @@
   "name": "SM_NetRack",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3018,7 +3018,7 @@
   "name": "SM_VegBed",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3026,7 +3026,7 @@
   "name": "SM_LaundryLine",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3034,7 +3034,7 @@
   "name": "SM_Campfire",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3042,7 +3042,7 @@
   "name": "SM_RopeCoil",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3050,7 +3050,7 @@
   "name": "SM_NoticeBoard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3058,7 +3058,7 @@
   "name": "SM_PicnicBlanket",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3066,7 +3066,7 @@
   "name": "SM_BeachTowel",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3074,7 +3074,7 @@
   "name": "SM_Surfboards",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3082,7 +3082,7 @@
   "name": "SM_Sandcastle",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3090,7 +3090,7 @@
   "name": "SM_LogPile",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3098,7 +3098,7 @@
   "name": "SM_HayBales",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3106,7 +3106,7 @@
   "name": "SM_HandCart",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3114,7 +3114,7 @@
   "name": "SM_PalletSacks",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3122,7 +3122,7 @@
   "name": "SM_FishingRod",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3130,7 +3130,7 @@
   "name": "SM_Telescope",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3138,7 +3138,7 @@
   "name": "SM_Barricade",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3146,7 +3146,7 @@
   "name": "SM_Cairn",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3154,7 +3154,7 @@
   "name": "SM_TowelRack",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3162,7 +3162,7 @@
   "name": "SM_CardSpread",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3170,7 +3170,7 @@
   "name": "SM_FlowerTub",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3178,7 +3178,7 @@
   "name": "SM_Int_SchoolDesk",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3186,7 +3186,7 @@
   "name": "SM_Int_SchoolChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3194,7 +3194,7 @@
   "name": "SM_Int_Armchair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3202,7 +3202,7 @@
   "name": "SM_Int_Sofa",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3210,7 +3210,7 @@
   "name": "SM_Int_SofaB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3218,7 +3218,7 @@
   "name": "SM_Int_WoodChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3226,7 +3226,7 @@
   "name": "SM_Int_DiningChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3234,7 +3234,7 @@
   "name": "SM_Int_BarStool",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3242,7 +3242,7 @@
   "name": "SM_Int_Ottoman",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3250,7 +3250,7 @@
   "name": "SM_Int_Stool",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3258,7 +3258,7 @@
   "name": "SM_Int_GreenChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3266,7 +3266,7 @@
   "name": "SM_Int_OfficeChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3274,7 +3274,7 @@
   "name": "SM_Int_Bench",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3282,7 +3282,7 @@
   "name": "SM_Int_Table",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3290,7 +3290,7 @@
   "name": "SM_Int_RoundTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3298,7 +3298,7 @@
   "name": "SM_Int_CoffeeTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3306,7 +3306,7 @@
   "name": "SM_Int_OfficeDesk",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3314,7 +3314,7 @@
   "name": "SM_Int_LowTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3322,7 +3322,7 @@
   "name": "SM_Int_SideTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3330,7 +3330,7 @@
   "name": "SM_Int_Console",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3338,7 +3338,7 @@
   "name": "SM_Int_GrandBed",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3346,7 +3346,7 @@
   "name": "SM_Int_Nightstand",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3354,7 +3354,7 @@
   "name": "SM_Int_NightstandB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3362,7 +3362,7 @@
   "name": "SM_Int_Bookshelf",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3370,7 +3370,7 @@
   "name": "SM_Int_Shelves",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3378,7 +3378,7 @@
   "name": "SM_Int_SteelShelves",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3386,7 +3386,7 @@
   "name": "SM_Int_Cabinet",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3394,7 +3394,7 @@
   "name": "SM_Int_Wardrobe",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3402,7 +3402,7 @@
   "name": "SM_Int_DisplayShelves",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3410,7 +3410,7 @@
   "name": "SM_Int_Chandelier",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3418,7 +3418,7 @@
   "name": "SM_Int_CeilingLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3426,7 +3426,7 @@
   "name": "SM_Int_IndustrialLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3434,7 +3434,7 @@
   "name": "SM_Int_CeilingFan",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3442,7 +3442,7 @@
   "name": "SM_Int_DeskLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3450,7 +3450,7 @@
   "name": "SM_Int_OilLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3458,7 +3458,7 @@
   "name": "SM_Int_PottedPlant",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3466,7 +3466,7 @@
   "name": "SM_Int_PottedPlantB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3474,7 +3474,7 @@
   "name": "SM_Int_Painting",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3482,7 +3482,7 @@
   "name": "SM_Int_Frame",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3490,7 +3490,7 @@
   "name": "SM_Int_Mirror",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3498,7 +3498,7 @@
   "name": "SM_Int_WallClock",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3506,7 +3506,7 @@
   "name": "SM_Int_GrandfatherClock",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3514,7 +3514,7 @@
   "name": "SM_Int_Chalkboard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3522,7 +3522,7 @@
   "name": "SM_Int_TV",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3530,7 +3530,7 @@
   "name": "SM_Int_Register",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3538,7 +3538,7 @@
   "name": "SM_Int_Bust",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3546,7 +3546,7 @@
   "name": "SM_Int_Books",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3554,7 +3554,7 @@
   "name": "SM_Int_Box",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3562,7 +3562,7 @@
   "name": "SM_Int_Lifebuoy",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3570,7 +3570,7 @@
   "name": "SM_Int_Radio",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3578,7 +3578,7 @@
   "name": "SM_Int_Extinguisher",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3586,7 +3586,7 @@
   "name": "SM_Int_WetFloor",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3594,7 +3594,7 @@
   "name": "SM_Int_Basket",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3602,7 +3602,7 @@
   "name": "SM_Int_Bucket",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3610,7 +3610,7 @@
   "name": "SM_Int_FoldingScreen",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3618,7 +3618,7 @@
   "name": "SM_Int_Pillows",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3626,7 +3626,7 @@
   "name": "SM_Int_Suitcase",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3634,7 +3634,7 @@
   "name": "SM_Int_Stove",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3642,7 +3642,7 @@
   "name": "SM_Int_Candelabra",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3650,7 +3650,7 @@
   "name": "SM_Int_OldBed",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3666,7 +3666,7 @@
   "name": "SM_Int_ProjectorScreen",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3674,7 +3674,7 @@
   "name": "SM_Int_HandTruck",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3682,7 +3682,7 @@
   "name": "SM_Int_RubberDuck",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3690,7 +3690,7 @@
   "name": "SM_Int_Microwave",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3698,7 +3698,7 @@
   "name": "SM_Int_Kettle",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3706,7 +3706,7 @@
   "name": "SM_Int_TeaSet",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3714,7 +3714,7 @@
   "name": "SM_Int_Pot",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3722,7 +3722,7 @@
   "name": "SM_Int_EnamelPot",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3730,7 +3730,7 @@
   "name": "SM_Int_Jug",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3738,7 +3738,7 @@
   "name": "SM_Int_Bowl",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3746,7 +3746,7 @@
   "name": "SM_Int_CuttingBoard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3754,7 +3754,7 @@
   "name": "SM_Int_Cake",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3762,7 +3762,7 @@
   "name": "SM_Int_Apple",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3770,7 +3770,7 @@
   "name": "SM_Int_Bananas",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3778,7 +3778,7 @@
   "name": "SM_Int_Lemon",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3786,7 +3786,7 @@
   "name": "SM_Int_Croissant",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3794,7 +3794,7 @@
   "name": "SM_Int_Goblets",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3802,7 +3802,7 @@
   "name": "SM_Int_Binder",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3810,7 +3810,7 @@
   "name": "SM_Int_Clipboard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3818,7 +3818,7 @@
   "name": "SM_Int_Notepads",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3826,7 +3826,7 @@
   "name": "SM_Int_Stationery",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3834,7 +3834,7 @@
   "name": "SM_Int_Laptop",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3842,7 +3842,7 @@
   "name": "SM_Int_Stapler",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3850,7 +3850,7 @@
   "name": "SM_Int_AlarmClock",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3858,7 +3858,7 @@
   "name": "SM_Int_Magnifier",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3866,7 +3866,7 @@
   "name": "SM_Int_FireAlarm",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3874,7 +3874,7 @@
   "name": "SM_Int_SecurityCam",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3882,7 +3882,7 @@
   "name": "SM_Int_MantelClock",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3890,7 +3890,7 @@
   "name": "SM_Int_Camera",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3898,7 +3898,7 @@
   "name": "SM_Int_Gamepad",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3906,7 +3906,7 @@
   "name": "SM_Int_TVB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3914,7 +3914,7 @@
   "name": "SM_Int_Postcards",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3922,7 +3922,7 @@
   "name": "SM_Int_Chess",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3930,7 +3930,7 @@
   "name": "SM_Int_Dartboard",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3938,7 +3938,7 @@
   "name": "SM_Int_Ukulele",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3946,7 +3946,7 @@
   "name": "SM_Int_Ball",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3954,7 +3954,7 @@
   "name": "SM_Int_BaseballBat",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3962,7 +3962,7 @@
   "name": "SM_Int_PhotoFrame",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3970,7 +3970,7 @@
   "name": "SM_Int_PhotoFrameB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3978,7 +3978,7 @@
   "name": "SM_Int_PaintingB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3986,7 +3986,7 @@
   "name": "SM_Int_FrameC",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -3994,7 +3994,7 @@
   "name": "SM_Int_Binoculars",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4002,7 +4002,7 @@
   "name": "SM_Int_Compass",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4010,7 +4010,7 @@
   "name": "SM_Int_WhaleStatue",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4018,7 +4018,7 @@
   "name": "SM_Int_CatStatue",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4026,7 +4026,7 @@
   "name": "SM_Int_HorseStatue",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4034,7 +4034,7 @@
   "name": "SM_Int_VaseA",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4042,7 +4042,7 @@
   "name": "SM_Int_VaseB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4050,7 +4050,7 @@
   "name": "SM_Int_VaseC",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4058,7 +4058,7 @@
   "name": "SM_Int_Shell",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4066,7 +4066,7 @@
   "name": "SM_Int_Candlestick",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4074,7 +4074,7 @@
   "name": "SM_Int_Broom",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4082,7 +4082,7 @@
   "name": "SM_Int_Dustpan",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4090,7 +4090,7 @@
   "name": "SM_Int_TrashBag",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4098,7 +4098,7 @@
   "name": "SM_Int_Boots",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4106,7 +4106,7 @@
   "name": "SM_Int_LifeJacket",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4114,7 +4114,7 @@
   "name": "SM_Int_Hat",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4122,7 +4122,7 @@
   "name": "SM_Int_Drawers",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4130,7 +4130,7 @@
   "name": "SM_Int_Vitrine",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4138,7 +4138,7 @@
   "name": "SM_Int_MediaCabinet",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4146,7 +4146,7 @@
   "name": "SM_Int_ChineseCabinet",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4154,7 +4154,7 @@
   "name": "SM_Int_Dresser",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4162,7 +4162,7 @@
   "name": "SM_Int_WoodSofa",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4170,7 +4170,7 @@
   "name": "SM_Int_LoungeChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4178,7 +4178,7 @@
   "name": "SM_Int_ChineseArmchair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4186,7 +4186,7 @@
   "name": "SM_Int_PlasticChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4194,7 +4194,7 @@
   "name": "SM_Int_FoldingStool",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4202,7 +4202,7 @@
   "name": "SM_Int_MetalStool",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4210,7 +4210,7 @@
   "name": "SM_Int_RoundTableB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4218,7 +4218,7 @@
   "name": "SM_Int_SmallTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4226,7 +4226,7 @@
   "name": "SM_Int_CoffeeTableB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4234,7 +4234,7 @@
   "name": "SM_Int_TallSideTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4242,7 +4242,7 @@
   "name": "SM_Int_DiningTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4250,7 +4250,7 @@
   "name": "SM_Int_CafeTable",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4258,7 +4258,7 @@
   "name": "SM_Int_CafeChair",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4266,7 +4266,7 @@
   "name": "SM_Int_DayBed",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4274,7 +4274,7 @@
   "name": "SM_Int_MetalRack",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4282,7 +4282,7 @@
   "name": "SM_Int_ToolCart",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4290,7 +4290,7 @@
   "name": "SM_Int_Toolbox",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4298,7 +4298,7 @@
   "name": "SM_Int_Ladder",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4306,7 +4306,7 @@
   "name": "SM_Int_WallSconce",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4314,7 +4314,7 @@
   "name": "SM_Int_WallLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4322,7 +4322,7 @@
   "name": "SM_Int_ChandelierB",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4330,7 +4330,7 @@
   "name": "SM_Int_LanternLamp",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4338,7 +4338,7 @@
   "name": "SM_Int_Lantern",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4346,7 +4346,7 @@
   "name": "SM_Int_CageLight",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4354,7 +4354,7 @@
   "name": "SM_Int_PottedPlantC",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4362,7 +4362,7 @@
   "name": "SM_Int_PlanterBox",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4370,7 +4370,7 @@
   "name": "SM_Int_Aircon",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4378,7 +4378,7 @@
   "name": "SM_Int_UtilityBox",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4386,7 +4386,7 @@
   "name": "SM_Int_SecurityLight",
   "folder": "Props",
   "collision": "simple",
-  "nanite": false,
+  "nanite": true,
   "category": "prop"
  },
  {
@@ -4966,6 +4966,414 @@
   "category": "water"
  },
  {
+  "file": "Meshes/Water/SM_Ocean_00_00.fbx",
+  "name": "SM_Ocean_00_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_01.fbx",
+  "name": "SM_Ocean_00_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_02.fbx",
+  "name": "SM_Ocean_00_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_03.fbx",
+  "name": "SM_Ocean_00_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_04.fbx",
+  "name": "SM_Ocean_00_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_05.fbx",
+  "name": "SM_Ocean_00_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_06.fbx",
+  "name": "SM_Ocean_00_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_00_07.fbx",
+  "name": "SM_Ocean_00_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_00.fbx",
+  "name": "SM_Ocean_01_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_01.fbx",
+  "name": "SM_Ocean_01_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_02.fbx",
+  "name": "SM_Ocean_01_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_03.fbx",
+  "name": "SM_Ocean_01_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_04.fbx",
+  "name": "SM_Ocean_01_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_05.fbx",
+  "name": "SM_Ocean_01_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_06.fbx",
+  "name": "SM_Ocean_01_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_01_07.fbx",
+  "name": "SM_Ocean_01_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_00.fbx",
+  "name": "SM_Ocean_02_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_01.fbx",
+  "name": "SM_Ocean_02_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_02.fbx",
+  "name": "SM_Ocean_02_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_05.fbx",
+  "name": "SM_Ocean_02_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_06.fbx",
+  "name": "SM_Ocean_02_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_02_07.fbx",
+  "name": "SM_Ocean_02_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_03_00.fbx",
+  "name": "SM_Ocean_03_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_03_01.fbx",
+  "name": "SM_Ocean_03_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_03_06.fbx",
+  "name": "SM_Ocean_03_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_03_07.fbx",
+  "name": "SM_Ocean_03_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_04_00.fbx",
+  "name": "SM_Ocean_04_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_04_01.fbx",
+  "name": "SM_Ocean_04_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_04_02.fbx",
+  "name": "SM_Ocean_04_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_04_06.fbx",
+  "name": "SM_Ocean_04_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_04_07.fbx",
+  "name": "SM_Ocean_04_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_05_00.fbx",
+  "name": "SM_Ocean_05_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_05_01.fbx",
+  "name": "SM_Ocean_05_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_05_02.fbx",
+  "name": "SM_Ocean_05_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_05_06.fbx",
+  "name": "SM_Ocean_05_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_05_07.fbx",
+  "name": "SM_Ocean_05_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_00.fbx",
+  "name": "SM_Ocean_06_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_01.fbx",
+  "name": "SM_Ocean_06_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_02.fbx",
+  "name": "SM_Ocean_06_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_03.fbx",
+  "name": "SM_Ocean_06_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_05.fbx",
+  "name": "SM_Ocean_06_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_06.fbx",
+  "name": "SM_Ocean_06_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_06_07.fbx",
+  "name": "SM_Ocean_06_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_00.fbx",
+  "name": "SM_Ocean_07_00",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_01.fbx",
+  "name": "SM_Ocean_07_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_02.fbx",
+  "name": "SM_Ocean_07_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_03.fbx",
+  "name": "SM_Ocean_07_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_04.fbx",
+  "name": "SM_Ocean_07_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_05.fbx",
+  "name": "SM_Ocean_07_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_06.fbx",
+  "name": "SM_Ocean_07_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_Ocean_07_07.fbx",
+  "name": "SM_Ocean_07_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
   "file": "Meshes/Water/SM_SeaFloor.fbx",
   "name": "SM_SeaFloor",
   "folder": "Water",
@@ -4974,16 +5382,488 @@
   "category": "water"
  },
  {
-  "file": "Meshes/Water/SM_LakeSurface.fbx",
-  "name": "SM_LakeSurface",
+  "file": "Meshes/Water/SM_LakeSurface_07_11.fbx",
+  "name": "SM_LakeSurface_07_11",
   "folder": "Water",
   "collision": "none",
   "nanite": false,
   "category": "water"
  },
  {
-  "file": "Meshes/Water/SM_SurfSpray.fbx",
-  "name": "SM_SurfSpray",
+  "file": "Meshes/Water/SM_LakeSurface_07_12.fbx",
+  "name": "SM_LakeSurface_07_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_LakeSurface_08_11.fbx",
+  "name": "SM_LakeSurface_08_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_LakeSurface_08_12.fbx",
+  "name": "SM_LakeSurface_08_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_LakeSurface_09_11.fbx",
+  "name": "SM_LakeSurface_09_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_LakeSurface_09_12.fbx",
+  "name": "SM_LakeSurface_09_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_00_08.fbx",
+  "name": "SM_SurfSpray_00_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_00_09.fbx",
+  "name": "SM_SurfSpray_00_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_01_05.fbx",
+  "name": "SM_SurfSpray_01_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_01_07.fbx",
+  "name": "SM_SurfSpray_01_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_01_08.fbx",
+  "name": "SM_SurfSpray_01_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_01_09.fbx",
+  "name": "SM_SurfSpray_01_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_05.fbx",
+  "name": "SM_SurfSpray_02_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_06.fbx",
+  "name": "SM_SurfSpray_02_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_07.fbx",
+  "name": "SM_SurfSpray_02_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_08.fbx",
+  "name": "SM_SurfSpray_02_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_10.fbx",
+  "name": "SM_SurfSpray_02_10",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_11.fbx",
+  "name": "SM_SurfSpray_02_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_02_13.fbx",
+  "name": "SM_SurfSpray_02_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_03_04.fbx",
+  "name": "SM_SurfSpray_03_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_03_05.fbx",
+  "name": "SM_SurfSpray_03_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_03_11.fbx",
+  "name": "SM_SurfSpray_03_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_04_02.fbx",
+  "name": "SM_SurfSpray_04_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_04_03.fbx",
+  "name": "SM_SurfSpray_04_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_04_11.fbx",
+  "name": "SM_SurfSpray_04_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_04_12.fbx",
+  "name": "SM_SurfSpray_04_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_05_02.fbx",
+  "name": "SM_SurfSpray_05_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_05_12.fbx",
+  "name": "SM_SurfSpray_05_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_05_13.fbx",
+  "name": "SM_SurfSpray_05_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_06_02.fbx",
+  "name": "SM_SurfSpray_06_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_06_13.fbx",
+  "name": "SM_SurfSpray_06_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_06_14.fbx",
+  "name": "SM_SurfSpray_06_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_07_02.fbx",
+  "name": "SM_SurfSpray_07_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_07_14.fbx",
+  "name": "SM_SurfSpray_07_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_08_13.fbx",
+  "name": "SM_SurfSpray_08_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_08_14.fbx",
+  "name": "SM_SurfSpray_08_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_01.fbx",
+  "name": "SM_SurfSpray_09_01",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_02.fbx",
+  "name": "SM_SurfSpray_09_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_04.fbx",
+  "name": "SM_SurfSpray_09_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_05.fbx",
+  "name": "SM_SurfSpray_09_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_13.fbx",
+  "name": "SM_SurfSpray_09_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_09_14.fbx",
+  "name": "SM_SurfSpray_09_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_10_02.fbx",
+  "name": "SM_SurfSpray_10_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_10_13.fbx",
+  "name": "SM_SurfSpray_10_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_10_14.fbx",
+  "name": "SM_SurfSpray_10_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_10_15.fbx",
+  "name": "SM_SurfSpray_10_15",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_11_02.fbx",
+  "name": "SM_SurfSpray_11_02",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_11_03.fbx",
+  "name": "SM_SurfSpray_11_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_11_14.fbx",
+  "name": "SM_SurfSpray_11_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_12_03.fbx",
+  "name": "SM_SurfSpray_12_03",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_12_04.fbx",
+  "name": "SM_SurfSpray_12_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_13_04.fbx",
+  "name": "SM_SurfSpray_13_04",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_13_05.fbx",
+  "name": "SM_SurfSpray_13_05",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_13_06.fbx",
+  "name": "SM_SurfSpray_13_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_13_07.fbx",
+  "name": "SM_SurfSpray_13_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_13_10.fbx",
+  "name": "SM_SurfSpray_13_10",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_14_06.fbx",
+  "name": "SM_SurfSpray_14_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_14_07.fbx",
+  "name": "SM_SurfSpray_14_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_14_08.fbx",
+  "name": "SM_SurfSpray_14_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_14_09.fbx",
+  "name": "SM_SurfSpray_14_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_SurfSpray_14_10.fbx",
+  "name": "SM_SurfSpray_14_10",
   "folder": "Water",
   "collision": "none",
   "nanite": false,
@@ -4998,16 +5878,312 @@
   "category": "water"
  },
  {
-  "file": "Meshes/Water/SM_River_AcademyRiver.fbx",
-  "name": "SM_River_AcademyRiver",
+  "file": "Meshes/Water/SM_River_AcademyRiver_17_19.fbx",
+  "name": "SM_River_AcademyRiver_17_19",
   "folder": "Water",
   "collision": "none",
   "nanite": false,
   "category": "water"
  },
  {
-  "file": "Meshes/Water/SM_River_ForestCreek.fbx",
-  "name": "SM_River_ForestCreek",
+  "file": "Meshes/Water/SM_River_AcademyRiver_17_20.fbx",
+  "name": "SM_River_AcademyRiver_17_20",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_17_21.fbx",
+  "name": "SM_River_AcademyRiver_17_21",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_17_22.fbx",
+  "name": "SM_River_AcademyRiver_17_22",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_09.fbx",
+  "name": "SM_River_AcademyRiver_18_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_10.fbx",
+  "name": "SM_River_AcademyRiver_18_10",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_11.fbx",
+  "name": "SM_River_AcademyRiver_18_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_15.fbx",
+  "name": "SM_River_AcademyRiver_18_15",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_16.fbx",
+  "name": "SM_River_AcademyRiver_18_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_17.fbx",
+  "name": "SM_River_AcademyRiver_18_17",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_18.fbx",
+  "name": "SM_River_AcademyRiver_18_18",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_18_19.fbx",
+  "name": "SM_River_AcademyRiver_18_19",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_08.fbx",
+  "name": "SM_River_AcademyRiver_19_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_09.fbx",
+  "name": "SM_River_AcademyRiver_19_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_10.fbx",
+  "name": "SM_River_AcademyRiver_19_10",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_11.fbx",
+  "name": "SM_River_AcademyRiver_19_11",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_12.fbx",
+  "name": "SM_River_AcademyRiver_19_12",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_13.fbx",
+  "name": "SM_River_AcademyRiver_19_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_14.fbx",
+  "name": "SM_River_AcademyRiver_19_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_15.fbx",
+  "name": "SM_River_AcademyRiver_19_15",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_16.fbx",
+  "name": "SM_River_AcademyRiver_19_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_19_17.fbx",
+  "name": "SM_River_AcademyRiver_19_17",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_20_07.fbx",
+  "name": "SM_River_AcademyRiver_20_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_20_08.fbx",
+  "name": "SM_River_AcademyRiver_20_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_20_09.fbx",
+  "name": "SM_River_AcademyRiver_20_09",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_21_07.fbx",
+  "name": "SM_River_AcademyRiver_21_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_21_08.fbx",
+  "name": "SM_River_AcademyRiver_21_08",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_22_06.fbx",
+  "name": "SM_River_AcademyRiver_22_06",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_AcademyRiver_22_07.fbx",
+  "name": "SM_River_AcademyRiver_22_07",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_22_16.fbx",
+  "name": "SM_River_ForestCreek_22_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_22_17.fbx",
+  "name": "SM_River_ForestCreek_22_17",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_23_16.fbx",
+  "name": "SM_River_ForestCreek_23_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_23_17.fbx",
+  "name": "SM_River_ForestCreek_23_17",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_24_16.fbx",
+  "name": "SM_River_ForestCreek_24_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_25_16.fbx",
+  "name": "SM_River_ForestCreek_25_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_26_15.fbx",
+  "name": "SM_River_ForestCreek_26_15",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_26_16.fbx",
+  "name": "SM_River_ForestCreek_26_16",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_27_14.fbx",
+  "name": "SM_River_ForestCreek_27_14",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
+  "file": "Meshes/Water/SM_River_ForestCreek_27_15.fbx",
+  "name": "SM_River_ForestCreek_27_15",
   "folder": "Water",
   "collision": "none",
   "nanite": false,

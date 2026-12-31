@@ -52,7 +52,7 @@ def main(module, out):
     text.append(setup("ADAStudentCharacter", player) + "};\n")
     text += [body("ADAStudentCharacter", n, player) for n in ("FootGaitFor", "TurnSpeedScale", "UpdateFootPace")]
     text.append("struct ADAStudentNPC : AFootPawn {\n" + member("StrollSpeed", npc_h)
-                + "\n\tbool bTurning = false; bool WalkTowards(const FVector&, float);\n" + setup("ADAStudentNPC", npc) + "};\n")
+                + "\n\tbool bTurning = false; bool WalkTowards(const FVector&, float); void SetWalking(bool) {}\n" + setup("ADAStudentNPC", npc) + "};\n")
     text.append(body("ADAStudentNPC", "WalkTowards", npc))
     Path(out).write_text("".join(text), encoding="utf-8")
 

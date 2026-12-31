@@ -199,6 +199,13 @@ class LevelTests(unittest.TestCase):
         self.assertNotIn("SM_PlamTree", self.swap(old, []))
 
 
+class Mesh(str):
+    """A mesh of 2 m that is told by its path."""
+
+    def get_bounds(self):
+        return SimpleNamespace(origin=SimpleNamespace(x=0.0, y=0.0, z=0.0), box_extent=SimpleNamespace(x=100.0, y=100.0, z=100.0))
+
+
 class ScatterTests(unittest.TestCase):
     """level.py, Placer.instances(): what a swapped group's rotation, look and flags come to on the scatter actor."""
 
@@ -218,7 +225,7 @@ class ScatterTests(unittest.TestCase):
                 mock.patch.object(level.C, "native_class", lambda name: name), \
                 mock.patch.object(level.fab_materials, "Dresser", lambda: dresser), \
                 mock.patch.object(placer, "_fab_groups", lambda g: g), \
-                mock.patch.object(placer, "mesh", lambda name: name), \
+                mock.patch.object(placer, "mesh", Mesh), \
                 mock.patch.object(placer, "spawn", lambda *a, **k: actor):
             placer.instances()
         return actor, dresser
