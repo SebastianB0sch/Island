@@ -39,6 +39,9 @@ It counts work, not milliseconds. Averages per view before and after the change 
 
 * **Water** lies in tiles (Docs/WATER.md).
 * **Nanite** for every opaque prop, and location meshes from 200 triangles (`props.nanite`, `layout.NANITE_MIN_TRIS`).
+* **Not Nanite: the terrain**, 56 % of the plain triangles that are left (the sea is another 26 %). Nanite may move it by a pixel, which is the 6 cm the
+  roads lie above it (`layout.RIBBON_LIFT`) from some 100 m on: they would break up in the distance. Tiles would also need
+  skirts against gaps. Worth trying only with the game in front of one.
 * **Distances** (`duel_academy/draw_rules.py`): a prop ends where it is 6 rows tall on a 4K screen (3 at 1080p), a sign where its letters
   are 3; what is larger than 5 m is always drawn. The layout's own distances still count where they are shorter. Lamps end where their
   light no longer shows.
