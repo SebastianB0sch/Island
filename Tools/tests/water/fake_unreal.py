@@ -17,6 +17,7 @@ Everything here is test scaffolding; nothing is imported by the game or the edit
 """
 
 import math
+import re
 
 # --------------------------------------------------------------------------- log + asset registry
 LOG = {"log": [], "warning": [], "error": []}
@@ -93,6 +94,7 @@ MaterialVectorCoordTransformSource = _enum("MaterialVectorCoordTransformSource",
 MaterialVectorCoordTransform = _enum("MaterialVectorCoordTransform", "TRANSFORM_TANGENT", "TRANSFORM_WORLD")
 TranslucencyLightingMode = _enum("TranslucencyLightingMode", "TLM_VOLUMETRIC_NON_DIRECTIONAL",
                                  "TLM_SURFACE_PER_PIXEL_LIGHTING")
+CustomMaterialOutputType = _enum("CustomMaterialOutputType", "CMOT_FLOAT1", "CMOT_FLOAT2", "CMOT_FLOAT3", "CMOT_FLOAT4")
 TextureMipValueMode = _enum("TextureMipValueMode", "TMVM_NONE", "TMVM_MIP_LEVEL", "TMVM_MIP_BIAS")
 MaterialProperty = _enum("MaterialProperty", "MP_BASE_COLOR", "MP_METALLIC", "MP_SPECULAR", "MP_ROUGHNESS",
                          "MP_EMISSIVE_COLOR", "MP_OPACITY", "MP_OPACITY_MASK", "MP_NORMAL",
@@ -151,6 +153,11 @@ EXPRESSIONS = {
     "MaterialExpressionTextureSample": (("UVs", "Tex", "Apply View MipBias"), _TEX_OUT, _TEX_PROPS),
     "MaterialExpressionTextureSampleParameter2D": (("UVs", "Apply View MipBias"), _TEX_OUT,
                                                    _TEX_PROPS + ("parameter_name", "group")),
+    "MaterialExpressionTextureObject": ((), ("",), ("texture", "sampler_type")),
+    "MaterialExpressionTextureObjectParameter": ((), ("",), ("texture", "sampler_type", "parameter_name", "group")),
+    "MaterialExpressionDDX": (("Value",), ("",), ()),
+    "MaterialExpressionDDY": (("Value",), ("",), ()),
+    "MaterialExpressionCustom": ((), ("return",), ("code", "output_type", "description", "inputs", "additional_outputs")),
     "MaterialExpressionPanner": (("Coordinate", "Time", "Speed"), ("",), ("speed_x", "speed_y", "const_coordinate")),
     "MaterialExpressionComponentMask": (("Input",), ("",), ("r", "g", "b", "a")),
     "MaterialExpressionAppendVector": (("A", "B"), ("",), ()),
@@ -192,6 +199,7 @@ ALL_INPUTS_REQUIRED = {
     "MaterialExpressionLinearInterpolate",
     "MaterialExpressionSine", "MaterialExpressionCosine", "MaterialExpressionSaturate", "MaterialExpressionOneMinus",
     "MaterialExpressionAbs", "MaterialExpressionFrac", "MaterialExpressionNormalize", "MaterialExpressionSquareRoot",
+    "MaterialExpressionDDX", "MaterialExpressionDDY", "MaterialExpressionCustom",
 }
 _PROP_DEFAULTS = {"period": 1.0, "coordinate_index": 0, "speed_x": 0.0, "speed_y": 0.0, "r": 0.0}
 
@@ -231,6 +239,10 @@ class MaterialExpression:
         if name not in self.PROPS:
             raise AttributeError(f"{type(self).__name__}: no editable property '{name}'")
         self.props[name] = value
+        if name == "inputs":                 # (a Custom node's pins are what it is told)
+            self.INPUTS = tuple(str(i.get_editor_property("input_name")) for i in value)
+        elif name == "additional_outputs":
+            self.OUTPUTS = ("return", *(str(o.get_editor_property("output_name")) for o in value))
 
     def get_editor_property(self, name):
         if name not in self.PROPS:
@@ -326,6 +338,14 @@ class _Bag:
 
 
 class CollectionScalarParameter(_Bag):
+    pass
+
+
+class CustomInput(_Bag):
+    pass
+
+
+class CustomOutput(_Bag):
     pass
 
 
@@ -439,7 +459,12 @@ class MaterialEditingLibrary:
                 for pin in e.INPUTS:
                     if pin not in e.inputs:
                         PROBLEMS.append(f"{material.name}: {cls}.{pin} is not connected")
-            if cls.startswith("MaterialExpressionTextureSample"):
+            if cls == "MaterialExpressionCustom":
+                try:
+                    _custom_reads(e)
+                except ValueError as wrong:
+                    PROBLEMS.append(f"{material.name}: {wrong}")
+            if cls.startswith(("MaterialExpressionTextureSample", "MaterialExpressionTextureObject")):
                 tex = e.props.get("texture")
                 if tex is None:
                     PROBLEMS.append(f"{material.name}: texture sample without a texture")
@@ -563,6 +588,36 @@ _SINGLES = {"Saturate": "0.0 if {0} < 0.0 else 1.0 if {0} > 1.0 else {0}", "Squa
             "Abs": "abs({0})", "Frac": "{0} - floor({0})"}
 
 
+_CUSTOM_READ = re.compile(r"Texel(\d+) = (UnpackNormalMap\()?Texture2DSampleGrad\(Tex(\d+), "
+                          r"View\.MaterialTextureBilinear(?:Wraped|Clamped)Sampler, Uv, UvDx \* View\.MaterialTextureDerivativeMultiply, "
+                          r"UvDy \* View\.MaterialTextureDerivativeMultiply\)(\))?;")
+
+
+def _custom_reads(node):
+    """A Custom node of materials.Graph.reads: [whether it unpacks a normal map, per texture]. ValueError for any other
+    code, and for one whose pins or textures are not what it says (test_shader_branches compiles it for real)."""
+    lines = [line.strip() for line in node.props["code"].splitlines()]
+    count = sum(str(pin).startswith("Tex") for pin in node.INPUTS)
+    frame = ["MaterialFloat4 Texel0 = 0;", *(f"Texel{i} = 0;" for i in range(1, count)), "[branch]", "if (When > 0.0)", "{"]
+    body, tail = lines[len(frame):-2], lines[-2:]
+    if lines[:len(frame)] != frame or tail != ["}", "return Texel0;"] or len(body) != count \
+            or node.INPUTS != ("When", "Uv", "UvDx", "UvDy", *(f"Tex{i}" for i in range(count))) \
+            or node.OUTPUTS != ("return", *(f"Texel{i}" for i in range(1, count))):
+        raise ValueError("Custom node with code or pins the stand-in does not know")
+    unpacks = []
+    for i, line in enumerate(body):
+        m = _CUSTOM_READ.fullmatch(line)
+        if not m or int(m[1]) != i or int(m[3]) != i or bool(m[2]) != bool(m[4]):
+            raise ValueError(f"Custom node: {line}")
+        source = node.inputs.get(f"Tex{i}", (None,))[0]
+        if not type(source).__name__.startswith("MaterialExpressionTextureObject"):
+            raise ValueError(f"Custom node: Tex{i} is not a texture object")
+        if bool(m[2]) != (source.props.get("sampler_type") == MaterialSamplerType.SAMPLERTYPE_NORMAL):
+            raise ValueError(f"Custom node: {source.props['texture'].name} unpacked as what it is not")
+        unpacks.append(bool(m[2]))
+    return unpacks
+
+
 def _compile(material, target, packed_normals):
     """A Python function of evaluate()'s arguments that computes `target`, a (node, output) of the material's graph.
 
@@ -598,6 +653,8 @@ def _compile(material, target, packed_normals):
         whole = done.get(node)
         if whole is None:
             whole = done[node] = compute(node, cls)
+        if cls == "Custom":
+            return whole[node.OUTPUTS.index(out)]
         if cls not in ("VertexColor", "VectorParameter", "TextureSample", "TextureSampleParameter2D") or out == "RGBA":
             return whole
         return whole[:3] if out in ("", "RGB") else (whole["RGBA".index(out)],)
@@ -622,6 +679,22 @@ def _compile(material, target, packed_normals):
             return pin(node, "VS")
         if cls == "SceneTexture":
             return let(*(f"float({v})" for v in unpack(4, f"scene[{node.props['scene_texture_id'].split('.')[1]!r}]")))
+        if cls == "Custom":
+            # (the sampler repeats the texture, so the fraction of a UV is the UV: the functions of the tests do not repeat)
+            uv = node.inputs["Uv"][0]
+            if not type(uv).__name__.endswith("Saturate" if "Clamped" in node.props["code"] else "Frac"):
+                raise ValueError("Custom node: Uv is not the fraction of a UV, or it is clamped and not within 0..1")
+            (when,), (u, v), out = pin(node, "When"), pin(uv, "Input")[:2], []
+            for i, unpack_normal in enumerate(_custom_reads(node)):
+                name = node.inputs[f"Tex{i}"][0].props["texture"].name
+                texel = unpack(4, f"textures[{name!r}]({u}, {v}) if {when} > 0.0 else (0.0, 0.0, 0.0, 0.0)")
+                if packed_normals and unpack_normal:
+                    x, y = let(*(f"{c} * 2.0 - 1.0 if {when} > 0.0 else 0.0" for c in texel[:2]))
+                    texel = (x, y, *let(f"sqrt(max(1.0 - {x} * {x} - {y} * {y}, 0.0)) if {when} > 0.0 else 0.0"), "1.0")
+                out.append(texel)
+            return out
+        if cls in ("DDX", "DDY"):
+            return tuple("(0.0)" for _ in pin(node, "Value"))       # (only where a texture is read, whose mips are not ours)
         if cls == "CrossProduct":
             a, b = pin(node, "A"), pin(node, "B")
             return let(*(f"{a[i]} * {b[j]} - {a[j]} * {b[i]}" for i, j in ((1, 2), (2, 0), (0, 1))))

@@ -63,6 +63,8 @@ class Graph:
         self.name = name
         self.x = -1600
         self.y = 0
+        self.branching = False       # whether reads() may skip (_built_with_branches)
+        self.broken = []             # what the editor would not set or connect
 
     def node(self, cls, **props):
         n = MEL.create_material_expression(self.mat, cls, self.x, self.y)
@@ -74,6 +76,7 @@ class Graph:
             try:
                 n.set_editor_property(k, v)
             except Exception as e:  # noqa: BLE001
+                self.broken.append(f"{cls.__name__}.{k}: {e}")
                 C.warn(f"{self.name}: {cls.__name__}.{k}: {e}")
         return n
 
@@ -107,6 +110,43 @@ class Graph:
             self.link(uv, "", n, "UVs")
         return n
 
+    def reads(self, when, uv, textures, clamp=False):
+        """Textures read at `uv` only where `when` > 0: [RGBA node per (name or "", texture, sampler type)], all 0 elsewhere.
+
+        A texture sample of the material editor is read on every pixel, whatever is done with it. Of the ground's eight
+        layers a spot shows 1.3 on average, so the large materials spend nearly all their reads on what nobody sees. A
+        branch of the shader does skip them; inside one the size of a pixel on the texture must be handed over (UvDx,
+        UvDy), or the card could not tell which mip to take.
+        Without branching (the editor or the compiler would not have it, _built_with_branches) these are ordinary samples,
+        and the caller multiplies them by something that is 0 there either way. clamp: see tex()."""
+        if not self.branching:
+            return [self.tex(name, tex, kind, uv, param=bool(name), clamp=clamp) for name, tex, kind in textures]
+        n = self.node(unreal.MaterialExpressionCustom, description="Read where seen")
+        pins, more = [], []
+        for pin in ("When", "Uv", "UvDx", "UvDy", *(f"Tex{i}" for i in range(len(textures)))):
+            pins.append(unreal.CustomInput())
+            pins[-1].set_editor_property("input_name", pin)
+        for i in range(1, len(textures)):
+            more.append(unreal.CustomOutput())
+            more[-1].set_editor_property("output_name", f"Texel{i}")
+            more[-1].set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+        for prop, value in (("code", branch_code([kind == S_NRM for _, _, kind in textures], clamp)), ("inputs", pins),
+                            ("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4), ("additional_outputs", more)):
+            n.set_editor_property(prop, value)
+        self.link(when, "", n, "When")
+        # (the fraction: a position in the world is a pair of floats in UE 5, this is a plain one - and as exact)
+        self.link(self.one_input(unreal.MaterialExpressionSaturate if clamp else unreal.MaterialExpressionFrac, uv), "", n, "Uv")
+        self.link(self.one_input(unreal.MaterialExpressionDDX, uv), "", n, "UvDx")
+        self.link(self.one_input(unreal.MaterialExpressionDDY, uv), "", n, "UvDy")
+        for i, (name, tex, kind) in enumerate(textures):
+            if name:
+                src = self.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name=name, texture=tex, sampler_type=kind)
+            else:
+                src = self.node(unreal.MaterialExpressionTextureObject, texture=tex, sampler_type=kind)
+            self.link(src, "", n, f"Tex{i}")
+        # (a reroute each, so that whoever uses them need not know which output is whose)
+        return [self.mask(n, "rgba", f"Texel{i}" if i else "") for i in range(len(textures))]
+
     def link(self, a, a_out, b, b_in):
         names = [b_in] + {"ScatteringCoefficients": ["Scattering Coefficients"],
                           "AbsorptionCoefficients": ["Absorption Coefficients"],
@@ -118,6 +158,7 @@ class Graph:
                     return True
             except Exception:  # noqa: BLE001
                 pass
+        self.broken.append(f"could not connect -> {type(b).__name__}.{b_in}")
         C.warn(f"{self.name}: could not connect -> {type(b).__name__}.{b_in}")
         return False
 
@@ -199,7 +240,8 @@ class Graph:
     def sqrt(self, src, src_out=""):
         return self.one_input(unreal.MaterialExpressionSquareRoot, src, src_out)
 
-    def finish(self):
+    def finish(self, trial=False):
+        """Compiles and saves. trial: says nothing if that fails (_built_with_branches asks and builds it again)."""
         # skeletal: only the masters the student's slots derive from (PBR body, opaque/emissive duel disk) -
         # every other master would just compile unused GPU-skin permutations
         flags = ["used_with_instanced_static_meshes", "used_with_nanite"]
@@ -212,9 +254,10 @@ class Graph:
                 pass
         MEL.layout_material_expressions(self.mat)
         report = [str(e) for e in MEL.recompile_material(self.mat) or []]
-        if VERIFY_COMPILE:
+        if VERIFY_COMPILE and not trial:
             report += _compile_report(self.mat)
-        if report:
+        self.report = report
+        if report and not trial:
             COMPILE_ERRORS[self.name] = report
             C.error(f"{self.name} does not compile: " + "; ".join(report))
         unreal.EditorAssetLibrary.save_loaded_asset(self.mat)
@@ -239,6 +282,36 @@ def _compile_report(mat):
         return [f"no shader statistics: {e}"]
     C.log(f"{mat.get_name()}: {ps} pixel / {vs} vertex instructions, {fetches} texture samples, {samplers} samplers")
     return [] if ps > 0 else ["the shaders did not compile (no pixel shader instructions)"]
+
+
+def branch_code(normals, clamp=False):
+    """The shader code of Graph.reads for that many textures; normals: which of them are normal maps."""
+    sampler = f"View.MaterialTextureBilinear{'Clamped' if clamp else 'Wraped'}Sampler"              # (spelt so by the engine)
+    lines = ["MaterialFloat4 Texel0 = 0;", *(f"Texel{i} = 0;" for i in range(1, len(normals))), "[branch]", "if (When > 0.0)", "{"]
+    # (what the editor's own samples do for temporal upscaling: a sharper mip than the pixel asks for)
+    size = ", ".join(f"{d} * View.MaterialTextureDerivativeMultiply" for d in ("UvDx", "UvDy"))
+    for i, normal in enumerate(normals):
+        # (the editor's shared sampler: a shader has 16, and every texture object comes with its own)
+        read = f"Texture2DSampleGrad(Tex{i}, {sampler}, Uv, {size})"
+        lines.append(f"    Texel{i} = {f'UnpackNormalMap({read})' if normal else read};")
+    return "\n".join([*lines, "}", "return Texel0;"])
+
+
+def _built_with_branches(name, draw):
+    """Master `name`, drawn by draw(Graph), with the reads that are not needed skipped (Graph.reads). Shader code of our
+    own is what an engine update may break, and a master that does not compile is a grey checkerboard all over the
+    island: so its shaders are waited for, and if anything is wrong with them it is built again from plain nodes."""
+    g = Graph(name)
+    g.branching = True
+    draw(g)
+    mat = g.finish(trial=True)
+    wrong = g.broken or g.report or _compile_report(mat)
+    if not wrong:
+        return mat
+    C.log(f"{name}: no branches on this engine, every texture is read everywhere ({'; '.join(wrong)})")
+    g = Graph(name)
+    draw(g)
+    return g.finish()
 
 
 SKELETAL_MASTERS = {"M_DA_PBR", "M_DA_PBRFoliage", "M_DA_Master", "M_DA_Emissive"}
@@ -674,12 +747,15 @@ def _lost(g, w):
     return g.one_minus(g.mul(w, w))
 
 
-def _open_water_ripples(g, look, xy, time, footprint):
+def _open_water_ripples(g, look, xy, time, footprint, when=None):
     """Wind ripples of the sea and the lake: (normal xy, mean-square slope of the ripples that are not in it).
 
     Three tiles of narrow wave bands and the longest once more, enlarged; each laid twice, `fan` degrees either side of the wind, and each moving along
     its own direction at the speed of its waves, so the pattern never slides as a whole and never repeats in step.
-    A band fades out before the pixels get too coarse for it; its slope goes into the roughness instead."""
+    A band fades out before the pixels get too coarse for it; its slope goes into the roughness instead.
+    when: 0 where none of this shows (Graph.reads)."""
+    def drawn(weight):
+        return weight if when is None else g.mul(weight, when)
     t = g.mul(time, look("WaveSpeed"))
     strength = look("WaveStrength")
     total = lost = None
@@ -693,8 +769,8 @@ def _open_water_ripples(g, look, xy, time, footprint):
             u = g.sub(g.mul(g.dot(d, xy), inv_tile), g.mul(t, rate, "", rate_out))
             v = g.mul(g.dot(across, xy), inv_tile)
             uv = g.append(u, v) if copy == "A" else g.append(g.add(u, g.const(0.37)), g.add(v, g.const(0.61)))
-            n = g.tex("", TX(tex, "T_WaterNormal"), S_NRM, uv, param=False)
-            tilt = g.div(g.mask(n, "rg", "RGB"), g.maxn(g.mask(n, "b", "RGB"), g.const(0.2)))
+            n, = g.reads(drawn(g.mul(amount, w)), uv, [("", TX(tex, "T_WaterNormal"), S_NRM)])
+            tilt = g.div(g.mask(n, "rg"), g.maxn(g.mask(n, "b"), g.const(0.2)))
             world = g.add(g.mul(d, g.mask(tilt, "r")), g.mul(across, g.mask(tilt, "g")))
             both = world if both is None else g.add(both, world)
         part = g.mul(both, g.mul(g.mul(amount, w), g.const(1.0 / (RIPPLE_SLOPE * 2.0 ** 0.5))))
@@ -709,7 +785,7 @@ def _open_water_ripples(g, look, xy, time, footprint):
     across = g.append(g.mul(g.mask(d, "g"), g.const(-1.0)), g.mask(d, "r"))
     uv = g.append(g.sub(g.mul(g.mul(g.dot(d, xy), inv_tile), g.const(5.0)), g.mul(g.mul(t, rate, "", rate_out), g.const(2.24))),
                   g.mul(g.mul(g.dot(across, xy), inv_tile), g.const(5.0)))
-    n = g.mask(g.tex("", TX("T_WaterRippleS_N", "T_WaterNormal"), S_NRM, uv, param=False), "rg", "RGB")
+    n = g.mask(g.reads(drawn(g.mul(micro, w)), uv, [("", TX("T_WaterRippleS_N", "T_WaterNormal"), S_NRM)])[0], "rg")
     fine = g.add(g.mul(d, g.mask(n, "r")), g.mul(across, g.mask(n, "g")))
     total = g.add(total, g.mul(fine, g.mul(g.mul(micro, w), g.const(0.7 / RIPPLE_SLOPE))))
     lost = g.add(lost, g.mul(g.mul(micro, micro), g.maxn(g.sat(g.mul(footprint, g.const(1.0 / 10.0))),
@@ -805,10 +881,15 @@ def _refraction(g, look, depth_cm, flat_fade=False):
           unreal.MaterialProperty.MP_REFRACTION)
 
 
-def _open_water_foam(g, look, xy, time, sun=None):
+def _open_water_foam(g, look, xy, time, sun, when):
     """(relief, lace, bubbles, light) of the sea's and the lake's drifting foam. sun: the way to the sun; light is then
-    how much more or less of it the foam gets for standing up from the water, about 0 +- 0.3 (else None)."""
+    how much more or less of it the foam gets for standing up from the water, about 0 +- 0.3 (else None).
+    when: 0 where there is no foam (Graph.reads)."""
     foam_tex, blob_ch, lace_ch = _foam_texture()
+    blob, threads = blob_ch.lower(), lace_ch.lower()
+
+    def foam_at(uv):
+        return g.reads(when, uv, [("", foam_tex, S_LIN)])[0]
     fuv = g.div(xy, g.mul(look("FoamSize"), g.const(100.0)))
     fp1 = g.node(unreal.MaterialExpressionPanner, speed_x=0.012, speed_y=0.007)
     g.link(fuv, "", fp1, "Coordinate")
@@ -816,21 +897,20 @@ def _open_water_foam(g, look, xy, time, sun=None):
     fp2 = g.node(unreal.MaterialExpressionPanner, speed_x=-0.009, speed_y=0.011)
     g.link(g.mul(fuv, g.const(1.7)), "", fp2, "Coordinate")
     g.link(time, "", fp2, "Time")
-    f1 = g.tex("", foam_tex, S_LIN, fp1, param=False)
-    f2 = g.tex("", foam_tex, S_LIN, fp2, param=False)
+    f1, f2 = foam_at(fp1), foam_at(fp2)
     # Bubbles a hand wide, and among them small ones of 2 cm (the mip-maps take those back with distance). The stronger of
     # the two nets, not their mean: that was an even grey, and thick foam paint.
-    small = g.tex("", foam_tex, S_LIN, g.mul(fp1, g.const(4.3)), param=False)
-    bubbles = g.add(g.maxn(g.mask(f1, "b", "RGB"), g.mul(g.mask(f2, "b", "RGB"), g.const(0.85))),
-                    g.mul(g.sub(g.mask(small, "b", "RGB"), g.const(0.25)), g.const(0.6)))
+    small = foam_at(g.mul(fp1, g.const(4.3)))
+    bubbles = g.add(g.maxn(g.mask(f1, "b"), g.mul(g.mask(f2, "b"), g.const(0.85))),
+                    g.mul(g.sub(g.mask(small, "b"), g.const(0.25)), g.const(0.6)))
     light = None
     if sun is not None:
         # the foam's thickness here less that a hand's breadth nearer to the sun: slopes facing it are bright
         ahead = g.add(fp1, g.mul(g.mask(sun, "rg"), g.div(g.const(0.09), look("FoamSize"))))
-        light = g.mul(g.sub(f1, g.tex("", foam_tex, S_LIN, ahead, param=False), blob_ch, blob_ch), g.const(1.6))
+        light = g.mul(g.sub(g.mask(f1, blob), g.mask(foam_at(ahead), blob)), g.const(1.6))
         light = g.op(unreal.MaterialExpressionMin, g.maxn(light, g.const(-0.3)), g.const(0.3))
-    return (g.add(g.mul(f1, g.const(0.6), blob_ch), g.mul(f2, g.const(0.4), blob_ch)),
-            g.add(g.mul(f1, g.const(0.6), lace_ch), g.mul(f2, g.const(0.4), lace_ch)),
+    return (g.add(g.mul(g.mask(f1, blob), g.const(0.6)), g.mul(g.mask(f2, blob), g.const(0.4))),
+            g.add(g.mul(g.mask(f1, threads), g.const(0.6)), g.mul(g.mask(f2, threads), g.const(0.4))),
             bubbles, light)
 
 
@@ -857,10 +937,10 @@ def _flood(g, cover, relief, sharp):
     return g.sat(g.mul(g.sub(g.add(cover, relief), g.const(1.0)), sharp))
 
 
-def _shore_phase(g, xy, time, speed, wobble):
+def _shore_phase(g, xy, time, speed, wobble, when=None):
     """The clock of the wash, in washes, at a place on the shore. The water's foam bands and the run-up on the sand
-    (_swash) both read it. wobble: one wash does not reach the whole coast at once."""
-    uneven = g.mask(_patches(g, xy, 32000.0), "g", "RGB")
+    (_swash) both read it. wobble: one wash does not reach the whole coast at once. when: see Graph.reads."""
+    uneven = g.mask(_patches(g, xy, 32000.0), "g", "RGB") if when is None else g.mask(_patches(g, xy, 32000.0, when), "g")
     return g.add(g.mul(time, speed), g.mul(g.sub(uneven, g.const(0.5)), wobble))
 
 
@@ -884,9 +964,12 @@ def _surf_stand(g, iuv):
 PATCH_TILE_CM = 16000.0
 
 
-def _patches(g, xy, tile_cm=PATCH_TILE_CM):
+def _patches(g, xy, tile_cm=PATCH_TILE_CM, when=None):
     """Slow variation: three independent smooth fields, 0..1 in equal shares, that change over about a fifth of the tile
-    (T_WaterPatches; T_Noise is no substitute for its looks, it is grain - only for a project without the texture)."""
+    (T_WaterPatches; T_Noise is no substitute for its looks, it is grain - only for a project without the texture).
+    when: read only where it is > 0, and all 0 elsewhere (Graph.reads; the node is then the RGBA itself)."""
+    if when is not None:
+        return g.reads(when, g.mul(xy, g.const(1.0 / tile_cm)), [("", TX("T_WaterPatches", "T_Noise"), S_LIN)])[0]
     return g.tex("", TX("T_WaterPatches", "T_Noise"), S_LIN, g.mul(xy, g.const(1.0 / tile_cm)), param=False)
 
 
@@ -910,7 +993,8 @@ def _surf_relief(g, look, shore_tex, iuv, dist01, clock, openness, mirror, patch
     Gone where a pixel no longer resolves the face (footprint). -> (xy, how far to shift the foam's pattern in cm: on the
     face as much farther out as it is longer than it looks from above, or its foam is drawn out into strands)."""
     step = 2.0 / 2048.0
-    ahead = [g.mask(g.tex("", shore_tex, S_MSK, g.add(iuv, g.append(g.const(du), g.const(dv))), param=False, clamp=True), "g")
+    size = _surf_size(g, look, dist01, openness, patches)                        # (nothing of all this without it)
+    ahead = [g.mask(g.reads(size, g.add(iuv, g.append(g.const(du), g.const(dv))), [("", shore_tex, S_MSK)], clamp=True)[0], "g")
              for du, dv in ((step, 0.0), (0.0, step))]
     out = g.append(*(g.sub(a, dist01) for a in ahead))
     out = g.mul(out, g.const(40.0 / (step * ISLAND_SIZE_CM / 100.0)))            # metres per metre, 1 = straight out
@@ -923,7 +1007,6 @@ def _surf_relief(g, look, shore_tex, iuv, dist01, clock, openness, mirror, patch
     slope = g.sub(hump(0.94, 0.06), g.mul(hump(0.22, 0.22), g.const(0.27)))      # the two halves add up to 0
     # (the steep face takes an eighth of the way from one breaker to the next)
     fine = _visible(g, footprint, g.mul(look("ShoreBands"), g.const(1.0 / 1000.0)))
-    size = _surf_size(g, look, dist01, openness, patches)
     return (g.mul(out, g.mul(g.mul(slope, height), g.mul(g.mul(size, fine), g.const(-1.0)))),
             g.mul(out, g.mul(_surf_height(g, look, x, size, height), g.const(1.5))))
 
@@ -1015,13 +1098,13 @@ def _plunge(g, xy, time, average):
     r = g.sqrt(g.add(g.dot(off, off), g.const(1.0)))
     near = g.mul(g.sat(g.one_minus(g.div(r, g.mask(at, "b")))), at, "", "A")
     wide = g.mul(g.sat(g.one_minus(g.div(r, g.mul(g.mask(at, "b"), g.const(4.0))))), at, "", "A")
-    bent = _patches(g, xy, 2600.0)
+    bent = _patches(g, xy, 2600.0, g.add(near, wide))
 
     def train(length_cm, cycles, warp, share):
         """Deep water: cycles a second = sqrt(g / 2 pi length)."""
         phase = g.add(g.sub(g.mul(r, g.const(1.0 / length_cm)), g.mul(time, g.const(cycles))),
-                      g.mul(g.mask(bent, warp, "RGB"), g.const(2.5)))
-        there = g.mask(bent, share, "RGB")
+                      g.mul(g.mask(bent, warp), g.const(2.5)))
+        there = g.mask(bent, share)
         return g.mul(g.mul(g.sin(phase), g.mul(there, there)), _visible(g, average, g.const(1.0 / length_cm)))
     swell = g.add(g.add(train(200.0, 0.88, "r", "g"), train(110.0, 1.19, "b", "r")), train(60.0, 1.61, "g", "b"))
     # (white where it falls, then scraps that drift out and dissolve)
@@ -1058,7 +1141,10 @@ def build_water(mpc=None):
       while the crest runs on.
     * Body: scatter and absorption per instance (1/cm; _water_body), shallow water clearer and brighter, crests
       against the sun lit from behind (CrestGlow)."""
-    g = Graph("M_DA_Water")
+    return _built_with_branches("M_DA_Water", lambda g: _draw_water(g, mpc))
+
+
+def _draw_water(g, mpc):
     ok = _use_slw(g)
     g.settings(tangent_space_normal=False)
     wp = g.node(unreal.MaterialExpressionWorldPosition)
@@ -1148,7 +1234,9 @@ def build_water(mpc=None):
         sh = g.tex("", shore_tex, S_MSK, iuv, param=False, clamp=True)
         depth01 = g.mask(sh, "r")                # 0 at the waterline .. 1 at >= 8 m
         dist01 = g.mask(sh, "g")                 # 0 at the waterline .. 1 at >= 40 m from the shore
-        clock = _shore_phase(g, xy, time, look("ShoreSpeed"), look("ShoreWobble"))
+        # beyond the last band of wash nothing of the shore is left
+        inshore = g.mul(g.sub(g.maxn(look("ShoreReach"), look("ShoreRim")), dist01), shore_amount)
+        clock = _shore_phase(g, xy, time, look("ShoreSpeed"), look("ShoreWobble"), when=inshore)
         if mask_tex is not None:
             openness = g.mask(mask_node, "g", "RGB")
             tilt, shift = _surf_relief(g, look, shore_tex, iuv, dist01, clock, g.mask(mask_node, "b", "RGB"), mirror,
@@ -1156,8 +1244,10 @@ def build_water(mpc=None):
             n_xy = g.add(n_xy, g.mul(tilt, shore_amount))
             foam_xy = g.add(xy, g.mul(shift, shore_amount))
         # what stands over the ground here: the still water's depth (B of the shore map: finer than R near the waterline)
-        # and the waves on it
-        thick = g.add(g.mul(g.sub(g.mask(sh, "b"), g.const(0.5)), g.const(2.0 * SHORE_GROUND_M)), g.mul(g.mask(offset, "b"), g.const(0.01)))
+        # and the waves on it (from the vertices: worked out again per pixel it took the shore map three more times, and
+        # it is the triangles that meet the ground)
+        risen = g.one_input(unreal.MaterialExpressionVertexInterpolator, g.mask(offset, "b"))
+        thick = g.add(g.mul(g.sub(g.mask(sh, "b"), g.const(0.5)), g.const(2.0 * SHORE_GROUND_M)), g.mul(risen, g.const(0.01)))
     plunge, rings = _plunge(g, xy, time, average)
     n_xy = g.add(g.add(n_xy, rings), _facing(g, _ripple_variance(g, look)))
     n_z = g.maxn(g.sub(g.const(1.0), g.mul(fold, m_shade)), g.const(0.05))
@@ -1166,12 +1256,6 @@ def build_water(mpc=None):
 
     # ---- foam
     sun = _sun(g, mpc)
-    relief, lace, bubbles, light = _open_water_foam(g, look, foam_xy, time, sun)
-
-    shore_strength = look("ShoreFoam")
-    shore_foam = None
-    if shore_tex is not None:
-        shore_foam = g.mul(g.mul(_shore_foam(g, look, dist01, clock, relief, lace, openness, patches, thick), shore_strength), shore_amount)
     # whitecaps: not in sheltered water (m)
     def cresting(term, reference, start, gain):
         # (a gust must not bring the start down to flat water: harbours would foam)
@@ -1183,35 +1267,47 @@ def build_water(mpc=None):
     # (the two copies of a ripple tile run either side of the wind: their sum is its heading, 1.88 long)
     wind = g.add(g.mask(look("RippleLA"), "rg"), g.mask(look("RippleLB"), "rg"))
     drift = g.sub(xy, g.mul(wind, g.mul(time, g.const(260.0))))
-    gust = g.mask(_patches(g, drift, 90000.0), "b", "RGB")
+    crests = g.scalar("Crest", 0.0)
+    gust = g.mask(_patches(g, drift, 90000.0, g.mul(crests, m_shade)), "b")
     calm = g.mul(g.sub(g.const(0.5), gust), g.scalar("Gusts", 0.8))
     # No two whitecaps are the same size: one crest breaks far and the next hardly at all.
     calm = g.add(calm, g.mul(g.sub(g.const(0.5), g.mask(patches, "r", "RGB")), g.scalar("CrestVariety", 0.6)))
-    # The wind tears the foam: the same picture in patches of 26 m by 17 m, a little longer along it, and bent out of
-    # shape over some 20 m. (Five times as long as wide and dead straight, every whitecap was a comb seen from above.)
-    foam_tex, blob_ch, _lace_ch = _foam_texture()
-    along_wind = g.dot(xy, wind)
-    across_wind = g.sub(g.mul(g.mask(xy, "g"), g.mask(wind, "r")), g.mul(g.mask(xy, "r"), g.mask(wind, "g")))
-    bend = g.mul(g.mask(patches, "gb", "RGB"), g.const(0.5))
-    streaks = g.mul(g.tex("", foam_tex, S_LIN, g.add(g.append(g.mul(along_wind, g.const(1.0 / 4900.0)),
-                                                             g.mul(across_wind, g.const(1.0 / 3200.0))), bend), param=False),
-                    g.const(1.0), blob_ch)
-    thin = g.lerp(g.const(1.0), g.lerp(g.const(0.12), g.const(1.0), streaks), g.scalar("Streaks", 0.6))
-    # white water on the crest itself; what it left behind tears into threads and fades
-    # (at most 0.8 of it: a crest far over the start closed into a solid white patch)
-    crest_foam = _flood(g, g.mul(cresting(fold, g.scalar("FoldRef", 1.0), g.add(g.scalar("CrestStart", 0.92), calm),
-                                          g.scalar("CrestGain", 2.0)), g.const(0.8)), g.lerp(g.lerp(relief, lace, g.const(0.35)), streaks, g.const(0.4)), look("FoamSharp"))
+    breaking = cresting(fold, g.scalar("FoldRef", 1.0), g.add(g.scalar("CrestStart", 0.92), calm), g.scalar("CrestGain", 2.0))
     trail = None
     trail_ref, trail_start = g.scalar("FoldRefTrail", 1.0), g.scalar("TrailStart", 0.75)
     trail_start = g.add(trail_start, calm)
     for j, (term, age) in enumerate(zip(trails, TRAIL_AGES), 1):
         old = g.mul(cresting(term, trail_ref, trail_start, g.const(2.5)), g.scalar(f"TrailFade{j}", round(math.exp(-age / 2.2), 3)))
         trail = old if trail is None else g.maxn(trail, old)
+    # Most of the sea is bare: where no crest breaks, none has, no falls come down and no wash runs, no foam is looked up
+    whitecap = g.mul(g.maxn(breaking, trail), crests)
+    foaming = g.maxn(whitecap, plunge)
+    if shore_tex is not None:
+        foaming = g.maxn(foaming, inshore)
+    relief, lace, bubbles, light = _open_water_foam(g, look, foam_xy, time, sun, foaming)
+
+    shore_strength = look("ShoreFoam")
+    shore_foam = None
+    if shore_tex is not None:
+        shore_foam = g.mul(g.mul(_shore_foam(g, look, dist01, clock, relief, lace, openness, patches, thick), shore_strength), shore_amount)
+    # The wind tears the foam: the same picture in patches of 26 m by 17 m, a little longer along it, and bent out of
+    # shape over some 20 m. (Five times as long as wide and dead straight, every whitecap was a comb seen from above.)
+    foam_tex, blob_ch, _lace_ch = _foam_texture()
+    along_wind = g.dot(xy, wind)
+    across_wind = g.sub(g.mul(g.mask(xy, "g"), g.mask(wind, "r")), g.mul(g.mask(xy, "r"), g.mask(wind, "g")))
+    bend = g.mul(g.mask(patches, "gb", "RGB"), g.const(0.5))
+    streaks, = g.reads(whitecap, g.add(g.append(g.mul(along_wind, g.const(1.0 / 4900.0)),
+                                                g.mul(across_wind, g.const(1.0 / 3200.0))), bend), [("", foam_tex, S_LIN)])
+    streaks = g.mask(streaks, blob_ch.lower())
+    thin = g.lerp(g.const(1.0), g.lerp(g.const(0.12), g.const(1.0), streaks), g.scalar("Streaks", 0.6))
+    # white water on the crest itself; what it left behind tears into threads and fades
+    # (at most 0.8 of it: a crest far over the start closed into a solid white patch)
+    crest_foam = _flood(g, g.mul(breaking, g.const(0.8)), g.lerp(g.lerp(relief, lace, g.const(0.35)), streaks, g.const(0.4)), look("FoamSharp"))
     # (never closed: seen from close by there is dark water in every whitecap)
     old_foam = _flood(g, g.mul(trail, g.scalar("Trail", 1.0)), g.lerp(g.lerp(relief, lace, g.const(0.4)), streaks, g.const(0.5)),
                       look("FoamSharp"))
     # (the wind tears what lies behind; the crest that is breaking now is white water)
-    crest_foam = g.mul(g.maxn(crest_foam, g.mul(old_foam, thin)), g.scalar("Crest", 0.0))
+    crest_foam = g.mul(g.maxn(crest_foam, g.mul(old_foam, thin)), crests)
     foam = g.sat(g.maxn(shore_foam, crest_foam)) if shore_foam is not None else g.sat(crest_foam)
     # under the falls the water is white, torn into threads farther out
     foam = g.maxn(foam, _flood(g, g.op(unreal.MaterialExpressionMin, plunge, g.const(0.86)), g.lerp(relief, lace, g.const(0.35)), look("FoamSharp")))
@@ -1257,7 +1353,6 @@ def build_water(mpc=None):
         g.settings(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
         g.out(g.lerp(g.mul(scatter, g.const(300.0)), foam_color, foam), unreal.MaterialProperty.MP_BASE_COLOR)
         g.out(g.lerp(g.const(0.85), g.const(1.0), foam), unreal.MaterialProperty.MP_OPACITY)
-    return g.finish()
 
 
 def _rain_rings(g, tex, uv, time, speed, offset):
@@ -1278,18 +1373,18 @@ CAUSTIC_MEAN = 0.24
 CAUSTIC_SQUARE_MEAN = 0.062       # ... and of its square
 
 
-def _caustic_net(g, tex, uv, time):
+def _caustic_net(g, tex, uv, time, when=None):
     """Moving caustics, 0..1: two copies of T_Caustics drifting across each other. Mostly the smaller of the two, so
-    the net keeps breaking up and closing again instead of sliding along."""
+    the net keeps breaking up and closing again instead of sliding along. when: see Graph.reads."""
     c1p = g.node(unreal.MaterialExpressionPanner, speed_x=0.03, speed_y=0.018)
     g.link(uv, "", c1p, "Coordinate")
     g.link(time, "", c1p, "Time")
     c2p = g.node(unreal.MaterialExpressionPanner, speed_x=-0.022, speed_y=0.027)
     g.link(g.mul(uv, g.const(1.37)), "", c2p, "Coordinate")
     g.link(time, "", c2p, "Time")
-    c1 = g.tex("", tex, S_LIN, c1p, param=False)
-    c2 = g.tex("", tex, S_LIN, c2p, param=False)
-    return g.lerp(g.op(unreal.MaterialExpressionMin, c1, c2, "R", "R"), g.maxn(c1, c2, "R", "R"), g.const(0.4))
+    c1, c2 = (g.mask(g.tex("", tex, S_LIN, p, param=False) if when is None else g.reads(when, p, [("", tex, S_LIN)])[0], "r")
+              for p in (c1p, c2p))
+    return g.lerp(g.op(unreal.MaterialExpressionMin, c1, c2), g.maxn(c1, c2), g.const(0.4))
 
 
 def build_pool_water(mpc=None):
@@ -1366,7 +1461,10 @@ def build_river(mpc=None):
     layers are sampled at V + Time * Flow. UV1 = (foam: rapids / cascades, bank: 1 at the water's edge - also
     V-flipped by the import, hence BankFlip). Two normal layers and the foam drift downstream at different
     speeds; white water where UV1 says so and a lacy line along the banks."""
-    g = Graph("M_DA_River")
+    return _built_with_branches("M_DA_River", lambda g: _draw_river(g, mpc))
+
+
+def _draw_river(g, mpc):
     ok = _use_slw(g)
     uv0 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)
     uv1 = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
@@ -1472,10 +1570,11 @@ def build_river(mpc=None):
         shallow = g.one_minus(g.mask(shore, "r"))
         depth_cm = g.mul(g.mask(shore, "r"), g.const(REFRACTION_REF_CM))
         world_xy = g.mask(wp, "rg")
-        open_relief, open_lace, open_bubbles, light = _open_water_foam(g, look, world_xy, time, _sun(g, mpc))
+        open_relief, open_lace, open_bubbles, light = _open_water_foam(g, look, world_xy, time, _sun(g, mpc), near_open)
         openness, patches = _surf_openness(g, iuv), _patches(g, world_xy)
+        clock = _shore_phase(g, world_xy, time, look("ShoreSpeed"), look("ShoreWobble"), when=near_open)
         shore_foam = g.mul(_shore_foam(g, look, g.mask(shore, "g"),
-                                       _shore_phase(g, world_xy, time, look("ShoreSpeed"), look("ShoreWobble")),
+                                       clock,
                                        open_relief, open_lace, openness, patches),
                            look("ShoreFoam"))
     scatter_k = g.lerp(g.const(1.0), look("ShallowScatter"), shallow)          # as in M_DA_Water
@@ -1490,7 +1589,7 @@ def build_river(mpc=None):
         bubbles = g.lerp(bubbles, open_bubbles, near_open)
         light = None if light is None else g.mul(light, near_open)
     foam, foam_bright = _foam_body(g, foam, bubbles, light)
-    ripples, ripple_lost = _open_water_ripples(g, look, g.mask(wp, "rg"), time, average)
+    ripples, ripple_lost = _open_water_ripples(g, look, g.mask(wp, "rg"), time, average, near_open)
     # the stream's own ripples (tiles of 3 m and 1.3 m) blur with distance as well
     own_rough = g.lerp(g.scalar("RoughNear", 0.07), g.scalar("RoughMax", 0.3),
                        g.sat(g.mul(average, g.const(1.0 / 60.0))))
@@ -1504,7 +1603,7 @@ def build_river(mpc=None):
         if shore_tex is not None and openness is not None:
             ripples = g.add(ripples, g.mul(_surf_relief(
                 g, look, shore_tex, iuv, g.mask(shore, "g"),
-                _shore_phase(g, world_xy, time, look("ShoreSpeed"), look("ShoreWobble")), _surf_stand(g, iuv), mirror,
+                clock, _surf_stand(g, iuv), mirror,
                 patches, average, sea_surf)[0], to_sea))
         open_normal = g.one_input(unreal.MaterialExpressionNormalize, g.append(ripples, g.const(1.0)))
         g.settings(tangent_space_normal=False)
@@ -1532,7 +1631,6 @@ def build_river(mpc=None):
         g.settings(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
         g.out(g.lerp(g.mul(scatter, g.const(300.0)), foam_color, foam), unreal.MaterialProperty.MP_BASE_COLOR)
         g.out(g.lerp(g.const(0.8), g.const(1.0), foam), unreal.MaterialProperty.MP_OPACITY)
-    return g.finish()
 
 
 def build_lava():
@@ -2256,25 +2354,26 @@ def _height_blend(g, weight, height, below, name, noise=None):
     return _smooth01(g, g.sat(g.add(g.div(x, g.scalar(f"{name}BlendSoft", min(soft, 2.0 * (1.0 - k)))), g.const(0.5))))
 
 
-def _layer_shares(g, splats):
+def _layer_shares(g, weights):
     """Splat weights -> what each layer covers of what lies under it: w / (1 - the weights of the layers over
     it). The layers are laid one over the other, so with the plain weights a spot that is half rock and half
     forest floor would still show a quarter of the grass at the very bottom: a green line along every edge
-    between two other grounds. splats: {"A": node, "B": node}. Returns {layer: node}."""
+    between two other grounds. weights: {layer: splat weight 0..1}. Returns ({layer: node}, what is left for Grass)."""
     shares, rest = {}, None
     for name, splat in reversed(TERRAIN_LAYERS):
-        if splat is None:
+        if splat is None or name not in weights:
             continue
-        w = g.sat(splats[splat[0]], splat[1])
+        w = weights[name]
         # (nothing left for it = the layers above hide it: what the 8-bit remainder says there does not matter)
         shares[name] = w if rest is None else g.sat(g.div(w, g.maxn(rest, g.const(0.02))))
         rest = g.sub(rest if rest is not None else g.const(1.0), w)
-    return shares
+    return shares, g.sat(rest)
 
 
 # Layers that lie on steep ground: also projected from the side (_cliff_layer), or a cliff would show the
 # texture smeared down its face.
 CLIFF_LAYERS = {"Rock"}
+UNSEEN = 0.001            # a share of a pixel (a layer, a side of a cliff) too small to read textures for
 CLIFF_VARIATION_TILES = 0.17      # repeats of the brightness noise on a cliff per repeat of its texture
 
 
@@ -2288,10 +2387,10 @@ def _terrain_frame(g, sign):
     return vn, tangent, bitangent
 
 
-def _cliff_layer(g, name, color, normal, tiles, tint, world_m, frame):
+def _cliff_layer(g, name, color, normal, tiles, tint, world_m, frame, when):
     """Triplanar version of a layer: `color` / `normal` (its samples from above) blended with the same textures
     projected along world X and Y by the direction the ground faces. Level ground gets the top projection
-    alone. Relief and roughness stay those of the top projection. Returns (color, normal) with the side
+    alone. Relief and roughness stay those of the top projection. when: > 0 where the layer shows at all. Returns (color, normal) with the side
     projections' relief turned into the terrain's tangent frame."""
     vn, tangent, bitangent = frame
     # weights: the 4th power of the ground normal's components, scaled to add up to 1
@@ -2303,24 +2402,25 @@ def _cliff_layer(g, name, color, normal, tiles, tint, world_m, frame):
     pos = g.mul(pos, tiles)                                           # texture repeats, like the top projection
     x, y, down = g.mask(pos, "r"), g.mask(pos, "g"), g.mul(g.mask(pos, "b"), g.const(-1.0))
     # broad patches of light and dark over a face (a texture repeats every few metres up and along it)
-    broad = g.tex("", T("T_Noise"), S_LIN, g.mul(g.append(g.add(x, y), down), g.const(CLIFF_VARIATION_TILES)),
-                  param=False)
-    shade = g.lerp(g.const(1.0), g.lerp(g.const(0.76), g.const(1.24), broad, "", "", "R"), g.one_minus(wz))
+    steep = g.mul(g.sat(when), g.sub(g.one_minus(wz), g.const(UNSEEN)))
+    broad, = g.reads(steep, g.mul(g.append(g.add(x, y), down), g.const(CLIFF_VARIATION_TILES)), [("", T("T_Noise"), S_LIN)])
+    shade = g.lerp(g.const(1.0), g.lerp(g.const(0.76), g.const(1.24), g.mask(broad, "r")), g.one_minus(wz))
     col = g.mul(color, wz)
-    nz = g.mul(g.mask(normal, "b", "RGB"), wz)
-    nxy = g.mul(g.mask(normal, "rg", "RGB"), wz)
+    nz = g.mul(g.mask(normal, "b"), wz)
+    nxy = g.mul(g.mask(normal, "rg"), wz)
     zero = g.const(0.0)
     for u, weight, facing_x in ((y, wx, True), (x, wy, False)):
         suv = g.append(u, down)
-        c = g.mul(g.tex("", T(f"T_Terrain_{name}_BC"), S_COL, suv, param=False), tint, "RGB", "")
-        n = g.tex("", T(f"T_Terrain_{name}_N"), S_NRM, suv, param=False)
+        c, n = g.reads(g.mul(g.sat(when), g.sub(weight, g.const(UNSEEN))), suv,
+                       [("", T(f"T_Terrain_{name}_BC"), S_COL), ("", T(f"T_Terrain_{name}_N"), S_NRM)])
+        c = g.mul(g.mask(c, "rgb"), tint)
         # the relief as a tilt in world space: x along the face (world Y or X), y down (v grows downwards)
-        along, fall = g.mask(n, "r", "RGB"), g.mul(g.mask(n, "g", "RGB"), g.const(-1.0))
+        along, fall = g.mask(n, "r"), g.mul(g.mask(n, "g"), g.const(-1.0))
         tilt = g.append(g.append(zero, along) if facing_x else g.append(along, zero), fall)
         ts = g.append(g.dot(tilt, tangent), g.dot(tilt, bitangent))
         col = g.add(col, g.mul(c, weight))
         nxy = g.add(nxy, g.mul(ts, weight))
-        nz = g.add(nz, g.mul(g.mask(n, "b", "RGB"), weight))
+        nz = g.add(nz, g.mul(g.mask(n, "b"), weight))
     return g.mul(col, shade), g.append(nxy, nz)
 
 
@@ -2342,27 +2442,44 @@ def _terrain_surface(g, uv, info, world_m, frame, road=None):
     var2 = g.tex("VariationNoise2", T("T_Noise"), S_LIN, g.mul(uv, g.const(41.0)), param=False)
     vmix = g.add(g.mul(var, g.const(0.6), "R"), g.mul(var2, g.const(0.4), "R"))
     brightness = g.lerp(g.const(0.82), g.const(1.15), vmix)
-    # fine noise (about 7 m and 2.5 m) that frays the edge of every transition
-    fray1 = g.tex("", T("T_Noise"), S_LIN, g.mul(uv, g.const(world_m / 7.0)), param=False)
-    fray2 = g.tex("", T("T_Noise"), S_LIN, g.mul(uv, g.const(world_m / 2.6)), param=False)
-    fray = g.add(g.mul(fray1, g.const(0.6), "R"), g.mul(fray2, g.const(0.4), "R"))
-    shares = _layer_shares(g, {"A": splat_a, "B": splat_b})
+    splats = {"A": splat_a, "B": splat_b}
+    weights = {name: g.sat(splats[splat[0]], splat[1]) for name, splat in TERRAIN_LAYERS if splat and splats[splat[0]] is not None}
+    shares, rest = _layer_shares(g, weights)
+    # Where each layer is seen: a layer without weight is exactly absent (_height_blend), and so is everything under a
+    # paved road or a trodden path. What is not seen is not read (Graph.reads).
+    bare, laid = None, {}
+    if road is not None:
+        cover, earth = (g.sat(part) for part in road)
+        bare = g.mul(g.one_minus(cover), g.one_minus(earth))
+        laid = {"Dirt": g.mul(earth, g.one_minus(cover)), "Paving": cover}
+    seen = {name: w if bare is None else g.mul(w, bare) for name, w in {"Grass": rest, **weights}.items()}
+    # fine noise (about 7 m and 2.5 m) that frays the edge of every transition - where there is one: nothing but the
+    # strongest layer is left elsewhere
+    most = seen["Grass"]
+    for name in weights:
+        most = g.maxn(most, seen[name])
+    mixed = g.sub(g.one_minus(most) if bare is None else g.sub(bare, most), g.const(UNSEEN))
+    for name, part in laid.items():
+        seen[name] = g.maxn(seen[name], part) if name in seen else part
+    if road is not None:
+        mixed = g.maxn(mixed, g.sub(g.maxn(g.mul(cover, g.one_minus(cover)), g.mul(earth, g.one_minus(earth))), g.const(UNSEEN)))
+    fray1, = g.reads(mixed, g.mul(uv, g.const(world_m / 7.0)), [("", T("T_Noise"), S_LIN)])
+    fray2, = g.reads(mixed, g.mul(uv, g.const(world_m / 2.6)), [("", T("T_Noise"), S_LIN)])
+    fray = g.add(g.mul(g.mask(fray1, "r"), g.const(0.6)), g.mul(g.mask(fray2, "r"), g.const(0.4)))
     color = normal = rough = height = None
-    n_out, r_out = "RGB", "R"
     paving = dirt = None
     for name, splat in TERRAIN_LAYERS:
         tile_m = float(info.get(name, {}).get("tile_m", 4.0))
         tiles, tint = g.scalar(f"{name}Tiles", world_m / tile_m), g.vector(f"{name}Tint", (1, 1, 1))
-        luv = g.mul(uv, tiles)
-        c = g.mul(g.tex(f"{name}Albedo", T(f"T_Terrain_{name}_BC"), S_COL, luv), tint, "RGB", "")
-        n = g.tex(f"{name}Normal", T(f"T_Terrain_{name}_N"), S_NRM, luv)
-        n_in = "RGB"
-        if name in CLIFF_LAYERS:
-            c, n = _cliff_layer(g, name, c, n, tiles, tint, world_m, frame)
-            n_in = ""
-        r = g.tex(f"{name}Rough", T(f"T_Terrain_{name}_R"), S_MSK, luv)
+        when = g.sub(seen[name], g.const(UNSEEN))
         h_tex = T(f"T_Terrain_{name}_H")      # relief; a flat 0.5 without it (plain cross-fade edges)
-        h = g.mask(g.tex(f"{name}Height", h_tex, S_MSK, luv), "r") if h_tex is not None else g.const(0.5)
+        c, n, r, *relief = g.reads(when, g.mul(uv, tiles), [
+            (f"{name}Albedo", T(f"T_Terrain_{name}_BC"), S_COL), (f"{name}Normal", T(f"T_Terrain_{name}_N"), S_NRM),
+            (f"{name}Rough", T(f"T_Terrain_{name}_R"), S_MSK), *([(f"{name}Height", h_tex, S_MSK)] if h_tex is not None else [])])
+        c, n, r = g.mul(g.mask(c, "rgb"), tint), g.mask(n, "rgb"), g.mask(r, "r")
+        h = g.mask(relief[0], "r") if relief else g.const(0.5)
+        if name in CLIFF_LAYERS:
+            c, n = _cliff_layer(g, name, c, n, tiles, tint, world_m, frame, when)
         if name == "Paving":
             paving = (c, n, r, h)
         if name == "Dirt":
@@ -2372,20 +2489,16 @@ def _terrain_surface(g, uv, info, world_m, frame, road=None):
             continue
         a = _height_blend(g, shares[name], h, height, name, noise=fray)
         color = g.lerp(color, c, a)
-        normal = g.lerp(normal, n, a, n_out, n_in)
-        rough = g.lerp(rough, r, a, r_out, "R")
+        normal = g.lerp(normal, n, a)
+        rough = g.lerp(rough, r, a)
         height = g.lerp(height, h, a)
-        n_out, r_out = "", ""
     if road is not None:
-        cover, earth = road
         for layer, name, amount in ((dirt, "Dirt", earth), (paving, "Paving", cover)):
-            if layer is None or amount is None:
-                continue
             c, n, r, h = layer
             a = _height_blend(g, amount, h, height, name, noise=fray)
             color = g.lerp(color, c, a)
-            normal = g.lerp(normal, n, a, "", "RGB")
-            rough = g.lerp(rough, r, a, "", "R")
+            normal = g.lerp(normal, n, a)
+            rough = g.lerp(rough, r, a)
             height = g.lerp(height, h, a)
     return color, normal, rough, brightness
 
@@ -2396,11 +2509,11 @@ SWASH_LOOK = (("SwashReach", 0.75), ("SwashFoam", 1.2), ("SwashDarken", 0.56), (
               ("ShoreSpeed", 0.12), ("ShoreWobble", 0.9))
 
 
-def _swash(g, uv, shore, under, color, rough, look, level):
+def _swash(g, uv, shore, under, color, rough, look, level, patches):
     """The wash of the sea on the beach: (colour, roughness, damp 0..1) with a film of water running up the sand and back on
     the clock of the sea's foam bands (_shore_phase), foam along its edge, and damp sand up to where it reaches.
     Only by the sea (told by height) and only where the coast is open to it (T_WaveMask.G).
-    look: its parameters by name (SWASH_LOOK). level: the colour of sand without the ripples of the wind, which the
+    look: its parameters by name (SWASH_LOOK). patches: smooth fields of a metre or two (_patches). level: the colour of sand without the ripples of the wind, which the
     waves have smoothed as far as they run."""
     mask_tex = T("T_WaveMask")
     if mask_tex is None:
@@ -2412,19 +2525,19 @@ def _swash(g, uv, shore, under, color, rough, look, level):
     here = g.mul(g.mul(open_coast, low), g.one_minus(under))
     reach = look["SwashReach"]
     time = g.node(unreal.MaterialExpressionTime)
-    clock = _shore_phase(g, xy, time, look["ShoreSpeed"], look["ShoreWobble"])
+    clock = _shore_phase(g, xy, time, look["ShoreSpeed"], look["ShoreWobble"], when=here)
     foam_tex, blob_ch, lace_ch = _foam_texture()
-    foam = g.tex("", foam_tex, S_LIN, g.mul(xy, g.const(1.0 / 300.0)), param=False)
+    foam, = g.reads(here, g.mul(xy, g.const(1.0 / 300.0)), [("", foam_tex, S_LIN)])
     # T_WaterShore.A falls from 1 at the waterline to 0 some metres up: the film covers all above its edge, which
     # is frayed by the foam texture's patches
-    climb = g.add(shore, g.mul(g.sub(foam, g.const(0.5), blob_ch, ""), g.const(0.10)), "A", "")
+    climb = g.add(shore, g.mul(g.sub(g.mask(foam, blob_ch.lower()), g.const(0.5)), g.const(0.10)), "A", "")
     edge = g.one_minus(g.mul(g.mul(reach, _run_up(g, clock)), open_coast))
     # (a good way past the foam: the wave before this one ran farther, and only sand that is wet and bare shines)
     highest = g.one_minus(g.mul(g.op(unreal.MaterialExpressionMin, g.add(reach, g.const(0.22)), g.const(0.97)), open_coast))
     film = g.mul(g.sat(g.mul(g.sub(climb, edge), g.const(14.0))), here)
     # (frayed like the film and drying out over its last stretch: with a clean edge it was a sheet of plastic)
-    soaked = g.add(shore, g.add(g.mul(g.sub(g.mask(_patches(g, xy, 700.0), "g", "RGB"), g.const(0.5)), g.const(0.06)),
-                                g.mul(g.sub(foam, g.const(0.5), blob_ch, ""), g.const(0.10))), "A", "")
+    soaked = g.add(shore, g.add(g.mul(g.sub(g.mask(patches, "g"), g.const(0.5)), g.const(0.06)),
+                                g.mul(g.sub(g.mask(foam, blob_ch.lower()), g.const(0.5)), g.const(0.10))), "A", "")
     damp = g.mul(g.sat(g.mul(g.sub(soaked, highest), g.const(6.0))), here)
     color = g.lerp(color, level, g.mul(damp, g.const(0.95)))
     color = g.mul(color, g.lerp(g.const(1.0), look["SwashDarken"], damp))
@@ -2435,11 +2548,10 @@ def _swash(g, uv, shore, under, color, rough, look, level):
     line = g.mul(g.sat(g.mul(off_edge, g.const(25.0))),
                  g.one_minus(g.sat(g.mul(g.sub(off_edge, g.const(0.05)), g.const(4.5)))))
     cover = g.mul(g.mul(line, here), look["SwashFoam"])
-    white = _flood(g, cover, g.lerp(g.mask(foam, "r" if blob_ch == "R" else "g", "RGB"),
-                                    g.mask(foam, "r" if lace_ch == "R" else "g", "RGB"), g.const(0.5)), g.const(2.5))
+    white = _flood(g, cover, g.lerp(g.mask(foam, blob_ch.lower()), g.mask(foam, lace_ch.lower()), g.const(0.5)), g.const(2.5))
     # (a film of bubbles, thick only in the middle: one white from edge to edge is torn paper)
     # (not told by the texture's bubbles: these are dots, and as large as here they were printed cloth)
-    grain = g.mask(foam, blob_ch.lower(), "RGB")
+    grain = g.mask(foam, blob_ch.lower())
     froth = g.mul(g.const3((0.85, 0.89, 0.92)), g.mul(g.lerp(g.const(0.66), g.const(1.0), grain), g.lerp(g.const(0.78), g.const(1.0), white)))
     white = g.mul(white, g.lerp(g.const(0.55), g.const(1.0), g.maxn(grain, g.mul(white, white))))
     return g.lerp(color, froth, white), g.lerp(rough, g.const(0.6), white), damp
@@ -2458,13 +2570,14 @@ def _sea_bed(g, color, level, shore, wet, under, xy):
     color = g.lerp(color, pale, g.mul(g.mul(under, low), g.const(0.85)))
     # (frayed by the relief of the foam, which is patches within patches: a smooth field gave round discs, here and
     # there with an edge as straight as a ruler)
+    deep = g.sat(g.mul(g.sub(g.mask(shore, "r"), g.const(0.17)), g.const(7.0)))
+    bed = g.mul(deep, g.sat(g.mul(z, g.const(-1.0))))
     turned = g.append(g.dot(xy, g.append(g.const(0.82), g.const(0.57))), g.dot(xy, g.append(g.const(-0.57), g.const(0.82))))
-    broad = g.mask(_patches(g, turned, 9700.0), "r", "RGB")
+    broad = g.mask(_patches(g, turned, 9700.0, bed), "r")
     foam_tex, blob_ch, _lace = _foam_texture()
-    frayed = g.mask(g.tex("", foam_tex, S_LIN, g.mul(turned, g.const(1.0 / 3700.0)), param=False), blob_ch.lower(), "RGB")
+    frayed = g.mask(g.reads(bed, g.mul(turned, g.const(1.0 / 3700.0)), [("", foam_tex, S_LIN)])[0], blob_ch.lower())
     grass = g.add(g.mul(broad, g.const(0.55)), g.mul(frayed, g.const(0.45)))
     grass = _smooth01(g, g.sat(g.mul(g.sub(grass, g.const(0.50)), g.const(4.0))))
-    deep = g.sat(g.mul(g.sub(g.mask(shore, "r"), g.const(0.17)), g.const(7.0)))
     there = g.mul(g.mul(grass, deep), g.mul(g.sat(g.mul(z, g.const(-1.0 / 100.0))), g.const(0.72)))
     return g.lerp(color, g.const3((0.045, 0.060, 0.028)), there)
 
@@ -2490,11 +2603,13 @@ def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
         # reached it and nowhere else. Told by its height (B, see dai/water.py shore_map), so the edge follows the water.
         ground_xy = g.mask(g.node(unreal.MaterialExpressionWorldPosition), "rg")
         # (smooth patches of a metre or two; frayed by the foam's threads it looked like cracks in the sand)
-        fray = g.sub(g.mask(_patches(g, ground_xy, 700.0), "r", "RGB"), g.const(0.5))
         below = g.mul(g.sub(g.mask(sh, "b"), g.const(0.5)), g.const(2.0 * SHORE_GROUND_M))    # metres under water
         # (by the sea less: 20 cm of height are metres of a flat beach, and the edge looked like the shadow of a cloud)
         by_sea = g.one_minus(g.sat(g.mul(g.sub(g.mask(g.node(unreal.MaterialExpressionWorldPosition), "b"), g.const(120.0)),
                                          g.const(1.0 / 80.0))))
+        # (half a metre above all water, and not by the sea, nothing of this is left)
+        patches = _patches(g, ground_xy, 700.0, g.maxn(by_sea, g.add(below, g.const(0.5))))
+        fray = g.sub(g.mask(patches, "r"), g.const(0.5))
         ragged = g.mul(fray, g.lerp(g.const(0.22), g.const(0.05), by_sea))
         # (higher along a river: its standing waves lap 24 cm up the bank)
         wet = g.sat(g.mul(g.add(below, g.add(ragged, g.lerp(g.const(0.38), g.const(0.26), by_sea))),
@@ -2513,7 +2628,7 @@ def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
         roughness = g.lerp(roughness, g.const(0.42), wet)
         level = g.mul(macro, g.lerp(g.const(1.0), g.const3((0.62, 0.66, 0.70)), wet))
         final = _sea_bed(g, final, level, sh, wet, under, ground_xy)
-        final, roughness, damp = _swash(g, uv, sh, under, final, roughness, swash_look, level)
+        final, roughness, damp = _swash(g, uv, sh, under, final, roughness, swash_look, level, patches)
         # the wash and the waves level the ripples the wind has blown into the dry sand (and only level sand can shine)
         smooth = g.sat(g.maxn(g.maxn(wet, under), damp))
         # Under water the ground has next to no gloss (water against wet stone, not air), or the bed mirrors the sky
@@ -2528,7 +2643,8 @@ def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
                                                 g.const(60.0)), g.const(1.0 / 30.0))))
         # the lake laps at its beach: its edge moves up and down by a finger's breadth, and it is an edge
         lap = g.mul(g.sin(g.add(g.mul(g.node(unreal.MaterialExpressionTime), g.const(0.23)),
-                                g.mask(_patches(g, ground_xy, 900.0), "b", "RGB"))), g.mul(at_lake, g.const(0.012)))
+                                g.mask(_patches(g, ground_xy, 900.0, g.mul(at_lake, g.sat(g.add(below, g.const(0.02))))), "b"))),
+                    g.mul(at_lake, g.const(0.012)))
         lapped = g.sat(g.mul(g.add(below, lap), g.const(70.0)))
         final = g.mul(final, g.lerp(g.const(1.0), g.const(0.80), g.mul(g.mul(lapped, at_lake), g.one_minus(under))))
         seen = g.div(below, _view_z(g))                                                         # metres along the view
@@ -2538,11 +2654,6 @@ def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
         caustics_tex = T("T_Caustics")
         if caustics_tex is not None:
             wxy = g.mask(g.node(unreal.MaterialExpressionWorldPosition), "rg")
-            # bent by smooth fields of some metres: laid straight, its even cells were a honeycomb
-            warp = g.sub(g.mask(_patches(g, wxy, 1100.0), "rg", "RGB"), g.const(0.5))
-            net = _caustic_net(g, caustics_tex, g.add(g.mul(g.mul(wxy, g.append(g.const(1.0), g.const(0.68))),
-                                                            g.scalar("CausticScale", 1.0 / 300.0)), g.mul(warp, g.const(0.13))),
-                               g.node(unreal.MaterialExpressionTime))
             # Only under water and only by day. Ripples focus the light from some 40 cm down; deeper the lines spread out
             # and cross until none is left (R: 0 at the waterline .. 1 at >= 8 m)
             shallow = g.one_minus(g.mask(sh, "r", "RGB"))
@@ -2552,8 +2663,14 @@ def _terrain_finish(g, uv, color, normal, rough, brightness, mpc, frame=None):
                 amount = g.mul(amount, g.one_minus(night_factor(g, mpc)))
                 # a low sun glances off the water, and what does get in lies far to the side and mostly in shadow
                 amount = g.mul(amount, g.sat(g.mul(g.sub(g.mask(_sun(g, mpc), "b"), g.const(0.15)), g.const(3.0))))
+            # bent by smooth fields of some metres: laid straight, its even cells were a honeycomb
+            warp = g.sub(g.mask(_patches(g, wxy, 1100.0, amount), "rg"), g.const(0.5))
+            net = _caustic_net(g, caustics_tex, g.add(g.mul(g.mul(wxy, g.append(g.const(1.0), g.const(0.68))),
+                                                            g.scalar("CausticScale", 1.0 / 300.0)), g.mul(warp, g.const(0.13))),
+                               g.node(unreal.MaterialExpressionTime), when=amount)
+            lit = amount
             # the waves above focus it here and blur it there, in places of some 5 m
-            amount = g.mul(amount, g.lerp(g.const(-0.1), g.const(1.3), _patches(g, wxy, 1700.0), "", "", "R"))
+            amount = g.mul(amount, g.lerp(g.const(-0.1), g.const(1.3), g.mask(_patches(g, wxy, 1700.0, lit), "r")))
             amount = g.maxn(amount, g.const(0.0))
             # the net gathers the light it takes from between its lines: the bed as a whole gets no brighter
             # (squared: thin bright lines on an even bed; as it is, the net shows as dark cells - a reptile's skin)
@@ -2594,14 +2711,16 @@ def build_terrain(mpc=None):
     ground to the water, A how far up the beach): the ground is darker and smoother where the water has just been (WetStrength), darker under water
     (SubmergedDarken), and under water by day a moving caustic network (T_Caustics, world aligned, _caustic_net)
     brightens it - strongest in the shallows. On open beaches the wash of the sea runs up and down (_swash)."""
+    return _built_with_branches("M_DA_Terrain", lambda g: _draw_terrain(g, mpc))
+
+
+def _draw_terrain(g, mpc):
     info, world_m = _terrain_inputs()
-    g = Graph("M_DA_Terrain")
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     # MirrorY = 1 for a level built with a mirrored Y axis (only the side projections of cliffs need it here)
     frame = _terrain_frame(g, g.lerp(g.const(1.0), g.const(-1.0), g.scalar("MirrorY", 0.0)))
     color, normal, rough, bright = _terrain_surface(g, uv, info, world_m, frame)
     _terrain_finish(g, uv, color, normal, rough, bright, mpc)
-    return g.finish()
 
 
 def build_road(mpc=None):
@@ -2615,8 +2734,11 @@ def build_road(mpc=None):
     ends on), and its paved middle is the same stone, at the same scale and brightness, as any paved ground:
     road, verge, pad and bridge deck meet without a seam. The layer normals are applied in the terrain's
     tangent frame (world space output), not the mesh's. MirrorY = 1 for a level built with a mirrored Y axis."""
+    return _built_with_branches("M_DA_Road", lambda g: _draw_road(g, mpc))
+
+
+def _draw_road(g, mpc):
     info, world_m = _terrain_inputs()
-    g = Graph("M_DA_Road")
     xy = g.mask(g.node(unreal.MaterialExpressionWorldPosition), "rg")
     iuv = g.add(g.mul(xy, g.const(1.0 / ISLAND_SIZE_CM)), g.const(-ISLAND_MIN_CM / ISLAND_SIZE_CM))
     iu, iv = g.mask(iuv, "r"), g.mask(iuv, "g")
@@ -2631,7 +2753,6 @@ def build_road(mpc=None):
     color, normal, rough, bright = _terrain_surface(g, uv, info, world_m, frame, road=(cover, earth))
     g.settings(tangent_space_normal=False)
     _terrain_finish(g, uv, color, normal, rough, bright, mpc, frame=frame)
-    return g.finish()
 
 
 # --------------------------------------------------------------------------- instances

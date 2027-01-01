@@ -525,6 +525,10 @@ class WaterMaterialTests(unittest.TestCase):
             for e in mat.expressions:
                 tex = e.props.get("texture") if hasattr(e, "props") else None
                 if tex is not None and tex.name in ("T_WaveMask", "T_WaterShore"):
+                    if type(e).__name__.startswith("MaterialExpressionTextureObject"):       # (read in a branch, Graph.reads)
+                        codes = [n.props["code"] for n in mat.expressions if any(src is e for src, _ in n.inputs.values())]
+                        self.assertEqual(["ClampedSampler" in c and "Wraped" not in c for c in codes], [True], f"{mat.name}: {tex.name}")
+                        continue
                     self.assertEqual(e.props.get("sampler_source"), clamp, f"{mat.name}: {tex.name}")
                     seen.add((mat.name, tex.name))
         self.assertEqual(seen, {("M_DA_Water", "T_WaveMask"), ("M_DA_Water", "T_WaterShore"),
