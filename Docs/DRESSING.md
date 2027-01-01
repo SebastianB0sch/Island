@@ -26,6 +26,10 @@ System Python with numpy and Pillow. The result depends only on the inputs. It r
 (`rebuild_level_cli.py`). A prop the project has not imported yet has to be imported first: the level builder only
 warns about a missing mesh and leaves its places empty.
 
+After a small change of the ground (the sea stacks, say) the layout stage is not needed, and would draw every plant of the
+island anew: `Tools/dai/reground.py` seats what stands on the ground that moved, puts the meshes and pixels back that differ
+by rounding only, and leaves the rest alone. Its head says how.
+
 ## Scenes
 
 A scene is an anchor in metres (x east, y north), a facing, and what stands there in the scene's own frame:

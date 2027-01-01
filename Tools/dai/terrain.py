@@ -120,6 +120,35 @@ def fbm(res, feature_m, octaves=5, persistence=0.5, seed=0, part=np.s_[:, :]):
     return Noise(res, feature_m, octaves, persistence, seed)[part]
 
 
+def sea_stack(res, part, dx, dy, radius, top, seed):
+    """(height above the sea, metres to its foot) of a stack the surf has cut from the coast; 0 around it and 0 on it.
+    Fluted walls with ledges, a summit that has come down on one side, and beside it a needle.
+    dx, dy: metres from its middle; part: that part of the grid."""
+    rng = np.random.default_rng(seed)
+    turn = rng.uniform(0.0, 2.0 * math.pi)
+    bulge = fbm(res, 26.0, 2, seed=seed, part=part)
+    flutes = 1.0 - 2.0 * np.abs(np.clip(fbm(res, 11.0, 2, seed=seed + 1, part=part), -1.0, 1.0))      # sharp ribs
+    lumps = fbm(res, 7.0, 2, seed=seed + 2, part=part)
+
+    def pillar(x, y, r, tall, ledges, low):
+        u = np.hypot(x, y) / r + 0.10 * bulge - (1.0 / r) * flutes
+        wall = np.clip((1.0 - u) / 0.42, 0.0, 1.0)                  # 0 at the foot, 1 at the edge of the summit
+        out = np.zeros_like(u)
+        edges = np.linspace(0.0, 1.0, ledges + 1)
+        shares = rng.dirichlet(np.full(ledges, 8.0))
+        for a, b, share in zip(edges[:-1], edges[1:], shares):      # each course: a face, then a ledge that leans outwards
+            out += share * (0.82 * smoothstep(a, a + 0.55 * (b - a), wall) + 0.18 * np.clip((wall - a) / (b - a), 0.0, 1.0))
+        side = (x * math.cos(turn) + y * math.sin(turn)) / r + 0.15 * bulge
+        out *= 1.0 - low * smoothstep(-0.05, 0.2, side)
+        return tall * out + lumps * 0.8 * smoothstep(0.1, 0.4, out), np.maximum(u - 1.0, 0.0) * r
+
+    a = turn + rng.uniform(-0.7, 0.7)
+    reach = 1.5 * radius
+    needle = pillar(dx - reach * math.cos(a), dy - reach * math.sin(a), 0.4 * radius, 0.6 * top, 2, 0.0)
+    stack = pillar(dx, dy, radius, top, 3, 0.34)
+    return np.maximum(stack[0], needle[0]), np.minimum(stack[1], needle[1])
+
+
 SPLAT_ROWS = 64          # rows of the splat grid worked on at a time
 
 
@@ -643,11 +672,10 @@ class Terrain:
         # ------------------------------------------------------------------ sea stacks
         for (sx, sy, sr, stop) in C.SEA_STACKS:
             near = window(X, Y, sx, sy, sr * 3.5 + 1.0)
-            ds = np.hypot(X[near] - sx, Y[near] - sy)
-            n = fbm(res, 30.0, 2, seed=int(abs(sx)), part=near) * 0.25
-            prof = stop * (1.0 - smoothstep(0.55, 1.0, ds / sr + n * 0.3))
-            base = C.SEA_FLOOR * 0.6 * smoothstep(1.0, 3.0, ds / sr)
-            h[near] = np.where(ds < sr * 3.5, np.maximum(h[near], prof + base * (prof <= 0)), h[near])
+            dx, dy = X[near] - sx, Y[near] - sy
+            rock, away = sea_stack(res, near, dx, dy, sr, stop, seed=int(abs(sx)))
+            base = C.SEA_FLOOR * 0.6 * smoothstep(0.0, 2.0, away / sr)       # the shallows at its foot, where the surf breaks
+            h[near] = np.where(np.hypot(dx, dy) < sr * 3.5, np.maximum(h[near], np.where(rock > 0, rock, base)), h[near])
 
         # ------------------------------------------------------------------ lake
         log("  lake")

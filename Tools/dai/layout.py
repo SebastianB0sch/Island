@@ -1924,28 +1924,35 @@ class Layout:
                  f"{len(self.specials)} specials, {len(self.doors)} doors")
 
 
+    def outline(self, name):
+        """The vertices of a catalogue prop, (n, 3)."""
+        from . import blend
+        cache = self.__dict__.setdefault("outlines", {})
+        if name not in cache:
+            o = P.build_object(name)
+            cache[name] = np.array([tuple(v.co) for v in o.data.vertices])
+            blend.delete([o])
+        return cache[name]
+
+    def wet_stones(self, inst):
+        """Writes wet_stones.json: what stands in water and out of it. Returns (stones, piers)."""
+        from . import terrain_mesh
+        wet = terrain_mesh.wet_solids(self.meta, inst, self.outline, terrain.load_water())
+        jsonio.write_json(os.path.join(C.OUT_DATA, "wet_stones.json"),
+                          {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]
+                           for key, some in zip(("stones", "piers"), wet)})
+        return wet
+
     def shape_rivers(self, inst):
         """The river surfaces once more, now that the boulders lie in them: the water piles up against each stone and
         trails off behind it (terrain_mesh.river_surface)."""
         from . import blend, terrain_mesh
-        cache = {}
-
-        def outline(name):
-            if name not in cache:
-                o = P.build_object(name)
-                cache[name] = np.array([tuple(v.co) for v in o.data.vertices])
-                blend.delete([o])
-            return cache[name]
-
-        objs, tris = terrain_mesh.export_rivers(self.meta, self.hf, inst, outline)
-        wet = terrain_mesh.wet_solids(self.meta, inst, outline, terrain.load_water())
-        jsonio.write_json(os.path.join(C.OUT_DATA, "wet_stones.json"),
-                          {key: [[round(k * 100.0, 1) for k in (x, -y, z, r)] for x, y, z, r in some]
-                           for key, some in zip(("stones", "piers"), wet)})
+        objs, tris = terrain_mesh.export_rivers(self.meta, self.hf, inst, self.outline)
+        wet = self.wet_stones(inst)
         blend.delete(list(objs.values()))
         self.place_water()
         water_manifest(self.manifest)
-        self.log(f"  rivers: {tris} triangles, shaped round {', '.join(sorted(cache)) or 'no boulders'}; {len(wet[0])} stones and {len(wet[1])} piers stand in water")
+        self.log(f"  rivers: {tris} triangles, shaped round {', '.join(sorted(self.outlines)) or 'no boulders'}; {len(wet[0])} stones and {len(wet[1])} piers stand in water")
 
 
 # --------------------------------------------------------------------------- shared asset exports

@@ -5558,6 +5558,14 @@
   "category": "water"
  },
  {
+  "file": "Meshes/Water/SM_SurfSpray_03_13.fbx",
+  "name": "SM_SurfSpray_03_13",
+  "folder": "Water",
+  "collision": "none",
+  "nanite": false,
+  "category": "water"
+ },
+ {
   "file": "Meshes/Water/SM_SurfSpray_04_02.fbx",
   "name": "SM_SurfSpray_04_02",
   "folder": "Water",
