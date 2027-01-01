@@ -1,0 +1,59 @@
+"""The colour of cut-out leaves (Tools/dai/leaves.py): the same from afar as from near, and that of the ground they stand on."""
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "Tools"))
+from dai import leaves  # noqa: E402
+
+TEXTURES = ROOT / "DuelAcademyIsland" / "SourceAssets" / "Textures"
+
+
+def read(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGBA"), np.float32) / 255.0
+
+
+class Leaves(unittest.TestCase):
+    def tuft(self):
+        """Green blades a few texels wide on black."""
+        a = np.zeros((64, 64, 4), np.float32)
+        a[:, ::4] = a[:, 1::4] = (0.3, 0.5, 0.2, 1.0)
+        return a
+
+    def test_gaps_take_the_colour_of_the_nearest_leaf(self):
+        a = self.tuft()
+        b = leaves.spread(a)
+        np.testing.assert_array_equal(b[..., 3], a[..., 3])
+        np.testing.assert_allclose(b[..., :3], np.broadcast_to((0.3, 0.5, 0.2), (64, 64, 3)), atol=1e-6)
+        self.assertLess(leaves.faded(a)[1], 0.40)
+        self.assertAlmostEqual(leaves.faded(b)[1], 0.5, places=3)
+
+    def test_whole_and_empty_textures_stay(self):
+        for alpha in (0.0, 1.0):
+            a = np.full((8, 8, 4), alpha, np.float32)
+            self.assertIs(leaves.spread(a), a)
+
+    def test_only_the_named_assets_change(self):
+        a = self.tuft()
+        self.assertIs(leaves.dressed(a, "BroadTree_A"), a)
+
+    def test_shipped_grass_keeps_its_colour_from_afar(self):
+        a = read(TEXTURES / "ThirdParty" / "GrassClump_A" / "T_GrassClump_A_0_BC.png")
+        for halvings in range(1, 7):
+            self.assertLess(np.abs(leaves.faded(a, halvings) - leaves.full(a)).max(), 0.05, halvings)
+
+    def test_shipped_grass_is_green(self):
+        red, green, blue = leaves.full(read(TEXTURES / "ThirdParty" / "GrassClump_A" / "T_GrassClump_A_0_BC.png"))
+        self.assertGreater(green, 1.1 * red)
+        self.assertGreater(green, 0.43)
+        self.assertLess(blue, 0.5 * green)
+
+
+if __name__ == "__main__":
+    unittest.main()

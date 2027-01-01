@@ -257,11 +257,12 @@ def _image_from(socket, depth=0):
     return None, None
 
 
-def _save_image(img, path, max_size=2048, mode=None, use_cache=True, fresh_against=None):
+def _save_image(img, path, max_size=2048, mode=None, use_cache=True, fresh_against=None, leaves_of=None):
     """Save / reuse an extracted texture.  With ``fresh_against`` (the source file the
     image came from) an existing cache entry is only reused when it is not older
     than that file - replacing a registered model in place used to silently keep
-    its stale cached textures (existence-only freshness)."""
+    its stale cached textures (existence-only freshness). ``leaves_of``: the asset whose
+    cut-out leaves it shows (leaves.py)."""
     if use_cache and os.path.isfile(path) and os.path.getsize(path) > 0 \
             and (fresh_against is None or cache.is_fresh(path, fresh_against)):
         return path
@@ -275,6 +276,9 @@ def _save_image(img, path, max_size=2048, mode=None, use_cache=True, fresh_again
     arr = (np.clip(px, 0, 1) * 255 + 0.5).astype(np.uint8)
     if ch == 4 and mode != "RGBA" and np.all(arr[..., 3] > 250):
         arr = arr[..., :3]
+    elif leaves_of is not None and ch == 4:
+        from . import leaves
+        arr = (np.clip(leaves.dressed(arr.astype(np.float32) / 255.0, leaves_of), 0, 1) * 255 + 0.5).astype(np.uint8)
     pil = Image.fromarray(arr if arr.shape[2] != 1 else arr[..., 0])
     if max(w, h) > max_size:
         k = max_size / max(w, h)
@@ -412,7 +416,8 @@ def extract_materials(obj, asset, spec):
             if img is not None:
                 ext = ".png" if (is_foliage or bsdf.inputs["Alpha"].is_linked) else ".jpg"
                 p = _save_image(img, os.path.join(tex_dir, f"T_{asset}_{i}_BC{ext}"), max_size,
-                                mode="RGBA" if ext == ".png" else None, use_cache=keep)
+                                mode="RGBA" if ext == ".png" else None, use_cache=keep,
+                                leaves_of=asset if is_foliage else None)
                 if p:
                     entry["base"] = f"ThirdParty/{asset}/" + os.path.splitext(os.path.basename(p))[0]
                     if toon:

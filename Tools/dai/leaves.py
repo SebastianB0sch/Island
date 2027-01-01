@@ -1,0 +1,80 @@
+"""The colour of cut-out leaves (Tools/dai/thirdparty.py saves their textures through here).
+
+    python -m dai.leaves <file.png> ...     # (in Tools/) the same for textures that are there already, once
+
+Two things go wrong with the colour textures of leaves as they are sold. What lies between the leaves is black, or grey, and
+the smaller copies a graphics card reads from afar mix it into them: a tuft of grass got darker with every metre, until a
+meadow was full of black spots. And a photographed blade of grass is far darker than the photographed lawn under it.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+import numpy as np
+
+CUT = 1.0 / 3.0         # alpha from which a texel is drawn (M_DA_PBRFoliage keeps the clip value a material starts with)
+# Whose gaps are filled: only where that keeps the colour better from afar. (Trees, ferns and the red and yellow bushes come
+# with a fitting colour between their leaves already, and lose by it.)
+FILLED = ("GrassClump_A", "FlowerBush_Blue", "FlowerBush_White")
+# asset -> what its leaves are multiplied with (linear), so that they belong to the ground they stand on
+GAIN = {"GrassClump_A": (1.55, 2.25, 0.95)}
+
+
+def to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def to_srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
+
+
+def spread(rgba):
+    """(H, W, 4) 0..1 with the colour of the nearest leaf wherever there is none. Alpha stays."""
+    from scipy.ndimage import distance_transform_edt
+    leaf = rgba[..., 3] >= CUT
+    if leaf.all() or not leaf.any():
+        return rgba
+    _, (y, x) = distance_transform_edt(~leaf, return_indices=True)
+    out = rgba.copy()
+    out[..., :3] = rgba[y, x, :3]
+    return out
+
+
+def dressed(rgba, asset):
+    """The texture of an asset's leaves as it is shipped."""
+    out = spread(rgba) if asset in FILLED else rgba
+    if asset in GAIN:
+        out = out.copy()
+        out[..., :3] = to_srgb(to_linear(out[..., :3]) * np.array(GAIN[asset]))
+    return out
+
+
+def faded(rgba, halvings=4):
+    """The mean colour (sRGB) of what is drawn of the texture's copy a 2^halvings-th as large."""
+    k = 2 ** halvings
+    h, w = rgba.shape[0] // k, rgba.shape[1] // k
+    small = np.concatenate([to_linear(rgba[..., :3]), rgba[..., 3:]], 2)[:h * k, :w * k].reshape(h, k, w, k, 4).mean((1, 3))
+    drawn = small[..., 3] >= CUT
+    return to_srgb(small[drawn][:, :3].mean(0)) if drawn.any() else None
+
+
+def full(rgba):
+    """The mean colour (sRGB) of the leaves themselves."""
+    return to_srgb(to_linear(rgba[rgba[..., 3] >= CUT][:, :3]).mean(0))
+
+
+def main(paths):
+    from PIL import Image
+    for path in paths:
+        asset = os.path.basename(os.path.dirname(path))
+        a = np.asarray(Image.open(path).convert("RGBA"), np.float32) / 255.0
+        b = dressed(a, asset)
+        Image.fromarray((np.clip(b, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(path, optimize=True)
+        print(f"{asset}: leaves {full(a).round(2)} -> {full(b).round(2)}, from afar {faded(a).round(2)} -> {faded(b).round(2)}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -77,6 +77,11 @@ The sums of the materials grew from 397 to 526 per pixel of the screen with all 
 If an engine version does not compile the branches, `_built_with_branches` notices and builds the material from plain samples;
 the log of Build Island then says "no branches on this engine". These are counts. What they are worth in milliseconds has not been measured.
 
+Cut-out leaves are a matter of looks, not of cost: what lies between the blades of the grass was black, and the smaller
+copies of the texture, which are read from afar, mixed it in. `Tools/dai/leaves.py` fills the gaps with the colour of the
+nearest blade and lifts the grass to the green of the lawn under it (sRGB 0.32 0.32 0.17 to 0.40 0.47 0.17). No texture
+became larger and no read was added.
+
 ## What the game code does
 
 `Tools/worldtest/perf.py` runs the real sources against a stand-in engine; `test_world_perf.py` holds the limits. Plaza in the
