@@ -355,6 +355,11 @@ def configure_mesh(mesh, entry, materials):
             elif fallback:
                 C.set_props(settings, strict=True, fallback_relative_error=fallback[1],
                             fallback_target=unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+            if MR.keeps_area(dict(entry, name=name)):
+                try:
+                    settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+                except Exception as e:  # noqa: BLE001
+                    C.warn(f"{name}: its leaves get thinner from afar: {e}")
             try:
                 unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, settings, True)
             except Exception:  # noqa: BLE001

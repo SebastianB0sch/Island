@@ -51,6 +51,10 @@ def library():
     lib.wk_closest.restype = None
     lib.wk_picture.argtypes = [_HANDLE, f8, f8, ctypes.c_double, num, num, ctypes.c_uint32, _HANDLE, flt, num, _HANDLE]
     lib.wk_picture.restype = None
+    lib.wk_scene_holes.argtypes = [_HANDLE, num, num, num, u1]
+    lib.wk_scene_holes.restype = None
+    lib.wk_layers.argtypes = [_HANDLE, f8, f8, ctypes.c_double, num, num, ctypes.c_uint32, num, num, i4]
+    lib.wk_layers.restype = None
     return lib
 
 
@@ -138,6 +142,19 @@ class Scene:
         library().wk_closest(self._handle, n, a, b, reach, mask, threads, r.distance, r.item, r.tri, r.on_segment, r.point)
         r.hit = r.item >= 0
         return r
+
+    def holes(self, material, leaf):
+        """From now on rays pass through a cut-out material (number) where leaf (H, W) is False."""
+        leaf = np.ascontiguousarray(leaf, np.uint8)
+        library().wk_scene_holes(self._handle, material, leaf.shape[1], leaf.shape[0], leaf)
+
+    def layers(self, eye, axes, fov, size, mask=1, most=200, threads=0):
+        """(H, W) cut-out surfaces that are asked for their texture in each pixel, up to the first that is there (holes())."""
+        w, h = size
+        out = np.empty((h, w), np.int32)
+        library().wk_layers(self._handle, np.ascontiguousarray(eye, np.float64), np.ascontiguousarray(axes, np.float64),
+                            float(np.tan(np.radians(fov) / 2)), w, h, mask, most, threads, out)
+        return out
 
     def picture(self, eye, axes, fov, size, mask=1, sun=None, fight=0.05, threads=0):
         """(H, W) PIXEL records seen from eye. axes: forward, right, up; fov: horizontal degrees; size: (W, H)."""

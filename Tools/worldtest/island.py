@@ -271,6 +271,24 @@ class Island:
         return kernel.Scene([self.meshes.block(*k) for k in self.mesh_names], self.mesh_of[chosen], self.mask[chosen],
                             self.matrix[chosen], slots, [material_flags(self.materials[n]) for n in self.material_names])
 
+    @functools.cached_property
+    def leaves(self):
+        """{material: (H, W) where it is there} of everything cut out of a texture. Asking for it once cuts the holes into
+        the scene: before that every leaf card is a whole rectangle to all rays, which is enough for what stands where."""
+        from PIL import Image
+        out = {}
+        for number, (name, spec) in enumerate(self.materials.items()):
+            path = SOURCE / "Textures" / f"{spec.get('base')}.png"
+            if cut_out(spec) and path.is_file():
+                with Image.open(path) as im:
+                    if im.mode == "RGBA":
+                        out[name] = np.asarray(im.getchannel("A")) >= 255 / 3        # (the masters' clip value)
+                        if out[name].all():
+                            del out[name]
+                        else:
+                            self.scene.holes(number, out[name])
+        return out
+
     # ------------------------------------------------------------------ looking things up
     @functools.cached_property
     def zones(self):

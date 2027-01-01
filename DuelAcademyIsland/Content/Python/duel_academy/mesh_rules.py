@@ -49,6 +49,16 @@ def nanite_fallback(entry, size_m):
     return None
 
 
+LEAFY = ("Tree", "Bush", "Grass", "Fern", "PottedPlant")
+
+
+def keeps_area(entry):
+    """Whether the leaves that are left from afar grow by what the others covered (Nanite's "Preserve Area"). Without it a
+    crown made of thousands of loose leaves gets thinner with every simplification, until the sky shows through a wood.
+    Epic: for all foliage, and for nothing else."""
+    return bool(entry.get("nanite")) and any(k in entry.get("name", "") for k in LEAFY)
+
+
 def needs_exact_uvs(entry):
     """Whether the texture coordinates must be stored in 32 bits. Unreal rounds them to 16-bit floats: past 256 that is a
     step of a quarter, past 1024 of a whole metre. Roads, bridges and rivers are mapped in metres along their length and

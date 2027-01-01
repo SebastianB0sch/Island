@@ -1,5 +1,6 @@
 """Material-slot and Nanite-fallback rules of the mesh importer (no Unreal needed)."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -43,6 +44,18 @@ class FallbackTests(unittest.TestCase):
 
     def test_props_keep_the_engine_default(self):
         self.assertIsNone(MR.nanite_fallback({"collision": "simple", "folder": "Props"}, 2.0))
+
+
+class LeafTests(unittest.TestCase):
+    def test_every_plant_and_nothing_else_keeps_its_area(self):
+        manifest = json.loads((REPO / "DuelAcademyIsland" / "SourceAssets" / "Data" / "assets.json").read_text(encoding="utf-8"))
+        leafy = {e["name"] for e in manifest if MR.keeps_area(e)}
+        for name in ("SM_BroadTree_A", "SM_PineTree_A", "SM_PalmTree_A", "SM_Bush_B", "SM_FlowerBush_Red", "SM_Fern_A",
+                     "SM_GrassClump_A", "SM_Int_PottedPlant"):
+            self.assertIn(name, leafy)
+        self.assertEqual({n for n in leafy if "Plant" not in n and not any(k in n for k in ("Tree_", "Bush_", "Fern_", "Grass"))}, set())
+        self.assertFalse(MR.keeps_area({"name": "SM_Rock_A", "nanite": True}))
+        self.assertFalse(MR.keeps_area({"name": "SM_Bush_A", "nanite": False}))
 
 
 class AuditTests(unittest.TestCase):

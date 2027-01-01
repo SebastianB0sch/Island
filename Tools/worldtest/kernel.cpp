@@ -25,12 +25,20 @@ struct Instance
 	int32_t MatBase;                       // material of slot S: Scene::SlotMat[MatBase + S]
 };
 
+/** Where a cut-out material is there: one byte per texel, the top row first. */
+struct Holes
+{
+	int32_t W = 0, H = 0;
+	std::vector<uint8_t> Leaf;
+};
+
 struct Scene
 {
 	std::vector<Mesh> Meshes;
 	std::vector<Instance> Items;
 	std::vector<int32_t> SlotMat;
 	std::vector<uint32_t> MatFlags;
+	std::vector<Holes> MatHoles;           // empty until wk_scene_holes: then rays pass where a leaf card is cut out
 	std::vector<Node> Nodes;
 	std::vector<int32_t> Order;
 };
@@ -103,6 +111,18 @@ template <class F> void Walk(const Node* Nodes, const LocalRay& R, float& Far, F
 
 enum ELeave { LeaveNone, LeaveInkBacks, LeaveBacks, LeaveFronts };          // ink hulls from behind; all one-sided surfaces from behind; from the front
 
+/** Whether a cut-out surface is not there at this point of its triangle. */
+inline bool InHole(const Scene& S, const Mesh& M, int32_t Mat, int32_t Tri, float U, float V)
+{
+	if (S.MatHoles.empty() || Mat < 0 || !M.Uv) return false;
+	const Holes& H = S.MatHoles[Mat];
+	if (H.Leaf.empty()) return false;
+	const float* C = M.Uv + 6 * (size_t)Tri;
+	const float W = 1.f - U - V, X = W * C[0] + U * C[2] + V * C[4], Y = W * C[1] + U * C[3] + V * C[5];
+	const auto At = [](float F, int32_t N) { return std::clamp((int32_t)((F - std::floor(F)) * (float)N), 0, N - 1); };
+	return H.Leaf[(size_t)At(-Y, H.H) * H.W + At(X, H.W)] == 0;      // (texture coordinates run upwards, rows downwards)
+}
+
 /** Nearest triangle of the scene along O + t D, From < t < H.T. Any: the first found is enough. Leave: surfaces
  *  that are not there for this ray. Skip: an item that is not there. Only, But: just this item, without its surfaces of the
  *  material But. */
@@ -151,6 +171,7 @@ void Trace(const Scene& S, D3 O, D3 D, double From, uint32_t Mask, bool bOpaqueO
 						const uint32_t Is = Mat >= 0 ? S.MatFlags[Mat] : 0;
 						if (Leave == LeaveInkBacks ? (Is & MatFrontOnly) != 0 : !(Is & MatTwoSided)) continue;
 					}
+					if (InHole(S, M, S.SlotMat[I.MatBase + M.Slot[T]], T, U, V)) continue;
 					Far = Dist;
 					H = { Dist, Item, T, U, V, Det < 0.f };
 				}
@@ -444,6 +465,53 @@ EXPORT void wk_closest(const void* Handle, int64_t N, const double* A, const dou
 			Tri[I] = R.Item < 0 ? -1 : S.Meshes[S.Items[R.Item].Mesh].Id[R.Tri];
 			std::memcpy(OnSegment + 3 * I, &R.OnSegment, 24);
 			std::memcpy(OnSurface + 3 * I, &R.OnTriangle, 24);
+		}
+	});
+}
+
+/** Cut-out materials of a scene: material Mat is there where Leaf (W x H, the top row first) is not 0. */
+EXPORT void wk_scene_holes(void* Handle, int32_t Mat, int32_t W, int32_t H, const uint8_t* Leaf)
+{
+	Scene& S = *static_cast<Scene*>(Handle);
+	S.MatHoles.resize(S.MatFlags.size());
+	S.MatHoles[Mat].W = W;
+	S.MatHoles[Mat].H = H;
+	S.MatHoles[Mat].Leaf.assign(Leaf, Leaf + (size_t)W * H);
+}
+
+/** How many cut-out surfaces each pixel of a picture looks through, or ends on: the graphics card has to ask the texture of
+ *  every one of them. Ends at what is solid (a leaf too), after Most at the latest. Same camera as wk_picture. */
+EXPORT void wk_layers(const void* Handle, const double* Eye, const double* Axes, double TanX, int32_t W, int32_t H, uint32_t Mask,
+	int32_t Most, int32_t Threads, int32_t* Out)
+{
+	const Scene& S = *static_cast<const Scene*>(Handle);
+	Scene Whole = S;                       // (the same cards without their holes)
+	Whole.MatHoles.clear();
+	const D3 O{ Eye[0], Eye[1], Eye[2] };
+	const double TanY = TanX * H / W;
+	Parallel(H, 4, Threads, [&](int64_t A, int64_t B)
+	{
+		for (int64_t Y = A; Y < B; ++Y) for (int32_t X = 0; X < W; ++X)
+		{
+			const double Px = (2.0 * (X + 0.5) / W - 1.0) * TanX, Py = (1.0 - 2.0 * (double)(Y + 0.5) / H) * TanY;
+			D3 D{ Axes[0] + Px * Axes[3] + Py * Axes[6], Axes[1] + Px * Axes[4] + Py * Axes[7], Axes[2] + Px * Axes[5] + Py * Axes[8] };
+			const double L = std::sqrt(D.X * D.X + D.Y * D.Y + D.Z * D.Z);
+			D = { D.X / L, D.Y / L, D.Z / L };
+			int32_t& N = Out[Y * W + X];
+			N = 0;
+			double From = 1.0;
+			for (int32_t Step = 0; Step < Most; ++Step)
+			{
+				Hit R;
+				Trace(Whole, O, D, From, Mask, true, false, R, LeaveInkBacks);
+				if (R.Item < 0) break;
+				const Mesh& M = S.Meshes[S.Items[R.Item].Mesh];
+				const int32_t Mat = S.SlotMat[S.Items[R.Item].MatBase + M.Slot[R.Tri]];
+				if (Mat < 0 || S.MatHoles.empty() || S.MatHoles[Mat].Leaf.empty()) break;
+				++N;
+				if (!InHole(S, M, Mat, R.Tri, R.U, R.V)) break;
+				From = R.T + std::max(0.01, R.T * 1e-6);
+			}
 		}
 	});
 }

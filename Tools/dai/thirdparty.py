@@ -727,6 +727,8 @@ def build_prop(name, whole=True):
         _close_back(obj, spec["back"])
     if whole:
         extract_materials(obj, asset, spec)
+        from . import trim
+        trim.trim_prop(obj, name, os.path.join(TEX_OUT, asset))
     bpy.context.view_layer.update()   # refresh obj.dimensions / bounds after the mesh-level transforms
     if spec.get("outline"):
         add_outline(obj, spec["outline"])

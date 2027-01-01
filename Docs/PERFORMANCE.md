@@ -77,6 +77,25 @@ The sums of the materials grew from 397 to 526 per pixel of the screen with all 
 If an engine version does not compile the branches, `_built_with_branches` notices and builds the material from plain samples;
 the log of Build Island then says "no branches on this engine". These are counts. What they are worth in milliseconds has not been measured.
 
+### Leaf cards
+
+The leaves of the broad trees, pines and low bushes are photographs of a twig on rectangles, of which the leaves fill 16 % (the pine 24 %).
+The graphics card looks the texture up for every pixel of such a card, in the picture and in each shadow map. `Tools/dai/trim.py`
+cuts the cards to an outline of six corners round the twig: 55 % of the card for the broad trees and the bush, 68 % for the pines.
+
+| Leaf cards looked up per pixel (stand-in, `Scene.layers`) | before | after |
+|---|---|---|
+| 73 views, mean | 0.28 | 0.17 |
+| in the forest | 2.21 | 1.25 |
+| the forest from the sun, as its shadow maps are drawn | 3.44 | 1.93 |
+
+148 of 4.2 million pixels differ (rounding at the edges of leaves). The price: four triangles a card instead of two, so
+`SM_BroadTree_A` has 36,710 instead of 24,230 (Nanite). The triangle budget rose by more than that in some views, because its
+rays take a card for a solid wall, and now see past corners that were empty all along. What this is worth in milliseconds has
+not been measured.
+
+All plants are also built with Nanite's "Preserve Area", so that crowns do not thin out from afar.
+
 Cut-out leaves are a matter of looks, not of cost: what lies between the blades of the grass was black, and the smaller
 copies of the texture, which are read from afar, mixed it in. `Tools/dai/leaves.py` fills the gaps with the colour of the
 nearest blade and lifts the grass to the green of the lawn under it (sRGB 0.32 0.32 0.17 to 0.40 0.47 0.17). No texture
