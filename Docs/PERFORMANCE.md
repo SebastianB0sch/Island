@@ -106,6 +106,14 @@ leaves around, so that it has the same colour at any distance (the grass was off
 the white bush by 0.26, now 0.05), and lifts the grass to the green of the lawn under it. No texture has more texels and no
 read was added.
 
+### Looked at, and nothing to gain
+
+- See-through surfaces do not pile up: 0.21 layers a pixel over 73 views, of which 0.18 are the sea, the lake and the rivers.
+- Every mesh whose material moves it (wind, waves) keeps its cached shadow (`quiet_shadow` in `level.py`) or casts none.
+- Of the looks at leaf cards that are left, 84 % are the three large trees. Outlines of twelve corners instead of six would
+  save another eighth of their area, for two and a half times the triangles.
+- Shader precaching is on by default (Epic, "PSO Precaching"); there is nothing to set.
+
 ## What the game code does
 
 `Tools/worldtest/perf.py` runs the real sources against a stand-in engine; `test_world_perf.py` holds the limits. Plaza in the
