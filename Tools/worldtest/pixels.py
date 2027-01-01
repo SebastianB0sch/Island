@@ -33,7 +33,8 @@ OUTPUTS = ("MP_BASE_COLOR", "MP_NORMAL", "MP_ROUGHNESS", "MP_SPECULAR", "MP_META
 FREE = {"Constant", "Constant3Vector", "ScalarParameter", "VectorParameter", "ComponentMask", "AppendVector", "TextureCoordinate",
         "WorldPosition", "Time", "CollectionParameter", "TextureObject", "TextureObjectParameter", "VertexInterpolator"}
 ISLAND = (-153600.0, 307200.0)                   # where the island's maps begin, and how wide they are (cm)
-MAPS = ("T_TerrainSplatA", "T_TerrainSplatB", "T_WaterShore", "T_WaveMask")       # what decides which textures are needed
+# what decides which textures are needed: maps of the island, and one that repeats
+MAPS, REPEATS = ("T_TerrainSplatA", "T_TerrainSplatB", "T_WaterShore", "T_WaveMask"), ("T_WaterPatches",)
 
 
 def kind(node):
@@ -74,7 +75,9 @@ def _counted(read):
     def sampler(name):
         def sample(u, v):
             read.add((name, round(u, 6), round(v, 6)))
-            if name not in MAPS:
+            if name in REPEATS:
+                u, v = u % 1.0, v % 1.0
+            elif name not in MAPS:
                 return (0.5, 0.5, 0.5, 0.5)
             img = shipped(name)
             h, w = img.shape[:2]

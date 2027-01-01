@@ -87,8 +87,12 @@ class BranchTests(unittest.TestCase):
             self.assertNotIn("M_DA_Terrain", materials.COMPILE_ERRORS)
             self.assertGreater(sum(type(e).__name__.startswith("MaterialExpressionTextureSample") for e in plain.expressions), 50)
 
-            # ... and looks the same
-            branched = materials.build_terrain()
+            # ... and looks the same, but for the second copy of the grounds that only branches can afford
+            turned, materials.TURNED_LAYERS = materials.TURNED_LAYERS, set()
+            try:
+                branched = materials.build_terrain()
+            finally:
+                materials.TURNED_LAYERS = turned
             self.assertGreater(len(branches(branched)), 5)
             rng, prop = random.Random(3), u.MaterialProperty
             for _ in range(60):
@@ -128,12 +132,12 @@ class CostTests(unittest.TestCase):
         """If more is meant: look at Tools/worldtest/pixels.py, then change the limits."""
         import pixels
         made = pixels.measure()
-        limits = {"M_DA_Terrain": 19.0, "M_DA_Water": 15.0, "M_DA_River": 13.0, "M_DA_Road": 13.0, "M_DA_Master": 4.0,
+        limits = {"M_DA_Terrain": 22.0, "M_DA_Water": 15.0, "M_DA_River": 13.0, "M_DA_Road": 15.0, "M_DA_Master": 4.0,
                   "M_DA_PBRFoliage": 3.0, "M_DA_PBR": 3.0}
         for master, limit in limits.items():
             with self.subTest(master):
                 self.assertLessEqual(made[master]["reads"], limit)
-        self.assertLessEqual(sum(m["share"] * m["reads"] for m in made.values()), 11.0)
+        self.assertLessEqual(sum(m["share"] * m["reads"] for m in made.values()), 12.0)
 
 
 if __name__ == "__main__":

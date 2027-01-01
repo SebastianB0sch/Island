@@ -25,6 +25,7 @@ import math
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +41,7 @@ LAYERS = ("Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt", "Pav
 # layer -> (splat texture, channel index), as the terrain stage writes them
 SPLAT = {"ForestFloor": ("B", 1), "Sand": ("A", 0), "WetSand": ("B", 2), "Ash": ("B", 0), "Rock": ("A", 1),
          "Dirt": ("A", 2), "Paving": ("A", 3)}
-TEXTURES = (["T_Noise", "T_TerrainSplatA", "T_TerrainSplatB", "T_TerrainColor", "T_WaterShore", "T_Caustics"]
+TEXTURES = (["T_Noise", "T_TerrainSplatA", "T_TerrainSplatB", "T_TerrainColor", "T_WaterShore", "T_Caustics", "T_WaterPatches"]
             + [f"T_Terrain_{layer}_{suffix}" for layer in LAYERS for suffix in ("BC", "N", "R", "H")])
 TWO_PI = 2.0 * math.pi
 ISLAND_MIN, ISLAND_SIZE = -153600.0, 307200.0
@@ -113,8 +114,20 @@ class MaterialCase(unittest.TestCase):
             self.assertAlmostEqual(x, y, places=places, msg=msg)
 
 
+def without_tones(materials):
+    """The ground without the slow changes of its colour, so that a colour tells how much of a layer shows."""
+    return unittest.mock.patch.object(materials, "GROUND_TONES", {})
+
+
 class HeightBlendTests(MaterialCase):
     """A layer's own weight still decides whether it is there; its relief only decides where it starts."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        plain = without_tones(cls.materials)
+        plain.start()
+        cls.addClassCleanup(plain.stop)
 
     def flat_colours(self):
         tex = {f"T_Terrain_{layer}_BC": constant(0.1 + 0.1 * i, 0.9 - 0.1 * i, 0.3 + 0.05 * i, 1.0)
@@ -252,15 +265,33 @@ class RoadIsTheTerrainTests(MaterialCase):
             ground = self.unit(self.value(self.terrain, "MP_NORMAL", paved, uvs={0: uv}, world_position=p))
             self.assertClose(self.value(self.road, "MP_NORMAL", world_position=p), ground, msg=f"normal at {p}")
 
+    def test_the_tone_of_a_spot_is_the_same_near_and_far_and_on_the_path_across_it(self):
+        P, grass = self.SPOTS[1], splat_textures()
+        seen = []
+        for field in (0.05, 0.95):                                      # lush, dry
+            tex = dict(grass, T_WaterPatches=constant(field, field, field, 1.0), T_Noise=constant(0.5, 0.5, 0.5, 1.0),
+                       T_TerrainColor=constant(0.2, 0.3, 0.1, 1.0), T_WaterShore=constant(0.0, 0.0, 0.0, 0.0),
+                       T_Terrain_Grass_BC=constant(0.2, 0.3, 0.1, 1.0))
+            colours = [self.value(asset, "MP_BASE_COLOR", tex, uvs={0: self.island_uv(P)}, world_position=P, pixel_depth=depth,
+                                  vertex_color=(0, 0, 0, 1)) for asset in (self.terrain, self.road) for depth in (500.0, 90000.0)]
+            for c in colours[1:]:
+                self.assertClose(c, colours[0])
+            seen.append(colours[0])
+        (lush, dry), tones = seen, self.materials.GROUND_TONES["Grass"]
+        for k in range(3):
+            self.assertAlmostEqual(dry[k] / lush[k], tones[1][k] / tones[0][k], places=6)
+
     def test_the_rim_runs_from_one_to_the_other(self):
+        with without_tones(self.materials):
+            road = self.materials.build_road()
         p = self.SPOTS[1]
         verge = splat_textures(Dirt=0.7, ForestFloor=0.2)        # what the terrain stage paints beside a road
-        ground = self.value(self.road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(0, 0, 0, 1))
-        stone = self.value(self.road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(1, 1, 1, 1))
+        ground = self.value(road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(0, 0, 0, 1))
+        stone = self.value(road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(1, 1, 1, 1))
         self.assertNotEqual(ground, stone)
         last = None
         for cover in np.linspace(0.0, 1.0, 33):
-            c = self.value(self.road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(cover, 0, 0, 1))
+            c = self.value(road, "MP_BASE_COLOR", verge, world_position=p, vertex_color=(cover, 0, 0, 1))
             t = [(c[k] - ground[k]) / (stone[k] - ground[k]) for k in range(3) if abs(stone[k] - ground[k]) > 1e-6]
             self.assertTrue(all(-1e-9 <= x <= 1.0 + 1e-9 for x in t))
             self.assertLess(max(t) - min(t), 1e-9, "one blend factor for the whole surface")

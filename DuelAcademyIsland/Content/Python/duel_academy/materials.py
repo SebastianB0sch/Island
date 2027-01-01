@@ -2424,6 +2424,36 @@ def _cliff_layer(g, name, color, normal, tiles, tint, world_m, frame, when):
     return g.mul(col, shade), g.append(nxy, nz)
 
 
+# No stretch of ground is one colour: (where it is lush, damp or overgrown, where it is dry or bleached), times the layer's
+# own. They change over some 6 m and again over some 60 m, near and far alike.
+GROUND_TONES = {
+    "Grass": ((0.50, 0.72, 0.72), (1.16, 0.98, 1.00)), "ForestFloor": ((0.66, 0.90, 0.62), (1.22, 1.06, 1.10)),
+    "Sand": ((0.91, 0.90, 0.88), (1.07, 1.07, 1.08)), "Ash": ((0.72, 0.76, 0.82), (1.28, 1.20, 1.14)),
+    "Rock": ((0.80, 0.90, 0.76), (1.16, 1.08, 1.06)), "Dirt": ((0.80, 0.82, 0.80), (1.18, 1.14, 1.10)),
+}
+# A texture that repeats every few metres draws a grid over a plain (the ash's bright cracks were ruled lines). So these
+# layers lie in two ways, in patches of some 6 m: as they are, and turned and a little larger (Graph.reads only).
+TURNED_LAYERS = {"Grass", "ForestFloor", "Sand", "WetSand", "Ash", "Rock", "Dirt"}
+TURN = (math.cos(math.radians(67.0)), math.sin(math.radians(67.0)))
+TURNED_TILES = 0.83
+
+
+def _turned_reads(g, when, uv, turned, textures):
+    """Graph.reads of a ground layer (colour, normal map, more ...), laid as it is where `turned` is 0 and turned where it
+    is 1. -> [colour RGB, normal, R of each other texture]. One of the two is read almost everywhere, not both."""
+    c, s = (g.const(k) for k in TURN)
+    u, v = g.mul(g.mask(uv, "r"), g.const(TURNED_TILES)), g.mul(g.mask(uv, "g"), g.const(TURNED_TILES))
+    round_uv = g.append(g.add(g.sub(g.mul(u, c), g.mul(v, s)), g.const(0.37)), g.add(g.add(g.mul(u, s), g.mul(v, c)), g.const(0.61)))
+    some = g.sat(g.mul(when, g.const(1.0 / UNSEEN)))
+    straight = g.reads(g.mul(some, g.sub(g.one_minus(turned), g.const(UNSEEN))), uv, textures)
+    other = g.reads(g.mul(some, g.sub(turned, g.const(UNSEEN))), round_uv, [("", tex, kind) for _, tex, kind in textures])
+    n = other[1]
+    x, y = g.mask(n, "r"), g.mask(n, "g")
+    back = g.append(g.append(g.add(g.mul(x, c), g.mul(y, s)), g.sub(g.mul(y, c), g.mul(x, s))), g.mask(n, "b"))
+    return [g.lerp(g.mask(straight[0], "rgb"), g.mask(other[0], "rgb"), turned), g.lerp(g.mask(straight[1], "rgb"), back, turned),
+            *(g.lerp(g.mask(a, "r"), g.mask(b, "r"), turned) for a, b in zip(straight[2:], other[2:]))]
+
+
 def _terrain_surface(g, uv, info, world_m, frame, road=None):
     """The ground at `uv` (island-normalised, the splat maps' layout): colour, normal, roughness.
 
@@ -2433,8 +2463,8 @@ def _terrain_surface(g, uv, info, world_m, frame, road=None):
     the terrain exactly, 1 that layer - which is what M_DA_Road draws on road ribbons, footpaths and bridge
     decks, so paving, path, verge and ground are one continuous surface.
     frame: _terrain_frame, for the layers that are projected from the side as well (CLIFF_LAYERS).
-    Returns (colour, normal, roughness, brightness): the large-scale brightness variation is applied after the
-    fade to the far colour map (_terrain_finish), so it does not change with distance."""
+    Returns (colour, normal, roughness, tone): the large-scale variation (brightness, GROUND_TONES) is applied after
+    the fade to the far colour map (_terrain_finish), so it does not change with distance."""
     splat_a = g.tex("SplatA", T("T_TerrainSplatA"), S_MSK, uv)
     splat_b = g.tex("SplatB", T("T_TerrainSplatB"), S_MSK, uv)
     # large-scale brightness variation breaks up visible tiling
@@ -2442,6 +2472,12 @@ def _terrain_surface(g, uv, info, world_m, frame, road=None):
     var2 = g.tex("VariationNoise2", T("T_Noise"), S_LIN, g.mul(uv, g.const(41.0)), param=False)
     vmix = g.add(g.mul(var, g.const(0.6), "R"), g.mul(var2, g.const(0.4), "R"))
     brightness = g.lerp(g.const(0.82), g.const(1.15), vmix)
+    fields, wide = _patches(g, uv, 3100.0 / (world_m * 100.0)), _patches(g, uv, 31000.0 / (world_m * 100.0))
+    turned = _smooth01(g, g.sat(g.add(g.mul(g.sub(g.mask(fields, "r"), g.const(0.5)), g.const(5.0)), g.const(0.5))))
+    dry = g.add(g.mul(g.mask(fields, "g"), g.const(0.45)), g.mul(g.mask(wide, "b"), g.const(0.55)))
+    dry = g.add(dry, g.mul(g.sub(vmix, g.const(0.5)), g.const(0.45)))        # (frayed, or they are the shadows of clouds)
+    # (the mean of two fields crowds round the middle)
+    dry = _smooth01(g, g.sat(g.add(g.mul(g.sub(dry, g.const(0.5)), g.scalar("ToneContrast", 1.5)), g.const(0.5))))
     splats = {"A": splat_a, "B": splat_b}
     weights = {name: g.sat(splats[splat[0]], splat[1]) for name, splat in TERRAIN_LAYERS if splat and splats[splat[0]] is not None}
     shares, rest = _layer_shares(g, weights)
@@ -2466,41 +2502,47 @@ def _terrain_surface(g, uv, info, world_m, frame, road=None):
     fray1, = g.reads(mixed, g.mul(uv, g.const(world_m / 7.0)), [("", T("T_Noise"), S_LIN)])
     fray2, = g.reads(mixed, g.mul(uv, g.const(world_m / 2.6)), [("", T("T_Noise"), S_LIN)])
     fray = g.add(g.mul(g.mask(fray1, "r"), g.const(0.6)), g.mul(g.mask(fray2, "r"), g.const(0.4)))
-    color = normal = rough = height = None
+    color = normal = rough = height = tone = None
     paving = dirt = None
     for name, splat in TERRAIN_LAYERS:
         tile_m = float(info.get(name, {}).get("tile_m", 4.0))
         tiles, tint = g.scalar(f"{name}Tiles", world_m / tile_m), g.vector(f"{name}Tint", (1, 1, 1))
         when = g.sub(seen[name], g.const(UNSEEN))
         h_tex = T(f"T_Terrain_{name}_H")      # relief; a flat 0.5 without it (plain cross-fade edges)
-        c, n, r, *relief = g.reads(when, g.mul(uv, tiles), [
+        textures = [
             (f"{name}Albedo", T(f"T_Terrain_{name}_BC"), S_COL), (f"{name}Normal", T(f"T_Terrain_{name}_N"), S_NRM),
-            (f"{name}Rough", T(f"T_Terrain_{name}_R"), S_MSK), *([(f"{name}Height", h_tex, S_MSK)] if h_tex is not None else [])])
-        c, n, r = g.mul(g.mask(c, "rgb"), tint), g.mask(n, "rgb"), g.mask(r, "r")
-        h = g.mask(relief[0], "r") if relief else g.const(0.5)
+            (f"{name}Rough", T(f"T_Terrain_{name}_R"), S_MSK), *([(f"{name}Height", h_tex, S_MSK)] if h_tex is not None else [])]
+        if name in TURNED_LAYERS and g.branching:                 # (read everywhere, the second copy costs too much)
+            c, n, r, *relief = _turned_reads(g, when, g.mul(uv, tiles), turned, textures)
+        else:
+            c, n, r, *relief = (g.mask(t, "rgb" if i < 2 else "r") for i, t in enumerate(g.reads(when, g.mul(uv, tiles), textures)))
+        c, h = g.mul(c, tint), relief[0] if relief else g.const(0.5)
+        own = g.lerp(*(g.const3(t) for t in GROUND_TONES[name]), dry) if name in GROUND_TONES else g.const3((1.0, 1.0, 1.0))
         if name in CLIFF_LAYERS:
             c, n = _cliff_layer(g, name, c, n, tiles, tint, world_m, frame, when)
         if name == "Paving":
-            paving = (c, n, r, h)
+            paving = (c, n, r, h, own)
         if name == "Dirt":
-            dirt = (c, n, r, h)
+            dirt = (c, n, r, h, own)
         if splat is None:
-            color, normal, rough, height = c, n, r, h
+            color, normal, rough, height, tone = c, n, r, h, own
             continue
         a = _height_blend(g, shares[name], h, height, name, noise=fray)
         color = g.lerp(color, c, a)
         normal = g.lerp(normal, n, a)
         rough = g.lerp(rough, r, a)
         height = g.lerp(height, h, a)
+        tone = g.lerp(tone, own, a)
     if road is not None:
         for layer, name, amount in ((dirt, "Dirt", earth), (paving, "Paving", cover)):
-            c, n, r, h = layer
+            c, n, r, h, own = layer
             a = _height_blend(g, amount, h, height, name, noise=fray)
             color = g.lerp(color, c, a)
             normal = g.lerp(normal, n, a)
             rough = g.lerp(rough, r, a)
             height = g.lerp(height, h, a)
-    return color, normal, rough, brightness
+            tone = g.lerp(tone, own, a)
+    return color, normal, rough, g.mul(tone, brightness)
 
 
 # the wash on the beach: how far it runs up (share of the wet band of T_WaterShore), its foam, how dark and how glossy

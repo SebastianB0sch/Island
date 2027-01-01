@@ -57,17 +57,22 @@ It counts work, not milliseconds. Averages per view before and after the change 
 
 | Material | Share of the screen | Texture reads before | now |
 | --- | --- | --- | --- |
-| Ground (`M_DA_Terrain`) | 32 % | 57 | 17.0 |
-| Sea and lake (`M_DA_Water`) | 17 % | 27 | 13.1 |
-| Roads (`M_DA_Road`) | 1.5 % | 57 | 11.0 |
+| Ground (`M_DA_Terrain`) | 32 % | 57 | 20.1 |
+| Sea and lake (`M_DA_Water`) | 17 % | 27 | 13.3 |
+| Roads (`M_DA_Road`) | 1.5 % | 57 | 13.0 |
 | Rivers (`M_DA_River`) | 1.1 % | 29 | 11.0 |
-| **A pixel of the screen, all materials** | | **25.9** | **9.9** |
+| **A pixel of the screen, all materials** | | **25.8** | **10.9** |
 
 The ground has eight layers of four textures each, and a spot shows 1.3 of them on average. A texture sample of the material
 editor is read whether it is seen or not, so these four materials read through branches of the shader instead (`Graph.reads`
 in `materials.py`): a layer only where it lies, the side projections only on cliffs, the wash only by the sea, caustics only
-under water, a band of ripples only where a pixel can show it, foam only where there is some. The pictures are the same: the
-water to the last digit, the ground to within half a step of an 8-bit colour. The sums of the graphs stayed about what they were.
+under water, a band of ripples only where a pixel can show it, foam only where there is some. The branches change
+no picture: the water is the same to the last digit, the ground to within half a step of an 8-bit colour.
+
+Three of the saved reads went back into the ground (17.0 without them). Every loose layer lies in two ways, in patches of some
+6 m, as it is and turned by 67 degrees, so that a texture of a few metres no longer draws a grid over a plain
+(`TURNED_LAYERS`); and every layer changes its tone over some 6 m and 60 m, lush to dry, near and far alike (`GROUND_TONES`).
+The sums of the materials grew from 397 to 526 per pixel of the screen with all this.
 
 If an engine version does not compile the branches, `_built_with_branches` notices and builds the material from plain samples;
 the log of Build Island then says "no branches on this engine". These are counts. What they are worth in milliseconds has not been measured.
