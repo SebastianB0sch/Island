@@ -32,6 +32,8 @@ Masters (in /Game/DuelAcademy/Materials):
   M_DA_Toon        anime cast, interiors and furniture: BaseTex * Tint (* optional detail texture) with a flat
                    "fill" light (cel look), dimmer at night
   M_DA_ToonMasked  same, alpha-masked + two-sided (hair cards, eyelashes, cut-out clothes)
+  M_DA_ToonWhole, M_DA_PBRFoliageWhole   two-sided like M_DA_ToonMasked and M_DA_PBRFoliage, for textures without a hole
+                   (palette "holes": false): opaque, so that the graphics card does not test every pixel
   M_DA_Outline     unlit ink line of the inverted-hull outlines (cast and furniture)
   M_DA_Cel         anime cast (cast.json kind "cel", Tools/dai/anime/cel.py): lit base colour without specular
                    (no plastic sheen), a rim light on the side the key light comes from and an "angel ring"
@@ -2075,10 +2077,11 @@ def build_wet_stone(mpc=None, name="M_DA_WetStone", reach=24.0, uneven=26.0, sof
     return g.finish()
 
 
-def build_pbr(name, foliage=False):
-    """Textured PBR master for third-party assets (CC0 packs): BaseTex*Tint, NormalTex, ORM-style mask."""
+def build_pbr(name, foliage=False, holes=True):
+    """Textured PBR master for third-party assets (CC0 packs): BaseTex*Tint, NormalTex, ORM-style mask. holes: leaves are cut
+    out by the texture's alpha; those that are modelled are not, and then the graphics card need not ask it pixel by pixel."""
     g = Graph(name)
-    if foliage:
+    if foliage and holes:
         g.settings(blend_mode=unreal.BlendMode.BLEND_MASKED)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
@@ -2101,7 +2104,7 @@ def build_pbr(name, foliage=False):
     metal = g.lerp(g.scalar("Metallic", 0.0), g.mul(metal_tex, g.scalar("MetalScale", 1.0)), use)
     g.out(rough, unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(metal, unreal.MaterialProperty.MP_METALLIC)
-    if foliage:
+    if foliage and holes:
         g.out(base, unreal.MaterialProperty.MP_OPACITY_MASK, "A")
         try:
             g.settings(opacity_mask_clip_value=0.4)
@@ -2110,12 +2113,13 @@ def build_pbr(name, foliage=False):
     return g.finish()
 
 
-def build_toon(name, mpc, masked=False):
+def build_toon(name, mpc, masked=False, holes=True):
     """Anime cast shading: lit base colour plus an emissive 'fill' of the same colour, which flattens the
-    shadow side the way cel shading does. The fill fades at night (MPC NightFactor) so nobody glows."""
+    shadow side the way cel shading does. The fill fades at night (MPC NightFactor) so nobody glows.
+    masked: thin things, seen from both sides and cut out by their texture's alpha - unless it has no holes."""
     g = Graph(name)
     if masked:
-        g.settings(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+        g.settings(blend_mode=unreal.BlendMode.BLEND_MASKED if holes else unreal.BlendMode.BLEND_OPAQUE, two_sided=True)
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     base = g.tex("BaseTex", T("T_White"), S_COL, uv)
     col = g.mul(base, g.vector("Tint", (1, 1, 1)), "RGB", "")
@@ -2128,7 +2132,7 @@ def build_toon(name, mpc, masked=False):
     g.out(g.mul(g.mul(col, g.scalar("Fill", 0.45)), day), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.scalar("Roughness", 0.85), unreal.MaterialProperty.MP_ROUGHNESS)
     g.out(g.const(0.15), unreal.MaterialProperty.MP_SPECULAR)
-    if masked:
+    if masked and holes:
         g.out(base, unreal.MaterialProperty.MP_OPACITY_MASK, "A")
         try:
             g.settings(opacity_mask_clip_value=0.5)
@@ -2805,6 +2809,7 @@ KIND_PARENT = {
     "beam": "M_DA_Beam", "waterfall": "M_DA_Waterfall", "flow": "M_DA_WaterFlow", "terrain": "M_DA_Terrain",
     "road": "M_DA_Road", "surfspray": "M_DA_SurfSpray", "rapidspray": "M_DA_RapidSpray",
     "pbr": "M_DA_PBR", "pbr_foliage": "M_DA_PBRFoliage",
+    "pbr_foliage_whole": "M_DA_PBRFoliageWhole", "toon_masked_whole": "M_DA_ToonWhole",
     "toon": "M_DA_Toon", "toon_masked": "M_DA_ToonMasked", "outline": "M_DA_Outline",
     "cel": "M_DA_Cel", "cel_masked": "M_DA_CelMasked",
 }
@@ -3073,10 +3078,11 @@ def build_instances(palette, masters, only=None):
             continue
         if kind in ("toon", "cel") and spec.get("masked"):
             kind = kind + "_masked"
+        whole = kind in ("pbr_foliage", "toon_masked") and spec.get("holes") is False        # (its texture's alpha is 1 everywhere)
         still = kind == "water" and not is_open_water(spec) and masters.get("M_DA_PoolWater") is not None
         if still:
             kind = "pool"
-        parent = masters.get(KIND_PARENT.get(kind, "M_DA_Master"))
+        parent = whole and masters.get(KIND_PARENT[kind + "_whole"]) or masters.get(KIND_PARENT.get(kind, "M_DA_Master"))
         if parent is None and kind in ("pool", "river"):
             parent = masters.get("M_DA_Water")      # still water rather than no material at all
             kind = "water" if parent is not None else kind
@@ -3275,7 +3281,9 @@ def build_all(palette):
                      ("M_DA_Road", lambda: build_road(mpc)),
                      ("M_DA_PBR", lambda: build_pbr("M_DA_PBR")),
                      ("M_DA_PBRFoliage", lambda: build_pbr("M_DA_PBRFoliage", foliage=True)),
+                     ("M_DA_PBRFoliageWhole", lambda: build_pbr("M_DA_PBRFoliageWhole", foliage=True, holes=False)),
                      ("M_DA_Toon", lambda: build_toon("M_DA_Toon", mpc)),
+                     ("M_DA_ToonWhole", lambda: build_toon("M_DA_ToonWhole", mpc, masked=True, holes=False)),
                      ("M_DA_ToonMasked", lambda: build_toon("M_DA_ToonMasked", mpc, masked=True)),
                      ("M_DA_Outline", lambda: build_outline(mpc)),
                      ("M_DA_Cel", lambda: build_cel("M_DA_Cel", mpc)),

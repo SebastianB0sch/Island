@@ -58,12 +58,17 @@ class Item(NamedTuple):
 
 def cut_out(spec):
     """Whether holes are cut by the texture's alpha: `masked` chooses another master only for toon and cel (materials.py)."""
+    return _thin(spec) and not (spec.get("holes") is False and spec["kind"] != "cel")
+
+
+def _thin(spec):
+    """Whether it is one of the masters for leaves, sheets and cards, which are seen from both sides."""
     return spec["kind"] == "pbr_foliage" or bool(spec.get("masked")) and spec["kind"] in ("toon", "cel")
 
 
 def material_flags(spec):
     kind = spec["kind"]
-    return (kernel.TWO_SIDED if kind in BOTH_SIDES or cut_out(spec) else 0) | (kernel.TRANSLUCENT if kind in SEE_THROUGH else 0) \
+    return (kernel.TWO_SIDED if kind in BOTH_SIDES or _thin(spec) else 0) | (kernel.TRANSLUCENT if kind in SEE_THROUGH else 0) \
         | (kernel.FRONT_ONLY if kind == "outline" else 0)
 
 
@@ -282,7 +287,7 @@ class Island:
             if cut_out(spec) and path.is_file():
                 with Image.open(path) as im:
                     if im.mode == "RGBA":
-                        out[name] = np.asarray(im.getchannel("A")) >= 255 / 3        # (the masters' clip value)
+                        out[name] = np.asarray(im.getchannel("A")) >= 255 * (0.4 if spec["kind"] == "pbr_foliage" else 0.5)
                         if out[name].all():
                             del out[name]
                         else:

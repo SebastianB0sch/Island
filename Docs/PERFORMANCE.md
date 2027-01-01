@@ -86,13 +86,17 @@ cuts the cards to an outline of six corners round the twig: 55 % of the card for
 | Leaf cards looked up per pixel (stand-in, `Scene.layers`) | before | after |
 |---|---|---|
 | 73 views, mean | 0.28 | 0.17 |
-| in the forest | 2.21 | 1.25 |
-| the forest from the sun, as its shadow maps are drawn | 3.44 | 1.93 |
+| in the forest | 2.22 | 1.26 |
+| the forest from the sun, as its shadow maps are drawn | 3.46 | 1.94 |
 
-148 of 4.2 million pixels differ (rounding at the edges of leaves). The price: four triangles a card instead of two, so
+134 of 4.2 million pixels differ (rounding at the edges of leaves). The price: four triangles a card instead of two, so
 `SM_BroadTree_A` has 36,710 instead of 24,230 (Nanite). The triangle budget rose by more than that in some views, because its
 rays take a card for a solid wall, and now see past corners that were empty all along. What this is worth in milliseconds has
 not been measured.
+
+Leaves that are modelled leaf by leaf (the palms, `SM_BroadTree_C`, `SM_Bush_A`) and 26 materials of household things were drawn
+as cut-outs although their textures have no hole. They are opaque now (`"holes": false` in the palette, `M_DA_PBRFoliageWhole`,
+`M_DA_ToonWhole`): 8,366 objects, but only 0.75 % of the pixels on average, 6 % where palms stand close.
 
 All plants are also built with Nanite's "Preserve Area", so that crowns do not thin out from afar.
 

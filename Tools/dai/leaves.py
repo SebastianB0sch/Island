@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 
-CUT = 1.0 / 3.0         # alpha from which a texel is drawn (M_DA_PBRFoliage keeps the clip value a material starts with)
+CUT = 1.0 / 3.0         # alpha from which a texel counts as leaf (M_DA_PBRFoliage draws from 0.4: this is a little more)
 # Whose gaps are filled: only where that keeps the colour better from afar. (Trees, ferns and the red and yellow bushes come
 # with a fitting colour between their leaves already, and lose by it.)
 FILLED = ("GrassClump_A", "FlowerBush_Blue", "FlowerBush_White")
@@ -64,6 +64,13 @@ def faded(rgba, halvings=4):
 def full(rgba):
     """The mean colour (sRGB) of the leaves themselves."""
     return to_srgb(to_linear(rgba[rgba[..., 3] >= CUT][:, :3]).mean(0))
+
+
+def has_holes(path):
+    """Whether any of a texture is cut out."""
+    from PIL import Image
+    with Image.open(path) as im:
+        return "A" in im.getbands() and im.getchannel("A").getextrema()[0] < 250
 
 
 def main(paths):

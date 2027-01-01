@@ -45,7 +45,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from . import config as C
-from . import atomic, cache, palette
+from . import atomic, cache, leaves, palette
 
 TP_DIR = os.path.join(C.TOOLS_DIR, "thirdparty")
 REG_PATH = os.path.join(TP_DIR, "registry.json")
@@ -277,7 +277,6 @@ def _save_image(img, path, max_size=2048, mode=None, use_cache=True, fresh_again
     if ch == 4 and mode != "RGBA" and np.all(arr[..., 3] > 250):
         arr = arr[..., :3]
     elif leaves_of is not None and ch == 4:
-        from . import leaves
         arr = (np.clip(leaves.dressed(arr.astype(np.float32) / 255.0, leaves_of), 0, 1) * 255 + 0.5).astype(np.uint8)
     pil = Image.fromarray(arr if arr.shape[2] != 1 else arr[..., 0])
     if max(w, h) > max_size:
@@ -431,6 +430,9 @@ def extract_materials(obj, asset, spec):
                 entry["color"] = _srgb(bc.default_value)
             if bsdf.inputs["Alpha"].is_linked or is_foliage:
                 entry["masked"] = True
+                texture = entry.get("base") and os.path.join(os.path.dirname(TEX_OUT), entry["base"] + ".png")
+                if not texture or os.path.isfile(texture) and not leaves.has_holes(texture):
+                    entry["holes"] = False                # (modelled leaves, glass: drawn as what is solid)
             nimg, _ = _image_from(bsdf.inputs["Normal"])
             if toon:
                 nimg = None

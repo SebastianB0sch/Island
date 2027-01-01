@@ -7192,6 +7192,7 @@
   "source_material": "Leaves",
   "base": "ThirdParty/BroadTree_C/T_BroadTree_C_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -7235,6 +7236,7 @@
   "source_material": "Leaves",
   "base": "ThirdParty/PalmTree_B/T_PalmTree_B_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -7299,6 +7301,7 @@
   "source_material": "Leaves",
   "base": "ThirdParty/PalmTree_A/T_PalmTree_A_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -7576,6 +7579,7 @@
   "source_material": "anthurium_botany_01",
   "base": "ThirdParty/Bush_A/T_Bush_A_0_BC",
   "masked": true,
+  "holes": false,
   "normal": "ThirdParty/Bush_A/T_Bush_A_0_N",
   "orm": "ThirdParty/Bush_A/T_Bush_A_0_ORM",
   "rough_channel": "G",
@@ -9312,6 +9316,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_OilLamp/T_Int_OilLamp_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9335,6 +9340,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_OilLamp/T_Int_OilLamp_2_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9402,6 +9408,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_PottedPlantB/T_Int_PottedPlantB_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9513,6 +9520,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Frame/T_Int_Frame_2_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9623,6 +9631,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_GrandfatherClock/T_Int_GrandfatherClock_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9734,6 +9743,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Register/T_Int_Register_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9933,6 +9943,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Extinguisher/T_Int_Extinguisher_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -9956,6 +9967,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Extinguisher/T_Int_Extinguisher_2_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -10155,6 +10167,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Stove/T_Int_Stove_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -10200,6 +10213,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Candelabra/T_Int_Candelabra_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -10443,6 +10457,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Microwave/T_Int_Microwave_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -10488,6 +10503,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Kettle/T_Int_Kettle_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -10994,6 +11010,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_AlarmClock/T_Int_AlarmClock_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -11104,6 +11121,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_SecurityCam/T_Int_SecurityCam_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -11149,6 +11167,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_MantelClock/T_Int_MantelClock_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -11479,6 +11498,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_PhotoFrame/T_Int_PhotoFrame_0_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -11590,6 +11610,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_PhotoFrameB/T_Int_PhotoFrameB_2_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -11744,6 +11765,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Binoculars/T_Int_Binoculars_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -12009,6 +12031,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Broom/T_Int_Broom_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -12229,6 +12252,7 @@
   "source_material": "vintage_cabinet_01_glass",
   "fill": 0.35,
   "masked": true,
+  "holes": false,
   "color_linear": [
    0.8000000119209288,
    0.8000000119209288,
@@ -12780,6 +12804,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_WallLamp/T_Int_WallLamp_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -12890,6 +12915,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Lantern/T_Int_Lantern_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -12935,6 +12961,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_PottedPlantC/T_Int_PottedPlantC_0_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -13024,6 +13051,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Aircon/T_Int_Aircon_1_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -13069,6 +13097,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_Aircon/T_Int_Aircon_3_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,
@@ -13158,6 +13187,7 @@
   "fill": 0.35,
   "base": "ThirdParty/Int_SecurityLight/T_Int_SecurityLight_2_BC",
   "masked": true,
+  "holes": false,
   "color_linear": [
    1.0,
    1.0,

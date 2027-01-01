@@ -218,7 +218,7 @@ class MaterialTableTests(unittest.TestCase):
 
     @staticmethod
     def uncut(palette, made):
-        return [n for n, m in palette.items() if m.get("masked") and not made[n]["masked"]]
+        return [n for n, m in palette.items() if m.get("masked") and m.get("holes") is not False and not made[n]["masked"]]
 
     @staticmethod
     def wrong(palette, made):
