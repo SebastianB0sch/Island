@@ -3,10 +3,10 @@
   "props": {
     "SM_PalmTree_A": {"file": "sweethome3d/coconut_palms/game_ready/coconutTreeBended_20k.gltf", "origin": "trunk", "height": 11.0,
                       "collision": "trunk", "trunk_radius": 0.3, "trunk_height": 3.0, "foliage": ["Leaves"],
-                      "material_overrides": {"Trunk": {"color": [0.86, 0.74, 0.6]}}},
+                      "material_overrides": {"Trunk": {"color": [0.86, 0.74, 0.6]}, "Leaves": {"color": [0.7, 0.88, 0.75]}}},
     "SM_PalmTree_B": {"file": "sweethome3d/coconut_palms/game_ready/coconutTree_20k.gltf", "origin": "trunk", "height": 8.5,
                       "collision": "trunk", "trunk_radius": 0.28, "foliage": ["Leaves"],
-                      "material_overrides": {"Trunk": {"color": [0.86, 0.74, 0.6]}}},
+                      "material_overrides": {"Trunk": {"color": [0.86, 0.74, 0.6]}, "Leaves": {"color": [0.7, 0.88, 0.75]}}},
     "SM_BroadTree_A": {"file": "eztree/trees/SM_BroadTree_A_ash_ez.gltf", "origin": "trunk", "height": 12.0, "collision": "trunk",
                        "trunk_radius": 0.35, "foliage": ["Leaves"]},
     "SM_BroadTree_B": {"file": "eztree/trees/SM_BroadTree_B_ash_ez.gltf", "origin": "trunk", "height": 16.0, "collision": "trunk",

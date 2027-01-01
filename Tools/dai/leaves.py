@@ -15,9 +15,9 @@ import sys
 import numpy as np
 
 CUT = 1.0 / 3.0         # alpha from which a texel counts as leaf (M_DA_PBRFoliage draws from 0.4: this is a little more)
-# Whose gaps are filled: only where that keeps the colour better from afar. (Trees, ferns and the red and yellow bushes come
-# with a fitting colour between their leaves already, and lose by it.)
-FILLED = ("GrassClump_A", "FlowerBush_Blue", "FlowerBush_White")
+# The leaves of these are modelled; their texture has no alpha, but white paper between what was cut out and laid on it.
+ON_PAPER = ("PalmTree_A", "PalmTree_B")
+WHITE = 0.85
 # asset -> what its leaves are multiplied with (linear), so that they belong to the ground they stand on
 GAIN = {"GrassClump_A": (1.55, 2.25, 0.95)}
 
@@ -31,21 +31,27 @@ def to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
 
 
-def spread(rgba):
-    """(H, W, 4) 0..1 with the colour of the nearest leaf wherever there is none. Alpha stays."""
-    from scipy.ndimage import distance_transform_edt
-    leaf = rgba[..., 3] >= CUT
+def spread(rgba, there=None):
+    """(H, W, 4) 0..1 with the mean colour of the leaves around wherever there is none. Alpha stays. (The colour of the
+    nearest leaf, as is usual, is that of its pale rim: it made the trees lighter and bluer with distance.) there: which texels are leaf, if the alpha does not say."""
+    leaf = (rgba[..., 3] >= CUT if there is None else there).astype(np.float32)
     if leaf.all() or not leaf.any():
         return rgba
-    _, (y, x) = distance_transform_edt(~leaf, return_indices=True)
+    sums = [(to_linear(rgba[..., :3]) * leaf[..., None], leaf)]                       # of blocks of 1, 2, 4 ... texels
+    while min(sums[-1][1].shape) > 1 and not any(n % 2 for n in sums[-1][1].shape):
+        sums.append(tuple(a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2] for a in sums[-1]))
+    colour, count = (a.sum((0, 1)) for a in sums[-1])
+    colour = np.broadcast_to(colour / count, sums[-1][0].shape)
+    for c, n in sums[-2::-1]:                                        # the smaller the block, the more it has to hold to count
+        colour = (c + 4.0 * colour.repeat(2, 0).repeat(2, 1)) / (n[..., None] + 4.0)
     out = rgba.copy()
-    out[..., :3] = rgba[y, x, :3]
+    out[leaf == 0, :3] = to_srgb(colour[leaf == 0])
     return out
 
 
 def dressed(rgba, asset):
     """The texture of an asset's leaves as it is shipped."""
-    out = spread(rgba) if asset in FILLED else rgba
+    out = spread(rgba, rgba[..., :3].min(-1) < WHITE if asset in ON_PAPER else None)
     if asset in GAIN:
         out = out.copy()
         out[..., :3] = to_srgb(to_linear(out[..., :3]) * np.array(GAIN[asset]))

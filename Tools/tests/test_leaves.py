@@ -27,7 +27,7 @@ class Leaves(unittest.TestCase):
         a[:, ::4] = a[:, 1::4] = (0.3, 0.5, 0.2, 1.0)
         return a
 
-    def test_gaps_take_the_colour_of_the_nearest_leaf(self):
+    def test_gaps_take_the_colour_of_the_leaves_around(self):
         a = self.tuft()
         b = leaves.spread(a)
         np.testing.assert_array_equal(b[..., 3], a[..., 3])
@@ -40,14 +40,22 @@ class Leaves(unittest.TestCase):
             a = np.full((8, 8, 4), alpha, np.float32)
             self.assertIs(leaves.spread(a), a)
 
-    def test_only_the_named_assets_change(self):
-        a = self.tuft()
-        self.assertIs(leaves.dressed(a, "BroadTree_A"), a)
+    def test_shipped_leaves_keep_their_colour_from_afar(self):
+        """Every plant that is cut out of a texture, down to copies a 64th as large."""
+        palette = json.loads((TEXTURES.parent / "Data" / "materials.json").read_text(encoding="utf-8"))
+        plants = [n for n, m in palette.items() if m["kind"] == "pbr_foliage" and m.get("holes") is not False]
+        self.assertGreater(len(plants), 10)
+        for name in plants:
+            a = read(TEXTURES / f"{palette[name]['base']}.png")
+            for halvings in range(1, 7):
+                with self.subTest(name, halvings=halvings):
+                    self.assertLess(np.abs(leaves.faded(a, halvings) - leaves.full(a)).max(), 0.05)
 
-    def test_shipped_grass_keeps_its_colour_from_afar(self):
-        a = read(TEXTURES / "ThirdParty" / "GrassClump_A" / "T_GrassClump_A_0_BC.png")
-        for halvings in range(1, 7):
-            self.assertLess(np.abs(leaves.faded(a, halvings) - leaves.full(a)).max(), 0.05, halvings)
+    def test_no_paper_between_the_palm_leaves(self):
+        """It was mixed into the fronds from afar, which made them pale."""
+        for name in leaves.ON_PAPER:
+            a = read(TEXTURES / "ThirdParty" / name / f"T_{name}_1_BC.png")
+            self.assertLess((a[:, :180, :3].min(-1) > 0.9).mean(), 0.01, name)
 
     def test_shipped_grass_is_green(self):
         red, green, blue = leaves.full(read(TEXTURES / "ThirdParty" / "GrassClump_A" / "T_GrassClump_A_0_BC.png"))

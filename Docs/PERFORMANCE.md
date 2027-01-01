@@ -100,10 +100,11 @@ as cut-outs although their textures have no hole. They are opaque now (`"holes":
 
 All plants are also built with Nanite's "Preserve Area", so that crowns do not thin out from afar.
 
-Cut-out leaves are a matter of looks, not of cost: what lies between the blades of the grass was black, and the smaller
-copies of the texture, which are read from afar, mixed it in. `Tools/dai/leaves.py` fills the gaps with the colour of the
-nearest blade and lifts the grass to the green of the lawn under it (sRGB 0.32 0.32 0.17 to 0.40 0.47 0.17). No texture
-became larger and no read was added.
+Cut-out leaves are also a matter of looks. What lies between the blades of the grass was black, and the smaller copies of the
+texture, which are read from afar, mixed it in. `Tools/dai/leaves.py` fills the gaps of every plant with the mean colour of the
+leaves around, so that it has the same colour at any distance (the grass was off by up to 0.07 of 1, now 0.01; the leaves of
+the white bush by 0.26, now 0.05), and lifts the grass to the green of the lawn under it. No texture has more texels and no
+read was added.
 
 ## What the game code does
 
